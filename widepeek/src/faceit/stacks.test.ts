@@ -91,3 +91,23 @@ test('buildPlayerStackMap indexes all stacked players by playerId', () => {
   assert.equal(byPlayer.get('p2')?.colorIndex, 0);
   assert.equal(byPlayer.get('solo'), undefined);
 });
+
+test('detectMatchStacks deduplicates repeated player ids within the same faction', () => {
+  const groups = detectMatchStacks(
+    [makePlayer('dup-1', 'party-x'), makePlayer('dup-1', 'party-x')],
+    [],
+  );
+  assert.equal(groups.length, 0);
+
+  const dedupedTrio = detectMatchStacks(
+    [
+      makePlayer('p1', 'party-y'),
+      makePlayer('p1', 'party-y'),
+      makePlayer('p2', 'party-y'),
+    ],
+    [],
+  );
+  assert.equal(dedupedTrio.length, 1);
+  assert.deepEqual(dedupedTrio[0]?.playerIds, ['p1', 'p2']);
+  assert.equal(dedupedTrio[0]?.size, 2);
+});

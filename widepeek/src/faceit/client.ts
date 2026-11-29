@@ -12,6 +12,7 @@ export interface RequestQueueOptions {
   maxConcurrent: number;
   maxRetries: number;
   baseBackoffMs: number;
+  maxCacheEntries?: number;
   fetchImpl?: typeof fetch;
   sleepImpl?: (ms: number) => Promise<void>;
 }
@@ -21,11 +22,29 @@ interface CacheEntry<T> {
   expiresAt: number;
 }
 
+const DEFAULT_MAX_CACHE_ENTRIES = 500;
+
 export const DEFAULT_QUEUE_OPTIONS: RequestQueueOptions = {
   maxConcurrent: 3,
   maxRetries: 3,
   baseBackoffMs: 700,
+  maxCacheEntries: DEFAULT_MAX_CACHE_ENTRIES,
 };
+
+export function isHttpsUrl(value: unknown): value is string {
+  if (typeof value !== 'string') {
+    return false;
+  }
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return false;
+  }
+  try {
+    return new URL(trimmed).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
 
 function defaultSleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -164,7 +183,7 @@ export function normalizeMatchDetails(raw: unknown): FaceitMatchDetails | null {
   const teams = asRecord(payload.teams) ?? {};
   const rawDemos = payload.demoURLs ?? payload.demo_url;
   const demoUrls = Array.isArray(rawDemos)
-    ? rawDemos.filter((u): u is string => typeof u === 'string' && u.startsWith('http'))
+    ? rawDemos.filter(isHttpsUrl).map((u) => u.trim())
     : undefined;
   return {
     id,
@@ -222,8 +241,38 @@ export function parseLifetimeMatches(raw: unknown): number | null {
   return num >= 0 ? Math.round(num) : null;
 }
 
+function parseRawHistoryRows(raw: unknown): Array<Record<string, unknown>> | null {
+  if (Array.isArray(raw)) {
+    return raw.filter((item): item is Record<string, unknown> => Boolean(asRecord(item)));
+  }
+  const obj = asRecord(raw);
+  if (Array.isArray(obj?.items)) {
+    return obj.items.filter((item): item is Record<string, unknown> => Boolean(asRecord(item)));
+  }
+  return null;
+}
+
+function defaultJsonValidator<T>(raw: unknown): T | null {
+  if (raw === null || typeof raw !== 'object') {
+    return null;
+  }
+  if (!Array.isArray(raw)) {
+    const rec = raw as Record<string, unknown>;
+    if ('errors' in rec && !('payload' in rec)) {
+      return null;
+    }
+    if (Object.keys(rec).length === 0) {
+      return null;
+    }
+  }
+  return raw as T;
+}
+
+type AttemptOutcome<T> = { kind: 'done'; value: T | null } | { kind: 'retry'; waitMs: number };
+
 export class FaceitClient {
   private readonly options: RequestQueueOptions;
+  private readonly maxCacheEntries: number;
   private readonly fetchImpl: typeof fetch;
   private readonly sleepImpl: (ms: number) => Promise<void>;
   private readonly inFlight = new Map<string, Promise<unknown>>();
@@ -233,6 +282,7 @@ export class FaceitClient {
 
   constructor(options: Partial<RequestQueueOptions> = {}) {
     this.options = { ...DEFAULT_QUEUE_OPTIONS, ...options };
+    this.maxCacheEntries = Math.max(1, this.options.maxCacheEntries ?? DEFAULT_MAX_CACHE_ENTRIES);
     this.fetchImpl = this.options.fetchImpl ?? ((input, init) => fetch(input, init));
     this.sleepImpl = this.options.sleepImpl ?? defaultSleep;
   }
@@ -258,111 +308,170 @@ export class FaceitClient {
     }
   }
 
-  async fetchJson<T>(url: string, ttlMs: number, bypassCache = false): Promise<T | null> {
+  private setCache(url: string, value: unknown, ttlMs: number): void {
+    const now = Date.now();
+    for (const [key, entry] of this.cache.entries()) {
+      if (entry.expiresAt <= now) {
+        this.cache.delete(key);
+      }
+    }
+    this.cache.delete(url);
+    while (this.cache.size >= this.maxCacheEntries) {
+      const oldestKey = this.cache.keys().next().value;
+      if (oldestKey === undefined) {
+        break;
+      }
+      this.cache.delete(oldestKey);
+    }
+    this.cache.set(url, { value, expiresAt: now + ttlMs });
+  }
+
+  async fetchJson<T>(
+    url: string,
+    ttlMs: number,
+    bypassCache = false,
+    parse?: (raw: unknown) => T | null,
+  ): Promise<T | null> {
     const now = Date.now();
     if (!bypassCache && ttlMs > 0) {
       const cached = this.cache.get(url);
-      if (cached && cached.expiresAt > now) {
-        return cached.value as T;
+      if (cached) {
+        if (cached.expiresAt > now) {
+          return cached.value as T;
+        }
+        this.cache.delete(url);
       }
     }
 
-    const existing = this.inFlight.get(url);
-    if (existing) {
-      return (await existing) as T | null;
+    if (!bypassCache) {
+      const existing = this.inFlight.get(url);
+      if (existing) {
+        return (await existing) as T | null;
+      }
     }
 
-    const task = this.executeWithRetry<T>(url, ttlMs);
+    const validator = parse ?? defaultJsonValidator<T>;
+    const task = this.executeWithRetry<T>(url, ttlMs, validator);
     this.inFlight.set(url, task);
     try {
       return await task;
     } finally {
-      this.inFlight.delete(url);
+      if (this.inFlight.get(url) === task) {
+        this.inFlight.delete(url);
+      }
     }
   }
 
-  private async executeWithRetry<T>(url: string, ttlMs: number): Promise<T | null> {
-    await this.acquireSlot();
+  private async performAttempt<T>(
+    url: string,
+    ttlMs: number,
+    attempt: number,
+    validate: (raw: unknown) => T | null,
+  ): Promise<AttemptOutcome<T>> {
+    let response: Response;
     try {
-      for (let attempt = 0; attempt <= this.options.maxRetries; attempt += 1) {
-        let response: Response;
-        try {
-          response = await this.fetchImpl(url, {
-            method: 'GET',
-            credentials: 'include',
-            headers: {
-              Accept: 'application/json',
-            },
-          });
-        } catch {
-          if (attempt === this.options.maxRetries) {
-            return null;
-          }
-          await this.sleepImpl(this.options.baseBackoffMs * 2 ** attempt);
-          continue;
-        }
-
-        if (response.status === 404 || response.status === 401 || response.status === 403) {
-          return null;
-        }
-
-        if (response.status === 429 || response.status >= 500) {
-          if (attempt === this.options.maxRetries) {
-            return null;
-          }
-          const retryAfterHeader = response.headers.get('Retry-After');
-          const retryAfterSec = retryAfterHeader ? Number(retryAfterHeader) : NaN;
-          const waitMs =
-            Number.isFinite(retryAfterSec) && retryAfterSec > 0
-              ? Math.min(15000, retryAfterSec * 1000)
-              : this.options.baseBackoffMs * 2 ** attempt;
-          await this.sleepImpl(waitMs);
-          continue;
-        }
-
-        if (!response.ok) {
-          return null;
-        }
-
-        let parsed: T;
-        try {
-          parsed = (await response.json()) as T;
-        } catch {
-          return null;
-        }
-        if (ttlMs > 0) {
-          this.cache.set(url, { value: parsed, expiresAt: Date.now() + ttlMs });
-        }
-        return parsed;
+      response = await this.fetchImpl(url, {
+        method: 'GET',
+        credentials: 'include',
+        headers: {
+          Accept: 'application/json',
+        },
+      });
+    } catch {
+      if (attempt === this.options.maxRetries) {
+        return { kind: 'done', value: null };
       }
-      return null;
-    } finally {
-      this.releaseSlot();
+      return { kind: 'retry', waitMs: this.options.baseBackoffMs * 2 ** attempt };
     }
+
+    if (response.status === 404 || response.status === 401 || response.status === 403) {
+      return { kind: 'done', value: null };
+    }
+
+    if (response.status === 429 || response.status >= 500) {
+      if (attempt === this.options.maxRetries) {
+        return { kind: 'done', value: null };
+      }
+      const retryAfterHeader = response.headers.get('Retry-After');
+      const retryAfterSec = retryAfterHeader ? Number(retryAfterHeader) : NaN;
+      const waitMs =
+        Number.isFinite(retryAfterSec) && retryAfterSec > 0
+          ? Math.min(15000, retryAfterSec * 1000)
+          : this.options.baseBackoffMs * 2 ** attempt;
+      return { kind: 'retry', waitMs };
+    }
+
+    if (!response.ok) {
+      return { kind: 'done', value: null };
+    }
+
+    const contentType = response.headers.get('content-type')?.toLowerCase() ?? '';
+    if (contentType && !contentType.includes('json') && !contentType.startsWith('text/plain')) {
+      return { kind: 'done', value: null };
+    }
+
+    let parsedRaw: unknown;
+    try {
+      parsedRaw = await response.json();
+    } catch {
+      return { kind: 'done', value: null };
+    }
+
+    const validated = validate(parsedRaw);
+    if (validated === null) {
+      return { kind: 'done', value: null };
+    }
+    if (ttlMs > 0) {
+      this.setCache(url, validated, ttlMs);
+    }
+    return { kind: 'done', value: validated };
+  }
+
+  private async executeWithRetry<T>(
+    url: string,
+    ttlMs: number,
+    validate: (raw: unknown) => T | null,
+  ): Promise<T | null> {
+    for (let attempt = 0; attempt <= this.options.maxRetries; attempt += 1) {
+      await this.acquireSlot();
+      let outcome: AttemptOutcome<T>;
+      try {
+        outcome = await this.performAttempt(url, ttlMs, attempt, validate);
+      } finally {
+        this.releaseSlot();
+      }
+      if (outcome.kind === 'done') {
+        return outcome.value;
+      }
+      await this.sleepImpl(outcome.waitMs);
+    }
+    return null;
   }
 
   async getCurrentUser(): Promise<FaceitUserProfile | null> {
-    const raw = await this.fetchJson<unknown>(FACEIT_ENDPOINTS.currentUser(), 120_000);
-    return normalizeUserProfile(raw);
+    return this.fetchJson(FACEIT_ENDPOINTS.currentUser(), 120_000, false, normalizeUserProfile);
   }
 
   async getUserByNickname(nickname: string): Promise<FaceitUserProfile | null> {
-    const raw = await this.fetchJson<unknown>(FACEIT_ENDPOINTS.userByNickname(nickname), 300_000);
-    return normalizeUserProfile(raw);
+    return this.fetchJson(
+      FACEIT_ENDPOINTS.userByNickname(nickname),
+      300_000,
+      false,
+      normalizeUserProfile,
+    );
   }
 
   async getUserById(playerId: string): Promise<FaceitUserProfile | null> {
-    const raw = await this.fetchJson<unknown>(FACEIT_ENDPOINTS.userById(playerId), 300_000);
-    return normalizeUserProfile(raw);
+    return this.fetchJson(FACEIT_ENDPOINTS.userById(playerId), 300_000, false, normalizeUserProfile);
   }
 
   async getMatchDetails(matchId: string, bypassCache = false): Promise<FaceitMatchDetails | null> {
-    const raw = await this.fetchJson<unknown>(
+    return this.fetchJson(
       FACEIT_ENDPOINTS.matchDetails(matchId),
       15_000,
       bypassCache,
+      normalizeMatchDetails,
     );
-    return normalizeMatchDetails(raw);
   }
 
   async getRawPlayerMatchHistory(
@@ -370,31 +479,31 @@ export class FaceitClient {
     size = 30,
     page = 0,
   ): Promise<Array<Record<string, unknown>>> {
-    const raw = await this.fetchJson<unknown>(
+    const rows = await this.fetchJson(
       FACEIT_ENDPOINTS.playerMatchHistory(playerId, size, page),
       300_000,
+      false,
+      parseRawHistoryRows,
     );
-    if (Array.isArray(raw)) {
-      return raw.filter((item): item is Record<string, unknown> => Boolean(asRecord(item)));
-    }
-    const obj = asRecord(raw);
-    if (Array.isArray(obj?.items)) {
-      return obj.items.filter((item): item is Record<string, unknown> => Boolean(asRecord(item)));
-    }
-    return [];
+    return rows ?? [];
   }
 
   async getChallengerCutoff(region: string): Promise<number | null> {
-    const raw = await this.fetchJson<unknown>(FACEIT_ENDPOINTS.challengerCutoff(region), 1_800_000);
-    return parseChallengerCutoff(raw);
+    return this.fetchJson(
+      FACEIT_ENDPOINTS.challengerCutoff(region),
+      1_800_000,
+      false,
+      parseChallengerCutoff,
+    );
   }
 
   async getPlayerLifetimeMatches(playerId: string): Promise<number | null> {
-    const raw = await this.fetchJson<unknown>(
+    return this.fetchJson(
       FACEIT_ENDPOINTS.playerLifetimeStats(playerId),
       1_800_000,
+      false,
+      parseLifetimeMatches,
     );
-    return parseLifetimeMatches(raw);
   }
 
   clearCache(): void {

@@ -180,17 +180,22 @@ export async function loadSettings(): Promise<WidepeekSettings> {
   }
   try {
     const data = await primary.get(SETTINGS_STORAGE_KEY);
-    if (data[SETTINGS_STORAGE_KEY]) {
+    if (data[SETTINGS_STORAGE_KEY] !== undefined && data[SETTINGS_STORAGE_KEY] !== null) {
       return normalizeSettings(data[SETTINGS_STORAGE_KEY]);
     }
   } catch {
-    if (fallback && fallback !== primary) {
-      try {
-        const localData = await fallback.get(SETTINGS_STORAGE_KEY);
+  }
+  if (fallback && fallback !== primary) {
+    try {
+      const localData = await fallback.get(SETTINGS_STORAGE_KEY);
+      if (
+        localData[SETTINGS_STORAGE_KEY] !== undefined &&
+        localData[SETTINGS_STORAGE_KEY] !== null
+      ) {
         return normalizeSettings(localData[SETTINGS_STORAGE_KEY]);
-      } catch {
-        return normalizeSettings(null);
       }
+    } catch {
+      return normalizeSettings(null);
     }
   }
   return normalizeSettings(null);
@@ -206,7 +211,10 @@ export async function saveSettings(settings: WidepeekSettings): Promise<Widepeek
     await primary.set({ [SETTINGS_STORAGE_KEY]: normalized });
   } catch {
     if (fallback && fallback !== primary) {
-      await fallback.set({ [SETTINGS_STORAGE_KEY]: normalized });
+      try {
+        await fallback.set({ [SETTINGS_STORAGE_KEY]: normalized });
+      } catch {
+      }
     }
   }
   return normalized;
@@ -236,8 +244,13 @@ export function subscribeSettings(listener: (next: WidepeekSettings) => void): (
       return;
     }
     const change = changes[SETTINGS_STORAGE_KEY];
-    if (change?.newValue) {
+    if (!change) {
+      return;
+    }
+    if (change.newValue !== undefined) {
       listener(normalizeSettings(change.newValue));
+    } else {
+      listener(normalizeSettings(null));
     }
   };
   api.storage.onChanged.addListener(handler);

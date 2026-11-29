@@ -125,6 +125,10 @@ test('getLevelProgress handles level 10 with and without Challenger cutoff', () 
   assert.equal(invalidCutoff.nextTargetLabel, '2001+');
   assert.equal(invalidCutoff.isChallenger, false);
 
+  const subFloorCutoff = getLevelProgress(2001, 2000.4);
+  assert.equal(subFloorCutoff.nextTargetLabel, '2001+');
+  assert.equal(subFloorCutoff.isChallenger, false);
+
   const belowChallenger = getLevelProgress(2600, 3200);
   assert.equal(belowChallenger.level, 10);
   assert.equal(belowChallenger.nextLevelElo, 3200);
@@ -204,4 +208,27 @@ test('computeHistoryEloDeltas computes valid adjacent deltas and ignores gaps or
   assert.equal(deltas.has('m6'), false);
   assert.equal(deltas.has('m7'), false);
   assert.equal(deltas.has('m8'), false);
+});
+
+test('computeHistoryEloDeltas deduplicates BO3 matchIds and rejects ascending dates', () => {
+  const bo3Rows: FaceitPlayerMatchStatRow[] = [
+    { ...makeHistoryRow('bo3-1', 2150), map: 'de_mirage', date: 3000 },
+    { ...makeHistoryRow('bo3-1', undefined), map: 'de_inferno', date: 3000 },
+    { ...makeHistoryRow('prev-1', 2125), map: 'de_nuke', date: 2000 },
+  ];
+  const bo3Deltas = computeHistoryEloDeltas(bo3Rows);
+  assert.equal(bo3Deltas.get('bo3-1'), 25);
+
+  const bo3MissingFirstElo: FaceitPlayerMatchStatRow[] = [
+    { ...makeHistoryRow('bo3-2', undefined), map: 'de_mirage', date: 3000 },
+    { ...makeHistoryRow('bo3-2', 2180), map: 'de_inferno', date: 3000 },
+    { ...makeHistoryRow('prev-2', 2155), map: 'de_nuke', date: 2000 },
+  ];
+  assert.equal(computeHistoryEloDeltas(bo3MissingFirstElo).get('bo3-2'), 25);
+
+  const ascendingRows: FaceitPlayerMatchStatRow[] = [
+    { ...makeHistoryRow('old', 2100), date: 1000 },
+    { ...makeHistoryRow('new', 2125), date: 2000 },
+  ];
+  assert.equal(computeHistoryEloDeltas(ascendingRows).size, 0);
 });

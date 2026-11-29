@@ -5,8 +5,26 @@ import { sendRuntimeMessage } from '../../lib/messaging.ts';
 import { WIDEPEEK_THEME } from '../../ui/theme.ts';
 
 const DELTA_BADGE_ATTR = 'data-widepeek-elo-delta';
+const DELTA_STATE_ATTR = 'data-widepeek-state';
 const LAST30_ATTR = 'data-widepeek-last30';
 const LAST30_DIVIDER_ID = 'widepeek-last30-divider';
+
+function getSafeHttpsUrl(raw: string | null | undefined): string | null {
+  if (!raw) {
+    return null;
+  }
+  try {
+    const parsed = new URL(raw.trim());
+    return parsed.protocol === 'https:' ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+function getFaceitLocalePrefix(): string {
+  const match = /^\/([a-z]{2,3}(?:-[a-z0-9]{2,4})*)(?:\/|$)/i.exec(window.location.pathname);
+  return match ? match[1].toLowerCase() : 'en';
+}
 
 export function clearHistoryEnhancements(): void {
   document.querySelectorAll(`[${DELTA_BADGE_ATTR}]`).forEach((el) => el.remove());
@@ -31,7 +49,10 @@ function rowHasNativeEloDelta(row: HTMLElement): boolean {
     node = walker.nextNode();
   }
   const joined = chunks.join(' ');
-  return /[↑↓▲▼]\s*\d{1,3}\b/.test(joined) || /\b\d,\d{3}\s+[+-]?\d{1,3}\b/.test(joined);
+  if (/[↑↓▲▼]\s*\d{1,3}\b/.test(joined)) {
+    return true;
+  }
+  return /(?:^|\s)(?:\d{1,2}[.,\s\u00A0\u202F])?\d{3}\s+\(?[+-]\d{1,3}\)?(?=\s|$)/.test(joined);
 }
 
 function createActionButton(label: string, title: string): HTMLButtonElement {
@@ -43,14 +64,21 @@ function createActionButton(label: string, title: string): HTMLButtonElement {
   btn.style.display = 'inline-flex';
   btn.style.alignItems = 'center';
   btn.style.justifyContent = 'center';
+  btn.style.boxSizing = 'border-box';
   btn.style.height = '22px';
+  btn.style.minWidth = '0';
+  btn.style.margin = '0';
   btn.style.padding = '0 7px';
   btn.style.borderRadius = '4px';
   btn.style.border = '1px solid rgba(255, 255, 255, 0.1)';
   btn.style.background = 'rgba(255, 255, 255, 0.03)';
   btn.style.color = WIDEPEEK_THEME.textSecondary;
+  btn.style.fontFamily = WIDEPEEK_THEME.fontFamily;
   btn.style.fontSize = '10.5px';
   btn.style.fontWeight = '600';
+  btn.style.lineHeight = '1';
+  btn.style.textTransform = 'none';
+  btn.style.letterSpacing = 'normal';
   btn.style.cursor = 'pointer';
   btn.style.whiteSpace = 'nowrap';
   btn.style.transition = 'background-color 120ms ease, color 120ms ease, border-color 120ms ease';
@@ -89,7 +117,12 @@ export function enhanceMatchHistoryRows(
       const nativeHasDelta = rowHasNativeEloDelta(row);
       const delta = options.showEloDelta && !nativeHasDelta ? deltas.get(matchId) : undefined;
       const existing = row.querySelector<HTMLElement>(`[${DELTA_BADGE_ATTR}]`);
-      if (!existing && (delta !== undefined || options.showActionButtons)) {
+      const shouldRender = delta !== undefined || options.showActionButtons;
+      const stateKey = `${delta !== undefined ? delta : 'none'}|${options.showActionButtons ? 1 : 0}`;
+      if (!shouldRender) {
+        existing?.remove();
+      } else if (!existing || existing.getAttribute(DELTA_STATE_ATTR) !== stateKey) {
+        existing?.remove();
         const group = document.createElement('span');
         group.setAttribute('data-widepeek-root', 'true');
         group.style.display = 'inline-flex';
@@ -107,6 +140,7 @@ export function enhanceMatchHistoryRows(
           badge.style.borderRadius = '4px';
           badge.style.fontSize = '11px';
           badge.style.fontWeight = '600';
+          badge.style.lineHeight = '1.2';
           badge.style.whiteSpace = 'nowrap';
           badge.style.fontFamily = WIDEPEEK_THEME.monoFamily;
           badge.style.fontVariantNumeric = 'tabular-nums';
@@ -127,8 +161,9 @@ export function enhanceMatchHistoryRows(
             demoBtn.textContent = '...';
             void sendRuntimeMessage({ type: 'GET_MATCH_DEMO_URL', matchId })
               .then((url) => {
-                if (url) {
-                  window.open(url, '_blank', 'noopener,noreferrer');
+                const safeUrl = getSafeHttpsUrl(url);
+                if (safeUrl) {
+                  window.open(safeUrl, '_blank', 'noopener,noreferrer');
                   demoBtn.textContent = 'Demo ✓';
                 } else {
                   demoBtn.textContent = 'No demo';
@@ -150,8 +185,9 @@ export function enhanceMatchHistoryRows(
           openBtn.addEventListener('click', (event) => {
             event.preventDefault();
             event.stopPropagation();
+            const locale = getFaceitLocalePrefix();
             window.open(
-              `https://www.faceit.com/en/cs2/room/${encodeURIComponent(matchId)}`,
+              `https://www.faceit.com/${encodeURIComponent(locale)}/cs2/room/${encodeURIComponent(matchId)}`,
               '_blank',
               'noopener,noreferrer',
             );
@@ -162,6 +198,7 @@ export function enhanceMatchHistoryRows(
         if (isNativeTr) {
           const cell = document.createElement('td');
           cell.setAttribute(DELTA_BADGE_ATTR, 'true');
+          cell.setAttribute(DELTA_STATE_ATTR, stateKey);
           cell.setAttribute('data-widepeek-root', 'true');
           cell.style.padding = '6px 10px';
           cell.style.textAlign = 'right';
@@ -170,6 +207,7 @@ export function enhanceMatchHistoryRows(
         } else if (isCssTableRow) {
           const cell = document.createElement('div');
           cell.setAttribute(DELTA_BADGE_ATTR, 'true');
+          cell.setAttribute(DELTA_STATE_ATTR, stateKey);
           cell.setAttribute('data-widepeek-root', 'true');
           cell.style.display = 'table-cell';
           cell.style.verticalAlign = 'middle';
@@ -179,6 +217,7 @@ export function enhanceMatchHistoryRows(
           row.appendChild(cell);
         } else {
           group.setAttribute(DELTA_BADGE_ATTR, 'true');
+          group.setAttribute(DELTA_STATE_ATTR, stateKey);
           group.style.marginLeft = '8px';
           row.appendChild(group);
         }
@@ -199,7 +238,8 @@ export function enhanceMatchHistoryRows(
 
   const existingDivider = document.getElementById(LAST30_DIVIDER_ID);
   if (options.highlightLast30 && lastHighlightedRow) {
-    if (!existingDivider) {
+    if (!existingDivider || existingDivider.previousElementSibling !== lastHighlightedRow) {
+      existingDivider?.remove();
       if (lastHighlightedRow.tagName === 'TR') {
         const tr = document.createElement('tr');
         tr.id = LAST30_DIVIDER_ID;

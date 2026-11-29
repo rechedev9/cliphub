@@ -32,17 +32,48 @@ const DB_NAME = 'widepeek_db_v1';
 const DB_VERSION = 1;
 const STORE_MATCHES = 'finished_matches';
 const STORE_ENCOUNTERS = 'encounter_matches';
+const DEFAULT_MAX_CACHED_MATCHES = 250;
+
+function isQuotaError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') {
+    return false;
+  }
+  const name = (error as { name?: unknown }).name;
+  return name === 'QuotaExceededError' || name === 'NS_ERROR_DOM_QUOTA_REACHED';
+}
+
+function isInvalidStateError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') {
+    return false;
+  }
+  return (error as { name?: unknown }).name === 'InvalidStateError';
+}
 
 export class MemoryWidepeekDb implements WidepeekDb {
   private readonly matches = new Map<string, FaceitMatchDetails>();
   private readonly encounters = new Map<string, IndexedEncounterMatch>();
+  private readonly maxCachedMatches: number;
+
+  constructor(maxCachedMatches = DEFAULT_MAX_CACHED_MATCHES) {
+    this.maxCachedMatches = Math.max(1, maxCachedMatches);
+  }
 
   async getCachedMatch(matchId: string): Promise<FaceitMatchDetails | null> {
     return this.matches.get(matchId) ?? null;
   }
 
   async putCachedMatch(match: FaceitMatchDetails): Promise<void> {
+    if (this.matches.has(match.id)) {
+      this.matches.delete(match.id);
+    }
     this.matches.set(match.id, match);
+    while (this.matches.size > this.maxCachedMatches) {
+      const oldestKey = this.matches.keys().next().value;
+      if (oldestKey === undefined) {
+        break;
+      }
+      this.matches.delete(oldestKey);
+    }
   }
 
   async getIndexedMatchIds(userId: string): Promise<Set<string>> {
@@ -135,15 +166,47 @@ function idbTransactionDone(tx: IDBTransaction): Promise<void> {
   });
 }
 
+export interface IndexedDbOptions {
+  indexedDb?: IDBFactory | null;
+  maxCachedMatches?: number;
+}
+
 export class IndexedDbWidepeekDb implements WidepeekDb {
+  private readonly idbFactory: IDBFactory | null;
+  private readonly maxCachedMatches: number;
+  private readonly fallback: MemoryWidepeekDb;
   private dbPromise: Promise<IDBDatabase> | null = null;
 
+  constructor(options: IndexedDbOptions = {}) {
+    if ('indexedDb' in options) {
+      this.idbFactory = options.indexedDb ?? null;
+    } else {
+      this.idbFactory = typeof indexedDB !== 'undefined' ? indexedDB : null;
+    }
+    this.maxCachedMatches = Math.max(1, options.maxCachedMatches ?? DEFAULT_MAX_CACHED_MATCHES);
+    this.fallback = new MemoryWidepeekDb(this.maxCachedMatches);
+  }
+
   private open(): Promise<IDBDatabase> {
+    const factory = this.idbFactory;
+    if (!factory) {
+      return Promise.reject(new Error('IndexedDB unavailable'));
+    }
     if (this.dbPromise) {
       return this.dbPromise;
     }
-    this.dbPromise = new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, DB_VERSION);
+    const pending = new Promise<IDBDatabase>((resolve, reject) => {
+      let settled = false;
+      let req: IDBOpenDBRequest;
+      try {
+        req = factory.open(DB_NAME, DB_VERSION);
+      } catch (err) {
+        if (this.dbPromise === pending) {
+          this.dbPromise = null;
+        }
+        reject(err instanceof Error ? err : new Error('Failed to open Widepeek IndexedDB'));
+        return;
+      }
       req.onupgradeneeded = () => {
         const db = req.result;
         if (!db.objectStoreNames.contains(STORE_MATCHES)) {
@@ -154,28 +217,134 @@ export class IndexedDbWidepeekDb implements WidepeekDb {
           store.createIndex('by_user', 'userId', { unique: false });
         }
       };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error ?? new Error('Failed to open Widepeek IndexedDB'));
+      req.onblocked = () => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        if (this.dbPromise === pending) {
+          this.dbPromise = null;
+        }
+        reject(new Error('Widepeek IndexedDB open blocked'));
+      };
+      req.onsuccess = () => {
+        const db = req.result;
+        if (settled) {
+          db.close();
+          return;
+        }
+        settled = true;
+        db.onversionchange = () => {
+          db.close();
+          if (this.dbPromise === pending) {
+            this.dbPromise = null;
+          }
+        };
+        db.onclose = () => {
+          if (this.dbPromise === pending) {
+            this.dbPromise = null;
+          }
+        };
+        resolve(db);
+      };
+      req.onerror = () => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        if (this.dbPromise === pending) {
+          this.dbPromise = null;
+        }
+        reject(req.error ?? new Error('Failed to open Widepeek IndexedDB'));
+      };
     });
-    return this.dbPromise;
+    this.dbPromise = pending;
+    return pending;
   }
 
-  async getCachedMatch(matchId: string): Promise<FaceitMatchDetails | null> {
-    const db = await this.open();
-    const tx = db.transaction(STORE_MATCHES, 'readonly');
-    const result = await idbRequest(tx.objectStore(STORE_MATCHES).get(matchId));
-    return (result as FaceitMatchDetails | undefined) ?? null;
+  private async withDb<T>(
+    op: (db: IDBDatabase) => Promise<T>,
+    fallbackOp: () => Promise<T>,
+  ): Promise<T> {
+    try {
+      const db = await this.open();
+      try {
+        return await op(db);
+      } catch (err) {
+        if (isInvalidStateError(err)) {
+          this.dbPromise = null;
+          const reopened = await this.open();
+          return await op(reopened);
+        }
+        throw err;
+      }
+    } catch {
+      return fallbackOp();
+    }
   }
 
-  async putCachedMatch(match: FaceitMatchDetails): Promise<void> {
-    const db = await this.open();
+  private async clearMatchCacheStore(db: IDBDatabase): Promise<void> {
     const tx = db.transaction(STORE_MATCHES, 'readwrite');
-    tx.objectStore(STORE_MATCHES).put(match);
+    tx.objectStore(STORE_MATCHES).clear();
     await idbTransactionDone(tx);
   }
 
-  private async listUserEntries(userId: string): Promise<Array<IndexedEncounterMatch & { key: string }>> {
-    const db = await this.open();
+  private async pruneMatchCache(db: IDBDatabase): Promise<void> {
+    const countTx = db.transaction(STORE_MATCHES, 'readonly');
+    const keys = await idbRequest(countTx.objectStore(STORE_MATCHES).getAllKeys());
+    if (keys.length <= this.maxCachedMatches) {
+      return;
+    }
+    const excess = keys.length - this.maxCachedMatches;
+    const delTx = db.transaction(STORE_MATCHES, 'readwrite');
+    const store = delTx.objectStore(STORE_MATCHES);
+    for (let i = 0; i < excess; i += 1) {
+      store.delete(keys[i]);
+    }
+    await idbTransactionDone(delTx);
+  }
+
+  async getCachedMatch(matchId: string): Promise<FaceitMatchDetails | null> {
+    return this.withDb(
+      async (db) => {
+        const tx = db.transaction(STORE_MATCHES, 'readonly');
+        const result = await idbRequest(tx.objectStore(STORE_MATCHES).get(matchId));
+        return (result as FaceitMatchDetails | undefined) ?? null;
+      },
+      () => this.fallback.getCachedMatch(matchId),
+    );
+  }
+
+  async putCachedMatch(match: FaceitMatchDetails): Promise<void> {
+    await this.withDb(
+      async (db) => {
+        try {
+          const tx = db.transaction(STORE_MATCHES, 'readwrite');
+          tx.objectStore(STORE_MATCHES).put(match);
+          await idbTransactionDone(tx);
+          await this.pruneMatchCache(db);
+        } catch (err) {
+          if (!isQuotaError(err)) {
+            throw err;
+          }
+          try {
+            await this.clearMatchCacheStore(db);
+            const retryTx = db.transaction(STORE_MATCHES, 'readwrite');
+            retryTx.objectStore(STORE_MATCHES).put(match);
+            await idbTransactionDone(retryTx);
+          } catch {
+            return;
+          }
+        }
+      },
+      () => this.fallback.putCachedMatch(match),
+    );
+  }
+
+  private async listUserEntries(
+    db: IDBDatabase,
+    userId: string,
+  ): Promise<Array<IndexedEncounterMatch & { key: string }>> {
     const tx = db.transaction(STORE_ENCOUNTERS, 'readonly');
     const index = tx.objectStore(STORE_ENCOUNTERS).index('by_user');
     const rows = await idbRequest(index.getAll(IDBKeyRange.only(userId)));
@@ -183,18 +352,38 @@ export class IndexedDbWidepeekDb implements WidepeekDb {
   }
 
   async getIndexedMatchIds(userId: string): Promise<Set<string>> {
-    const rows = await this.listUserEntries(userId);
-    return new Set(rows.map((r) => r.matchId));
+    return this.withDb(
+      async (db) => {
+        const rows = await this.listUserEntries(db, userId);
+        return new Set(rows.map((r) => r.matchId));
+      },
+      () => this.fallback.getIndexedMatchIds(userId),
+    );
   }
 
   async putIndexedEncounterMatch(entry: IndexedEncounterMatch): Promise<void> {
-    const db = await this.open();
-    const tx = db.transaction(STORE_ENCOUNTERS, 'readwrite');
-    tx.objectStore(STORE_ENCOUNTERS).put({
-      ...entry,
-      key: `${entry.userId}:${entry.matchId}`,
-    });
-    await idbTransactionDone(tx);
+    await this.withDb(
+      async (db) => {
+        const record = {
+          ...entry,
+          key: `${entry.userId}:${entry.matchId}`,
+        };
+        try {
+          const tx = db.transaction(STORE_ENCOUNTERS, 'readwrite');
+          tx.objectStore(STORE_ENCOUNTERS).put(record);
+          await idbTransactionDone(tx);
+        } catch (err) {
+          if (!isQuotaError(err)) {
+            throw err;
+          }
+          await this.clearMatchCacheStore(db);
+          const retryTx = db.transaction(STORE_ENCOUNTERS, 'readwrite');
+          retryTx.objectStore(STORE_ENCOUNTERS).put(record);
+          await idbTransactionDone(retryTx);
+        }
+      },
+      () => this.fallback.putIndexedEncounterMatch(entry),
+    );
   }
 
   async getEncountersForPlayers(
@@ -202,64 +391,82 @@ export class IndexedDbWidepeekDb implements WidepeekDb {
     playerIds: string[],
     maxMatches = 200,
   ): Promise<Map<string, EncounterRecord[]>> {
-    const wanted = new Set(playerIds);
-    const result = new Map<string, EncounterRecord[]>();
-    for (const id of playerIds) {
-      result.set(id, []);
-    }
-    const rows = (await this.listUserEntries(userId))
-      .sort((a, b) => b.date - a.date)
-      .slice(0, maxMatches);
-    for (const entry of rows) {
-      for (const participant of entry.participants) {
-        if (!wanted.has(participant.playerId)) {
-          continue;
+    return this.withDb(
+      async (db) => {
+        const wanted = new Set(playerIds);
+        const result = new Map<string, EncounterRecord[]>();
+        for (const id of playerIds) {
+          result.set(id, []);
         }
-        result.get(participant.playerId)?.push({
-          matchId: entry.matchId,
-          date: entry.date,
-          map: entry.map,
-          relation: participant.relation,
-          userWon: entry.userWon,
-          score: entry.score,
-        });
-      }
-    }
-    return result;
+        const rows = (await this.listUserEntries(db, userId))
+          .sort((a, b) => b.date - a.date)
+          .slice(0, maxMatches);
+        for (const entry of rows) {
+          for (const participant of entry.participants) {
+            if (!wanted.has(participant.playerId)) {
+              continue;
+            }
+            result.get(participant.playerId)?.push({
+              matchId: entry.matchId,
+              date: entry.date,
+              map: entry.map,
+              relation: participant.relation,
+              userWon: entry.userWon,
+              score: entry.score,
+            });
+          }
+        }
+        return result;
+      },
+      () => this.fallback.getEncountersForPlayers(userId, playerIds, maxMatches),
+    );
   }
 
   async countIndexedMatches(userId: string): Promise<number> {
-    const rows = await this.listUserEntries(userId);
-    return rows.length;
+    return this.withDb(
+      async (db) => {
+        const rows = await this.listUserEntries(db, userId);
+        return rows.length;
+      },
+      () => this.fallback.countIndexedMatches(userId),
+    );
   }
 
   async pruneIndexedMatches(userId: string, keepLimit: number): Promise<void> {
-    const rows = (await this.listUserEntries(userId)).sort((a, b) => b.date - a.date);
-    const stale = rows.slice(keepLimit);
-    if (stale.length === 0) {
-      return;
-    }
-    const db = await this.open();
-    const tx = db.transaction(STORE_ENCOUNTERS, 'readwrite');
-    const store = tx.objectStore(STORE_ENCOUNTERS);
-    for (const item of stale) {
-      store.delete(item.key);
-    }
-    await idbTransactionDone(tx);
+    await this.withDb(
+      async (db) => {
+        const rows = (await this.listUserEntries(db, userId)).sort((a, b) => b.date - a.date);
+        const stale = rows.slice(keepLimit);
+        if (stale.length === 0) {
+          return;
+        }
+        const tx = db.transaction(STORE_ENCOUNTERS, 'readwrite');
+        const store = tx.objectStore(STORE_ENCOUNTERS);
+        for (const item of stale) {
+          store.delete(item.key);
+        }
+        await idbTransactionDone(tx);
+      },
+      () => this.fallback.pruneIndexedMatches(userId, keepLimit),
+    );
   }
 
   async clearUserEncounters(userId: string): Promise<void> {
-    const rows = await this.listUserEntries(userId);
-    if (rows.length === 0) {
-      return;
-    }
-    const db = await this.open();
-    const tx = db.transaction(STORE_ENCOUNTERS, 'readwrite');
-    const store = tx.objectStore(STORE_ENCOUNTERS);
-    for (const item of rows) {
-      store.delete(item.key);
-    }
-    await idbTransactionDone(tx);
+    await this.withDb(
+      async (db) => {
+        const rows = await this.listUserEntries(db, userId);
+        if (rows.length === 0) {
+          return;
+        }
+        const tx = db.transaction(STORE_ENCOUNTERS, 'readwrite');
+        const store = tx.objectStore(STORE_ENCOUNTERS);
+        for (const item of rows) {
+          store.delete(item.key);
+        }
+        await idbTransactionDone(tx);
+      },
+      () => this.fallback.clearUserEncounters(userId),
+    );
   }
 }
 

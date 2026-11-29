@@ -33,23 +33,70 @@ import { clearHistoryEnhancements, enhanceMatchHistoryRows } from './profile/his
 import { LevelProgressWidget } from './profile/level-progress.tsx';
 import { ProfileOverviewCard } from './profile/profile-overview-card.tsx';
 
+const LIVE_MATCH_REFRESH_MS = 4000;
+
+function isMatchTerminal(match: FaceitMatchDetails | null): boolean {
+  if (!match) {
+    return false;
+  }
+  const status = (match.status || match.state || '').toUpperCase();
+  return status === 'FINISHED' || status === 'CANCELLED' || status === 'ABORTED';
+}
+
+interface CardStyleSnapshot {
+  height: string;
+  overflow: string;
+  flexDirection: string;
+  alignItems: string;
+  flexWrap: string;
+}
+
 export class FeatureCoordinator {
   private readonly mountedWidgets = new Map<string, MountedShadowWidget>();
   private readonly automation = new AutomationRunner();
   private readonly partyFetched = new Map<string, FaceitUserProfile | null>();
   private readonly lifetimeMatchesCache = new Map<string, number | null>();
   private readonly playerCountryCache = new Map<string, string>();
+  private readonly mutatedCardStyles = new Map<HTMLElement, CardStyleSnapshot>();
   private currentUser: FaceitUserProfile | null = null;
   private currentUserCheckedAt = 0;
   private activeMatch: FaceitMatchDetails | null = null;
+  private activeMatchId: string | null = null;
+  private activeMatchFetchedAt = 0;
   private activeMatchSummaries = new Map<string, PlayerRecentSummary>();
+  private activeMatchSummaryFlags = new Map<string, { hasStats: boolean; hasLifetime: boolean }>();
   private activeEncounters: Record<string, EncounterSummary> = {};
   private activeProfile: FaceitUserProfile | null = null;
   private activeProfileHistory: FaceitPlayerMatchStatRow[] = [];
   private challengerCutoffs = new Map<string, number | null>();
   private renderToken = 0;
 
+  private restoreCardStyles(): void {
+    for (const [card, snapshot] of this.mutatedCardStyles.entries()) {
+      if (document.contains(card)) {
+        card.style.height = snapshot.height;
+        card.style.overflow = snapshot.overflow;
+        card.style.flexDirection = snapshot.flexDirection;
+        card.style.alignItems = snapshot.alignItems;
+        card.style.flexWrap = snapshot.flexWrap;
+      }
+    }
+    this.mutatedCardStyles.clear();
+  }
+
+  private resetMatchState(): void {
+    this.activeMatch = null;
+    this.activeMatchId = null;
+    this.activeMatchFetchedAt = 0;
+    this.activeMatchSummaries.clear();
+    this.activeMatchSummaryFlags.clear();
+    this.activeEncounters = {};
+  }
+
   clearRouteWidgets(): void {
+    this.renderToken += 1;
+    this.automation.cancelMatchroomTimers();
+    this.restoreCardStyles();
     for (const [id, widget] of this.mountedWidgets.entries()) {
       if (id !== 'widepeek-sidebar-progress') {
         widget.unmount();
@@ -57,9 +104,12 @@ export class FeatureCoordinator {
       }
     }
     clearHistoryEnhancements();
+    this.resetMatchState();
   }
 
   destroy(): void {
+    this.renderToken += 1;
+    this.restoreCardStyles();
     for (const widget of this.mountedWidgets.values()) {
       widget.unmount();
     }
@@ -67,6 +117,7 @@ export class FeatureCoordinator {
     clearHistoryEnhancements();
     applyFocusMode(false);
     this.automation.destroy();
+    this.resetMatchState();
   }
 
   private async ensureCurrentUser(): Promise<FaceitUserProfile | null> {
@@ -142,6 +193,16 @@ export class FeatureCoordinator {
     }
 
     const token = ++this.renderToken;
+    const isActiveMatchroom =
+      route.kind === 'matchroom' &&
+      Boolean(route.matchId) &&
+      route.game === 'cs2' &&
+      route.subView !== 'scoreboard';
+    if (!isActiveMatchroom) {
+      this.automation.cancelMatchroomTimers();
+      applyFocusMode(settings.features.focusMode, false, onDisableFocusMode);
+    }
+
     this.automation.runGlobalChecks(settings);
 
     const me = await this.ensureCurrentUser();
@@ -149,20 +210,24 @@ export class FeatureCoordinator {
       return;
     }
 
-    await this.syncSidebarWidget(me, settings);
-    await this.syncPartyInviteDetails(settings);
+    await this.syncSidebarWidget(me, settings, token);
+    if (token !== this.renderToken) {
+      return;
+    }
+
+    await this.syncPartyInviteDetails(settings, token);
+    if (token !== this.renderToken) {
+      return;
+    }
 
     if (route.kind === 'matchroom' && route.matchId && route.game === 'cs2') {
       if (route.subView === 'scoreboard') {
-        applyFocusMode(settings.features.focusMode, false, onDisableFocusMode);
         this.clearRouteWidgets();
         return;
       }
       await this.syncMatchroom(route.matchId, me, settings, token, onDisableFocusMode);
       return;
     }
-
-    applyFocusMode(settings.features.focusMode, false, onDisableFocusMode);
 
     if (
       (route.kind === 'profile' || route.kind === 'profile_matches' || route.kind === 'profile_stats') &&
@@ -179,6 +244,7 @@ export class FeatureCoordinator {
   private async syncSidebarWidget(
     me: FaceitUserProfile | null,
     settings: WidepeekSettings,
+    token: number,
   ): Promise<void> {
     const existing = this.mountedWidgets.get('widepeek-sidebar-progress');
     if (!settings.features.levelProgress || !me?.games.cs2) {
@@ -192,6 +258,9 @@ export class FeatureCoordinator {
     }
     const cs2 = me.games.cs2;
     const cutoff = await this.ensureChallengerCutoff(cs2.region);
+    if (token !== this.renderToken) {
+      return;
+    }
     let lastDelta: number | null = null;
     if (settings.features.historyEloDelta) {
       try {
@@ -201,6 +270,9 @@ export class FeatureCoordinator {
       } catch {
         lastDelta = null;
       }
+    }
+    if (token !== this.renderToken) {
+      return;
     }
 
     const node = (
@@ -212,15 +284,17 @@ export class FeatureCoordinator {
         compact
       />
     );
-    if (existing && document.contains(existing.host)) {
-      existing.update(node);
+    const current = this.mountedWidgets.get('widepeek-sidebar-progress');
+    if (current && document.contains(current.host)) {
+      current.update(node);
     } else {
+      current?.unmount();
       const mounted = mountShadowWidget('widepeek-sidebar-progress', sidebar, 'prepend', node);
       this.mountedWidgets.set('widepeek-sidebar-progress', mounted);
     }
   }
 
-  private async syncPartyInviteDetails(settings: WidepeekSettings): Promise<void> {
+  private async syncPartyInviteDetails(settings: WidepeekSettings, token: number): Promise<void> {
     if (!settings.features.partyInviteDetails) {
       for (const [id, widget] of this.mountedWidgets.entries()) {
         if (id.startsWith('widepeek-party-')) {
@@ -232,9 +306,17 @@ export class FeatureCoordinator {
     }
     const candidates = findPartyInviteCandidates();
     for (const candidate of candidates) {
+      if (token !== this.renderToken) {
+        return;
+      }
       const widgetId = `widepeek-party-${candidate.nickname.toLowerCase()}`;
-      if (this.mountedWidgets.has(widgetId) && document.contains(this.mountedWidgets.get(widgetId)!.host)) {
-        continue;
+      const existing = this.mountedWidgets.get(widgetId);
+      if (existing) {
+        if (document.contains(existing.host)) {
+          continue;
+        }
+        existing.unmount();
+        this.mountedWidgets.delete(widgetId);
       }
       let profile = this.partyFetched.get(candidate.nickname.toLowerCase());
       if (profile === undefined) {
@@ -248,7 +330,10 @@ export class FeatureCoordinator {
         }
         this.partyFetched.set(candidate.nickname.toLowerCase(), profile);
       }
-      if (!profile?.games.cs2) {
+      if (token !== this.renderToken) {
+        return;
+      }
+      if (!profile?.games.cs2 || !document.contains(candidate.container)) {
         continue;
       }
       const mounted = mountShadowWidget(
@@ -268,12 +353,29 @@ export class FeatureCoordinator {
     token: number,
     onDisableFocusMode?: () => void,
   ): Promise<void> {
-    let match = this.activeMatch?.id === matchId ? this.activeMatch : null;
-    if (!match) {
+    if (this.activeMatchId !== matchId) {
+      this.resetMatchState();
+      this.activeMatchId = matchId;
+    }
+
+    const now = Date.now();
+    const needsRefresh =
+      !this.activeMatch ||
+      (!isMatchTerminal(this.activeMatch) && now - this.activeMatchFetchedAt >= LIVE_MATCH_REFRESH_MS);
+
+    let match = this.activeMatch;
+    if (needsRefresh) {
+      const bypassCache = Boolean(this.activeMatch && !isMatchTerminal(this.activeMatch));
       try {
-        match = await sendRuntimeMessage({ type: 'GET_MATCH_DETAILS', matchId });
+        const fresh = await sendRuntimeMessage({ type: 'GET_MATCH_DETAILS', matchId, bypassCache });
+        this.activeMatchFetchedAt = Date.now();
+        if (fresh) {
+          match = fresh;
+        }
       } catch {
-        match = null;
+        if (!match) {
+          match = null;
+        }
       }
     }
     if (token !== this.renderToken) {
@@ -286,7 +388,7 @@ export class FeatureCoordinator {
     }
     this.activeMatch = match;
 
-    const isLiveMatch = match.status !== 'FINISHED' && match.status !== 'CANCELLED';
+    const isLiveMatch = !isMatchTerminal(match);
     applyFocusMode(settings.features.focusMode, isLiveMatch, onDisableFocusMode);
 
     const allPlayers = [...match.teams.faction1.roster, ...match.teams.faction2.roster];
@@ -300,6 +402,9 @@ export class FeatureCoordinator {
         });
       } catch {
         this.activeEncounters = {};
+      }
+      if (token !== this.renderToken) {
+        return;
       }
     }
 
@@ -319,7 +424,11 @@ export class FeatureCoordinator {
           if (settings.features.matchroomCountryFlags && !player.country) {
             player.country = await this.ensurePlayerCountry(player.id, player.country);
           }
-          if (this.activeMatchSummaries.has(player.id)) {
+          const cachedSummary = this.activeMatchSummaries.get(player.id);
+          const cachedFlags = this.activeMatchSummaryFlags.get(player.id);
+          const hasRequiredStats = !needStats || Boolean(cachedFlags?.hasStats);
+          const hasRequiredLifetime = !needLifetime || Boolean(cachedFlags?.hasLifetime);
+          if (cachedSummary && hasRequiredStats && hasRequiredLifetime) {
             return;
           }
           const emptyRows: FaceitPlayerMatchStatRow[] = [];
@@ -329,16 +438,23 @@ export class FeatureCoordinator {
                   () => emptyRows,
                 )
               : Promise.resolve(emptyRows),
-            needLifetime ? this.ensureLifetimeMatches(player.id) : Promise.resolve(null),
+            needLifetime
+              ? this.ensureLifetimeMatches(player.id)
+              : Promise.resolve(cachedSummary?.totalMatches ?? null),
           ]);
-          this.activeMatchSummaries.set(
-            player.id,
-            summarizePlayerRecentStats(player.id, rows, 30, {
-              totalMatches,
-              elo: player.elo,
-              only5v5: true,
-            }),
-          );
+          const nextSummary =
+            !needStats && cachedSummary && cachedFlags?.hasStats
+              ? { ...cachedSummary, totalMatches }
+              : summarizePlayerRecentStats(player.id, rows, 30, {
+                  totalMatches,
+                  elo: player.elo,
+                  only5v5: true,
+                });
+          this.activeMatchSummaries.set(player.id, nextSummary);
+          this.activeMatchSummaryFlags.set(player.id, {
+            hasStats: needStats || Boolean(cachedFlags?.hasStats),
+            hasLifetime: needLifetime || Boolean(cachedFlags?.hasLifetime),
+          });
         }),
       );
     }
@@ -410,6 +526,7 @@ export class FeatureCoordinator {
         if (existing && document.contains(existing.host)) {
           existing.update(bannerNode);
         } else {
+          existing?.unmount();
           this.mountedWidgets.set(
             'widepeek-team-elo',
             mountShadowWidget(
@@ -460,6 +577,16 @@ export class FeatureCoordinator {
       if (existing && document.contains(existing.host)) {
         existing.update(badgeNode);
       } else {
+        existing?.unmount();
+        if (!this.mutatedCardStyles.has(domNode.card)) {
+          this.mutatedCardStyles.set(domNode.card, {
+            height: domNode.card.style.height,
+            overflow: domNode.card.style.overflow,
+            flexDirection: domNode.card.style.flexDirection,
+            alignItems: domNode.card.style.alignItems,
+            flexWrap: domNode.card.style.flexWrap,
+          });
+        }
         const cardStyle = getComputedStyle(domNode.card);
         if (domNode.embeddedInCard) {
           domNode.card.style.height = 'auto';
@@ -551,6 +678,7 @@ export class FeatureCoordinator {
         if (existing && document.contains(existing.host)) {
           existing.update(overviewNode);
         } else {
+          existing?.unmount();
           this.mountedWidgets.set(
             'widepeek-profile-progress',
             mountShadowWidget(

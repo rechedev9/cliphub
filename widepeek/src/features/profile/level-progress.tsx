@@ -57,8 +57,16 @@ export function LevelProgressWidget({
         gap: 8,
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 8,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
           <span
             style={{
               width: 24,
@@ -71,18 +79,20 @@ export function LevelProgressWidget({
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
+              flexShrink: 0,
               fontVariantNumeric: 'tabular-nums',
             }}
           >
             {info.level}
           </span>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: 8, minWidth: 0 }}>
             <span
               style={{
                 fontSize: compact ? 14.5 : 16,
                 fontWeight: 700,
                 color: WIDEPEEK_THEME.textPrimary,
                 fontVariantNumeric: 'tabular-nums',
+                whiteSpace: 'nowrap',
               }}
             >
               {elo.toLocaleString()} Elo
@@ -94,6 +104,7 @@ export function LevelProgressWidget({
                   fontWeight: 600,
                   fontFamily: WIDEPEEK_THEME.monoFamily,
                   fontVariantNumeric: 'tabular-nums',
+                  whiteSpace: 'nowrap',
                   color: deltaPositive ? WIDEPEEK_THEME.positive : WIDEPEEK_THEME.negative,
                 }}
               >
@@ -102,7 +113,14 @@ export function LevelProgressWidget({
             )}
           </div>
         </div>
-        <span style={{ fontSize: 11, color: WIDEPEEK_THEME.textMuted, fontVariantNumeric: 'tabular-nums' }}>
+        <span
+          style={{
+            fontSize: 11,
+            color: WIDEPEEK_THEME.textMuted,
+            fontVariantNumeric: 'tabular-nums',
+            whiteSpace: 'nowrap',
+          }}
+        >
           Min L{info.level}: <strong style={{ color: WIDEPEEK_THEME.textSecondary }}>{info.currentMinElo.toLocaleString()}</strong>
         </span>
       </div>
@@ -132,6 +150,8 @@ export function LevelProgressWidget({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 6,
           fontSize: 11,
           color: WIDEPEEK_THEME.textSecondary,
         }}
@@ -143,6 +163,7 @@ export function LevelProgressWidget({
               fontFamily: WIDEPEEK_THEME.monoFamily,
               fontVariantNumeric: 'tabular-nums',
               color: WIDEPEEK_THEME.textMuted,
+              whiteSpace: 'nowrap',
             }}
           >
             Target {info.nextLevelElo.toLocaleString()}

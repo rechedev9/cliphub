@@ -54,6 +54,11 @@ const FLOATING_CSS = `
   border-color: ${WIDEPEEK_THEME.accentBorder};
   box-shadow: -4px 6px 22px rgba(0, 0, 0, 0.65);
 }
+.wp-fab:focus-visible {
+  opacity: 1;
+  outline: 2px solid ${WIDEPEEK_THEME.accent};
+  outline-offset: -2px;
+}
 .wp-drawer-backdrop {
   position: fixed;
   inset: 0;
@@ -88,6 +93,9 @@ export function FloatingSettings({
   const [dragYPercent, setDragYPercent] = useState<number | null>(null);
   const dragRef = useRef<DragSession | null>(null);
   const suppressClickRef = useRef(false);
+  const fabRef = useRef<HTMLButtonElement | null>(null);
+  const drawerRef = useRef<HTMLElement | null>(null);
+  const wasOpenRef = useRef(false);
 
   const visible = settings.features.floatingSettingsButton;
 
@@ -98,12 +106,72 @@ export function FloatingSettings({
   }, [visible, isOpen]);
 
   useEffect(() => {
+    if (isOpen) {
+      wasOpenRef.current = true;
+      const frame = window.requestAnimationFrame(() => {
+        const drawer = drawerRef.current;
+        if (!drawer) {
+          return;
+        }
+        const firstFocusable = drawer.querySelector<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        );
+        (firstFocusable ?? drawer).focus();
+      });
+      return () => {
+        window.cancelAnimationFrame(frame);
+      };
+    }
+    if (wasOpenRef.current) {
+      wasOpenRef.current = false;
+      if (visible) {
+        fabRef.current?.focus();
+      }
+    }
+    return undefined;
+  }, [isOpen, visible]);
+
+  useEffect(() => {
     if (!isOpen) {
       return;
     }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setIsOpen(false);
+        return;
+      }
+      if (event.key !== 'Tab') {
+        return;
+      }
+      const drawer = drawerRef.current;
+      if (!drawer) {
+        return;
+      }
+      const focusables = Array.from(
+        drawer.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+      if (focusables.length === 0) {
+        event.preventDefault();
+        drawer.focus();
+        return;
+      }
+      const root = drawer.getRootNode();
+      const active =
+        root instanceof ShadowRoot || root instanceof Document
+          ? root.activeElement
+          : document.activeElement;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (event.shiftKey) {
+        if (!active || active === first || active === drawer || !drawer.contains(active)) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (!active || active === last || !drawer.contains(active)) {
+        event.preventDefault();
+        first.focus();
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -199,6 +267,7 @@ export function FloatingSettings({
       <style>{FLOATING_CSS}</style>
 
       <button
+        ref={fabRef}
         type="button"
         className="wp-fab"
         aria-label="Toggle Widepeek settings"
@@ -260,6 +329,8 @@ export function FloatingSettings({
             onClick={() => setIsOpen(false)}
           />
           <aside
+            ref={drawerRef}
+            tabIndex={-1}
             className="wp-drawer"
             role="dialog"
             aria-modal="true"
@@ -271,7 +342,6 @@ export function FloatingSettings({
               encountersStatus={encountersStatus}
               onResyncEncounters={onResyncEncounters}
               version={version}
-              compact
               onClose={() => setIsOpen(false)}
             />
           </aside>

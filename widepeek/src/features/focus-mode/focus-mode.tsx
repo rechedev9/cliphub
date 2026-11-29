@@ -104,6 +104,7 @@ export function applyFocusMode(
       if (pillMount && document.contains(pillMount.host)) {
         pillMount.update(node);
       } else {
+        pillMount?.unmount();
         pillMount = mountShadowWidget(FOCUS_PILL_ID, document.body, 'fixed', node);
       }
     }

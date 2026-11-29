@@ -43,3 +43,48 @@ test('parseFaceitRoute detects CS2 profile stats and matches', () => {
   assert.equal(directDotaProfile.game, 'dota2');
   assert.equal(isRouteAllowedForCs2(directDotaProfile), false);
 });
+
+test('isRouteAllowedForCs2 blocks non-CS2 game pages and handles multi-subtag locales', () => {
+  assert.equal(isRouteAllowedForCs2(parseFaceitRoute('/en/dota2')), false);
+  assert.equal(isRouteAllowedForCs2(parseFaceitRoute('/en/lol')), false);
+  assert.equal(isRouteAllowedForCs2(parseFaceitRoute('/lol')), false);
+  assert.equal(isRouteAllowedForCs2(parseFaceitRoute('/en/valorant/matchmaking')), false);
+  assert.equal(isRouteAllowedForCs2(parseFaceitRoute('/en/csgo')), false);
+  assert.equal(isRouteAllowedForCs2(parseFaceitRoute('/en/games/dota2')), false);
+  assert.equal(isRouteAllowedForCs2(parseFaceitRoute('/en/matchmaking/dota2')), false);
+
+  const zhDotaRoom = parseFaceitRoute('/zh-hans/dota2/room/1-xyz');
+  assert.equal(zhDotaRoom.kind, 'matchroom');
+  assert.equal(zhDotaRoom.locale, 'zh-hans');
+  assert.equal(zhDotaRoom.game, 'dota2');
+  assert.equal(isRouteAllowedForCs2(zhDotaRoom), false);
+
+  const zhDotaProfile = parseFaceitRoute('/zh-hans/players/foo/dota2');
+  assert.equal(zhDotaProfile.kind, 'profile_stats');
+  assert.equal(zhDotaProfile.locale, 'zh-hans');
+  assert.equal(zhDotaProfile.game, 'dota2');
+  assert.equal(isRouteAllowedForCs2(zhDotaProfile), false);
+
+  const zhCs2Room = parseFaceitRoute('/zh-hans/cs2/room/1-abc');
+  assert.equal(zhCs2Room.kind, 'matchroom');
+  assert.equal(zhCs2Room.locale, 'zh-hans');
+  assert.equal(zhCs2Room.game, 'cs2');
+  assert.equal(isRouteAllowedForCs2(zhCs2Room), true);
+
+  assert.equal(isRouteAllowedForCs2(parseFaceitRoute('/')), true);
+  assert.equal(isRouteAllowedForCs2(parseFaceitRoute('/en')), true);
+  assert.equal(isRouteAllowedForCs2(parseFaceitRoute('/zh-hans')), true);
+  assert.equal(isRouteAllowedForCs2(parseFaceitRoute('/en/cs2')), true);
+  assert.equal(isRouteAllowedForCs2(parseFaceitRoute('/en/home')), true);
+  assert.equal(isRouteAllowedForCs2(parseFaceitRoute('/en/matchmaking')), true);
+});
+
+test('parseFaceitRoute survives malformed percent-encoding without throwing URIError', () => {
+  const badRoom = parseFaceitRoute('/en/cs2/room/1-abc%ZZ');
+  assert.equal(badRoom.kind, 'matchroom');
+  assert.equal(badRoom.matchId, '1-abc%ZZ');
+
+  const badProfile = parseFaceitRoute('/en/players/foo%E0%A4%A');
+  assert.equal(badProfile.kind, 'profile');
+  assert.equal(badProfile.nickname, 'foo%E0%A4%A');
+});

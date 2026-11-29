@@ -48,8 +48,18 @@ interface MockChrome {
     sync?: MockStorageArea;
     local?: MockStorageArea;
     onChanged?: {
-      addListener(fn: (changes: Record<string, { newValue?: unknown }>, areaName: string) => void): void;
-      removeListener(fn: (changes: Record<string, { newValue?: unknown }>, areaName: string) => void): void;
+      addListener(
+        fn: (
+          changes: Record<string, { oldValue?: unknown; newValue?: unknown }>,
+          areaName: string,
+        ) => void,
+      ): void;
+      removeListener(
+        fn: (
+          changes: Record<string, { oldValue?: unknown; newValue?: unknown }>,
+          areaName: string,
+        ) => void,
+      ): void;
     };
   };
 }
@@ -246,11 +256,34 @@ test('loadSettings, saveSettings, and patchFeatureFlag work with and without ext
   await saveSettings({ ...DEFAULT_SETTINGS, encountersMatchLimit: 80 });
   const savedLocal = localData[SETTINGS_STORAGE_KEY] as { encountersMatchLimit: number };
   assert.equal(savedLocal.encountersMatchLimit, 80);
+
+  globalRecord.chrome.storage.sync = {
+    get: async () => ({}),
+    set: async () => {
+      throw new Error('sync quota error');
+    },
+  };
+  const localWhenSyncEmpty = await loadSettings();
+  assert.equal(localWhenSyncEmpty.encountersMatchLimit, 80);
+
+  globalRecord.chrome.storage.local = {
+    get: async () => {
+      throw new Error('local error');
+    },
+    set: async () => {
+      throw new Error('local error');
+    },
+  };
+  const savedBothFail = await saveSettings({ ...DEFAULT_SETTINGS, encountersMatchLimit: 120 });
+  assert.equal(savedBothFail.encountersMatchLimit, 120);
 });
 
 test('subscribeSettings filters storage change events and unsubscribes cleanly', () => {
   const listeners = new Set<
-    (changes: Record<string, { newValue?: unknown }>, areaName: string) => void
+    (
+      changes: Record<string, { oldValue?: unknown; newValue?: unknown }>,
+      areaName: string,
+    ) => void
   >();
 
   globalRecord.chrome = {
@@ -276,9 +309,10 @@ test('subscribeSettings filters storage change events and unsubscribes cleanly',
     fn({ other_key: { newValue: { encountersMatchLimit: 40 } } }, 'sync');
     fn({ [SETTINGS_STORAGE_KEY]: { newValue: { encountersMatchLimit: 140 } } }, 'sync');
     fn({ [SETTINGS_STORAGE_KEY]: { newValue: { encountersMatchLimit: 160 } } }, 'local');
+    fn({ [SETTINGS_STORAGE_KEY]: { oldValue: { encountersMatchLimit: 160 } } }, 'sync');
   }
 
-  assert.deepEqual(received, [140, 160]);
+  assert.deepEqual(received, [140, 160, DEFAULT_SETTINGS.encountersMatchLimit]);
   unsubscribe();
   assert.equal(listeners.size, 0);
 });

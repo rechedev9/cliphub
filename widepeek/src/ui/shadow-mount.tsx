@@ -33,9 +33,23 @@ export function mountShadowWidget(
     host.style.width = '0';
     host.style.height = '0';
   } else {
-    host.style.display = 'block';
-    host.style.width = '100%';
-    host.style.flex = '0 0 100%';
+    const targetStyle = getComputedStyle(target);
+    const isHorizontalFlexRow =
+      position === 'append' &&
+      targetStyle.display.includes('flex') &&
+      !targetStyle.flexDirection.startsWith('column') &&
+      targetStyle.flexWrap === 'nowrap';
+    if (isHorizontalFlexRow) {
+      host.style.display = 'inline-flex';
+      host.style.width = 'auto';
+      host.style.flex = '0 1 auto';
+      host.style.minWidth = '0';
+      host.style.maxWidth = '100%';
+    } else {
+      host.style.display = 'block';
+      host.style.width = '100%';
+      host.style.flex = '0 0 100%';
+    }
   }
 
   if (position === 'prepend') {

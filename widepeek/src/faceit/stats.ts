@@ -8,7 +8,19 @@ import type {
   TeamRecentStatsSummary,
 } from './types';
 
-const NON_5V5_MODES = ['1v1', '2v2', 'wingman', 'aim', 'hub_1v1', '3v3'] as const;
+const NON_5V5_TOKENS = [
+  '1v1',
+  '2v2',
+  '3v3',
+  '4v4',
+  '1on1',
+  '2on2',
+  'wingman',
+  'hub_1v1',
+  'retake',
+  'deathmatch',
+] as const;
+const AIM_TOKEN_RE = /(?:^|[^a-z0-9])aim(?:[^a-z0-9]|$)/;
 
 export function isFiveVsFiveMode(gameMode?: string): boolean {
   if (!gameMode) {
@@ -18,7 +30,10 @@ export function isFiveVsFiveMode(gameMode?: string): boolean {
   if (normalized.length === 0 || normalized.includes('5v5')) {
     return true;
   }
-  return !NON_5V5_MODES.some((token) => normalized.includes(token));
+  if (AIM_TOKEN_RE.test(normalized)) {
+    return false;
+  }
+  return !NON_5V5_TOKENS.some((token) => normalized.includes(token));
 }
 
 export function detectLowMatchesSmurf(
@@ -26,8 +41,15 @@ export function detectLowMatchesSmurf(
   winRate: number,
   kdRatio: number,
   elo: number,
+  recentMatchesCount?: number,
 ): boolean {
-  if (totalMatches === null || !Number.isFinite(totalMatches) || totalMatches <= 0) {
+  if (totalMatches === null || !Number.isFinite(totalMatches) || totalMatches < 10) {
+    return false;
+  }
+  if (
+    recentMatchesCount !== undefined &&
+    (!Number.isFinite(recentMatchesCount) || recentMatchesCount < 3)
+  ) {
     return false;
   }
   if (!Number.isFinite(winRate) || !Number.isFinite(kdRatio) || !Number.isFinite(elo)) {
@@ -51,11 +73,20 @@ function parseFiniteNumber(value: unknown): number | null {
     return Number.isFinite(value) ? value : null;
   }
   if (typeof value === 'string') {
-    const trimmed = value.trim();
-    if (trimmed.length === 0) {
+    let normalized = value.trim();
+    if (normalized.length === 0) {
       return null;
     }
-    const parsed = Number(trimmed);
+    if (normalized.endsWith('%')) {
+      normalized = normalized.slice(0, -1).trim();
+    }
+    if (/^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(normalized)) {
+      normalized = normalized.replaceAll(',', '');
+    }
+    if (normalized.length === 0) {
+      return null;
+    }
+    const parsed = Number(normalized);
     return Number.isFinite(parsed) ? parsed : null;
   }
   return null;
@@ -190,6 +221,7 @@ interface MapAccumulator {
   kills: number;
   deaths: number;
   headshots: number;
+  hsKills: number;
   hasHeadshotCounts: boolean;
   hsPctSum: number;
   kdSum: number;
@@ -244,6 +276,7 @@ export function summarizePlayerRecentStats(
   let totalAssists = 0;
   let totalRounds = 0;
   let totalHeadshots = 0;
+  let totalHsKills = 0;
   let hasHeadshotCounts = false;
   let hsPctSum = 0;
   let kdSum = 0;
@@ -262,9 +295,13 @@ export function summarizePlayerRecentStats(
     totalDeaths += row.deaths;
     totalAssists += row.assists;
     totalRounds += row.rounds;
-    totalHeadshots += row.headshots;
+    const rowHasHsCount = row.headshots > 0 || row.headshotPct === 0;
     if (row.headshots > 0) {
       hasHeadshotCounts = true;
+    }
+    if (rowHasHsCount && row.kills > 0) {
+      totalHeadshots += row.headshots;
+      totalHsKills += row.kills;
     }
     hsPctSum += row.headshotPct;
     kdSum += row.kdRatio;
@@ -283,6 +320,7 @@ export function summarizePlayerRecentStats(
         kills: 0,
         deaths: 0,
         headshots: 0,
+        hsKills: 0,
         hasHeadshotCounts: false,
         hsPctSum: 0,
         kdSum: 0,
@@ -296,9 +334,12 @@ export function summarizePlayerRecentStats(
     }
     acc.kills += row.kills;
     acc.deaths += row.deaths;
-    acc.headshots += row.headshots;
     if (row.headshots > 0) {
       acc.hasHeadshotCounts = true;
+    }
+    if (rowHasHsCount && row.kills > 0) {
+      acc.headshots += row.headshots;
+      acc.hsKills += row.kills;
     }
     acc.hsPctSum += row.headshotPct;
     acc.kdSum += row.kdRatio;
@@ -334,10 +375,14 @@ export function summarizePlayerRecentStats(
   const krRatio = totalRounds > 0 ? roundTwo(totalKills / totalRounds) : roundTwo(krSum / matchesCount);
 
   let hsPct = 0;
-  if (hasHeadshotCounts && totalKills > 0) {
-    hsPct = roundTwo((totalHeadshots / totalKills) * 100);
-  } else {
+  if (hasHeadshotCounts && totalHsKills > 0 && totalHsKills === totalKills) {
+    hsPct = roundTwo((totalHeadshots / totalHsKills) * 100);
+  } else if (hasHeadshotCounts && totalHsKills > 0 && hsPctSum === 0) {
+    hsPct = roundTwo((totalHeadshots / totalHsKills) * 100);
+  } else if (hsPctSum > 0 || !hasHeadshotCounts) {
     hsPct = roundTwo(hsPctSum / matchesCount);
+  } else if (totalHsKills > 0) {
+    hsPct = roundTwo((totalHeadshots / totalHsKills) * 100);
   }
 
   const mapStats: Record<string, PlayerMapSummary> = {};
@@ -352,10 +397,14 @@ export function summarizePlayerRecentStats(
     }
 
     let mapHsPct = 0;
-    if (acc.hasHeadshotCounts && acc.kills > 0) {
-      mapHsPct = roundTwo((acc.headshots / acc.kills) * 100);
-    } else {
+    if (acc.hasHeadshotCounts && acc.hsKills > 0 && acc.hsKills === acc.kills) {
+      mapHsPct = roundTwo((acc.headshots / acc.hsKills) * 100);
+    } else if (acc.hasHeadshotCounts && acc.hsKills > 0 && acc.hsPctSum === 0) {
+      mapHsPct = roundTwo((acc.headshots / acc.hsKills) * 100);
+    } else if (acc.hsPctSum > 0 || !acc.hasHeadshotCounts) {
       mapHsPct = roundTwo(acc.hsPctSum / acc.matches);
+    } else if (acc.hsKills > 0) {
+      mapHsPct = roundTwo((acc.headshots / acc.hsKills) * 100);
     }
 
     mapStats[mapKey] = {
@@ -372,7 +421,10 @@ export function summarizePlayerRecentStats(
   const deltas = computeHistoryEloDeltas(effectiveRows);
   const lastMatchEloDelta = deltas.get(recent[0].matchId) ?? null;
   const winRate = roundTwo((wins / matchesCount) * 100);
-  const elo = options?.elo ?? recent[0].elo ?? 0;
+  const latestValidElo = recent.find(
+    (row) => typeof row.elo === 'number' && Number.isFinite(row.elo) && row.elo > 0,
+  )?.elo;
+  const elo = options?.elo ?? latestValidElo ?? 0;
 
   return {
     playerId,
@@ -391,7 +443,7 @@ export function summarizePlayerRecentStats(
     recentResults,
     mapStats,
     lastMatchEloDelta,
-    isLowMatchesSmurf: detectLowMatchesSmurf(totalMatches, winRate, kdRatio, elo),
+    isLowMatchesSmurf: detectLowMatchesSmurf(totalMatches, winRate, kdRatio, elo, matchesCount),
   };
 }
 
@@ -489,11 +541,13 @@ export function computeTeamMapVetoStats(
     faction2WinRate: number | null;
   }> = [];
 
+  const seenMaps = new Set<string>();
   for (const rawMap of maps) {
     const mapKey = normalizeMapName(rawMap);
-    if (!mapKey) {
+    if (!mapKey || seenMaps.has(mapKey)) {
       continue;
     }
+    seenMaps.add(mapKey);
     const f1 = aggregateTeamMap(faction1Summaries, mapKey);
     const f2 = aggregateTeamMap(faction2Summaries, mapKey);
     entries.push({
@@ -566,18 +620,18 @@ export function computeTeamMapVetoStats(
     const entry = entries[i];
     const friendlyMatches = friendlyIsF1 ? entry.faction1Matches : entry.faction2Matches;
     const friendlyWr = friendlyIsF1 ? entry.faction1WinRate : entry.faction2WinRate;
+    const enemyMatches = friendlyIsF1 ? entry.faction2Matches : entry.faction1Matches;
     const enemyWr = friendlyIsF1 ? entry.faction2WinRate : entry.faction1WinRate;
 
-    if (
-      friendlyMatches < 5 ||
-      friendlyWr === null ||
-      friendlyWr < 55 ||
-      enemyWr === null ||
-      friendlyWr - enemyWr < 8
-    ) {
+    if (friendlyMatches < 5 || friendlyWr === null || friendlyWr < 55) {
       continue;
     }
-    const diff = friendlyWr - enemyWr;
+    const hasPickEdge =
+      enemyMatches < 3 || enemyWr === null || friendlyWr - enemyWr >= 8;
+    if (!hasPickEdge) {
+      continue;
+    }
+    const diff = enemyMatches >= 3 && enemyWr !== null ? friendlyWr - enemyWr : friendlyWr - 50;
     const score = friendlyWr + diff + Math.min(friendlyMatches, 20) * 0.25;
     if (score > bestPickScore) {
       bestPickScore = score;

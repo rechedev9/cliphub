@@ -48,7 +48,12 @@ export class EncountersIndexer {
     lastSyncedAt: null,
     syncing: false,
   };
-  private syncPromise: Promise<EncountersIndexStatus> | null = null;
+  private readonly lastSuccessByKey = new Map<string, number>();
+  private activeSync: {
+    userId: string;
+    targetMatches: number;
+    promise: Promise<EncountersIndexStatus>;
+  } | null = null;
 
   constructor(db: WidepeekDb, source: EncountersDataSource) {
     this.db = db;
@@ -56,12 +61,21 @@ export class EncountersIndexer {
   }
 
   async getStatus(userId: string | null, targetMatches: number): Promise<EncountersIndexStatus> {
-    const indexedMatches = userId ? await this.db.countIndexedMatches(userId) : 0;
+    let indexedMatches = 0;
+    if (userId) {
+      try {
+        indexedMatches = await this.db.countIndexedMatches(userId);
+      } catch {
+        indexedMatches = this.status.userId === userId ? this.status.indexedMatches : 0;
+      }
+    }
+    const syncKey = userId ? `${userId}:${targetMatches}` : null;
     this.status = {
       ...this.status,
       userId,
       targetMatches,
       indexedMatches,
+      lastSyncedAt: syncKey ? (this.lastSuccessByKey.get(syncKey) ?? null) : null,
     };
     return { ...this.status };
   }
@@ -71,102 +85,131 @@ export class EncountersIndexer {
     targetMatches: number,
     force = false,
   ): Promise<EncountersIndexStatus> {
-    if (this.syncPromise) {
-      return this.syncPromise;
+    while (this.activeSync) {
+      if (
+        !force &&
+        this.activeSync.userId === userId &&
+        this.activeSync.targetMatches === targetMatches
+      ) {
+        return this.activeSync.promise;
+      }
+      await this.activeSync.promise.catch(() => {});
     }
-    const now = Date.now();
-    if (
-      !force &&
-      this.status.userId === userId &&
-      this.status.lastSyncedAt &&
-      now - this.status.lastSyncedAt < 180_000 &&
-      this.status.targetMatches === targetMatches
-    ) {
+
+    const syncKey = `${userId}:${targetMatches}`;
+    const lastOk = this.lastSuccessByKey.get(syncKey);
+    if (!force && lastOk !== undefined && Date.now() - lastOk < 180_000) {
       return this.getStatus(userId, targetMatches);
     }
 
-    this.syncPromise = this.runSync(userId, targetMatches);
+    const promise = this.runSync(userId, targetMatches);
+    this.activeSync = { userId, targetMatches, promise };
     try {
-      return await this.syncPromise;
+      return await promise;
     } finally {
-      this.syncPromise = null;
+      if (this.activeSync?.promise === promise) {
+        this.activeSync = null;
+      }
     }
   }
 
   private async runSync(userId: string, targetMatches: number): Promise<EncountersIndexStatus> {
+    const syncKey = `${userId}:${targetMatches}`;
     this.status = {
-      ...this.status,
       userId,
+      indexedMatches: this.status.userId === userId ? this.status.indexedMatches : 0,
       targetMatches,
+      lastSyncedAt: this.lastSuccessByKey.get(syncKey) ?? null,
       syncing: true,
     };
     try {
       const existingIds = await this.db.getIndexedMatchIds(userId);
       const historyRows: FaceitPlayerMatchStatRow[] = [];
       const pageSize = 50;
-      const totalPages = Math.ceil(targetMatches / pageSize);
-      for (let page = 0; page < totalPages; page += 1) {
-        const batch = await this.source.getPlayerHistory(userId, pageSize, page);
-        if (batch.length === 0) {
-          break;
-        }
-        historyRows.push(...batch);
-        if (batch.length < pageSize) {
+      const maxPages = Math.max(1, Math.ceil(targetMatches / pageSize) * 3);
+      let hadPageError = false;
+      for (let page = 0; page < maxPages && historyRows.length < targetMatches; page += 1) {
+        try {
+          const batch = await this.source.getPlayerHistory(userId, pageSize, page);
+          if (batch.length === 0) {
+            break;
+          }
+          historyRows.push(...batch);
+        } catch {
+          hadPageError = true;
           break;
         }
       }
 
       const capped = historyRows.slice(0, targetMatches);
+      let hadMatchError = false;
       for (const row of capped) {
         if (existingIds.has(row.matchId)) {
           continue;
         }
-        let match = await this.db.getCachedMatch(row.matchId);
-        if (!match) {
-          match = await this.source.getMatchDetails(row.matchId);
-          if (match && match.game === 'cs2' && match.status === 'FINISHED') {
-            await this.db.putCachedMatch(match);
+        try {
+          let match = await this.db.getCachedMatch(row.matchId);
+          if (!match) {
+            match = await this.source.getMatchDetails(row.matchId);
+            if (match && match.game === 'cs2' && match.status === 'FINISHED') {
+              await this.db.putCachedMatch(match);
+            }
           }
+          if (!match || match.game !== 'cs2' || match.status !== 'FINISHED') {
+            continue;
+          }
+          const participants = extractEncounterParticipants(userId, match);
+          if (participants.length === 0) {
+            continue;
+          }
+          await this.db.putIndexedEncounterMatch({
+            matchId: row.matchId,
+            userId,
+            date: row.date,
+            map: row.map,
+            score: row.score,
+            userWon: row.won,
+            participants,
+          });
+          existingIds.add(row.matchId);
+        } catch {
+          hadMatchError = true;
         }
-        if (!match || match.game !== 'cs2') {
-          continue;
-        }
-        const participants = extractEncounterParticipants(userId, match);
-        if (participants.length === 0) {
-          continue;
-        }
-        await this.db.putIndexedEncounterMatch({
-          matchId: row.matchId,
-          userId,
-          date: row.date,
-          map: row.map,
-          score: row.score,
-          userWon: row.won,
-          participants,
-        });
-        existingIds.add(row.matchId);
       }
 
       await this.db.pruneIndexedMatches(userId, targetMatches);
       const indexedMatches = await this.db.countIndexedMatches(userId);
+      const completedAt =
+        !hadPageError && !hadMatchError
+          ? Date.now()
+          : (this.lastSuccessByKey.get(syncKey) ?? null);
+      if (!hadPageError && !hadMatchError && completedAt !== null) {
+        this.lastSuccessByKey.set(syncKey, completedAt);
+      }
       this.status = {
         userId,
         indexedMatches,
         targetMatches,
-        lastSyncedAt: Date.now(),
+        lastSyncedAt: completedAt,
         syncing: false,
       };
       return { ...this.status };
     } catch {
-      const indexedMatches = await this.db.countIndexedMatches(userId);
+      let indexedMatches = this.status.userId === userId ? this.status.indexedMatches : 0;
+      try {
+        indexedMatches = await this.db.countIndexedMatches(userId);
+      } catch {
+      }
       this.status = {
-        ...this.status,
         userId,
         indexedMatches,
         targetMatches,
+        lastSyncedAt: this.lastSuccessByKey.get(syncKey) ?? null,
         syncing: false,
       };
       return { ...this.status };
+    } finally {
+      this.status = { ...this.status, syncing: false };
     }
   }
 

@@ -87,7 +87,7 @@ export function getLevelProgress(elo: number, challengerCutoff?: number | null):
   const hasValidCutoff =
     typeof challengerCutoff === 'number' &&
     Number.isFinite(challengerCutoff) &&
-    challengerCutoff > 2000;
+    Math.round(challengerCutoff) > 2001;
 
   if (!hasValidCutoff) {
     return {
@@ -168,11 +168,30 @@ export function calculateTeamEloSummary(
 }
 
 export function computeHistoryEloDeltas(rows: FaceitPlayerMatchStatRow[]): Map<string, number> {
+  const collapsed: FaceitPlayerMatchStatRow[] = [];
+  const indexByMatchId = new Map<string, number>();
+  for (const row of rows) {
+    if (!row.matchId) {
+      collapsed.push(row);
+      continue;
+    }
+    const existingIdx = indexByMatchId.get(row.matchId);
+    if (existingIdx === undefined) {
+      indexByMatchId.set(row.matchId, collapsed.length);
+      collapsed.push(row);
+    } else if (!isValidHistoryElo(collapsed[existingIdx].elo) && isValidHistoryElo(row.elo)) {
+      collapsed[existingIdx] = { ...collapsed[existingIdx], elo: row.elo };
+    }
+  }
+
   const deltas = new Map<string, number>();
-  for (let i = 0; i < rows.length - 1; i += 1) {
-    const current = rows[i];
-    const previous = rows[i + 1];
+  for (let i = 0; i < collapsed.length - 1; i += 1) {
+    const current = collapsed[i];
+    const previous = collapsed[i + 1];
     if (!current.matchId) {
+      continue;
+    }
+    if (current.date > 0 && previous.date > 0 && current.date < previous.date) {
       continue;
     }
     if (!isValidHistoryElo(current.elo) || !isValidHistoryElo(previous.elo)) {

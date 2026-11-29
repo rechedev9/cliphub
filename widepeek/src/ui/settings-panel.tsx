@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { CS2_MAP_LABELS } from '../faceit/endpoints';
 import type { EncountersIndexStatus } from '../faceit/types';
 import { buildFeedbackUrl, detectBrowserLabel } from '../lib/links';
@@ -18,7 +18,6 @@ export interface SettingsPanelProps {
   encountersStatus: EncountersIndexStatus | null;
   onResyncEncounters: () => void;
   version: string;
-  compact?: boolean;
   onClose?: () => void;
 }
 
@@ -270,6 +269,14 @@ const SCOPED_CSS = `
   accent-color: ${WIDEPEEK_THEME.accent};
   cursor: pointer;
 }
+.wp-tab:focus-visible,
+.wp-btn:focus-visible,
+.wp-range:focus-visible,
+.wp-switch:focus-visible,
+.wp-feedback-link:focus-visible {
+  outline: 2px solid ${WIDEPEEK_THEME.accent};
+  outline-offset: 2px;
+}
 `;
 
 export function WidepeekLogo({ size = 20 }: { size?: number }) {
@@ -295,6 +302,7 @@ function SwitchControl({
     <button
       type="button"
       role="switch"
+      className="wp-switch"
       aria-checked={checked}
       aria-label={label}
       onClick={onClick}
@@ -505,6 +513,12 @@ function reorderList(items: readonly string[], index: number, direction: -1 | 1)
   return copy;
 }
 
+const SETTINGS_TABS: ReadonlyArray<{ id: SettingsTabId; label: string }> = [
+  { id: 'matchroom', label: 'Matchroom' },
+  { id: 'profile', label: 'Profile' },
+  { id: 'automation', label: 'Automation' },
+];
+
 export function SettingsPanel({
   settings,
   onChange,
@@ -514,7 +528,28 @@ export function SettingsPanel({
   onClose,
 }: SettingsPanelProps) {
   const [activeTab, setActiveTab] = useState<SettingsTabId>('matchroom');
+  const tabRefs = useRef<Partial<Record<SettingsTabId, HTMLButtonElement | null>>>({});
   const feedbackUrl = useMemo(() => buildFeedbackUrl(version, detectBrowserLabel()), [version]);
+
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
+    let nextIndex = -1;
+    if (event.key === 'ArrowRight') {
+      nextIndex = (currentIndex + 1) % SETTINGS_TABS.length;
+    } else if (event.key === 'ArrowLeft') {
+      nextIndex = (currentIndex - 1 + SETTINGS_TABS.length) % SETTINGS_TABS.length;
+    } else if (event.key === 'Home') {
+      nextIndex = 0;
+    } else if (event.key === 'End') {
+      nextIndex = SETTINGS_TABS.length - 1;
+    }
+    if (nextIndex < 0) {
+      return;
+    }
+    event.preventDefault();
+    const nextTab = SETTINGS_TABS[nextIndex];
+    setActiveTab(nextTab.id);
+    tabRefs.current[nextTab.id]?.focus();
+  };
 
   const handleToggle = (key: keyof WidepeekFeatureFlags, next: boolean) => {
     onChange({
@@ -589,27 +624,34 @@ export function SettingsPanel({
           padding: '0 8px',
         }}
       >
-        {(
-          [
-            { id: 'matchroom', label: 'Matchroom' },
-            { id: 'profile', label: 'Profile' },
-            { id: 'automation', label: 'Automation' },
-          ] as const
-        ).map((tab) => (
+        {SETTINGS_TABS.map((tab, idx) => (
           <button
             key={tab.id}
+            ref={(el) => {
+              tabRefs.current[tab.id] = el;
+            }}
+            id={`wp-tab-${tab.id}`}
             type="button"
             role="tab"
             aria-selected={activeTab === tab.id}
+            aria-controls={`wp-tabpanel-${tab.id}`}
+            tabIndex={activeTab === tab.id ? 0 : -1}
             className={activeTab === tab.id ? 'wp-tab wp-tab-active' : 'wp-tab'}
             onClick={() => setActiveTab(tab.id)}
+            onKeyDown={(e) => handleTabKeyDown(e, idx)}
           >
             {tab.label}
           </button>
         ))}
       </div>
 
-      <div className="wp-scroll" style={{ opacity: settings.enabled ? 1 : 0.45 }}>
+      <div
+        className="wp-scroll"
+        role="tabpanel"
+        id={`wp-tabpanel-${activeTab}`}
+        aria-labelledby={`wp-tab-${activeTab}`}
+        style={{ opacity: settings.enabled ? 1 : 0.45 }}
+      >
         {activeTab === 'matchroom' &&
           MATCHROOM_SECTIONS.map((section) => (
             <div key={section.title}>
@@ -773,6 +815,7 @@ export function SettingsPanel({
           href={feedbackUrl}
           target="_blank"
           rel="noopener noreferrer"
+          className="wp-feedback-link"
           style={{
             color: WIDEPEEK_THEME.textSecondary,
             textDecoration: 'none',

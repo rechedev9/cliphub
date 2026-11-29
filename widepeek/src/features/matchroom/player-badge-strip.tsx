@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CS2_MAP_LABELS } from '../../faceit/endpoints.ts';
 import type {
   EncounterSummary,
@@ -61,6 +61,10 @@ const STRIP_CSS = `
   border-color: ${WIDEPEEK_THEME.accentBorder};
   background: ${WIDEPEEK_THEME.accentSoft};
   color: ${WIDEPEEK_THEME.textPrimary};
+}
+.wp-steam-link:focus-visible, .wp-enc-btn:focus-visible {
+  outline: 2px solid ${WIDEPEEK_THEME.accent};
+  outline-offset: 2px;
 }
 `;
 
@@ -126,7 +130,45 @@ export function PlayerBadgeStrip({
 }: PlayerBadgeStripProps): React.ReactElement | null {
   const [hoverEncounters, setHoverEncounters] = useState(false);
   const [pinnedEncounters, setPinnedEncounters] = useState(false);
+  const [alignRight, setAlignRight] = useState(false);
+  const encounterWrapRef = useRef<HTMLDivElement | null>(null);
   const showEncounterPopover = hoverEncounters || pinnedEncounters;
+
+  const updatePopoverAlignment = () => {
+    const rect = encounterWrapRef.current?.getBoundingClientRect();
+    if (!rect) {
+      return;
+    }
+    setAlignRight(rect.left + 276 > window.innerWidth);
+  };
+
+  useEffect(() => {
+    if (!pinnedEncounters) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setPinnedEncounters(false);
+        setHoverEncounters(false);
+      }
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      const wrap = encounterWrapRef.current;
+      if (!wrap) {
+        return;
+      }
+      if (!event.composedPath().includes(wrap)) {
+        setPinnedEncounters(false);
+        setHoverEncounters(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [pinnedEncounters]);
 
   const steamUrl = showSteamLink ? buildSteamProfileUrl(player.gameId) : null;
   const hasFlag = showCountryFlags && Boolean(player.country);
@@ -286,16 +328,30 @@ export function PlayerBadgeStrip({
 
             {hasEncounters && encounter && (
               <div
+                ref={encounterWrapRef}
                 style={{ position: 'relative', display: 'inline-flex' }}
-                onMouseEnter={() => setHoverEncounters(true)}
+                onMouseEnter={() => {
+                  updatePopoverAlignment();
+                  setHoverEncounters(true);
+                }}
                 onMouseLeave={() => setHoverEncounters(false)}
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) {
+                    setHoverEncounters(false);
+                  }
+                }}
               >
                 <button
                   type="button"
                   aria-expanded={showEncounterPopover}
-                  onClick={() => setPinnedEncounters((prev) => !prev)}
-                  onFocus={() => setHoverEncounters(true)}
-                  onBlur={() => setHoverEncounters(false)}
+                  onClick={() => {
+                    updatePopoverAlignment();
+                    setPinnedEncounters((prev) => !prev);
+                  }}
+                  onFocus={() => {
+                    updatePopoverAlignment();
+                    setHoverEncounters(true);
+                  }}
                   className={showEncounterPopover ? 'wp-enc-btn wp-enc-btn-open' : 'wp-enc-btn'}
                 >
                   Met {encounter.total}x
@@ -303,60 +359,69 @@ export function PlayerBadgeStrip({
 
                 {showEncounterPopover && (
                   <div
-                    role="tooltip"
                     style={{
                       position: 'absolute',
-                      left: 0,
-                      top: 'calc(100% + 6px)',
-                      width: 268,
+                      left: alignRight ? 'auto' : 0,
+                      right: alignRight ? 0 : 'auto',
+                      top: '100%',
+                      paddingTop: 6,
                       zIndex: 9999,
-                      background: WIDEPEEK_THEME.surfaceElevated,
-                      border: `1px solid ${WIDEPEEK_THEME.borderStrong}`,
-                      borderRadius: 8,
-                      padding: '9px 11px',
-                      boxShadow: '0 16px 40px rgba(0, 0, 0, 0.82)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 7,
                     }}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
-                      <strong style={{ color: WIDEPEEK_THEME.textPrimary }}>
-                        Encounters ({encounter.total})
-                      </strong>
-                      <span style={{ color: WIDEPEEK_THEME.textSecondary, fontVariantNumeric: 'tabular-nums' }}>
-                        Ally {encounter.winsWith}/{encounter.asTeammate} · Vs {encounter.winsAgainst}/{encounter.asOpponent}
-                      </span>
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 3, maxHeight: 156, overflowY: 'auto' }}>
-                      {encounter.matches.slice(0, 6).map((m) => (
-                        <div
-                          key={m.matchId}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            fontSize: 10.5,
-                            padding: '4px 7px',
-                            borderRadius: 5,
-                            background: WIDEPEEK_THEME.surfacePrimary,
-                          }}
-                        >
-                          <span
+                    <div
+                      role="dialog"
+                      aria-label={`Encounters with ${player.nickname}`}
+                      style={{
+                        width: 268,
+                        maxWidth: 'calc(100vw - 24px)',
+                        background: WIDEPEEK_THEME.surfaceElevated,
+                        border: `1px solid ${WIDEPEEK_THEME.borderStrong}`,
+                        borderRadius: 8,
+                        padding: '9px 11px',
+                        boxShadow: '0 16px 40px rgba(0, 0, 0, 0.82)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 7,
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
+                        <strong style={{ color: WIDEPEEK_THEME.textPrimary }}>
+                          Encounters ({encounter.total})
+                        </strong>
+                        <span style={{ color: WIDEPEEK_THEME.textSecondary, fontVariantNumeric: 'tabular-nums' }}>
+                          Ally {encounter.winsWith}/{encounter.asTeammate} · Vs {encounter.winsAgainst}/{encounter.asOpponent}
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 3, maxHeight: 156, overflowY: 'auto' }}>
+                        {encounter.matches.slice(0, 6).map((m) => (
+                          <div
+                            key={m.matchId}
                             style={{
-                              fontWeight: 700,
-                              color: m.userWon ? WIDEPEEK_THEME.positive : WIDEPEEK_THEME.negative,
-                              fontVariantNumeric: 'tabular-nums',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              fontSize: 10.5,
+                              padding: '4px 7px',
+                              borderRadius: 5,
+                              background: WIDEPEEK_THEME.surfacePrimary,
                             }}
                           >
-                            {m.userWon ? 'W' : 'L'} {m.score}
-                          </span>
-                          <span style={{ color: WIDEPEEK_THEME.textPrimary }}>{formatMapLabel(m.map)}</span>
-                          <span style={{ color: WIDEPEEK_THEME.textMuted }}>
-                            {m.relation === 'teammate' ? 'Ally' : 'Enemy'} · {formatRelativeDate(m.date)}
-                          </span>
-                        </div>
-                      ))}
+                            <span
+                              style={{
+                                fontWeight: 700,
+                                color: m.userWon ? WIDEPEEK_THEME.positive : WIDEPEEK_THEME.negative,
+                                fontVariantNumeric: 'tabular-nums',
+                              }}
+                            >
+                              {m.userWon ? 'W' : 'L'} {m.score}
+                            </span>
+                            <span style={{ color: WIDEPEEK_THEME.textPrimary }}>{formatMapLabel(m.map)}</span>
+                            <span style={{ color: WIDEPEEK_THEME.textMuted }}>
+                              {m.relation === 'teammate' ? 'Ally' : 'Enemy'} · {formatRelativeDate(m.date)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 )}
@@ -402,7 +467,9 @@ export function PlayerBadgeStrip({
           title={summary ? `Last ${summary.matchesCount} 5v5 CS2 matches` : undefined}
           style={{
             display: 'grid',
-            gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))`,
+            gridTemplateColumns: columns
+              .map((col) => (col.label === 'K/D/A' ? 'minmax(0, 1.25fr)' : 'minmax(0, 1fr)'))
+              .join(' '),
             alignItems: 'center',
             padding: hasMetaRow ? '3px 8px 6px' : '6px 8px 6px',
             gap: 2,
@@ -417,16 +484,18 @@ export function PlayerBadgeStrip({
                 flexDirection: 'column',
                 alignItems: 'center',
                 gap: 1,
+                minWidth: 0,
               }}
             >
               <span
                 style={{
-                  fontSize: 11.5,
+                  fontSize: 11,
                   fontWeight: 600,
                   fontFamily: WIDEPEEK_THEME.monoFamily,
                   fontVariantNumeric: 'tabular-nums',
                   color: col.color,
                   lineHeight: 1.25,
+                  whiteSpace: 'nowrap',
                 }}
               >
                 {col.val}

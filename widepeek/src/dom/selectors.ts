@@ -24,6 +24,29 @@ export interface MatchroomHeaderAnchor {
 
 const WIDEPEEK_OWN_ATTR = 'data-widepeek-root';
 
+function safeDecodeURIComponent(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+export function isElementInteractive(el: HTMLElement): boolean {
+  if (el instanceof HTMLButtonElement && el.disabled) {
+    return false;
+  }
+  if (el.getAttribute('aria-disabled') === 'true' || el.hasAttribute('hidden')) {
+    return false;
+  }
+  const style = getComputedStyle(el);
+  if (style.display === 'none' || style.visibility === 'hidden' || style.pointerEvents === 'none') {
+    return false;
+  }
+  const rect = el.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0;
+}
+
 export function isInsideWidepeek(node: Node | null): boolean {
   let current: Node | null = node;
   while (current) {
@@ -128,7 +151,7 @@ export function findMatchroomPlayerNodes(nicknames: string[]): Map<string, Found
         continue;
       }
       const hrefMatch = /\/players(?:-modal)?\/([^/?#]+)/i.exec(link.getAttribute('href') ?? '');
-      const hrefNick = hrefMatch ? decodeURIComponent(hrefMatch[1]).toLowerCase() : '';
+      const hrefNick = hrefMatch ? safeDecodeURIComponent(hrefMatch[1]).toLowerCase() : '';
       const textNick = (link.textContent ?? '').trim().toLowerCase();
       const matched = wanted.get(hrefNick) ?? wanted.get(textNick);
       if (!matched || found.has(matched.toLowerCase())) {
@@ -143,7 +166,7 @@ export function findMatchroomPlayerNodes(nicknames: string[]): Map<string, Found
       });
     }
 
-    if (found.size < wanted.size) {
+    if (hasRealRosters && found.size < wanted.size) {
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       let current: Node | null = walker.nextNode();
       while (current && found.size < wanted.size) {
@@ -172,16 +195,17 @@ export function findMatchroomPlayerNodes(nicknames: string[]): Map<string, Found
 export function findMatchHistoryRows(): FoundHistoryRow[] {
   const seen = new Set<string>();
   const rows: FoundHistoryRow[] = [];
-  const links = document.querySelectorAll<HTMLAnchorElement>('a[href*="/cs2/room/"]');
+  const root = document.querySelector<HTMLElement>('main') ?? document;
+  const links = root.querySelectorAll<HTMLAnchorElement>('a[href*="/cs2/room/"]');
   for (const link of links) {
-    if (isInsideWidepeek(link)) {
+    if (isInsideWidepeek(link) || link.closest('nav, aside, header')) {
       continue;
     }
     const match = /\/cs2\/room\/([^/?#]+)/i.exec(link.getAttribute('href') ?? '');
     if (!match) {
       continue;
     }
-    const matchId = decodeURIComponent(match[1]);
+    const matchId = safeDecodeURIComponent(match[1]);
     if (seen.has(matchId)) {
       continue;
     }
@@ -282,7 +306,7 @@ export function findPartyInviteCandidates(): Array<{ nickname: string; container
       ? /\/players(?:-modal)?\/([^/?#]+)/i.exec(link.getAttribute('href') ?? '')?.[1]
       : undefined;
     const nickFromAttr = node.getAttribute('data-nickname') ?? node.getAttribute('data-player-nickname');
-    const nickname = nickFromHref ? decodeURIComponent(nickFromHref) : (nickFromAttr ?? '').trim();
+    const nickname = nickFromHref ? safeDecodeURIComponent(nickFromHref) : (nickFromAttr ?? '').trim();
     if (nickname) {
       seen.add(node);
       results.push({ nickname, container: node });
@@ -294,16 +318,42 @@ export function findPartyInviteCandidates(): Array<{ nickname: string; container
 export function findReadyUpButton(): HTMLButtonElement | null {
   const buttons = document.querySelectorAll<HTMLButtonElement>('button');
   for (const btn of buttons) {
-    if (isInsideWidepeek(btn) || btn.disabled) {
+    if (isInsideWidepeek(btn) || !isElementInteractive(btn)) {
       continue;
     }
     const text = (btn.textContent ?? '').trim().toLowerCase();
     const testId = (btn.getAttribute('data-testid') ?? '').toLowerCase();
-    const inDialog = Boolean(btn.closest('[role="dialog"], [data-testid*="match-ready"], [data-testid*="queue"]'));
+    if (testId.includes('accept-match') || testId.includes('ready-up')) {
+      return btn;
+    }
+    const dialog = btn.closest<HTMLElement>(
+      '[role="dialog"], [data-testid*="match-ready"], [data-testid*="queue"]',
+    );
+    if (!dialog) {
+      continue;
+    }
+    const dialogTestId = (dialog.getAttribute('data-testid') ?? '').toLowerCase();
+    const dialogText = (dialog.textContent ?? '').toLowerCase();
+    const isExcludedDialog =
+      dialogTestId.includes('party') ||
+      dialogTestId.includes('invite') ||
+      dialogTestId.includes('cookie') ||
+      dialogTestId.includes('consent') ||
+      /\b(cookie|cookies|gdpr|privacy|terms|policy|party\s+invite|invited\s+you\s+to\s+(?:their\s+|a\s+)?party|invitación\s+de?\s+grupo)\b/i.test(
+        dialogText,
+      );
+    if (isExcludedDialog) {
+      continue;
+    }
+    const hasMatchReadyContext =
+      dialogTestId.includes('match-ready') ||
+      dialogTestId.includes('queue') ||
+      /\b(match\s+found|match\s+ready|ready\s+up|accept\s+match|partida\s+encontrada|aceptar\s+partida|players?\s+ready)\b/i.test(
+        dialogText,
+      );
     if (
-      testId.includes('accept-match') ||
-      testId.includes('ready-up') ||
-      (inDialog && (text === 'accept' || text === 'ready' || text === 'accept match' || text === 'aceptar'))
+      hasMatchReadyContext &&
+      (text === 'accept' || text === 'ready' || text === 'accept match' || text === 'aceptar')
     ) {
       return btn;
     }
@@ -314,29 +364,49 @@ export function findReadyUpButton(): HTMLButtonElement | null {
 export function findPartyInviteAcceptButton(): HTMLButtonElement | null {
   const buttons = document.querySelectorAll<HTMLButtonElement>('button');
   for (const btn of buttons) {
-    if (isInsideWidepeek(btn) || btn.disabled) {
+    if (isInsideWidepeek(btn) || !isElementInteractive(btn)) {
       continue;
     }
     const text = (btn.textContent ?? '').trim().toLowerCase();
     const testId = (btn.getAttribute('data-testid') ?? '').toLowerCase();
-    const containerText = (btn.closest('[role="dialog"], [data-testid*="invite"], [data-testid*="party"]')?.textContent ?? '').toLowerCase();
-    if (
-      testId.includes('accept-party') ||
-      (containerText.includes('party') && containerText.includes('invite') && (text === 'accept' || text === 'join'))
-    ) {
+    if (testId.includes('accept-party') || testId.includes('party-invite-accept')) {
+      return btn;
+    }
+    const container = btn.closest<HTMLElement>(
+      '[data-testid*="party-invite"], [data-testid*="invite"], [role="dialog"], [data-testid*="party"]',
+    );
+    if (!container) {
+      continue;
+    }
+    const containerTestId = (container.getAttribute('data-testid') ?? '').toLowerCase();
+    const containerText = (container.textContent ?? '').toLowerCase();
+    if (containerTestId.includes('match-ready') || containerTestId.includes('queue')) {
+      continue;
+    }
+    const hasInviteSignal =
+      containerTestId.includes('party-invite') ||
+      /\b(party\s+invite|invited\s+you\s+to\s+(?:join\s+)?(?:their\s+|a\s+)?party|join\s+party|invitación\s+(?:a|de)\s+grupo|te\s+invit[oó]\s+a\s+(?:unirse\s+a\s+)?(?:su\s+|un\s+)?grupo)\b/i.test(
+        containerText,
+      );
+    if (hasInviteSignal && (text === 'accept' || text === 'join' || text === 'aceptar' || text === 'unirse')) {
       return btn;
     }
   }
   return null;
 }
 
-export function findServerConnectCommand(): string | null {
-  const candidates = document.querySelectorAll<HTMLElement>(
-    'code, pre, input[readonly], [data-testid*="connect"], [data-testid*="server-ip"], button',
+function findConnectCommandInRoot(root: HTMLElement): string | null {
+  const candidates = root.querySelectorAll<HTMLElement>(
+    'input[readonly], [data-testid*="connect"], [data-testid*="server-ip"], code, pre, button',
   );
-  const connectRe = /\bconnect\s+([a-z0-9.-]+:\d{2,5}(?:\s*;\s*password\s+\S+)?)/i;
+  const connectRe = /\bconnect\s+([a-z0-9.-]+:\d{1,5}(?:\s*;\s*password\s+\S+)?)/i;
   for (const el of candidates) {
-    if (isInsideWidepeek(el)) {
+    if (
+      isInsideWidepeek(el) ||
+      el.closest(
+        '[data-testid*="chat"], [data-testid*="message"], [data-testid*="comment"], [class*="chat" i], [role="log"], [contenteditable]',
+      )
+    ) {
       continue;
     }
     const raw = el instanceof HTMLInputElement ? el.value : (el.textContent ?? '');
@@ -348,18 +418,67 @@ export function findServerConnectCommand(): string | null {
   return null;
 }
 
+export function findServerConnectCommand(): string | null {
+  const infoRoot = document.querySelector<HTMLElement>('[name="info"]');
+  if (infoRoot) {
+    const inInfo = findConnectCommandInRoot(infoRoot);
+    if (inInfo) {
+      return inInfo;
+    }
+  }
+  const fallbackRoot = document.querySelector<HTMLElement>('main') ?? document.body;
+  if (!fallbackRoot || fallbackRoot === infoRoot) {
+    return null;
+  }
+  return findConnectCommandInRoot(fallbackRoot);
+}
+
+function extractVetoLabel(container: HTMLElement, btn: HTMLElement): string {
+  const explicitKey = container.getAttribute('data-veto-entity') ?? btn.getAttribute('data-veto-entity');
+  if (explicitKey && explicitKey.trim().length > 0) {
+    return explicitKey.trim();
+  }
+
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+  let node: Node | null = walker.nextNode();
+  while (node) {
+    const parent = node.parentElement;
+    if (parent && !btn.contains(node) && !isInsideWidepeek(parent)) {
+      const text = (node.textContent ?? '').trim();
+      if (
+        text.length > 1 &&
+        text.length < 32 &&
+        !/^(ban|pick|drop|vote|vetar|elegir)$/i.test(text) &&
+        !/^\d+\s*ms$/i.test(text)
+      ) {
+        return text;
+      }
+    }
+    node = walker.nextNode();
+  }
+
+  const imgAlt = container.querySelector<HTMLImageElement>('img[alt]')?.alt.trim() ?? '';
+  if (imgAlt.length > 1 && imgAlt.length < 32 && !/^(ban|pick|drop|vote|vetar|elegir)$/i.test(imgAlt)) {
+    return imgAlt;
+  }
+  return '';
+}
+
 export function findActiveVetoOptions(): FoundVetoOption[] {
   const results: FoundVetoOption[] = [];
   const vetoRoot =
-    document.querySelector<HTMLElement>('[name="info"]') ??
     document.querySelector<HTMLElement>('[data-testid*="voting"], [data-testid*="veto"]') ??
-    document.querySelector<HTMLElement>('main');
+    document.querySelector<HTMLElement>('[name="info"]');
   if (!vetoRoot) {
     return results;
   }
   const buttons = vetoRoot.querySelectorAll<HTMLButtonElement>('button');
   for (const btn of buttons) {
-    if (isInsideWidepeek(btn) || btn.disabled) {
+    if (
+      isInsideWidepeek(btn) ||
+      !isElementInteractive(btn) ||
+      btn.closest('[data-testid*="chat"], [data-testid*="mvp"], [data-testid*="remake"], [data-testid*="pause"]')
+    ) {
       continue;
     }
     const btnText = (btn.textContent ?? '').trim().toLowerCase();
@@ -368,22 +487,21 @@ export function findActiveVetoOptions(): FoundVetoOption[] {
       btnText === 'pick' ||
       btnText === 'drop' ||
       btnText === 'vote' ||
-      btnText === 'vetar';
+      btnText === 'vetar' ||
+      btnText === 'elegir';
     const testId = (btn.getAttribute('data-testid') ?? '').toLowerCase();
-    if (!isAction && !testId.includes('veto') && !testId.includes('vote')) {
+    if (/(upvote|downvote|mvp|remake|pause|surrender)/i.test(testId)) {
+      continue;
+    }
+    const isVetoTestId = testId.includes('veto') || testId.includes('map-vote') || testId.includes('server-vote');
+    if (!isAction && !isVetoTestId) {
       continue;
     }
     const container =
       btn.closest<HTMLElement>('[data-veto-entity], [data-testid*="entity"], li, article') ??
       btn.parentElement ??
       btn;
-    const explicitKey = container.getAttribute('data-veto-entity') ?? btn.getAttribute('data-veto-entity');
-    const rawLabel =
-      explicitKey ??
-      Array.from(container.querySelectorAll<HTMLElement>('span, p, h3, h4, div'))
-        .map((el) => (el.textContent ?? '').trim())
-        .find((t) => t.length > 1 && t.length < 32 && !/^(ban|pick|drop|vote|vetar)$/i.test(t)) ??
-      '';
+    const rawLabel = extractVetoLabel(container, btn);
     if (!rawLabel) {
       continue;
     }

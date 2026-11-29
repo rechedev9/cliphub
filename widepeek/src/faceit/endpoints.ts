@@ -52,8 +52,11 @@ export const FACEIT_ENDPOINTS = {
     `${FACEIT_API_BASE}/users/v1/users/${encodeURIComponent(playerId)}`,
   matchDetails: (matchId: string): string =>
     `${FACEIT_API_BASE}/match/v2/match/${encodeURIComponent(matchId)}`,
-  playerMatchHistory: (playerId: string, size: number, page = 0): string =>
-    `${FACEIT_API_BASE}/stats/v1/stats/time/users/${encodeURIComponent(playerId)}/games/cs2?size=${size}&page=${page}`,
+  playerMatchHistory: (playerId: string, size: number, page = 0): string => {
+    const safeSize = Number.isFinite(size) ? Math.max(1, Math.min(100, Math.trunc(size))) : 30;
+    const safePage = Number.isFinite(page) ? Math.max(0, Math.min(100, Math.trunc(page))) : 0;
+    return `${FACEIT_API_BASE}/stats/v1/stats/time/users/${encodeURIComponent(playerId)}/games/cs2?size=${safeSize}&page=${safePage}`;
+  },
   playerLifetimeStats: (playerId: string): string =>
     `${FACEIT_API_BASE}/stats/v1/stats/users/${encodeURIComponent(playerId)}/games/cs2`,
   challengerCutoff: (region: string): string =>

@@ -5,7 +5,7 @@ function collectFactionStacks(
   faction: 'faction1' | 'faction2',
   startColorIndex: number,
 ): StackGroup[] {
-  const byParty = new Map<string, string[]>();
+  const byParty = new Map<string, Set<string>>();
   for (const player of players) {
     const partyId = typeof player.partyId === 'string' ? player.partyId.trim() : '';
     if (!partyId || !player.id) {
@@ -13,18 +13,19 @@ function collectFactionStacks(
     }
     const existing = byParty.get(partyId);
     if (existing) {
-      existing.push(player.id);
+      existing.add(player.id);
     } else {
-      byParty.set(partyId, [player.id]);
+      byParty.set(partyId, new Set([player.id]));
     }
   }
 
   const groups: StackGroup[] = [];
   let nextColorIndex = startColorIndex;
-  for (const [partyId, playerIds] of byParty.entries()) {
-    if (playerIds.length < 2) {
+  for (const [partyId, playerIdSet] of byParty.entries()) {
+    if (playerIdSet.size < 2) {
       continue;
     }
+    const playerIds = Array.from(playerIdSet);
     groups.push({
       partyId,
       faction,

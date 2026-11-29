@@ -4,6 +4,8 @@ import {
   findPartyInviteAcceptButton,
   findReadyUpButton,
   findServerConnectCommand,
+  isElementInteractive,
+  isInsideWidepeek,
 } from '../../dom/selectors.ts';
 import { CS2_MAP_LABELS } from '../../faceit/endpoints.ts';
 import type { FaceitMatchDetails } from '../../faceit/types.ts';
@@ -29,21 +31,24 @@ function fallbackCopy(text: string): boolean {
   input.style.position = 'fixed';
   input.style.left = '-9999px';
   document.body.appendChild(input);
-  input.select();
-  const ok = document.execCommand('copy');
-  input.remove();
-  return ok;
+  try {
+    input.select();
+    return document.execCommand('copy');
+  } catch {
+    return false;
+  } finally {
+    input.remove();
+  }
 }
 
 function findConnectWithAntiCheatButton(): HTMLButtonElement | HTMLAnchorElement | null {
   const nodes = document.querySelectorAll<HTMLButtonElement | HTMLAnchorElement>('button, a');
   for (const el of nodes) {
-    const text = (el.textContent ?? '').trim().toLowerCase();
-    const href = el instanceof HTMLAnchorElement ? (el.getAttribute('href') ?? '').toLowerCase() : '';
-    const disabled = el instanceof HTMLButtonElement && el.disabled;
-    if (disabled) {
+    if (isInsideWidepeek(el) || !isElementInteractive(el)) {
       continue;
     }
+    const text = (el.textContent ?? '').trim().toLowerCase();
+    const href = el instanceof HTMLAnchorElement ? (el.getAttribute('href') ?? '').toLowerCase() : '';
     if (
       href.startsWith('steam://connect/') ||
       text.includes('connect with anti-cheat') ||
@@ -54,6 +59,19 @@ function findConnectWithAntiCheatButton(): HTMLButtonElement | HTMLAnchorElement
     }
   }
   return null;
+}
+
+function buildSteamConnectUrl(command: string): string | null {
+  const stripped = command.replace(/^connect\s+/i, '').trim();
+  const match = /^([a-z0-9.-]+:\d{1,5})(?:\s*;\s*password\s+(\S+))?/i.exec(stripped);
+  if (!match) {
+    return null;
+  }
+  const hostPort = match[1];
+  const password = match[2];
+  return password
+    ? `steam://connect/${hostPort}/${encodeURIComponent(password)}`
+    : `steam://connect/${hostPort}`;
 }
 
 function ToastBanner({
@@ -73,10 +91,6 @@ function ToastBanner({
   return (
     <div
       style={{
-        position: 'fixed',
-        bottom: 20,
-        right: 20,
-        zIndex: 2147483001,
         background: WIDEPEEK_THEME.surfaceElevated,
         border: `1px solid ${WIDEPEEK_THEME.borderStrong}`,
         borderRadius: 8,
@@ -123,34 +137,109 @@ interface PendingAction {
   timer: number;
 }
 
+interface ToastEntry {
+  title: string;
+  detail: string;
+  actionLabel?: string;
+  actionTone?: 'danger' | 'accent';
+  onAction?: () => void;
+}
+
 export class AutomationRunner {
   private copiedCommands = new Set<string>();
   private completedKeys = new Set<string>();
   private cancelledKeys = new Set<string>();
   private readonly pendingByKind = new Map<PendingAction['kind'], PendingAction>();
+  private readonly activeToasts = new Map<string, ToastEntry>();
+  private readonly noticeTimers = new Map<string, number>();
+  private readonly seenContainers = new WeakMap<HTMLElement, string>();
+  private containerSeq = 0;
   private toastWidget: MountedShadowWidget | null = null;
-  private toastDismissTimer: number | null = null;
 
-  showToast(title: string, detail: string, durationMs = 3200): void {
-    this.clearToast();
+  private renderToastStack(): void {
+    if (this.activeToasts.size === 0) {
+      this.toastWidget?.unmount();
+      this.toastWidget = null;
+      return;
+    }
+    const entries = Array.from(this.activeToasts.entries());
+    const stackNode = (
+      <div
+        style={{
+          position: 'fixed',
+          bottom: 20,
+          right: 20,
+          zIndex: 2147483001,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 8,
+          alignItems: 'flex-end',
+        }}
+      >
+        {entries.map(([toastKey, item]) => (
+          <ToastBanner
+            key={toastKey}
+            title={item.title}
+            detail={item.detail}
+            actionLabel={item.actionLabel}
+            actionTone={item.actionTone}
+            onAction={item.onAction}
+          />
+        ))}
+      </div>
+    );
+    if (this.toastWidget && document.contains(this.toastWidget.host)) {
+      this.toastWidget.update(stackNode);
+      return;
+    }
+    this.toastWidget?.unmount();
     this.toastWidget = mountShadowWidget(
       'widepeek-automation-toast',
       document.body,
       'fixed',
-      <ToastBanner title={title} detail={detail} />,
+      stackNode,
     );
-    this.toastDismissTimer = window.setTimeout(() => {
-      this.clearToast();
-    }, durationMs);
   }
 
-  private clearToast(): void {
-    if (this.toastDismissTimer !== null) {
-      window.clearTimeout(this.toastDismissTimer);
-      this.toastDismissTimer = null;
+  private dismissToast(toastKey: string): void {
+    const existingTimer = this.noticeTimers.get(toastKey);
+    if (existingTimer !== undefined) {
+      window.clearTimeout(existingTimer);
+      this.noticeTimers.delete(toastKey);
     }
-    this.toastWidget?.unmount();
-    this.toastWidget = null;
+    if (this.activeToasts.delete(toastKey)) {
+      this.renderToastStack();
+    }
+  }
+
+  showToast(title: string, detail: string, durationMs = 3200, toastKey = 'notice'): void {
+    const existingTimer = this.noticeTimers.get(toastKey);
+    if (existingTimer !== undefined) {
+      window.clearTimeout(existingTimer);
+    }
+    this.activeToasts.set(toastKey, { title, detail });
+    this.renderToastStack();
+    const timer = window.setTimeout(() => {
+      this.noticeTimers.delete(toastKey);
+      this.activeToasts.delete(toastKey);
+      this.renderToastStack();
+    }, durationMs);
+    this.noticeTimers.set(toastKey, timer);
+  }
+
+  private getDialogInstanceKey(prefix: 'ready' | 'party', btn: HTMLElement): string {
+    const container =
+      btn.closest<HTMLElement>(
+        '[role="dialog"], [data-testid*="match-ready"], [data-testid*="queue"], [data-testid*="party-invite"], [data-testid*="invite"], [data-testid*="party"]',
+      ) ?? btn;
+    const existing = this.seenContainers.get(container);
+    if (existing) {
+      return existing;
+    }
+    this.containerSeq += 1;
+    const key = `${prefix}:${this.containerSeq}`;
+    this.seenContainers.set(container, key);
+    return key;
   }
 
   private cancelPendingKind(kind: PendingAction['kind'], markCancelled = false): void {
@@ -163,9 +252,8 @@ export class AutomationRunner {
       this.cancelledKeys.add(existing.key);
     }
     this.pendingByKind.delete(kind);
-    if (this.pendingByKind.size === 0) {
-      this.clearToast();
-    }
+    this.activeToasts.delete(`pending:${kind}`);
+    this.renderToastStack();
   }
 
   private scheduleCancelable(
@@ -174,7 +262,7 @@ export class AutomationRunner {
     delayMs: number,
     title: string,
     detail: string,
-    execute: () => void,
+    execute: () => boolean,
   ): void {
     if (this.completedKeys.has(key) || this.cancelledKeys.has(key)) {
       return;
@@ -183,27 +271,23 @@ export class AutomationRunner {
       return;
     }
     this.cancelPendingKind(kind, false);
-    this.clearToast();
 
-    this.toastWidget = mountShadowWidget(
-      'widepeek-automation-toast',
-      document.body,
-      'fixed',
-      <ToastBanner
-        title={title}
-        detail={detail}
-        actionLabel="Cancel"
-        onAction={() => this.cancelPendingKind(kind, true)}
-      />,
-    );
+    this.activeToasts.set(`pending:${kind}`, {
+      title,
+      detail,
+      actionLabel: 'Cancel',
+      actionTone: 'danger',
+      onAction: () => this.cancelPendingKind(kind, true),
+    });
+    this.renderToastStack();
 
     const timer = window.setTimeout(() => {
       this.pendingByKind.delete(kind);
-      this.completedKeys.add(key);
-      if (this.pendingByKind.size === 0) {
-        this.clearToast();
+      this.activeToasts.delete(`pending:${kind}`);
+      this.renderToastStack();
+      if (execute()) {
+        this.completedKeys.add(key);
       }
-      execute();
     }, delayMs);
 
     this.pendingByKind.set(kind, { kind, key, timer });
@@ -213,7 +297,7 @@ export class AutomationRunner {
     if (settings.features.autoReadyUp) {
       const readyBtn = findReadyUpButton();
       if (readyBtn) {
-        const key = `ready:${readyBtn.textContent?.trim() ?? 'accept'}:${Math.floor(Date.now() / 15_000)}`;
+        const key = this.getDialogInstanceKey('ready', readyBtn);
         const delayMs = settings.autoReadyDelaySec * 1000;
         this.scheduleCancelable(
           'ready',
@@ -222,10 +306,13 @@ export class AutomationRunner {
           `Auto Ready-Up (${settings.autoReadyDelaySec}s)`,
           'Accepting match found dialog...',
           () => {
-            if (document.contains(readyBtn) && !readyBtn.disabled) {
-              readyBtn.click();
-              this.showToast('Auto Ready-Up', 'Match accepted');
+            const liveBtn = findReadyUpButton();
+            if (liveBtn && document.contains(liveBtn) && isElementInteractive(liveBtn)) {
+              liveBtn.click();
+              this.showToast('Auto Ready-Up', 'Match accepted', 3200, 'notice:ready');
+              return true;
             }
+            return false;
           },
         );
       }
@@ -236,7 +323,7 @@ export class AutomationRunner {
     if (settings.features.autoAcceptPartyInvites) {
       const acceptBtn = findPartyInviteAcceptButton();
       if (acceptBtn) {
-        const key = `party:${Math.floor(Date.now() / 15_000)}`;
+        const key = this.getDialogInstanceKey('party', acceptBtn);
         const delayMs = settings.autoPartyDelaySec * 1000;
         this.scheduleCancelable(
           'party',
@@ -245,10 +332,13 @@ export class AutomationRunner {
           `Auto-Accept Party (${settings.autoPartyDelaySec}s)`,
           'Accepting incoming party invite...',
           () => {
-            if (document.contains(acceptBtn) && !acceptBtn.disabled) {
-              acceptBtn.click();
-              this.showToast('Auto-Accept Party', 'Party invite accepted');
+            const liveBtn = findPartyInviteAcceptButton();
+            if (liveBtn && document.contains(liveBtn) && isElementInteractive(liveBtn)) {
+              liveBtn.click();
+              this.showToast('Auto-Accept Party', 'Party invite accepted', 3200, 'notice:party');
+              return true;
             }
+            return false;
           },
         );
       }
@@ -263,6 +353,13 @@ export class AutomationRunner {
     currentUserId: string | null,
   ): void {
     if (match.game !== 'cs2') {
+      this.cancelMatchroomTimers();
+      return;
+    }
+
+    const status = (match.status || match.state || '').toUpperCase();
+    if (status === 'FINISHED' || status === 'CANCELLED' || status === 'ABORTED') {
+      this.cancelMatchroomTimers();
       return;
     }
 
@@ -273,25 +370,26 @@ export class AutomationRunner {
         this.copiedCommands.add(copyKey);
         void copyToClipboardSafe(cmd).then((ok) => {
           if (ok) {
-            this.showToast('Server IP Copied', cmd, 4500);
+            this.dismissToast('notice:copy-failed');
+            this.showToast('Server IP Copied', cmd, 4500, 'notice:copy');
           } else {
-            this.clearToast();
-            this.toastWidget = mountShadowWidget(
-              'widepeek-automation-toast',
-              document.body,
-              'fixed',
-              <ToastBanner
-                title="Server Ready"
-                detail={cmd}
-                actionLabel="Copy IP"
-                actionTone="accent"
-                onAction={() => {
-                  void copyToClipboardSafe(cmd).then(() => {
-                    this.showToast('Server IP Copied', cmd, 3000);
-                  });
-                }}
-              />,
-            );
+            this.activeToasts.set('notice:copy-failed', {
+              title: 'Server Ready',
+              detail: cmd,
+              actionLabel: 'Copy IP',
+              actionTone: 'accent',
+              onAction: () => {
+                void copyToClipboardSafe(cmd).then((retriedOk) => {
+                  if (retriedOk) {
+                    this.dismissToast('notice:copy-failed');
+                    this.showToast('Server IP Copied', cmd, 3000, 'notice:copy');
+                  } else {
+                    this.showToast('Copy Failed', 'Clipboard permission blocked', 3200, 'notice:copy-error');
+                  }
+                });
+              },
+            });
+            this.renderToastStack();
           }
         });
       }
@@ -309,15 +407,22 @@ export class AutomationRunner {
           `Auto-Connect (${settings.autoConnectDelaySec}s)`,
           cmd ?? 'Launching CS2 with FACEIT Anti-Cheat...',
           () => {
-            if (connectBtn && document.contains(connectBtn)) {
-              connectBtn.click();
-              this.showToast('Auto-Connect', 'Connecting to CS2 server');
-            } else if (cmd) {
-              const addr = cmd.replace(/^connect\s+/i, '').trim().split(/\s+/)[0];
-              if (addr) {
-                window.location.href = `steam://connect/${addr}`;
+            const liveConnectBtn = findConnectWithAntiCheatButton();
+            if (liveConnectBtn && document.contains(liveConnectBtn) && isElementInteractive(liveConnectBtn)) {
+              liveConnectBtn.click();
+              this.showToast('Auto-Connect', 'Connecting to CS2 server', 3200, 'notice:connect');
+              return true;
+            }
+            const liveCmd = findServerConnectCommand() ?? cmd;
+            if (liveCmd) {
+              const steamUrl = buildSteamConnectUrl(liveCmd);
+              if (steamUrl) {
+                window.location.href = steamUrl;
+                this.showToast('Auto-Connect', 'Connecting to CS2 server', 3200, 'notice:connect');
+                return true;
               }
             }
+            return false;
           },
         );
       }
@@ -327,7 +432,6 @@ export class AutomationRunner {
 
     const canAutoVetoMaps = settings.features.autoVetoMaps;
     const canAutoVetoServers = settings.features.autoVetoServers;
-    const status = (match.status || match.state || '').toUpperCase();
     if ((!canAutoVetoMaps && !canAutoVetoServers) || status !== 'VOTING') {
       this.cancelPendingKind('veto', false);
       return;
@@ -343,12 +447,20 @@ export class AutomationRunner {
     }
 
     const firstActionText = (options[0].button.textContent ?? '').trim().toLowerCase();
-    const mode = firstActionText === 'pick' ? 'pick' : 'ban';
-    const isMapVeto = options.some(
-      (opt) =>
-        opt.normalizedKey.startsWith('de_') ||
-        /mirage|inferno|nuke|ancient|anubis|dust2|train|cache|overpass|vertigo/i.test(opt.label),
+    const isPickAction = /\b(pick|elegir|seleccionar|choose|select)\b/i.test(firstActionText);
+    const mode = isPickAction ? 'pick' : 'ban';
+    const mapPriorityTokens = new Set(
+      settings.autoVetoMapPriority.map((m) => m.trim().toLowerCase().replace(/^de_/, '')),
     );
+    const isMapVeto = options.some((opt) => {
+      const stripped = opt.normalizedKey.replace(/^de_/, '').replace(/\s+/g, '');
+      return (
+        opt.normalizedKey.startsWith('de_') ||
+        opt.normalizedKey.startsWith('cs_') ||
+        mapPriorityTokens.has(stripped) ||
+        /mirage|inferno|nuke|ancient|anubis|dust2|train|cache|overpass|vertigo|thera|mills/i.test(opt.label)
+      );
+    });
 
     if (isMapVeto && !canAutoVetoMaps) {
       return;
@@ -368,7 +480,7 @@ export class AutomationRunner {
     }
 
     const chosenOption = options.find((opt) => opt.normalizedKey === target.key);
-    if (!chosenOption) {
+    if (!chosenOption || !isElementInteractive(chosenOption.button)) {
       return;
     }
 
@@ -384,20 +496,40 @@ export class AutomationRunner {
       `Widepeek Auto-Veto (${delaySec}s)`,
       `${verb} ${displayLabel}...`,
       () => {
-        const isDisabled =
-          chosenOption.button instanceof HTMLButtonElement && chosenOption.button.disabled;
-        if (document.contains(chosenOption.button) && !isDisabled) {
-          chosenOption.button.click();
-          this.showToast('Widepeek Auto-Veto', `${mode === 'pick' ? 'Picked' : 'Banned'} ${displayLabel}`);
+        const liveOptions = findActiveVetoOptions();
+        if (liveOptions.length !== options.length) {
+          return false;
         }
+        const liveOption = liveOptions.find((opt) => opt.normalizedKey === target.key);
+        if (liveOption && document.contains(liveOption.button) && isElementInteractive(liveOption.button)) {
+          liveOption.button.click();
+          this.showToast(
+            'Widepeek Auto-Veto',
+            `${mode === 'pick' ? 'Picked' : 'Banned'} ${displayLabel}`,
+            3200,
+            'notice:veto',
+          );
+          return true;
+        }
+        return false;
       },
     );
+  }
+
+  cancelMatchroomTimers(): void {
+    this.cancelPendingKind('veto', false);
+    this.cancelPendingKind('connect', false);
   }
 
   destroy(): void {
     for (const kind of [...this.pendingByKind.keys()]) {
       this.cancelPendingKind(kind, false);
     }
-    this.clearToast();
+    for (const timer of this.noticeTimers.values()) {
+      window.clearTimeout(timer);
+    }
+    this.noticeTimers.clear();
+    this.activeToasts.clear();
+    this.renderToastStack();
   }
 }

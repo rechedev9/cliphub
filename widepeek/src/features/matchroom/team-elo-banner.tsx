@@ -65,6 +65,10 @@ const BANNER_CSS = `
   color: ${WIDEPEEK_THEME.textPrimary};
   border-color: rgba(255, 255, 255, 0.18);
 }
+.wp-veto-toggle:focus-visible {
+  outline: 2px solid ${WIDEPEEK_THEME.accent};
+  outline-offset: 2px;
+}
 `;
 
 function TeamAvgStatsRow({
@@ -269,23 +273,28 @@ export function TeamEloBanner({
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     width: '100%',
+                    gap: 6,
                     fontSize: 10.5,
                     fontFamily: WIDEPEEK_THEME.monoFamily,
                     fontVariantNumeric: 'tabular-nums',
                   }}
                 >
-                  <span style={{ color: WIDEPEEK_THEME.textPrimary, fontWeight: 600 }}>{f1Pct}%</span>
+                  <span style={{ color: WIDEPEEK_THEME.textPrimary, fontWeight: 600, flexShrink: 0 }}>{f1Pct}%</span>
                   <span
                     style={{
                       color: WIDEPEEK_THEME.textSecondary,
                       fontFamily: WIDEPEEK_THEME.fontFamily,
                       fontSize: 10.5,
                       fontWeight: 600,
+                      minWidth: 0,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
                     }}
                   >
                     {mapLabel ?? match.status}
                   </span>
-                  <span style={{ color: WIDEPEEK_THEME.textPrimary, fontWeight: 600 }}>{f2Pct}%</span>
+                  <span style={{ color: WIDEPEEK_THEME.textPrimary, fontWeight: 600, flexShrink: 0 }}>{f2Pct}%</span>
                 </div>
                 <div
                   style={{
@@ -323,7 +332,7 @@ export function TeamEloBanner({
                   alignItems: 'baseline',
                   justifyContent: 'space-between',
                   gap: 10,
-                  flexWrap: 'wrap',
+                  flexWrap: 'wrap-reverse',
                 }}
               >
                 <div
@@ -346,7 +355,17 @@ export function TeamEloBanner({
                   </span>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'baseline',
+                    justifyContent: 'flex-end',
+                    gap: 8,
+                    minWidth: 0,
+                    maxWidth: '100%',
+                    marginLeft: 'auto',
+                  }}
+                >
                   {faction2Stats && faction2Stats.totalMatches > 0 ? (
                     <span
                       style={{
@@ -438,14 +457,23 @@ export function TeamEloBanner({
           <div
             style={{
               display: 'flex',
+              alignItems: 'center',
               justifyContent: 'space-between',
+              gap: 12,
               fontSize: 10.5,
               color: WIDEPEEK_THEME.textMuted,
               marginBottom: 8,
             }}
           >
-            <span>Combined last-30 map performance (★ most played)</span>
-            <span>
+            <span style={{ flexShrink: 0 }}>Combined last-30 map performance (★ most played)</span>
+            <span
+              style={{
+                minWidth: 0,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
               {match.teams.faction1.name} vs {match.teams.faction2.name}
             </span>
           </div>

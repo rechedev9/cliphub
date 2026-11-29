@@ -96,3 +96,127 @@ test('FaceitClient returns null cleanly on malformed HTML or truncated JSON 200 
   const result = await client.getUserByNickname('donk');
   assert.equal(result, null);
 });
+
+test('normalizeMatchDetails enforces https: on demoUrls and drops http/javascript schemes', () => {
+  const match = normalizeMatchDetails({
+    payload: {
+      id: 'm-demo',
+      game: 'cs2',
+      status: 'FINISHED',
+      demoURLs: [
+        'http://cdn.faceit.com/insecure.dem.gz',
+        'javascript:alert(1)',
+        'http:malformed',
+        'https://demos-europe-west2.faceit-cdn.net/cs2/demo.dem.zst',
+      ],
+      teams: { faction1: {}, faction2: {} },
+    },
+  });
+  assert.deepEqual(match?.demoUrls, ['https://demos-europe-west2.faceit-cdn.net/cs2/demo.dem.zst']);
+});
+
+test('FaceitClient does not cache 200 JSON error envelopes or unvalidated responses', async () => {
+  let calls = 0;
+  const client = new FaceitClient({
+    fetchImpl: async () => {
+      calls += 1;
+      if (calls === 1) {
+        return new Response(JSON.stringify({ errors: [{ message: 'temporary failure' }] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify({ payload: { id: 'u2', nickname: 'zywoo', games: {} } }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    },
+  });
+
+  const first = await client.getUserByNickname('zywoo');
+  const second = await client.getUserByNickname('zywoo');
+  assert.equal(first, null);
+  assert.equal(second?.id, 'u2');
+  assert.equal(calls, 2);
+});
+
+test('FaceitClient bypassCache skips inFlight reuse and fetches fresh match details', async () => {
+  let calls = 0;
+  let releaseFirst!: () => void;
+  const firstGate = new Promise<void>((resolve) => {
+    releaseFirst = resolve;
+  });
+
+  const client = new FaceitClient({
+    maxConcurrent: 2,
+    fetchImpl: async () => {
+      calls += 1;
+      const callNum = calls;
+      if (callNum === 1) {
+        await firstGate;
+        return new Response(JSON.stringify({ payload: { id: 'm1', game: 'cs2', status: 'VOTING', teams: {} } }), {
+          status: 200,
+        });
+      }
+      return new Response(JSON.stringify({ payload: { id: 'm1', game: 'cs2', status: 'READY', teams: {} } }), {
+        status: 200,
+      });
+    },
+  });
+
+  const pendingFirst = client.getMatchDetails('m1', false);
+  const bypassSecond = await client.getMatchDetails('m1', true);
+  releaseFirst();
+  const firstResult = await pendingFirst;
+
+  assert.equal(calls, 2);
+  assert.equal(firstResult?.status, 'VOTING');
+  assert.equal(bypassSecond?.status, 'READY');
+});
+
+test('FaceitClient releases concurrency slot during retry backoff sleep and prunes cache', async () => {
+  let calls = 0;
+  let resumeSleep!: () => void;
+  const sleepGate = new Promise<void>((resolve) => {
+    resumeSleep = resolve;
+  });
+  let firstSleeping!: () => void;
+  const firstHitSleep = new Promise<void>((resolve) => {
+    firstSleeping = resolve;
+  });
+
+  const client = new FaceitClient({
+    maxConcurrent: 1,
+    maxRetries: 1,
+    baseBackoffMs: 100,
+    maxCacheEntries: 1,
+    sleepImpl: async () => {
+      firstSleeping();
+      await sleepGate;
+    },
+    fetchImpl: async (input) => {
+      calls += 1;
+      const url = String(input);
+      if (url.includes('first') && calls === 1) {
+        return new Response('', { status: 429 });
+      }
+      const nick = url.includes('first') ? 'first' : 'second';
+      return new Response(JSON.stringify({ payload: { id: nick, nickname: nick, games: {} } }), {
+        status: 200,
+      });
+    },
+  });
+
+  const firstPromise = client.getUserByNickname('first');
+  await firstHitSleep;
+  const secondResult = await client.getUserByNickname('second');
+  assert.equal(secondResult?.id, 'second');
+
+  resumeSleep();
+  const firstResult = await firstPromise;
+  assert.equal(firstResult?.id, 'first');
+
+  const secondAgain = await client.getUserByNickname('second');
+  assert.equal(secondAgain?.id, 'second');
+  assert.equal(calls, 4);
+});

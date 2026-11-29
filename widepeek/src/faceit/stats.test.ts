@@ -120,6 +120,7 @@ test('isFiveVsFiveMode accepts empty/5v5 modes and rejects non-5v5 modes', () =>
   assert.equal(isFiveVsFiveMode('5v5'), true);
   assert.equal(isFiveVsFiveMode('CS2 5V5 Ranked'), true);
   assert.equal(isFiveVsFiveMode('cs2_matchmaking'), true);
+  assert.equal(isFiveVsFiveMode('claim_cup'), true);
 
   assert.equal(isFiveVsFiveMode('1v1'), false);
   assert.equal(isFiveVsFiveMode('2v2'), false);
@@ -127,6 +128,9 @@ test('isFiveVsFiveMode accepts empty/5v5 modes and rejects non-5v5 modes', () =>
   assert.equal(isFiveVsFiveMode('AIM_DUELS'), false);
   assert.equal(isFiveVsFiveMode('hub_1v1'), false);
   assert.equal(isFiveVsFiveMode('3v3'), false);
+  assert.equal(isFiveVsFiveMode('4v4'), false);
+  assert.equal(isFiveVsFiveMode('1on1'), false);
+  assert.equal(isFiveVsFiveMode('retake_hub'), false);
 });
 
 test('normalizeMapName normalizes display and internal CS2 map names', () => {
@@ -232,6 +236,21 @@ test('normalizeMatchStatRow parses FACEIT stats/v1 raw payloads, gameMode, and A
   assert.equal(zeroRounds.krRatio, 0);
 
   assert.equal(normalizeMatchStatRow({ i1: 'de_mirage' }), null);
+
+  const formattedStrings = normalizeMatchStatRow({
+    matchId: 'match-fmt',
+    i1: 'Mirage',
+    i6: '20',
+    i8: '10',
+    i12: '20',
+    i19: '1,800',
+    c4: '54%',
+    elo: '2,150',
+  });
+  assert.ok(formattedStrings);
+  assert.equal(formattedStrings.headshotPct, 54);
+  assert.equal(formattedStrings.adr, 90);
+  assert.equal(formattedStrings.elo, 2150);
 });
 
 test('detectLowMatchesSmurf identifies low-match smurfs conservatively without false positives', () => {
@@ -251,6 +270,9 @@ test('detectLowMatchesSmurf identifies low-match smurfs conservatively without f
   assert.equal(detectLowMatchesSmurf(101, 58, 1.1, 2100), false);
   assert.equal(detectLowMatchesSmurf(80, 55, 1.1, 1799), false);
   assert.equal(detectLowMatchesSmurf(80, 54.9, 1.1, 2200), false);
+  assert.equal(detectLowMatchesSmurf(5, 100, 2.0, 1200), false);
+  assert.equal(detectLowMatchesSmurf(50, 100, 2.0, 2200, 2), false);
+  assert.equal(detectLowMatchesSmurf(50, 70, 1.4, 2200, 3), true);
 });
 
 test('summarizePlayerRecentStats aggregates window, avgDeaths/avgAssists, 5v5 filtering, and smurf flag', () => {
@@ -463,4 +485,29 @@ test('computeTeamMapVetoStats aggregates win rates, most/least played, and smart
   );
   assert.equal(f2UserVeto[0].smartHint, 'ban');
   assert.equal(f2UserVeto[3].smartHint, 'pick');
+
+  const unplayedEnemyPick = computeTeamMapVetoStats(
+    [makeSummaryWithMap('f1', [{ map: 'de_nuke', matches: 12, wins: 9 }])],
+    [makeSummaryWithMap('f2', [])],
+    ['Nuke', 'de_nuke'],
+    'faction1',
+  );
+  assert.equal(unplayedEnemyPick.length, 1);
+  assert.equal(unplayedEnemyPick[0]?.smartHint, 'pick');
+});
+
+test('summarizePlayerRecentStats avoids HS% dilution on mixed rows and picks latest valid Elo', () => {
+  const summary = summarizePlayerRecentStats(
+    'p-mix',
+    [
+      makeRow({ matchId: 'm1', map: 'de_mirage', kills: 20, headshots: 10, headshotPct: 50, elo: undefined }),
+      makeRow({ matchId: 'm2', map: 'de_mirage', kills: 20, headshots: 0, headshotPct: 60, elo: 2000 }),
+      makeRow({ matchId: 'm3', map: 'de_inferno', kills: 20, headshots: 12, headshotPct: 60, elo: 1975 }),
+    ],
+    30,
+    { totalMatches: 50 },
+  );
+  assert.equal(summary.hsPct, 56.67);
+  assert.equal(summary.mapStats['de_mirage']?.hsPct, 55);
+  assert.equal(summary.isLowMatchesSmurf, true);
 });

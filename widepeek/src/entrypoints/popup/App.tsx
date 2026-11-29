@@ -41,7 +41,6 @@ export function App(): React.ReactElement {
       encountersStatus={encountersStatus}
       onResyncEncounters={handleResync}
       version={getExtensionVersion()}
-      compact
     />
   );
 }

@@ -4,7 +4,8 @@ import { WIDEPEEK_THEME } from './theme.ts';
 type FlagBands =
   | { dir: 'h'; colors: [string, string, string] }
   | { dir: 'v'; colors: [string, string, string] }
-  | { dir: 'h2'; colors: [string, string] };
+  | { dir: 'h2'; colors: [string, string]; triangle?: string; canton?: string }
+  | { dir: 'cross'; bg: string; fg: string };
 
 const FLAG_BANDS: Record<string, FlagBands> = {
   ES: { dir: 'h', colors: ['#AA151B', '#F1BF00', '#AA151B'] },
@@ -31,7 +32,7 @@ const FLAG_BANDS: Record<string, FlagBands> = {
   TR: { dir: 'h', colors: ['#E30A17', '#FFFFFF', '#E30A17'] },
   IL: { dir: 'h', colors: ['#0038B8', '#FFFFFF', '#0038B8'] },
   PS: { dir: 'h', colors: ['#111111', '#FFFFFF', '#007A3D'] },
-  CZ: { dir: 'h2', colors: ['#FFFFFF', '#D7141A'] },
+  CZ: { dir: 'h2', colors: ['#FFFFFF', '#D7141A'], triangle: '#11457E' },
   SK: { dir: 'h', colors: ['#FFFFFF', '#0B4EA2', '#EE1C25'] },
   LT: { dir: 'h', colors: ['#FDB913', '#006A44', '#C1272D'] },
   LV: { dir: 'h', colors: ['#9E3039', '#FFFFFF', '#9E3039'] },
@@ -40,6 +41,13 @@ const FLAG_BANDS: Record<string, FlagBands> = {
   AR: { dir: 'h', colors: ['#74ACDF', '#FFFFFF', '#74ACDF'] },
   CA: { dir: 'v', colors: ['#D80621', '#FFFFFF', '#D80621'] },
   AU: { dir: 'h', colors: ['#012169', '#FFFFFF', '#C8102E'] },
+  MN: { dir: 'v', colors: ['#C4272F', '#015197', '#C4272F'] },
+  HR: { dir: 'h', colors: ['#FF0000', '#FFFFFF', '#171796'] },
+  BY: { dir: 'h2', colors: ['#C8313E', '#4AA657'] },
+  AT: { dir: 'h', colors: ['#ED2939', '#FFFFFF', '#ED2939'] },
+  CH: { dir: 'cross', bg: '#FF0000', fg: '#FFFFFF' },
+  CL: { dir: 'h2', colors: ['#FFFFFF', '#D52B1E'], canton: '#0039A6' },
+  GR: { dir: 'h', colors: ['#0D5EAF', '#FFFFFF', '#0D5EAF'] },
 };
 
 export function FlagIcon({
@@ -104,6 +112,15 @@ export function FlagIcon({
         <>
           <rect x="0" y="0" width="18" height="6" fill={spec.colors[0]} />
           <rect x="0" y="6" width="18" height="6" fill={spec.colors[1]} />
+          {spec.canton && <rect x="0" y="0" width="6" height="6" fill={spec.canton} />}
+          {spec.triangle && <polygon points="0,0 9,6 0,12" fill={spec.triangle} />}
+        </>
+      )}
+      {spec.dir === 'cross' && (
+        <>
+          <rect x="0" y="0" width="18" height="12" fill={spec.bg} />
+          <rect x="7.5" y="2" width="3" height="8" fill={spec.fg} />
+          <rect x="5" y="4.5" width="8" height="3" fill={spec.fg} />
         </>
       )}
     </svg>

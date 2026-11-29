@@ -16,6 +16,13 @@ import {
 import { FloatingSettings } from '../ui/floating-settings.tsx';
 import { mountShadowWidget } from '../ui/shadow-mount.tsx';
 
+const DEBOUNCE_MS = 220;
+const MAX_WAIT_MS = 800;
+
+function isCloudflareChallengePage(): boolean {
+  return Boolean(document.querySelector('#challenge-running, #challenge-stage, .cf-turnstile'));
+}
+
 export default defineContentScript({
   matches: ['https://*.faceit.com/*'],
   runAt: 'document_idle',
@@ -24,7 +31,11 @@ export default defineContentScript({
     let encountersStatus: EncountersIndexStatus | null = null;
     const version = getExtensionVersion();
     const coordinator = new FeatureCoordinator();
-    const circuitBreaker = new RouteCircuitBreaker({ maxTriggers: 35, windowMs: 3000 });
+    const circuitBreaker = new RouteCircuitBreaker({
+      maxTriggers: 15,
+      windowMs: 4000,
+      cooldownMs: 15000,
+    });
 
     const refreshEncountersStatus = async () => {
       try {
@@ -66,7 +77,7 @@ export default defineContentScript({
 
     const renderFloatingUi = () => {
       const route = parseFaceitRoute(window.location.pathname);
-      if (!isRouteAllowedForCs2(route)) {
+      if (!isRouteAllowedForCs2(route) || isCloudflareChallengePage()) {
         floatingMount.host.style.display = 'none';
         floatingMount.update(null);
         return;
@@ -94,11 +105,22 @@ export default defineContentScript({
     };
 
     let debounceTimer: number | null = null;
+    let firstScheduledAt: number | null = null;
+
+    const clearPendingSync = () => {
+      if (debounceTimer !== null) {
+        window.clearTimeout(debounceTimer);
+        debounceTimer = null;
+      }
+      firstScheduledAt = null;
+    };
+
     const runSync = () => {
       const route = parseFaceitRoute(window.location.pathname);
       circuitBreaker.setRoute(route.pathname);
       renderFloatingUi();
-      if (!settings.enabled || !isRouteAllowedForCs2(route)) {
+      if (!settings.enabled || !isRouteAllowedForCs2(route) || isCloudflareChallengePage()) {
+        clearPendingSync();
         coordinator.destroy();
         return;
       }
@@ -109,13 +131,20 @@ export default defineContentScript({
     };
 
     const scheduleSync = () => {
+      const now = Date.now();
+      if (firstScheduledAt === null) {
+        firstScheduledAt = now;
+      }
+      const elapsed = now - firstScheduledAt;
+      const remainingMax = Math.max(0, MAX_WAIT_MS - elapsed);
+      const delay = Math.min(DEBOUNCE_MS, remainingMax);
       if (debounceTimer !== null) {
         window.clearTimeout(debounceTimer);
       }
       debounceTimer = window.setTimeout(() => {
-        debounceTimer = null;
+        clearPendingSync();
         runSync();
-      }, 220);
+      }, delay);
     };
 
     const isExternalMutation = (m: MutationRecord): boolean => {
@@ -157,6 +186,7 @@ export default defineContentScript({
     runSync();
 
     window.addEventListener('beforeunload', () => {
+      clearPendingSync();
       observer.disconnect();
       stopNavWatch();
       unsubscribeSettings();
