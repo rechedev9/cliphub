@@ -489,7 +489,7 @@ app.whenReady().then(async () => {
     return;
   }
   const ses = session.fromPartition("persist:hltv");
-  const win = new BrowserWindow({ width: 1280, height: 860, show: true, title: "ClipHub: recolector HLTV", webPreferences: { session: ses, contextIsolation: true, sandbox: true } });
+  const win = new BrowserWindow({ width: 1280, height: 860, show: false, title: "ClipHub: recolector HLTV", webPreferences: { session: ses, contextIsolation: true, sandbox: true } });
   try {
     if (opts.match > 0) await fetchMatch(win, ses);
     else if (opts.faceit !== "") await faceit(win, ses);
