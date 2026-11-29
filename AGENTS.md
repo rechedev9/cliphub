@@ -20,6 +20,9 @@ thumbnails) and **CS2 analysis with AI over MCP**. Three products serve them:
   lives in `content/` as the `cliphub-content` stdio MCP server
   ([docs/content/README.md](docs/content/README.md)); its design and PR plan are
   [ADR 0003](docs/adr/0003-content-vertical-and-monorepo.md).
+- **Widepeek** (`widepeek/`), a standalone MV3 browser extension (Chrome and Firefox) strictly for
+  CS2 on `faceit.com`. Its UI is in English, it is 100% client-side with zero telemetry, and it
+  ships independently from Studio and ClipMind (`pnpm --dir widepeek run zip:chrome` / `zip:firefox`).
 
 Studio and ClipMind ship together from the same commit: every Studio release also deploys
 ClipMind, or their sync contracts drift. Design and verify each change in every edition that shows
