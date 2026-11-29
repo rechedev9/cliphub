@@ -53,11 +53,15 @@ func (r *Renderer) writeDamageEvents(out *strings.Builder, d Timeline, window Wi
 		start, end := max(int64(0), frame), min(window.Frames, frame+damageFrames)
 		for _, id := range ids {
 			old, ok := oldNodes[id]
-			remaining := newNodes[id].W
-			if !ok || old.W <= remaining {
+			current, kept := newNodes[id]
+			if !ok || old.W <= current.W {
 				continue
 			}
-			lost := Node{Layer: 6, Path: polygon(old.X+remaining, old.Y, old.X+old.W, old.Y, old.X+old.W, old.Y+old.H, old.X+remaining, old.Y+old.H), Color: r.Theme.Text,
+			from, to := old.X+current.W, old.X+old.W
+			if kept && current.X > old.X {
+				from, to = old.X, current.X
+			}
+			lost := Node{Layer: 6, Path: polygon(from, old.Y, to, old.Y, to, old.Y+old.H, from, old.Y+old.H), Color: r.Theme.Text,
 				Opacity: .8 * (1 - float64(start-frame)/float64(damageFrames))}
 			finalAlpha := uint8(math.Round(255 * (1 - .8*(1-float64(end-frame)/float64(damageFrames)))))
 			text := strings.Replace(assNode(lost), "}", fmt.Sprintf("\\t(0,%d,\\1a&H%02X&)}", (end-start)*1000/60, finalAlpha), 1)

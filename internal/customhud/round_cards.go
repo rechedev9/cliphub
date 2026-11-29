@@ -31,7 +31,7 @@ func (s *scene) roundFacts(state Snapshot, ct, tr []Player) {
 		players     []Player
 	}{{"CT", t.CT, ctPlateX, ct}, {"T", t.T, tPlateX, tr}} {
 		id := "score/" + strings.ToLower(side.name)
-		if alive, ok := aliveCount(side.players); ok {
+		if alive, ok := aliveCount(side.players); ok && t.Layout != "tournament" {
 			s.path(id+"-alive-plate", t.plate(side.x, roundFactsY, plateWidth, 22), t.Background, 1)
 			s.fade(t.Opacity)
 			s.typeText(id+"-alive", fmt.Sprintf("%d ALIVE", alive), side.x+plateWidth/2, roundFactsY+11, 13, plateWidth-8, 700, side.color, "center")
