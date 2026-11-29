@@ -382,7 +382,7 @@ func svgEffects(n Node) string {
 		style = append(style, fmt.Sprintf("filter:blur(%dpx)", n.Blur))
 	}
 	if n.Clip != "" {
-		style = append(style, fmt.Sprintf("clip-path:path('%s')", n.Clip))
+		style = append(style, fmt.Sprintf("clip-path:path('%s') view-box", n.Clip))
 	}
 	if len(style) == 0 {
 		return ""

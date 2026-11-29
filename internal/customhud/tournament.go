@@ -84,6 +84,10 @@ func (s *scene) blurred(radius int) {
 	s.nodes[len(s.nodes)-1].Blur = radius
 }
 
+func (s *scene) behindText() {
+	s.nodes[len(s.nodes)-1].Layer = 9
+}
+
 func (s *scene) tourPlate(id string, x, y, w, h int, opacity float64, edge string, edgeOpacity float64, glowLeft, glowRight int) string {
 	t := s.r.Theme
 	shape := t.plate(x, y, w, h)
@@ -92,20 +96,20 @@ func (s *scene) tourPlate(id string, x, y, w, h int, opacity float64, edge strin
 	s.blurred(6)
 	s.path(id+"/edge", t.plate(x-1, y-1, w+2, h+2), edge, 1)
 	s.fade(edgeOpacity)
-	s.path(id+"/plate", shape, t.Background, 1)
+	s.path(id+"/plate", shape, t.Background, 2)
 	s.fade(opacity)
-	s.rect(id+"/sheen", x, y, w, h*2/5, "FFFFFF", 2)
+	s.rect(id+"/sheen", x, y, w, h*2/5, "FFFFFF", 3)
 	s.fade(.045)
 	s.blurred(3)
 	s.clipped(shape)
 	if glowLeft > 0 {
-		s.rect(id+"/glow-left", max(0, x-glowLeft*3/4), y-10, glowLeft, h+20, t.glow(), 2)
+		s.rect(id+"/glow-left", max(0, x-glowLeft*3/4), y-10, glowLeft, h+20, t.glow(), 3)
 		s.fade(.6)
 		s.blurred(glowLeft / 4)
 		s.clipped(shape)
 	}
 	if glowRight > 0 {
-		s.rect(id+"/glow-right", x+w-glowRight/4, y-10, glowRight, h+20, t.glow(), 2)
+		s.rect(id+"/glow-right", x+w-glowRight/4, y-10, glowRight, h+20, t.glow(), 3)
 		s.fade(.6)
 		s.blurred(glowRight / 4)
 		s.clipped(shape)
@@ -186,6 +190,7 @@ func (s *scene) tournamentScore(state Snapshot, ct, tr []Player) {
 		s.typeText(id+"-points-glow", points, cx, y+h/2, 88, tourPointsWidth, 700, color, "center")
 		s.fade(.55)
 		s.blurred(10)
+		s.behindText()
 		s.typeText(id+"-points", points, cx, y+h/2, 88, tourPointsWidth, 700, color, "center")
 	}
 	timeText, color := "--:--", t.Text
@@ -207,6 +212,7 @@ func (s *scene) tournamentScore(state Snapshot, ct, tr []Player) {
 		s.typeText("score/time-glow", timeText, Width/2, y+34, 50, tourClockWidth-16, 700, color, "center")
 		s.fade(.6)
 		s.blurred(8)
+		s.behindText()
 	}
 	s.typeText("score/time", timeText, Width/2, y+34, 50, tourClockWidth-16, 700, color, "center")
 	s.typeText("score/round", phase, Width/2, y+63, 20, tourClockWidth-16, 600, t.Muted, "center")
@@ -346,7 +352,7 @@ func (s *scene) tournamentRoundKills(p Player, outer, mid int, right bool, color
 func (s *scene) tournamentBar(p Player, id string, x, y int, right bool, color string) {
 	t := s.r.Theme
 	bx, by, bw, bh := x+4, y+tourCardHeight-tourBarHeight-4, tourCardWidth-8, tourBarHeight
-	s.path(id+"/track", roundedPath(bx, by, bw, bh, 5), "000000", 2)
+	s.path(id+"/track", roundedPath(bx, by, bw, bh, 5), "000000", 3)
 	s.fade(.5)
 	inner, near := bx+10, "left"
 	weaponX := bx + bw - 10 - 70

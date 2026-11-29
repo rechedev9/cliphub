@@ -41,3 +41,38 @@ func TestDamageOnARightAnchoredBarMarksTheHealthLostOnItsLeft(t *testing.T) {
 	}
 	t.Fatalf("no damage cue covers %d..%d on the left of the bar", old.X, current.X)
 }
+
+func TestTournamentPlatesDrawAboveTheirEdgeWhateverTheEventOrder(t *testing.T) {
+	r, err := NewRenderer("tournament")
+	if err != nil {
+		t.Fatal(err)
+	}
+	layers := map[string]int{}
+	for _, n := range r.Scene(Example(), ExampleTarget) {
+		layers[n.ID] = n.Layer
+	}
+	plates := 0
+	for id, layer := range layers {
+		base, ok := strings.CutSuffix(id, "/plate")
+		if !ok {
+			continue
+		}
+		if edge, ok := layers[base+"/edge"]; ok {
+			plates++
+			if edge >= layer {
+				t.Fatalf("%s edge on layer %d, plate on layer %d", base, edge, layer)
+			}
+		}
+		if sheen, ok := layers[base+"/sheen"]; ok && sheen <= layer {
+			t.Fatalf("%s sheen on layer %d, plate on layer %d", base, sheen, layer)
+		}
+	}
+	if plates < 12 {
+		t.Fatalf("only %d tournament plates with an edge", plates)
+	}
+	for _, id := range []string{"score/ct-points", "score/t-points"} {
+		if layers[id+"-glow"] >= layers[id] {
+			t.Fatalf("%s glow on layer %d over its digits on layer %d", id, layers[id+"-glow"], layers[id])
+		}
+	}
+}
