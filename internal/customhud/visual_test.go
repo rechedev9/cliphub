@@ -315,6 +315,9 @@ func TestRoundCardsStayInTheStripBelowTheScoreboard(t *testing.T) {
 		// Everything new lies between the roster and the MVP card shadow, never over the crosshair.
 		for py := 122; py < 700; py++ {
 			for px := range Width {
+				if theme.Layout == "tournament" && py >= 604 && (px < 350 || px > 1570) {
+					continue
+				}
 				if frame.NRGBAAt(px, py).A >= 8 && (py >= 206 || px < 780 || px > 1140) {
 					t.Fatalf("%s round card painted at %d,%d", theme.ID, px, py)
 				}

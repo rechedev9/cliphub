@@ -26,6 +26,8 @@ type Node struct {
 	Font       string
 	Weight     int
 	FadeIn     bool // Fades in when it appears mid-render, never at the window start.
+	Blur       int
+	Clip       string
 }
 
 type Renderer struct {
@@ -150,6 +152,11 @@ func (r *Renderer) Scene(state Snapshot, target string) []Node {
 	// same slot while its health, equipment and elimination state change.
 	sort.SliceStable(ct, func(i, j int) bool { return ct[i].SteamID < ct[j].SteamID })
 	sort.SliceStable(tr, func(i, j int) bool { return tr[i].SteamID < tr[j].SteamID })
+	if t.Layout == "tournament" {
+		s.tournament(state, ct, tr, target)
+		sort.SliceStable(s.nodes, func(i, j int) bool { return s.nodes[i].Layer < s.nodes[j].Layer })
+		return s.nodes
+	}
 	s.scoreboard(state)
 	s.roundFacts(state, ct, tr)
 	ct, tr = ct[:min(5, len(ct))], tr[:min(5, len(tr))]
@@ -353,7 +360,7 @@ func svgDocument(frame svgFrame, nodes []Node) string {
 	b.WriteString(`</style></defs>`)
 	for _, n := range nodes {
 		if n.Path != "" {
-			fmt.Fprintf(&b, `<path d="%s" fill="#%s" opacity="%g"/>`, n.Path, n.Color, n.Opacity)
+			fmt.Fprintf(&b, `<path d="%s" fill="#%s" opacity="%g"%s/>`, n.Path, n.Color, n.Opacity, svgEffects(n))
 			continue
 		}
 		anchor := "start"
@@ -363,8 +370,22 @@ func svgDocument(frame svgFrame, nodes []Node) string {
 		if n.Align == "right" {
 			anchor = "end"
 		}
-		fmt.Fprintf(&b, `<text x="%d" y="%d" dominant-baseline="central" text-anchor="%s" font-family="%s" font-weight="%d" font-size="%d" fill="#%s" opacity="%g">%s</text>`, n.X, n.Y, anchor, n.Font, n.Weight, n.Size, n.Color, n.Opacity, html.EscapeString(n.Text))
+		fmt.Fprintf(&b, `<text x="%d" y="%d" dominant-baseline="central" text-anchor="%s" font-family="%s" font-weight="%d" font-size="%d" fill="#%s" opacity="%g"%s>%s</text>`, n.X, n.Y, anchor, n.Font, n.Weight, n.Size, n.Color, n.Opacity, svgEffects(n), html.EscapeString(n.Text))
 	}
 	b.WriteString("</svg>")
 	return b.String()
+}
+
+func svgEffects(n Node) string {
+	var style []string
+	if n.Blur > 0 {
+		style = append(style, fmt.Sprintf("filter:blur(%dpx)", n.Blur))
+	}
+	if n.Clip != "" {
+		style = append(style, fmt.Sprintf("clip-path:path('%s') view-box", n.Clip))
+	}
+	if len(style) == 0 {
+		return ""
+	}
+	return ` style="` + strings.Join(style, ";") + `"`
 }

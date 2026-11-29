@@ -240,5 +240,28 @@
     "loadout_width": 332,
     "accent": "outline",
     "opacity": 0.94
+  },
+  {
+    "id": "tournament",
+    "name": "Tournament",
+    "description": "Retransmisión de torneo: marcador grande arriba, los cinco jugadores de cada equipo en los laterales con vida, arma y dinero, y el jugador observado abajo en el centro.",
+    "ct": "3BA3FF",
+    "t": "FF7A1A",
+    "background": "141116",
+    "surface": "2E262D",
+    "text": "F6F3F0",
+    "muted": "968D96",
+    "shape": "round",
+    "layout": "tournament",
+    "score_width": 800,
+    "focus_x": 660,
+    "focus_y": 964,
+    "focus_width": 600,
+    "loadout_x": 0,
+    "loadout_y": 0,
+    "loadout_width": 0,
+    "accent": "line",
+    "opacity": 0.94,
+    "glow": "8E1F28"
   }
 ]

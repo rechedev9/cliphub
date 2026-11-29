@@ -44,7 +44,8 @@ type Theme struct {
 	Accent       string  `json:"accent"`
 	Opacity      float64 `json:"opacity"`
 	// Radius is the corner radius of a round shape; 0 keeps the design's own.
-	Radius int `json:"radius,omitempty"`
+	Radius int    `json:"radius,omitempty"`
+	Glow   string `json:"glow,omitempty"`
 }
 
 // Options are the composition switches of overlays.hud_options.

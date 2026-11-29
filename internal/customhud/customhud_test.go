@@ -130,8 +130,8 @@ func TestHUDUsesSourceFramesAcrossTrimsAndSponsorSplits(t *testing.T) {
 }
 
 func TestDistinctHUDsFitLongNamesAndKeepUnknownDataUnknown(t *testing.T) {
-	if len(Themes()) != 11 {
-		t.Fatal("catalog must contain eleven designs")
+	if len(Themes()) != 12 {
+		t.Fatal("catalog must contain twelve designs")
 	}
 	seen := map[string]bool{}
 	scenes := map[string]bool{}
@@ -201,7 +201,7 @@ func TestInactiveIdentityCannotHideCurrentRosterMember(t *testing.T) {
 	// the fifth player or occupy a living player's slot.
 	state.Players = append(state.Players, Player{SteamID: "1", Name: "disconnected", Side: "CT", Inactive: true})
 	for _, theme := range Themes() {
-		if theme.Layout != "broadcast" {
+		if theme.Layout == "focus" {
 			continue
 		}
 		r, _ := NewRenderer(theme.ID)
