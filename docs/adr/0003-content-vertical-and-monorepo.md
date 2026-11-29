@@ -1,8 +1,10 @@
 ---
-status: accepted
+status: accepted, its content-product decisions superseded by ADR 0004
 ---
 
 # A content product in the monorepo, beside Studio and ClipMind
+
+[ADR 0004](0004-content-runs-as-skills.md) replaces this ADR's content product, tools over prompts, thumbnails, state, metrics and runner, and its planned PRs 5 to 9. The layout, the workspace, the HLTV ingest and the agent docs still hold.
 
 ClipHub has two verticals: clipping and YouTube content (full demo POVs, Shorts, Gemini Neon thumbnails), and AI analytics with MCP (ClipMind). The content work runs today outside the repo, in Claude scheduled tasks, skills and loose JSON state on the owner's PC. We bring it into this public monorepo as its own TypeScript product, for the owner only, and keep the repo one workspace. This ADR covers the monorepo structure and the content vertical; ClipMind analytics is out of its scope.
 

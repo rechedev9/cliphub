@@ -2,25 +2,21 @@
 paths:
   - "content/**"
   - "docs/content/**"
-  - ".mcp.json"
 ---
 
 # Content product
 
-`content/` is the owner's YouTube pipeline and is never part of the installer. What it is, its process, its state tables, its tools and its scheduled tasks are in [docs/content/README.md](../../docs/content/README.md); the decisions and the order of the remaining PRs are in [ADR 0003](../../docs/adr/0003-content-vertical-and-monorepo.md). Read both before you add a tool. This file holds only what to do and not do in the code; do not copy those two here.
+`content/` is frozen ([ADR 0004](../../docs/adr/0004-content-runs-as-skills.md)): the owner's YouTube content flow runs as agent skills outside this repository, and no `.mcp.json` starts the `cliphub-content` server. What the package holds is in [docs/content/README.md](../../docs/content/README.md). This file holds only what to do and not do in the code; do not copy the README here.
+
+## Frozen
+
+- Add no tool, feature or dependency to `content/`. A change keeps `pnpm run check` green (a catalog bump, a lint the gate now needs) or removes the package.
+- Do not register `cliphub-content` in an `.mcp.json` again. Reviving the package takes a new ADR that supersedes ADR 0004.
 
 ## Boundaries
 
-- Do not call the orchestrator API, open Studio's `jobs.db` or import Go code. Studio is reached through `content/src/studio/client.ts` alone, and a Studio fact that `zv-mcp` lacks is a new `zv-mcp` tool first: [MCP parity](mcp-parity.md).
-- Do not add code, queues or state for a platform the README rules out.
+- Do not call the orchestrator API, open Studio's `jobs.db` or import Go code. Studio is reached through `content/src/studio/client.ts` alone: [MCP parity](mcp-parity.md).
 - The repository is public and the state is the owner's: no state file, `content/config.local.json` or token is committed, and no config key holds a token. `content/src/config.test.ts` fails when a source file names a user's home folder or the config takes an unknown key.
-
-## Tools over prompts
-
-- Decide whether a step is a tool or a prompt by "The rule" of the README. Do not leave a step with one right answer in a skill or in a scheduled-task prompt.
-- The thumbnail renderer is written against [docs/content/thumbnails.md](../../docs/content/thumbnails.md). A change to the look changes that spec in the same PR.
-- Do not build a long job (a render, an upload) as one blocking tool call. "MCP tools today" in the README says what it waits for.
-- A tool lands with its row in the tool table of the README and with `INSTRUCTIONS` in `content/src/mcp/server.ts` saying when to call it.
 
 ## State
 
@@ -29,6 +25,6 @@ paths:
 
 ## Run and check
 
-- `pnpm --dir content run cli <tool> [json]` runs a tool in process; `pnpm --dir content run mcp` is the server that `.mcp.json` starts.
+- `pnpm --dir content run cli <tool> [json]` runs a tool in process; `pnpm --dir content run mcp` runs the server by hand.
 - Tests spawn a fake Studio MCP (`content/src/studio/fake-studio-server.ts`) and a temporary state file (`content/src/testing/harness.ts`). They never touch the real state or the real Studio.
 - `pnpm --dir content run typecheck`, `lint` and `test:unit`. The release workflow does not run them, so `pnpm run check` is the only gate for this package.
