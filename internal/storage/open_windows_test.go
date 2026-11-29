@@ -27,6 +27,9 @@ func TestOpenLocalFileRetriesUntilAnExclusiveHandleIsReleased(t *testing.T) {
 	waits := 0
 	file, err := openLocalFileWaiting(path, func(time.Duration) {
 		waits++
+		if waits == 1 {
+			time.Sleep(openRetryBudget + 50*time.Millisecond)
+		}
 		if waits == 2 {
 			release()
 		}
