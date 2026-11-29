@@ -18,8 +18,8 @@ const (
 )
 
 // Retry shape for a denied open of a file that is being replaced: exponential
-// backoff from a sub-millisecond-scale first wait, capped per sleep so a long
-// wait stays responsive, and bounded overall by openRetryBudget.
+// backoff from a one-millisecond first wait, capped per sleep so a long wait
+// stays responsive, with the sum of the sleeps bounded by openRetryBudget.
 const (
 	openRetryBudget    = 250 * time.Millisecond
 	openRetryFirstWait = time.Millisecond
