@@ -53,7 +53,7 @@ func openLocalFileWaiting(path string, wait func(time.Duration)) (*os.File, erro
 		return nil, &os.PathError{Op: "open", Path: path, Err: err}
 	}
 	var handle syscall.Handle
-	deadline := time.Now().Add(openRetryBudget)
+	var waited time.Duration
 	backoff := openRetryFirstWait
 	for {
 		handle, err = syscall.CreateFile(
@@ -68,7 +68,7 @@ func openLocalFileWaiting(path string, wait func(time.Duration)) (*os.File, erro
 		if err == nil || (!errors.Is(err, windowsSharingViolation) && !errors.Is(err, windowsAccessDenied)) {
 			break
 		}
-		remaining := time.Until(deadline)
+		remaining := openRetryBudget - waited
 		if remaining <= 0 {
 			break
 		}
@@ -77,6 +77,7 @@ func openLocalFileWaiting(path string, wait func(time.Duration)) (*os.File, erro
 			sleep = remaining
 		}
 		wait(sleep)
+		waited += sleep
 		if backoff < openRetryMaxWait {
 			backoff *= 2
 			if backoff > openRetryMaxWait {
