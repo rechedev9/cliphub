@@ -4,6 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { downloadFile, fetchText, type DownloadOptions } from './http-download.ts';
 import { studioJobsRunning } from './studio-jobs.ts';
+import { removeInstallMarker, takeInstallMarker, writeInstallMarker } from './update-install-marker.ts';
 
 const GITHUB_LATEST_RELEASE_URL =
   'https://api.github.com/repos/rechedev9/cliphub/releases/latest';
@@ -45,7 +46,7 @@ export type AppUpdateStatus =
   | { state: typeof APP_UPDATE_STATE.installing; version: string }
   | { state: typeof APP_UPDATE_STATE.error; message: string };
 
-export type UpdateFailurePhase = 'check' | 'checksum' | 'download' | 'verify' | 'apply';
+export type UpdateFailurePhase = 'check' | 'checksum' | 'download' | 'verify' | 'apply' | 'install';
 
 export interface AppUpdateHost {
   currentVersion: string;
@@ -54,6 +55,8 @@ export interface AppUpdateHost {
   userAgent: string;
   updatesDirectory: string;
   feedBase?: string | null;
+  installMarkerPath?: string;
+  diagnosticLogPath?: string;
   fetchText(url: string, options?: { signal?: AbortSignal; headers?: Record<string, string> }): Promise<string>;
   downloadFile(url: string, destination: string, options?: DownloadOptions): Promise<string>;
   spawnInstaller(installerPath: string): Promise<void>;
@@ -189,12 +192,33 @@ export class AppUpdateController {
   private failurePhase: UpdateFailurePhase = 'check';
   private readyInstaller: { version: string; path: string } | null = null;
   private backgroundFailed: string | null = null;
+  private installFailedNotice = false;
 
   constructor(host: AppUpdateHost) {
     this.host = host;
     this.statusValue = host.isPackaged && host.platform === 'win32'
       ? { state: APP_UPDATE_STATE.idle }
       : { state: APP_UPDATE_STATE.unavailable };
+    if (this.statusValue.state !== APP_UPDATE_STATE.unavailable) this.reportUnfinishedInstall();
+  }
+
+  private reportUnfinishedInstall(): void {
+    const markerPath = this.host.installMarkerPath;
+    if (markerPath === undefined) return;
+    const version = takeInstallMarker(markerPath);
+    if (version === null || compareVersions(this.host.currentVersion, version) >= 0) return;
+    this.host.log(`[update] install of ${version} did not complete; running ${this.host.currentVersion}\n`);
+    try {
+      this.host.reportError?.('install', new Error(`install of ${version} did not complete; running ${this.host.currentVersion}`));
+    } catch {
+      this.host.log('[update] could not report the unfinished install\n');
+    }
+    const logHint = this.host.diagnosticLogPath ? ` Revisa ${this.host.diagnosticLogPath}` : ' Revisa studio.log';
+    this.installFailedNotice = true;
+    this.statusValue = {
+      state: APP_UPDATE_STATE.error,
+      message: `La actualización a ${version} no se completó.${logHint} o descarga el instalador desde ${GITHUB_RELEASES_BASE}/releases/tag/v${version}`,
+    };
   }
 
   status(): AppUpdateStatus {
@@ -222,12 +246,14 @@ export class AppUpdateController {
       this.setStatus({ state: APP_UPDATE_STATE.ready, version: this.readyInstaller.version });
       return;
     }
+    if (!quiet) this.installFailedNotice = false;
     await this.run(() => this.performCheck(quiet), quiet);
   }
 
   /** The scheduled check: a newer version is fetched and verified unseen, so the button only offers Reiniciar. */
   async checkInBackground(): Promise<void> {
     if (this.statusValue.state === APP_UPDATE_STATE.unavailable) return;
+    if (this.installFailedNotice) return;
     if (this.isBusy()) return;
     await this.run(() => this.performBackground(), true);
     const failed = this.backgroundFailed;
@@ -389,7 +415,14 @@ export class AppUpdateController {
       throw new Error('installer path does not match the verified asset');
     }
     this.setStatus({ state: APP_UPDATE_STATE.installing, version: ready.version });
-    await this.host.spawnInstaller(ready.path);
+    const markerPath = this.host.installMarkerPath;
+    if (markerPath !== undefined) writeInstallMarker(markerPath, ready.version);
+    try {
+      await this.host.spawnInstaller(ready.path);
+    } catch (error) {
+      if (markerPath !== undefined) removeInstallMarker(markerPath);
+      throw error;
+    }
     this.host.quitApp();
   }
 
@@ -439,6 +472,8 @@ export function createDefaultAppUpdateHost(input: {
     ...input,
     userAgent,
     feedBase: updateFeedBase(process.env.CLIPHUB_UPDATE_FEED, input.log),
+    installMarkerPath: path.join(path.dirname(input.updatesDirectory), 'update-installing.json'),
+    diagnosticLogPath: path.join(path.dirname(input.updatesDirectory), 'studio.log'),
     jobsRunning: () => studioJobsRunning(),
     fetchText: (url, options) => fetchText(url, options),
     downloadFile,
