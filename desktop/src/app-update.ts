@@ -7,6 +7,10 @@ import { studioJobsRunning } from './studio-jobs.ts';
 
 const GITHUB_LATEST_RELEASE_URL =
   'https://api.github.com/repos/rechedev9/cliphub/releases/latest';
+const GITHUB_RELEASES_BASE = 'https://github.com/rechedev9/cliphub';
+const UPDATE_FEED_HOSTS = new Set(['127.0.0.1', 'localhost']);
+const UPDATE_FEED_IGNORED =
+  '[update] CLIPHUB_UPDATE_FEED ignored: only http://127.0.0.1 or http://localhost is allowed\n';
 
 const CHECKSUM_LINE = /^([a-f0-9]{64})  ([^\r\n]+)$/;
 const VERSION_PATTERN = /^v?(\d+)\.(\d+)\.(\d+)$/;
@@ -49,6 +53,7 @@ export interface AppUpdateHost {
   platform: NodeJS.Platform;
   userAgent: string;
   updatesDirectory: string;
+  feedBase?: string | null;
   fetchText(url: string, options?: { signal?: AbortSignal; headers?: Record<string, string> }): Promise<string>;
   downloadFile(url: string, destination: string, options?: DownloadOptions): Promise<string>;
   spawnInstaller(installerPath: string): Promise<void>;
@@ -115,12 +120,32 @@ export function spawnVerifiedInstaller(
   });
 }
 
-export function releaseDownloadUrl(version: string, fileName: string): string {
+export function updateFeedBase(value: string | undefined, log: (line: string) => void): string | null {
+  const trimmed = value?.trim() ?? '';
+  if (trimmed === '') return null;
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    log(UPDATE_FEED_IGNORED);
+    return null;
+  }
+  if (url.protocol !== 'http:' || !UPDATE_FEED_HOSTS.has(url.hostname)
+    || url.username !== '' || url.password !== '' || url.search !== '' || url.hash !== '') {
+    log(UPDATE_FEED_IGNORED);
+    return null;
+  }
+  const base = `${url.origin}${url.pathname.replace(/\/+$/, '')}`;
+  log(`[update] local update feed active: ${base}\n`);
+  return base;
+}
+
+export function releaseDownloadUrl(version: string, fileName: string, base = GITHUB_RELEASES_BASE): string {
   const normalized = parseReleaseVersion(version);
   if (fileName !== installerAssetName(normalized) && fileName !== 'SHA256SUMS.txt') {
     throw new Error(`unexpected release asset: ${fileName}`);
   }
-  return `https://github.com/rechedev9/cliphub/releases/download/v${normalized}/${fileName}`;
+  return `${base}/releases/download/v${normalized}/${fileName}`;
 }
 
 export function parseGithubLatestRelease(body: string): string {
@@ -281,7 +306,7 @@ export class AppUpdateController {
 
   private async latestRelease(): Promise<string> {
     return parseGithubLatestRelease(
-      await this.host.fetchText(GITHUB_LATEST_RELEASE_URL, {
+      await this.host.fetchText(this.host.feedBase ? `${this.host.feedBase}/releases/latest` : GITHUB_LATEST_RELEASE_URL, {
         signal: this.work.signal,
         headers: this.apiHeaders(),
       }),
@@ -310,8 +335,9 @@ export class AppUpdateController {
 
   private async performDownload(version: string, { quiet = false }: { quiet?: boolean } = {}): Promise<void> {
     const fileName = installerAssetName(version);
-    const installerUrl = releaseDownloadUrl(version, fileName);
-    const checksumUrl = releaseDownloadUrl(version, 'SHA256SUMS.txt');
+    const releases = this.host.feedBase ?? GITHUB_RELEASES_BASE;
+    const installerUrl = releaseDownloadUrl(version, fileName, releases);
+    const checksumUrl = releaseDownloadUrl(version, 'SHA256SUMS.txt', releases);
     if (!quiet) {
       this.setStatus({ state: APP_UPDATE_STATE.downloading, version, received: 0, total: null });
     }
@@ -412,6 +438,7 @@ export function createDefaultAppUpdateHost(input: {
   return {
     ...input,
     userAgent,
+    feedBase: updateFeedBase(process.env.CLIPHUB_UPDATE_FEED, input.log),
     jobsRunning: () => studioJobsRunning(),
     fetchText: (url, options) => fetchText(url, options),
     downloadFile,
