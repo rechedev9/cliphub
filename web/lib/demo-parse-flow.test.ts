@@ -5,6 +5,7 @@ import { MUTATION_CAPABILITY_ERROR } from './api/local-request-guard.ts';
 import {
   DEMO_LIST_FAIL_HINT,
   DEMO_PARSE_FAIL_HINT,
+  DEMO_PARSE_HINTS,
   DEMO_SCAN_FAIL_HINT,
   DEMO_SCAN_HINTS,
   DEMO_SERIES_PARSE_FAIL_HINT,
@@ -81,4 +82,31 @@ test('series parse copy never surfaces the raw worker reason', () => {
   assert.equal(demoSeriesParseError(Object.assign(new Error('parsing demo: pov_demo: client-recorded'), { code: 'pov_demo' })), DEMO_SCAN_HINTS.povDemo);
   assert.equal(demoSeriesParseError(new Error('target steamid 76561198000000000 not found in demo')), DEMO_SERIES_PARSE_FAIL_HINT);
   assert.equal(demoSeriesParseError(Object.assign(new Error('offline'), { code: SERVICE_UNAVAILABLE_CODE })), DEMO_SERVICE_OFFLINE_HINT);
+});
+
+test('parse copy names the cause of a failed or slow analysis instead of asking for another player', () => {
+  const coded = (code: string) => Object.assign(new Error(code), { code });
+  const cases: Array<{ name: string; err: unknown; want: string }> = [
+    { name: 'parse still running when the wait ended', err: coded(JOB_WAIT_TIMEOUT_CODE), want: DEMO_PARSE_HINTS.stillRunning },
+    { name: 'parse ran out of time on every attempt', err: coded('parse_timeout'), want: DEMO_PARSE_HINTS.slowPc },
+    { name: 'Studio closed mid-parse', err: coded('interrupted'), want: DEMO_PARSE_HINTS.interrupted },
+    { name: 'cut demo', err: coded('truncated_demo'), want: DEMO_SCAN_HINTS.truncated },
+    { name: 'POV demo', err: coded('pov_demo'), want: DEMO_SCAN_HINTS.povDemo },
+    { name: 'demo the parser cannot read', err: coded('demo_incompatible'), want: DEMO_SCAN_HINTS.incompatible },
+  ];
+  for (const row of cases) {
+    assert.equal(demoParseError(row.err), row.want, row.name);
+    assert.doesNotMatch(demoParseError(row.err), /Elige otro/, row.name);
+  }
+  assert.match(DEMO_PARSE_HINTS.stillRunning, /sigue/);
+  assert.match(DEMO_PARSE_HINTS.slowPc, /programas/);
+});
+
+test('a scan that ran out of time twice gives slow-PC advice, not another file', () => {
+  const err = Object.assign(new Error('parse_timeout: scan roster: context deadline exceeded'), { code: 'parse_timeout' });
+  assert.equal(demoScanError(err), DEMO_SCAN_HINTS.slowPc);
+  assert.doesNotMatch(DEMO_SCAN_HINTS.slowPc, /otro archivo/);
+  assert.match(DEMO_SCAN_HINTS.slowPc, /programas/);
+  assert.equal(demoScanError(Object.assign(new Error('interrupted'), { code: 'interrupted' })), DEMO_SCAN_HINTS.interrupted);
+  assert.equal(demoSeriesParseError(err), DEMO_PARSE_HINTS.slowPc);
 });

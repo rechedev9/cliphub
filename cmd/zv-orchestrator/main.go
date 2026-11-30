@@ -31,6 +31,7 @@ import (
 	"github.com/rechedev9/cliphub/internal/streamclips"
 	"github.com/rechedev9/cliphub/internal/syncclient"
 	"github.com/rechedev9/cliphub/internal/tasks"
+	"github.com/rechedev9/cliphub/internal/terminalstate"
 	"github.com/rechedev9/cliphub/internal/workers"
 	"github.com/rechedev9/cliphub/internal/youtubetrends"
 )
@@ -160,7 +161,8 @@ func run() error {
 		return fmt.Errorf("unsupported ZV_DATABASE_URL %q: cliphub desktop only supports %q or %q", cfg.DatabaseURL, databaseURLMemory, databaseURLSQLite)
 	}
 	defer func() { _ = repos.Close() }()
-	repo := repos.Jobs
+	repo := terminalstate.NewJobs(repos.Jobs, 200*time.Millisecond)
+	terminalFiles := terminalstate.NewFiles(200 * time.Millisecond)
 	streamRepo := repos.Streams
 	editorAssets := repos.EditorAssets
 	editorProjects := repos.EditorProjects
@@ -249,6 +251,7 @@ func run() error {
 			KeepFullDemoCaptures: cfg.KeepDemoCaptures,
 		})
 		renderWorker.UseGenerateIntentStore(generateIntents)
+		renderWorker.UseTerminalFiles(terminalFiles)
 		taskHandlers[tasks.TypeRenderVariant] = renderWorker.HandleRenderVariant
 		labBundles = renderWorker
 		log.Printf("worker: render enabled")
@@ -301,6 +304,7 @@ func run() error {
 	if recordWorker != nil {
 		recordWorker.UseGenerateIntentStore(generateIntents)
 		recordWorker.UseEnqueuer(queue)
+		recordWorker.UseTerminalFiles(terminalFiles)
 	}
 	// Shorts older Studios downloaded from the retired cloud stay listed; this
 	// also deletes the cloud client store and its device token.
@@ -318,6 +322,7 @@ func run() error {
 	handlerOpts := []httpapi.Option{
 		httpapi.WithMutationToken(cfg.MutationToken),
 		httpapi.WithRequireReadAuth(true),
+		httpapi.WithTerminalFiles(terminalFiles),
 		// Remote binds are rejected. A per-IP limiter on loopback would give
 		// every local process the same 127.0.0.1 bucket and let unauthenticated
 		// traffic starve the authenticated desktop session.
