@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { downloadFile, fetchText, type DownloadOptions } from './http-download.ts';
 import { closeWorkers, findStrayWorkers, type StrayWorker } from './studio-jobs.ts';
-import { readRunningWork, runningWorkName, WORK_UNREADABLE, type WorkReading } from './studio-work.ts';
+import { readOrchestratorWork, runningWorkName, WORK_UNREADABLE, type OrchestratorTarget, type WorkReading } from './studio-work.ts';
 import { removeInstallMarker, takeInstallMarker, writeInstallMarker } from './update-install-marker.ts';
 
 const GITHUB_LATEST_RELEASE_URL =
@@ -589,7 +589,7 @@ export function createDefaultAppUpdateHost(input: {
   quitApp: () => void;
   log: (line: string) => void;
   reportError?: AppUpdateHost['reportError'];
-  orchestrator: () => { orchestratorUrl: string; token: string } | null;
+  orchestrator: () => OrchestratorTarget | null;
   workerRoots: readonly string[];
 }): AppUpdateHost {
   const unreadable = (error: string): void => {
@@ -601,10 +601,7 @@ export function createDefaultAppUpdateHost(input: {
     ...input,
     userAgent,
     feedBase: updateFeedBase(process.env.CLIPHUB_UPDATE_FEED, input.log),
-    runningWork: async () => {
-      const target = input.orchestrator();
-      return target === null ? null : readRunningWork({ ...target, fetch: (url, init) => fetch(url, init), onError: unreadable });
-    },
+    runningWork: () => readOrchestratorWork(input.orchestrator(), unreadable),
     strayWorkers: () => findStrayWorkers({ roots: input.workerRoots, onError: unreadable }),
     closeWorkers: (workers) => closeWorkers(workers),
     installMarkerPath: path.join(path.dirname(input.updatesDirectory), 'update-installing.json'),

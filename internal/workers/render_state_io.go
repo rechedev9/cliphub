@@ -1,7 +1,6 @@
 package workers
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -14,7 +13,6 @@ import (
 	"github.com/rechedev9/cliphub/internal/obs"
 	"github.com/rechedev9/cliphub/internal/recapplan"
 	"github.com/rechedev9/cliphub/internal/renderplan"
-	"github.com/rechedev9/cliphub/internal/storage"
 	"github.com/rechedev9/cliphub/internal/tasks"
 	"github.com/rechedev9/cliphub/internal/terminalstate"
 )
@@ -27,44 +25,13 @@ func (w *RenderWorker) UseTerminalFiles(files *terminalstate.Files) {
 	w.terminal = files
 }
 
-func readRenderState(store storage.Storage, terminal *terminalstate.Files, id uuid.UUID, variant string) (*renderplan.RenderVariantState, bool, error) {
-	key, err := renderplan.RenderVariantStateKey(id, variant)
-	if err != nil {
-		return nil, false, err
-	}
-	rc, err := terminal.Open(store, key)
-	if err != nil {
-		if storage.IsNotExist(err) {
-			return nil, false, nil
-		}
-		return nil, false, err
-	}
-	defer rc.Close()
-	var state renderplan.RenderVariantState
-	if err := json.NewDecoder(rc).Decode(&state); err != nil {
-		return nil, false, err
-	}
-	return &state, true, nil
-}
-
-func writeRenderState(store storage.Storage, terminal *terminalstate.Files, state renderplan.RenderVariantState) error {
-	key, err := renderplan.RenderVariantStateKey(state.JobID, state.Variant)
-	if err != nil {
-		return err
-	}
-	b, err := json.MarshalIndent(state, "", "  ")
-	if err != nil {
-		return err
-	}
-	return terminal.Put(store, key, b)
-}
 
 func (w *RenderWorker) readRenderVariantState(id uuid.UUID, variant string) (*renderplan.RenderVariantState, bool, error) {
-	return readRenderState(w.storage, w.terminal, id, variant)
+	return terminalstate.ReadRenderState(w.storage, w.terminal, id, variant)
 }
 
 func (w *RenderWorker) writeRenderVariantState(state renderplan.RenderVariantState) error {
-	return writeRenderState(w.storage, w.terminal, state)
+	return terminalstate.WriteRenderState(w.storage, w.terminal, state)
 }
 
 func (w *RenderWorker) failRenderWithoutJob(id uuid.UUID, variant string, edit renderplan.EditRequest, err error) error {
@@ -96,7 +63,7 @@ func (w *RenderWorker) failRenderWithoutJob(id uuid.UUID, variant string, edit r
 }
 
 func (w *RecordWorker) readRenderVariantState(id uuid.UUID, variant string) (*renderplan.RenderVariantState, bool, error) {
-	return readRenderState(w.storage, w.terminal, id, variant)
+	return terminalstate.ReadRenderState(w.storage, w.terminal, id, variant)
 }
 
 func (w *RecordWorker) writeQueuedRenderState(id uuid.UUID, variant string, fullDemo ...*recapplan.Snapshot) error {
@@ -129,7 +96,7 @@ func (w *RecordWorker) writeVariantState(id uuid.UUID, variant, status, message 
 	if len(fullDemo) != 0 {
 		state.FullDemo = fullDemo[0]
 	}
-	return writeRenderState(w.storage, w.terminal, state)
+	return terminalstate.WriteRenderState(w.storage, w.terminal, state)
 }
 
 func (w *RecordWorker) chainRecapRender(id uuid.UUID, demoSource string) {

@@ -11,9 +11,12 @@ export interface WorkFetchInit {
 
 export type WorkFetch = (url: string, init: WorkFetchInit) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
 
-export interface RunningWorkSource {
+export interface OrchestratorTarget {
   orchestratorUrl: string;
   token: string;
+}
+
+export interface RunningWorkSource extends OrchestratorTarget {
   fetch: WorkFetch;
   onError?: (error: string) => void;
   timeoutMs?: number;
@@ -41,6 +44,11 @@ export async function readRunningWork(source: RunningWorkSource): Promise<WorkRe
   const work = WORK_RANK.find((candidate) => found.has(candidate));
   if (work !== undefined) return work;
   return jobs === null || streams === null ? WORK_UNREADABLE : null;
+}
+
+export function readOrchestratorWork(target: OrchestratorTarget | null, onError: (error: string) => void): Promise<WorkReading> {
+  if (target === null) return Promise.resolve(null);
+  return readRunningWork({ ...target, fetch: (url, init) => fetch(url, init), onError });
 }
 
 async function readStatuses(source: RunningWorkSource, route: string): Promise<string[] | null> {
