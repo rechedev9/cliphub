@@ -34,6 +34,16 @@ func TestClassOfCaptureIncompatible(t *testing.T) {
 			want:    ClassPOVDemo,
 		},
 		{
+			name:    "the record worker's exit 6 reason",
+			message: "capture_incompatible: HLAE no longer matches the installed CS2 build",
+			want:    ClassCaptureIncompatible,
+		},
+		{
+			name:    "a scan that ran out of time on every attempt",
+			message: "parse_timeout: scan roster: parsing demo: context deadline exceeded",
+			want:    ClassParseTimeout,
+		},
+		{
 			name:    "truncated demo wrapped by the scan worker",
 			message: "scan roster: parsing demo: truncated_demo: the demo file is incomplete: the demo stream ends before the first round",
 			want:    ClassTruncatedDemo,
