@@ -150,7 +150,7 @@ func (w *ParserWorker) recordLoadFailure(ctx context.Context, id uuid.UUID, task
 // demo, a demo the parser cannot read or a target missing from it fails the
 // same way on every attempt, so it ends the task now.
 func (w *ParserWorker) recordParserFailure(ctx context.Context, id uuid.UUID, taskType string, err error) error {
-	if errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
+	if taskIsTerminal(ctx) && (errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded)) {
 		err = fmt.Errorf("%s %w", parseTimeoutPrefix, err)
 	}
 	class := obs.ClassOf(err.Error())
