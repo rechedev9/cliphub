@@ -47,7 +47,11 @@ func (execCommandRunner) run(ctx context.Context, exe string, progress io.Writer
 		cmd.Stdout = progress
 	}
 	cmd.Stderr = io.MultiWriter(&output, stderr)
-	err := cmd.Run()
+	err := cmd.Start()
+	if err == nil {
+		adoptWorkerProcess(cmd.Process, tool)
+		err = cmd.Wait()
+	}
 	_ = stderr.Close()
 	out := output.Bytes()
 	code := int64(-1)
