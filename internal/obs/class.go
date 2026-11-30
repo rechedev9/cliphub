@@ -15,6 +15,9 @@ const (
 	ClassInterrupted            = "interrupted"
 	ClassTargetNotFound         = "target_not_found"
 	ClassCaptureIncompatible    = "capture_incompatible"
+	ClassParseTimeout           = "parse_timeout"
+	prefixCaptureIncompatible   = "capture_incompatible:"
+	prefixParseTimeout          = "parse_timeout:"
 	prefixDemoIncompatible      = "demo_incompatible:"
 	prefixPOVDemo               = "pov_demo:"
 	prefixTruncatedDemo         = "truncated_demo:"
@@ -51,8 +54,10 @@ func ClassOf(message string) string {
 	case strings.HasPrefix(message, prefixInterrupted) || strings.Contains(message, phraseOrchestratorRestarted):
 		return ClassInterrupted
 	// The recorder names the HLAE hook module when a CS2 update breaks it.
-	case strings.Contains(message, phraseHLAEHook):
+	case strings.HasPrefix(message, prefixCaptureIncompatible) || strings.Contains(message, phraseHLAEHook):
 		return ClassCaptureIncompatible
+	case strings.HasPrefix(message, prefixParseTimeout):
+		return ClassParseTimeout
 	case strings.Contains(message, phrasePlateMissing):
 		return ClassMissingPlate
 	case isCaptureFlake(message):
