@@ -62,6 +62,7 @@ func (h *Handlers) DeleteJob(w http.ResponseWriter, r *http.Request) {
 		if err := deleter.DeleteTree(artifacts.JobPrefix(j.ID)); err != nil {
 			return fmt.Errorf("delete job artifacts: %w", err)
 		}
+		h.terminal.Forget(artifacts.JobPrefix(j.ID))
 		if err := deleter.Delete(fmt.Sprintf("demos/%s.dem", j.ID)); err != nil {
 			return fmt.Errorf("delete job demo: %w", err)
 		}

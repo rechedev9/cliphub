@@ -81,6 +81,27 @@ func TestAStateTheDiskRefusesIsReadFromMemory(t *testing.T) {
 	}
 }
 
+func TestForgettingAPrefixDropsTheStatesKeptUnderIt(t *testing.T) {
+	s := &memStorage{files: map[string][]byte{}, failPuts: -1}
+	f := NewFiles(0)
+	for _, key := range []string{"jobs/a/renders/v/status.json", "jobs/ab/renders/v/status.json"} {
+		if err := f.Put(s, key, []byte("failed")); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	f.Forget("jobs/a")
+
+	if _, err := f.Open(s, "jobs/a/renders/v/status.json"); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("Open after Forget = %v, want not exist", err)
+	}
+	if got := readAll(t, f, s, "jobs/ab/renders/v/status.json"); got != "failed" {
+		t.Fatalf("a sibling job lost its kept state: %q", got)
+	}
+	var none *Files
+	none.Forget("jobs/a")
+}
+
 func TestNoFallbackWritesOnceAndReportsTheError(t *testing.T) {
 	s := &memStorage{files: map[string][]byte{}, failPuts: -1}
 	var f *Files

@@ -521,7 +521,9 @@ func (w *RecordWorker) clearNotReusableRenderFailures(id uuid.UUID) error {
 		}
 		if err := deleter.Delete(key); err != nil {
 			errs = append(errs, fmt.Errorf("delete render state %q: %w", variant, err))
+			continue
 		}
+		w.terminal.Forget(key)
 	}
 	return errors.Join(errs...)
 }
@@ -548,6 +550,7 @@ func (w *RecordWorker) invalidateReadyRender(id uuid.UUID, variant string) error
 	if err := deleter.Delete(key); err != nil {
 		return fmt.Errorf("delete render state %q: %w", variant, err)
 	}
+	w.terminal.Forget(key)
 	return nil
 }
 

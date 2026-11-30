@@ -5,6 +5,7 @@ import (
 	"context"
 	"io"
 	"log"
+	"strings"
 	"sync"
 	"time"
 
@@ -36,6 +37,20 @@ func (f *Files) Put(store storage.Storage, key string, data []byte) error {
 	log.Printf("storage: %s kept in memory after %d writes failed: %v", key, writeAttempts, err)
 	recordKeptInMemory("", "state_kept_in_memory", err)
 	return nil
+}
+
+func (f *Files) Forget(prefix string) {
+	if f == nil {
+		return
+	}
+	folder := strings.TrimSuffix(prefix, "/") + "/"
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for key := range f.kept {
+		if key == prefix || strings.HasPrefix(key, folder) {
+			delete(f.kept, key)
+		}
+	}
 }
 
 func (f *Files) Open(store storage.Storage, key string) (io.ReadCloser, error) {
