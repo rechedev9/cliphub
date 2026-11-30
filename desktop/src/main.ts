@@ -1,5 +1,3 @@
-// Desktop wrapper: boot the orchestrator and Next server, then show Studio.
-
 import {
   app,
   BrowserWindow,
@@ -51,6 +49,7 @@ import { provisionRuntimeTools, RUNTIME_TOOL_LABELS } from './runtime-tools';
 import { PINNED_HLAE_TOOL } from './hlae-tool';
 import { fetchLatestHLAERelease } from './hlae-latest';
 import { ProcessSession, type LaunchedProcess } from './process-session';
+import { reportBlockedRetry } from './boot-retry';
 import { waitForDesktopServices } from './service-health';
 import { provisionMusicLibrary } from './music-library';
 import { allocateStableServicePorts } from './stable-ports';
@@ -738,12 +737,12 @@ function runBoot(): void {
     });
 }
 
-/** The Reintentar button: stops what is left of the last attempt and boots again. */
 function retryBoot(): void {
   if (booting || quitting) return;
+  const previous = activeBootAttempt?.processes;
   if (!stopActiveBootAttempt()) {
-    logLine('[boot] retry deferred because an existing process tree could not be stopped\n');
-    return;
+    const notice = reportBlockedRetry(previous?.unstopped() ?? [], { logLine, recordError: (input) => telemetryClient.recordError(input) });
+    return showErrorScreen(notice.message, notice.title, notice.hint);
   }
   runBoot();
 }

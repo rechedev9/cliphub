@@ -49,6 +49,7 @@ type statusOut struct {
 	SupportCode        string `json:"support_code,omitempty" jsonschema:"lets the ClipHub team find this installation's diagnostics; cite it in a bug report"`
 	LogPath            string `json:"log_path,omitempty" jsonschema:"studio.log of this installation; read the lines near a failure for a bug report"`
 	AutoApproveStarts  bool   `json:"auto_approve_starts" jsonschema:"true means the user turned on automatic approval of recordings and renders in Studio, Ajustes, Asistentes, so those start without asking; only the user can change it, in Studio"`
+	OrphanRisk         string `json:"orphan_risk,omitempty" jsonschema:"set when a capture or render process could not be tied to Studio, so it may keep running after Studio closes and block an update; tell the user, and ask them to restart Studio and end leftover zv-editor.exe or zv-recorder.exe processes in Task Manager if an update refuses to install"`
 	AutoApproveDeletes bool   `json:"auto_approve_deletes" jsonschema:"true means the user turned on automatic approval of deleting videos and captures in Studio, Ajustes, Asistentes, so delete_video and delete_captures run without asking; other deletes still ask, and only the user can change it, in Studio"`
 }
 
@@ -261,7 +262,7 @@ func registerTools(server *mcp.Server, s *studio) {
 			ev, auto := s.reportEvidence(), s.autoApproval()
 			return nil, statusOut{Running: true, CaptureEnabled: caps.Record.Enabled, RenderEnabled: caps.Render.Enabled, StreamLinks: caps.Stream.YtdlpEnabled, DefaultPreset: presets.Default,
 				StudioVersion: ev.studioVersion, SupportCode: ev.supportCode, LogPath: ev.logPath,
-				AutoApproveStarts: auto.Starts, AutoApproveDeletes: auto.Deletes}, nil
+				AutoApproveStarts: auto.Starts, AutoApproveDeletes: auto.Deletes, OrphanRisk: cleanText(caps.Workers.OrphanRisk, 400)}, nil
 		})
 
 	mcp.AddTool(server, &mcp.Tool{Name: "list_matches", Annotations: readOnly,

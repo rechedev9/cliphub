@@ -44,6 +44,7 @@ export interface ProcessSessionOptions {
 
 interface OwnedProcess {
   label: string;
+  name: string;
   handle: ProcessHandle;
 }
 
@@ -80,7 +81,7 @@ export class ProcessSession {
       if (value !== undefined) childEnvironment[name] = value;
     }
     const handle = this.launchProcess(executable, args, childEnvironment);
-    this.processes.push({ label, handle });
+    this.processes.push({ label, name: executable.split(/[\\/]/).pop() ?? executable, handle });
     const stdout = new ProcessLogLines((text) => this.logLine(`[${label}] ${text}`));
     const stderr = new ProcessLogLines((text) => this.logLine(`[${label}] ${text}`));
     let outputClosedResolve = (): void => {};
@@ -143,6 +144,10 @@ export class ProcessSession {
     }
     this.pendingTermination = failed;
     return failed.length === 0;
+  }
+
+  unstopped(): string[] {
+    return (this.pendingTermination ?? []).map((owned) => `${owned.name} (PID ${owned.handle.pid ?? '?'})`);
   }
 }
 

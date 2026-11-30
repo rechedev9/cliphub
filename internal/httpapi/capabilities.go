@@ -34,6 +34,7 @@ type Capabilities struct {
 	RenderTools   []CaptureTool // editor, ffmpeg
 	StreamTools   []CaptureTool // yt-dlp
 	FaceitEnabled bool
+	OrphanRisk    func() string
 }
 
 // GetCapabilities handles GET /api/capabilities. It is read-only: the web UI
@@ -52,13 +53,21 @@ func (h *Handlers) GetCapabilities(w http.ResponseWriter, _ *http.Request) {
 			"ytdlp_enabled": c.YtdlpEnabled,
 			"tools":         resolveTools(c.StreamTools),
 		},
-		"faceit": map[string]any{"enabled": c.FaceitEnabled},
+		"faceit":  map[string]any{"enabled": c.FaceitEnabled},
+		"workers": map[string]any{"orphan_risk": orphanRisk(c.OrphanRisk)},
 		"steam": map[string]any{
 			"enabled":           h.gcConfigured(),
 			"gcConfigured":      h.gcConfigured(),
 			"historyConfigured": h.historyConfigured(),
 		},
 	})
+}
+
+func orphanRisk(report func() string) string {
+	if report == nil {
+		return ""
+	}
+	return report()
 }
 
 func (h *Handlers) historyConfigured() bool {

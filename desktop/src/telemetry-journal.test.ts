@@ -163,3 +163,37 @@ test('journal importer discards pre-notice events and filters messages without i
     ['compose:final', 'render:variant', 'record:demo'],
   );
 });
+
+test('journal importer keeps the class of a worker that may outlive the orchestrator', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'cliphub-telemetry-journal-orphan-'));
+  const errors = path.join(directory, 'obs', 'journal.jsonl');
+  const queue = path.join(directory, 'queue.json');
+  fs.mkdirSync(path.dirname(errors), { recursive: true });
+  const client = new TelemetryClient({
+    settings: new TelemetrySettingsStore(path.join(directory, 'settings.json')),
+    queuePath: queue,
+    release: '2.4.35',
+    config: { endpoint: 'https://collector.example/v1/ingest', ingestKey: 'public-ingest-key-with-24-characters' },
+    fetch: async () => ({ ok: true, status: 202 }),
+    log: () => {},
+  });
+  const journal = new TelemetryJournal({
+    client,
+    errorJournalPath: errors,
+    spanJournalPath: path.join(directory, 'obs', 'spans.jsonl'),
+    cursorPath: path.join(directory, 'cursors.json'),
+    log: () => {},
+  });
+  client.update(true);
+  journal.poll();
+  fs.writeFileSync(errors, `${JSON.stringify({
+    time: minutesAgo(3),
+    stage: 'worker',
+    class: 'worker_job_unavailable',
+    message: 'zv-editor.exe may outlive the orchestrator',
+  })}\n`);
+  journal.poll();
+
+  const events = JSON.parse(fs.readFileSync(queue, 'utf8')).events;
+  assert.equal(events.at(-1).class, 'worker_job_unavailable');
+});

@@ -172,6 +172,25 @@ func TestGetCapabilitiesReportsReadAuthentication(t *testing.T) {
 	}
 }
 
+func TestGetCapabilitiesReportsAWorkerThatMayOutliveTheOrchestrator(t *testing.T) {
+	risk := "zv-editor.exe may outlive the orchestrator: access denied"
+	h := NewHandlers(newFakeRepo(), newFakeStorage(), &fakeQueue{}, WithCapabilities(Capabilities{OrphanRisk: func() string { return risk }}))
+	rw := httptest.NewRecorder()
+	h.GetCapabilities(rw, httptest.NewRequest(http.MethodGet, "/api/capabilities", nil))
+
+	var got struct {
+		Workers struct {
+			OrphanRisk string `json:"orphan_risk"`
+		} `json:"workers"`
+	}
+	if err := json.Unmarshal(rw.Body.Bytes(), &got); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if got.Workers.OrphanRisk != risk {
+		t.Fatalf("workers.orphan_risk = %q, want %q", got.Workers.OrphanRisk, risk)
+	}
+}
+
 func TestStartRecordingGatesOnCaptureReadiness(t *testing.T) {
 	parsedJob := func() (*fakeRepo, uuid.UUID) {
 		repo := newFakeRepo()

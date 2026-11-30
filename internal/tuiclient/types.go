@@ -209,7 +209,10 @@ type Capabilities struct {
 	Compose struct {
 		Enabled bool `json:"enabled"`
 	} `json:"compose"`
-	Stream StreamCapabilities `json:"stream"`
+	Stream  StreamCapabilities `json:"stream"`
+	Workers struct {
+		OrphanRisk string `json:"orphan_risk"`
+	} `json:"workers"`
 }
 
 type CapabilityGroup struct {

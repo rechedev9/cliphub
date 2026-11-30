@@ -15,6 +15,7 @@ const (
 	ClassInterrupted            = "interrupted"
 	ClassTargetNotFound         = "target_not_found"
 	ClassCaptureIncompatible    = "capture_incompatible"
+	ClassWorkerJobUnavailable   = "worker_job_unavailable"
 	prefixDemoIncompatible      = "demo_incompatible:"
 	prefixPOVDemo               = "pov_demo:"
 	prefixTruncatedDemo         = "truncated_demo:"
