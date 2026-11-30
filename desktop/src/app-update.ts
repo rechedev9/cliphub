@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { downloadFile, fetchText, type DownloadOptions } from './http-download.ts';
 import { closeWorkers, findStrayWorkers, type StrayWorker } from './studio-jobs.ts';
-import { readRunningWork, runningWorkName, type RunningWork } from './studio-work.ts';
+import { readRunningWork, runningWorkName, WORK_UNREADABLE, type WorkReading } from './studio-work.ts';
 import { removeInstallMarker, takeInstallMarker, writeInstallMarker } from './update-install-marker.ts';
 
 const GITHUB_LATEST_RELEASE_URL =
@@ -62,7 +62,7 @@ export interface AppUpdateHost {
   fetchText(url: string, options?: { signal?: AbortSignal; headers?: Record<string, string> }): Promise<string>;
   downloadFile(url: string, destination: string, options?: DownloadOptions): Promise<string>;
   spawnInstaller(installerPath: string): Promise<void>;
-  runningWork(): Promise<RunningWork | null>;
+  runningWork(): Promise<WorkReading>;
   strayWorkers(): Promise<StrayWorker[]>;
   closeWorkers(workers: readonly StrayWorker[]): Promise<StrayWorker[]>;
   quitApp(): void;
@@ -335,11 +335,7 @@ export class AppUpdateController {
   }
 
   private async refusedByGuard(): Promise<boolean> {
-    const work = await this.host.runningWork();
-    if (work !== null) {
-      this.refuseRunning(work);
-      return true;
-    }
+    if (await this.refusedByWork()) return true;
     const strays = await this.host.strayWorkers();
     if (strays.length === 0) return false;
     this.refuse(
@@ -354,11 +350,7 @@ export class AppUpdateController {
     const ready = this.readyInstaller;
     if (ready === null) return;
     const reported = this.strays;
-    const work = await this.host.runningWork();
-    if (work !== null) {
-      this.refuseRunning(work);
-      return;
-    }
+    if (await this.refusedByWork()) return;
     const alive = (await this.host.strayWorkers())
       .filter((worker) => reported.some((seen) => seen.pid === worker.pid && seen.image === worker.image));
     const left = await this.host.closeWorkers(alive);
@@ -373,8 +365,18 @@ export class AppUpdateController {
     await this.install();
   }
 
-  private refuseRunning(work: RunningWork): void {
+  private async refusedByWork(): Promise<boolean> {
+    const work = await this.host.runningWork();
+    if (work === null) return false;
+    if (work === WORK_UNREADABLE) {
+      this.refuse(
+        'No se ha podido comprobar si hay trabajo en marcha. Reintenta en unos segundos; si sigue, reinicia Studio.',
+        'running work unreadable',
+      );
+      return true;
+    }
     this.refuse(`Hay ${runningWorkName(work)} en marcha. Reintenta cuando termine para instalar.`, `running ${work}`);
+    return true;
   }
 
   private refuse(message: string, cause: string, strays: StrayWorker[] = []): void {
@@ -588,6 +590,7 @@ export function createDefaultAppUpdateHost(input: {
   log: (line: string) => void;
   reportError?: AppUpdateHost['reportError'];
   orchestrator: () => { orchestratorUrl: string; token: string } | null;
+  workerRoots: readonly string[];
 }): AppUpdateHost {
   const unreadable = (error: string): void => {
     input.log(`[update] could not read running work: ${error}\n`);
@@ -602,7 +605,7 @@ export function createDefaultAppUpdateHost(input: {
       const target = input.orchestrator();
       return target === null ? null : readRunningWork({ ...target, fetch: (url, init) => fetch(url, init), onError: unreadable });
     },
-    strayWorkers: () => findStrayWorkers(undefined, unreadable),
+    strayWorkers: () => findStrayWorkers({ roots: input.workerRoots, onError: unreadable }),
     closeWorkers: (workers) => closeWorkers(workers),
     installMarkerPath: path.join(path.dirname(input.updatesDirectory), 'update-installing.json'),
     diagnosticLogPath: path.join(path.dirname(input.updatesDirectory), 'studio.log'),

@@ -23,7 +23,7 @@ compatible. The filter replaces known credentials, paths, URLs, emails, SteamIDs
 and media filenames, in the desktop queue and again before storage; events keep the 30-day
 retention and the queue revocation of the diagnostic choice. Updater failures use `component=electron`, `name=update.failed`, with the failed step
 (`check`, `checksum`, `download`, `verify`, `apply`) as the class; class `guard` is an install the
-update guard refused (running work, stray `zv-recorder` or `zv-editor` processes, or a running-work read that failed); class `install` means a start found
+update guard refused (running work, stray `zv-recorder`, `zv-editor`, FFmpeg or yt-dlp processes from Studio's own folders, or an orchestrator that could not say whether work runs); class `install` means a start found
 the running version still older than the one Studio quit to install. When the window closes and the
 orchestrator cannot say whether work is running, Studio closes without asking and sends
 `name=close.work_unreadable`, class `orchestrator_unreachable`. A boot "Reintentar" that cannot stop the

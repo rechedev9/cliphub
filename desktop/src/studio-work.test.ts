@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { closePrompt, readRunningWork, type WorkFetch } from './studio-work.ts';
+import { closePrompt, readRunningWork, WORK_UNREADABLE, type WorkFetch } from './studio-work.ts';
 
 const ORCH = 'http://127.0.0.1:4100';
 
@@ -36,7 +36,7 @@ test('both lists are read from the orchestrator with the session token', async (
   assert.deepEqual(seen.sort(), [`${ORCH}/api/jobs?limit=100 secret`, `${ORCH}/api/stream-jobs secret`]);
 });
 
-test('an orchestrator that cannot answer does not block the close, and the failure is reported', async () => {
+test('a list the orchestrator cannot give makes the reading unknown unless the other list shows work', async () => {
   const failures: string[] = [];
   const work = await readRunningWork({
     orchestratorUrl: ORCH,
@@ -47,7 +47,9 @@ test('an orchestrator that cannot answer does not block the close, and the failu
   assert.equal(work, 'render');
   assert.equal(failures.length, 1);
   const none = await readRunningWork({ orchestratorUrl: ORCH, token: 't', fetch: async () => ({ ok: false, json: async () => ({}) }) });
-  assert.equal(none, null);
+  assert.equal(none, WORK_UNREADABLE);
+  const halfIdle = await readRunningWork({ orchestratorUrl: ORCH, token: 't', fetch: serving({ jobs: [] }, new Error('ECONNREFUSED')) });
+  assert.equal(halfIdle, WORK_UNREADABLE);
 });
 
 test('the question names the work and offers Cancelar first', () => {

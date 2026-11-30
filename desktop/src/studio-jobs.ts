@@ -1,29 +1,32 @@
 import { execFile } from 'node:child_process';
+import * as path from 'node:path';
+import { listWindowsProcesses, type RunningProcess } from './orphan-orchestrators.ts';
 
-const WORKER_IMAGES: ReadonlySet<string> = new Set(['zv-recorder.exe', 'zv-editor.exe']);
+const WORKER_IMAGES: ReadonlySet<string> = new Set(['zv-recorder.exe', 'zv-editor.exe', 'ffmpeg.exe', 'ffprobe.exe', 'yt-dlp.exe']);
 
 export interface StrayWorker {
   image: string;
   pid: number;
 }
 
-export function tasklistWorkers(csv: string): StrayWorker[] {
-  const workers: StrayWorker[] = [];
-  for (const line of csv.split(/\r?\n/)) {
-    const match = /^"([^"]+)","(\d+)"/.exec(line);
-    if (match === null) continue;
-    const image = match[1].toLowerCase();
-    if (WORKER_IMAGES.has(image)) workers.push({ image, pid: Number(match[2]) });
-  }
-  return workers;
+export interface StrayWorkerSource {
+  roots: readonly string[];
+  list?: () => Promise<RunningProcess[]>;
+  onError?: (error: string) => void;
 }
 
-function readTasklist(): Promise<string> {
-  return new Promise((resolve, reject) => {
-    execFile('tasklist', ['/FO', 'CSV', '/NH'], { windowsHide: true, timeout: 10_000 }, (error, stdout) => {
-      if (error !== null) reject(error);
-      else resolve(stdout);
-    });
+function insideRoot(executable: string, root: string): boolean {
+  const folder = path.win32.normalize(root).toLowerCase().replace(/\\+$/, '');
+  return executable.startsWith(`${folder}\\`);
+}
+
+export function studioWorkers(processes: readonly RunningProcess[], roots: readonly string[]): StrayWorker[] {
+  return processes.flatMap((process) => {
+    if (process.executablePath === null) return [];
+    const executable = path.win32.normalize(process.executablePath).toLowerCase();
+    const image = path.win32.basename(executable);
+    if (!WORKER_IMAGES.has(image) || !roots.some((root) => insideRoot(executable, root))) return [];
+    return [{ image, pid: process.pid }];
   });
 }
 
@@ -36,14 +39,11 @@ function killTree(pid: number): Promise<void> {
   });
 }
 
-export async function findStrayWorkers(
-  list: () => Promise<string> = readTasklist,
-  onError: (error: string) => void = () => {},
-): Promise<StrayWorker[]> {
+export async function findStrayWorkers(source: StrayWorkerSource): Promise<StrayWorker[]> {
   try {
-    return tasklistWorkers(await list());
+    return studioWorkers(await (source.list ?? listWindowsProcesses)(), source.roots);
   } catch (err) {
-    onError(`tasklist: ${String(err)}`);
+    source.onError?.(`process list: ${String(err)}`);
     return [];
   }
 }

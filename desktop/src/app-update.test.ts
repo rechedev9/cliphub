@@ -24,7 +24,7 @@ import {
   updateFeedBase,
 } from './app-update.ts';
 import type { StrayWorker } from './studio-jobs.ts';
-import type { RunningWork } from './studio-work.ts';
+import { WORK_UNREADABLE, type RunningWork } from './studio-work.ts';
 
 test('parses and compares release versions', () => {
   const cases: Array<[string, string, string]> = [
@@ -327,6 +327,29 @@ test('a stream render the orchestrator reports blocks the install with a message
   await controller.install();
   assert.equal(fake.spawned.length, 1);
   assert.equal(fake.quit, 1);
+});
+
+test('an orchestrator that cannot say whether work runs blocks the install instead of reading as idle', async (t) => {
+  const payload = Buffer.from('cliphub-installer-bytes');
+  const fake = makeHost(t, {
+    currentVersion: '2.4.28',
+    latest: '2.4.29',
+    installer: payload,
+    digest: createHash('sha256').update(payload).digest('hex'),
+  });
+  fake.host.runningWork = async () => WORK_UNREADABLE;
+  const reported: UpdateFailurePhase[] = [];
+  fake.host.reportError = (phase) => { reported.push(phase); };
+  const controller = new AppUpdateController(fake.host);
+  await controller.checkInBackground();
+  await controller.install();
+  assert.deepEqual(controller.status(), {
+    state: APP_UPDATE_STATE.error,
+    message: 'No se ha podido comprobar si hay trabajo en marcha. Reintenta en unos segundos; si sigue, reinicia Studio.',
+  });
+  assert.deepEqual(reported, ['guard']);
+  assert.equal(fake.spawned.length, 0);
+  assert.equal(fake.quit, 0);
 });
 
 test('a worker the orchestrator does not own is named, and the error closes it and installs', async (t) => {

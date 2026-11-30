@@ -888,6 +888,7 @@ function registerAppUpdateIPC(): void {
     },
     quitApp: () => app.quit(),
     log: logLine, orchestrator: () => activeAgentSession,
+    workerRoots: [path.dirname(orchestratorExe), path.join(app.getPath('userData'), 'tools')],
   }));
   appUpdate = controller;
   controller.subscribe((status) => {

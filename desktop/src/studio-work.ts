@@ -1,5 +1,9 @@
 export type RunningWork = 'capture' | 'render' | 'download';
 
+export const WORK_UNREADABLE = 'unreadable';
+
+export type WorkReading = RunningWork | null | typeof WORK_UNREADABLE;
+
 export interface WorkFetchInit {
   headers: Record<string, string>;
   signal: AbortSignal;
@@ -25,19 +29,21 @@ const WORK_NAMES: Readonly<Record<RunningWork, string>> = {
   download: 'una descarga',
 };
 
-export async function readRunningWork(source: RunningWorkSource): Promise<RunningWork | null> {
+export async function readRunningWork(source: RunningWorkSource): Promise<WorkReading> {
   const [jobs, streams] = await Promise.all([
     readStatuses(source, '/api/jobs?limit=100'),
     readStatuses(source, '/api/stream-jobs'),
   ]);
   const found = new Set<RunningWork>([
-    ...jobs.flatMap((status) => JOB_WORK[status] ?? []),
-    ...streams.flatMap((status) => STREAM_WORK[status] ?? []),
+    ...(jobs ?? []).flatMap((status) => JOB_WORK[status] ?? []),
+    ...(streams ?? []).flatMap((status) => STREAM_WORK[status] ?? []),
   ]);
-  return WORK_RANK.find((work) => found.has(work)) ?? null;
+  const work = WORK_RANK.find((candidate) => found.has(candidate));
+  if (work !== undefined) return work;
+  return jobs === null || streams === null ? WORK_UNREADABLE : null;
 }
 
-async function readStatuses(source: RunningWorkSource, route: string): Promise<string[]> {
+async function readStatuses(source: RunningWorkSource, route: string): Promise<string[] | null> {
   try {
     const response = await source.fetch(`${source.orchestratorUrl}${route}`, {
       headers: { 'X-ClipHub-Token': source.token },
@@ -52,7 +58,7 @@ async function readStatuses(source: RunningWorkSource, route: string): Promise<s
     });
   } catch (err) {
     source.onError?.(`${route}: ${String(err)}`);
-    return [];
+    return null;
   }
 }
 

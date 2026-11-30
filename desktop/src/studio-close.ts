@@ -1,6 +1,6 @@
 import { dialog, type BrowserWindow } from 'electron';
 import { createCloseGuard } from './close-guard';
-import { closePrompt, readRunningWork } from './studio-work';
+import { closePrompt, readRunningWork, WORK_UNREADABLE } from './studio-work';
 
 export interface StudioCloseOptions {
   quitting(): boolean;
@@ -14,7 +14,8 @@ export function guardStudioClose(win: BrowserWindow, options: StudioCloseOptions
     runningWork: async () => {
       const target = options.orchestrator();
       if (target === null) return null;
-      return readRunningWork({ ...target, fetch: (url, init) => fetch(url, init), onError: options.reportError });
+      const work = await readRunningWork({ ...target, fetch: (url, init) => fetch(url, init), onError: options.reportError });
+      return work === WORK_UNREADABLE ? null : work;
     },
     confirm: async (work) => (await dialog.showMessageBox(win, closePrompt(work))).response === 1,
     closeWindow: () => {
