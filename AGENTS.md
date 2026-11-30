@@ -20,6 +20,9 @@ thumbnails) and **CS2 analysis with AI over MCP**. Three products serve them:
   runs as agent skills on the owner's PC, outside this repository, and uses Studio, `zv-mcp` and the
   HLTV harvester from here ([ADR 0004](docs/adr/0004-content-runs-as-skills.md)). Its earlier
   TypeScript start, `content/`, is frozen ([docs/content/README.md](docs/content/README.md)).
+- **Widepeek** (`widepeek/`), a standalone MV3 browser extension (Chrome and Firefox) strictly for
+  CS2 on `faceit.com`. Its UI is in English, it is 100% client-side with zero telemetry, and it
+  ships independently from Studio and ClipMind (`pnpm --dir widepeek run zip:chrome` / `zip:firefox`).
 
 Studio and ClipMind ship together from the same commit: every Studio release also deploys
 ClipMind, or their sync contracts drift. Design and verify each change in every edition that shows
@@ -34,6 +37,7 @@ it. [ClipMind and the VPS](.claude/rules/clipmind.md).
 | `cmd/`, `internal/` | Go: the orchestrator, workers, parser, recorder, editor, store and the CLIs |
 | `mcp-apps/` | React views that `zv-mcp` serves as MCP Apps (built into `cmd/zv-mcp/apps/`) |
 | `content/` | Frozen: the `cliphub-content` MCP server, its CLI and its SQLite state, unused since ADR 0004 ([docs/content/README.md](docs/content/README.md)) |
+| `widepeek/` | Standalone Chrome and Firefox MV3 browser extension for CS2 on `faceit.com` (English UI, zero telemetry) |
 | `landing/` | The public site `cliphub.rechedev.cloud`, a static export |
 | `services/community` | Community API on the VPS: pro reference, rankings, pro lineups, pro matches (`pro_match_maps`) |
 | `services/telemetry` | Telemetry collector on the VPS. [Remote debugging](docs/remote-debug-tracing.md) |
