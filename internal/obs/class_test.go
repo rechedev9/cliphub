@@ -18,6 +18,11 @@ func TestClassOfCaptureIncompatible(t *testing.T) {
 			want:    ClassCaptureIncompatible,
 		},
 		{
+			name:    "a stalled job the user cancelled",
+			message: "cancelled: the user cancelled work that had stopped making progress",
+			want:    ClassCancelled,
+		},
+		{
 			name:    "restart reason still wins",
 			message: "interrupted: orchestrator restarted during recording",
 			want:    ClassInterrupted,

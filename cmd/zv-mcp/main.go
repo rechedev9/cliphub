@@ -159,6 +159,8 @@ generate_short and render_full_demo return a variant: pass it to wait_for_job to
 While that capture waits for CS2, wait_for_job answers running with stage "capture queued". When the capture fails
 and the earlier recording is kept, it answers with the capture's failure_code (capture_failed when it has none): no new
 video was made and list_videos still has the earlier ones.
+When wait_for_job shows a scan stuck for 30 min, or a capture or render on the same progress for 20 min, cancel_job
+stops it and marks it failed (Cancelar next to Sin progreso desde hace X min in Studio); retry it afterwards.
 list_all_videos lists the videos of every recent job and stream (Mis vídeos) and the Shorts imported from the old cloud
 (delete_imported_video removes one); retry_video renders a failed Short
 again from its last finished version and change_video_music changes a Short's music, both without a new capture.
@@ -431,7 +433,7 @@ render_seconds, whether that work fits), list_storage_files,
 rescan_storage_files, reveal_storage_file, delete_storage_file, delete_captures for Full Demo captures and
 set_capture_retention for how many keep theirs.
 generate_short, generate_shorts_batch, render_full_demo, render_stream, render_stream_summary, delete_video, delete_stream,
-delete_stream_video, delete_imported_video, delete_demo, merge_teams, delete_storage_file, delete_captures, set_capture_retention, retry_video,
+delete_stream_video, delete_imported_video, delete_demo, merge_teams, delete_storage_file, delete_captures, set_capture_retention, retry_video, cancel_job,
 change_video_music, delete_video_version, delete_report, delete_team_document, delete_play, delete_lineup, delete_call, delete_pattern, delete_library_series, delete_playlist, delete_voice,
 launch_practice, launch_bot_replay need the user's approval.
 Two switches in Studio, Ajustes, Asistentes, both off by default, skip that question: with Aprobar automáticamente grabaciones y renders on,

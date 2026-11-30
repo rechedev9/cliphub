@@ -15,11 +15,14 @@ import (
 	"github.com/google/uuid"
 	"github.com/hibiken/asynq"
 
+	"github.com/rechedev9/cliphub/internal/httpapi"
 	"github.com/rechedev9/cliphub/internal/obs"
 	"github.com/rechedev9/cliphub/internal/tasks"
 )
 
 type taskHandler func(context.Context, *asynq.Task) error
+
+var _ httpapi.JobCanceler = (*inlineQueue)(nil)
 
 const inlineDefaultQueue = "inline"
 

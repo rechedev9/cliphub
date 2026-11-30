@@ -237,6 +237,7 @@ func registerTools(server *mcp.Server, s *studio) {
 	registerStreamTools(server, s)
 	registerRealMapTools(server, s)
 	registerDeleteTools(server, s)
+	registerCancelJobTool(server, s)
 	registerLibraryDemoTools(server, s)
 	registerStorageTools(server, s)
 	registerSteamTools(server, s)
