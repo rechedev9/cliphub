@@ -24,9 +24,10 @@ export type AppUpdateStatus =
   }
   | { state: typeof APP_UPDATE_STATE.ready; version: string }
   | { state: typeof APP_UPDATE_STATE.installing; version: string }
-  | { state: typeof APP_UPDATE_STATE.error; message: string };
+  | { state: typeof APP_UPDATE_STATE.error; message: string; action?: typeof CLOSE_WORKERS_ACTION };
 
 const VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
+const CLOSE_WORKERS_ACTION = 'close-workers';
 
 export function parseAppUpdateStatus(value: unknown): AppUpdateStatus | null {
   if (!isRecord(value) || typeof value.state !== 'string') return null;
@@ -82,7 +83,7 @@ export function appUpdateLabel(status: AppUpdateStatus): string | null {
     case APP_UPDATE_STATE.checking:
       return 'Buscando';
     case APP_UPDATE_STATE.error:
-      return 'Reintentar';
+      return status.action === CLOSE_WORKERS_ACTION ? 'Cerrar procesos y actualizar' : 'Reintentar';
     default:
       return null;
   }
@@ -150,7 +151,7 @@ export function appUpdateCheckOutcome(status: AppUpdateStatus): AppUpdateCheckOu
 }
 
 export function appUpdateAction(status: AppUpdateStatus): 'check' | 'install' | null {
-  if (status.state === APP_UPDATE_STATE.error) return 'check';
+  if (status.state === APP_UPDATE_STATE.error) return status.action === CLOSE_WORKERS_ACTION ? 'install' : 'check';
   if (
     status.state === APP_UPDATE_STATE.available
     || status.state === APP_UPDATE_STATE.ready
@@ -217,10 +218,10 @@ function downloadingState(
 function errorState(
   value: Record<string, unknown>,
 ): Extract<AppUpdateStatus, { state: typeof APP_UPDATE_STATE.error }> | null {
-  if (!hasOnlyKeys(value, ['state', 'message']) || typeof value.message !== 'string' || value.message.length === 0) {
-    return null;
-  }
-  return { state: APP_UPDATE_STATE.error, message: value.message };
+  if (typeof value.message !== 'string' || value.message.length === 0) return null;
+  if (hasOnlyKeys(value, ['state', 'message'])) return { state: APP_UPDATE_STATE.error, message: value.message };
+  if (!hasOnlyKeys(value, ['state', 'message', 'action']) || value.action !== CLOSE_WORKERS_ACTION) return null;
+  return { state: APP_UPDATE_STATE.error, message: value.message, action: CLOSE_WORKERS_ACTION };
 }
 
 function hasOnlyKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {

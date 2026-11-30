@@ -887,7 +887,7 @@ function registerAppUpdateIPC(): void {
       void telemetryClient.flush();
     },
     quitApp: () => app.quit(),
-    log: logLine,
+    log: logLine, orchestrator: () => activeAgentSession,
   }));
   appUpdate = controller;
   controller.subscribe((status) => {

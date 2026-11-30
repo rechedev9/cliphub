@@ -61,6 +61,10 @@ function fieldOf(value: unknown, key: string): unknown {
   return Reflect.get(value, key);
 }
 
+export function runningWorkName(work: RunningWork): string {
+  return WORK_NAMES[work];
+}
+
 export function closePrompt(work: RunningWork): {
   type: 'warning';
   title: string;

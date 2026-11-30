@@ -3,7 +3,8 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { downloadFile, fetchText, type DownloadOptions } from './http-download.ts';
-import { studioJobsRunning } from './studio-jobs.ts';
+import { closeWorkers, findStrayWorkers, type StrayWorker } from './studio-jobs.ts';
+import { readRunningWork, runningWorkName, type RunningWork } from './studio-work.ts';
 
 const GITHUB_LATEST_RELEASE_URL =
   'https://api.github.com/repos/rechedev9/cliphub/releases/latest';
@@ -16,7 +17,7 @@ const CHECKSUM_LINE = /^([a-f0-9]{64})  ([^\r\n]+)$/;
 const VERSION_PATTERN = /^v?(\d+)\.(\d+)\.(\d+)$/;
 const PROGRESS_THROTTLE_MS = 200;
 const UPDATE_CAUSE_MAX_CHARS = 200;
-const JOBS_RUNNING_MESSAGE = 'Hay una captura o un render en marcha. Reintenta cuando termine para instalar.';
+const CLOSE_WORKERS_ACTION = 'close-workers';
 
 export const APP_UPDATE_STATE = {
   unavailable: 'unavailable',
@@ -44,9 +45,9 @@ export type AppUpdateStatus =
   }
   | { state: typeof APP_UPDATE_STATE.ready; version: string }
   | { state: typeof APP_UPDATE_STATE.installing; version: string }
-  | { state: typeof APP_UPDATE_STATE.error; message: string };
+  | { state: typeof APP_UPDATE_STATE.error; message: string; action?: typeof CLOSE_WORKERS_ACTION };
 
-export type UpdateFailurePhase = 'check' | 'checksum' | 'download' | 'verify' | 'apply';
+export type UpdateFailurePhase = 'check' | 'checksum' | 'download' | 'verify' | 'apply' | 'guard';
 
 export interface AppUpdateHost {
   currentVersion: string;
@@ -58,8 +59,9 @@ export interface AppUpdateHost {
   fetchText(url: string, options?: { signal?: AbortSignal; headers?: Record<string, string> }): Promise<string>;
   downloadFile(url: string, destination: string, options?: DownloadOptions): Promise<string>;
   spawnInstaller(installerPath: string): Promise<void>;
-  /** True while a capture or render runs; Reiniciar waits for it. */
-  jobsRunning(): Promise<boolean>;
+  runningWork(): Promise<RunningWork | null>;
+  strayWorkers(): Promise<StrayWorker[]>;
+  closeWorkers(workers: readonly StrayWorker[]): Promise<StrayWorker[]>;
   quitApp(): void;
   log(line: string): void;
   reportError?: (phase: UpdateFailurePhase, error: unknown) => void;
@@ -195,6 +197,8 @@ export class AppUpdateController {
   private promoted = false;
   private downloadingVersion: string | null = null;
   private lastProgress: { received: number; total: number | null } = { received: 0, total: null };
+  private guardBlocked = false;
+  private strays: StrayWorker[] = [];
 
   constructor(host: AppUpdateHost) {
     this.host = host;
@@ -224,7 +228,7 @@ export class AppUpdateController {
     if (!quiet) await this.waitForQuietRun();
     if (this.isBusy()) return;
     if (this.statusValue.state === APP_UPDATE_STATE.error
-      && this.statusValue.message === JOBS_RUNNING_MESSAGE
+      && this.guardBlocked
       && this.readyInstaller !== null) {
       this.setStatus({ state: APP_UPDATE_STATE.ready, version: this.readyInstaller.version });
       return;
@@ -274,13 +278,13 @@ export class AppUpdateController {
       await this.promoteBackground(this.background);
       return;
     }
+    if (this.statusValue.state === APP_UPDATE_STATE.error && this.strays.length > 0 && !this.isBusy()) {
+      await this.closeStraysAndInstall();
+      return;
+    }
     if (this.statusValue.state === APP_UPDATE_STATE.ready) {
       if (this.isBusy()) return;
-      if (await this.host.jobsRunning()) {
-        this.host.log('[update] waiting: a capture or render is running\n');
-        this.setStatus({ state: APP_UPDATE_STATE.error, message: JOBS_RUNNING_MESSAGE });
-        return;
-      }
+      if (await this.refusedByGuard()) return;
       if (this.isBusy()) return;
       await this.run(() => this.performApply());
       return;
@@ -301,6 +305,63 @@ export class AppUpdateController {
     }
     this.setStatus({ state: APP_UPDATE_STATE.checking });
     await pending;
+  }
+
+  private async refusedByGuard(): Promise<boolean> {
+    const work = await this.host.runningWork();
+    if (work !== null) {
+      this.refuseRunning(work);
+      return true;
+    }
+    const strays = await this.host.strayWorkers();
+    if (strays.length === 0) return false;
+    this.refuse(
+      `Siguen abiertos procesos de Studio sin trabajo: ${workerNames(strays)}. Ciérralos para actualizar.`,
+      `stray workers ${workerNames(strays)}`,
+      strays,
+    );
+    return true;
+  }
+
+  private async closeStraysAndInstall(): Promise<void> {
+    const ready = this.readyInstaller;
+    if (ready === null) return;
+    const reported = this.strays;
+    const work = await this.host.runningWork();
+    if (work !== null) {
+      this.refuseRunning(work);
+      return;
+    }
+    const alive = (await this.host.strayWorkers())
+      .filter((worker) => reported.some((seen) => seen.pid === worker.pid && seen.image === worker.image));
+    const left = await this.host.closeWorkers(alive);
+    if (left.length > 0) {
+      this.refuse(
+        `No se han podido cerrar ${workerNames(left)}. Ciérralos desde el Administrador de tareas y reintenta.`,
+        `workers survived taskkill ${workerNames(left)}`,
+      );
+      return;
+    }
+    this.setStatus({ state: APP_UPDATE_STATE.ready, version: ready.version });
+    await this.install();
+  }
+
+  private refuseRunning(work: RunningWork): void {
+    this.refuse(`Hay ${runningWorkName(work)} en marcha. Reintenta cuando termine para instalar.`, `running ${work}`);
+  }
+
+  private refuse(message: string, cause: string, strays: StrayWorker[] = []): void {
+    this.host.log(`[update] waiting: ${cause}\n`);
+    try {
+      this.host.reportError?.('guard', new Error(cause));
+    } catch (error) {
+      this.host.log(`[update] could not report the refusal: ${String(error)}\n`);
+    }
+    this.setStatus(strays.length === 0
+      ? { state: APP_UPDATE_STATE.error, message }
+      : { state: APP_UPDATE_STATE.error, message, action: CLOSE_WORKERS_ACTION });
+    this.guardBlocked = true;
+    this.strays = strays;
   }
 
   private isBusy(): boolean {
@@ -477,6 +538,8 @@ export class AppUpdateController {
 
   private setStatus(status: AppUpdateStatus): void {
     this.statusValue = status;
+    this.guardBlocked = false;
+    this.strays = [];
     for (const listener of this.listeners) listener(status);
   }
 }
@@ -490,13 +553,23 @@ export function createDefaultAppUpdateHost(input: {
   quitApp: () => void;
   log: (line: string) => void;
   reportError?: AppUpdateHost['reportError'];
+  orchestrator: () => { orchestratorUrl: string; token: string } | null;
 }): AppUpdateHost {
+  const unreadable = (error: string): void => {
+    input.log(`[update] could not read running work: ${error}\n`);
+    input.reportError?.('guard', new Error(error));
+  };
   const userAgent = `ClipHub-Studio/${input.currentVersion}`;
   return {
     ...input,
     userAgent,
     feedBase: updateFeedBase(process.env.CLIPHUB_UPDATE_FEED, input.log),
-    jobsRunning: () => studioJobsRunning(),
+    runningWork: async () => {
+      const target = input.orchestrator();
+      return target === null ? null : readRunningWork({ ...target, fetch: (url, init) => fetch(url, init), onError: unreadable });
+    },
+    strayWorkers: () => findStrayWorkers(undefined, unreadable),
+    closeWorkers: (workers) => closeWorkers(workers),
     fetchText: (url, options) => fetchText(url, options),
     downloadFile,
   };
@@ -507,6 +580,10 @@ async function fileDigest(file: string): Promise<string> {
   const hash = createHash('sha256');
   for await (const chunk of fs.createReadStream(file)) hash.update(chunk);
   return hash.digest('hex');
+}
+
+function workerNames(workers: readonly StrayWorker[]): string {
+  return workers.map((worker) => `${worker.image} (PID ${worker.pid})`).join(', ');
 }
 
 function versionParts(version: string): [number, number, number] {
