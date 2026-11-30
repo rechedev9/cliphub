@@ -191,6 +191,12 @@ export class AppUpdateController {
   async check({ quiet = false }: { quiet?: boolean } = {}): Promise<void> {
     if (this.statusValue.state === APP_UPDATE_STATE.unavailable) return;
     if (this.isBusy()) return;
+    if (this.statusValue.state === APP_UPDATE_STATE.error
+      && this.statusValue.message === JOBS_RUNNING_MESSAGE
+      && this.readyInstaller !== null) {
+      this.setStatus({ state: APP_UPDATE_STATE.ready, version: this.readyInstaller.version });
+      return;
+    }
     await this.run(() => this.performCheck(quiet), quiet);
   }
 

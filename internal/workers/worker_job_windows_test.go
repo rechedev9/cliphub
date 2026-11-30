@@ -16,6 +16,15 @@ func TestAWorkerTreeEndsWhenTheOrchestratorDies(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv(treeHelperDirEnv, dir)
 	t.Setenv(treeHelperDepthEnv, "2")
+	t.Cleanup(func() {
+		workerJobOnce = sync.Once{}
+		workerJobHandle = 0
+		workerJobErr = nil
+	})
+	job, err := workerJob()
+	if err != nil {
+		t.Fatalf("worker job: %v", err)
+	}
 	done := make(chan error, 1)
 	go func() {
 		_, err := execCommandRunner{}.Run(context.Background(), os.Args[0])
@@ -23,16 +32,8 @@ func TestAWorkerTreeEndsWhenTheOrchestratorDies(t *testing.T) {
 	}()
 	pids := treeHelperPIDs(t, dir, 3)
 	endHelpers(t, pids)
-	t.Cleanup(func() {
-		workerJobOnce = sync.Once{}
-		workerJobHandle = 0
-		workerJobErr = nil
-	})
 
-	if workerJobErr != nil {
-		t.Fatalf("worker job: %v", workerJobErr)
-	}
-	if err := windows.CloseHandle(workerJobHandle); err != nil {
+	if err := windows.CloseHandle(job); err != nil {
 		t.Fatalf("close worker job: %v", err)
 	}
 

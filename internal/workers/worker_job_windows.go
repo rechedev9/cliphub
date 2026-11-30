@@ -52,15 +52,20 @@ func assignToJob(job windows.Handle, process *os.Process) error {
 	return nil
 }
 
-func adoptWorkerProcess(process *os.Process, tool string) {
+func workerJob() (windows.Handle, error) {
 	workerJobOnce.Do(func() {
 		workerJobHandle, workerJobErr = newKillOnCloseJob()
 	})
-	if workerJobErr != nil {
-		log.Printf("worker: %s may outlive the orchestrator: %v", tool, workerJobErr)
+	return workerJobHandle, workerJobErr
+}
+
+func adoptWorkerProcess(process *os.Process, tool string) {
+	job, err := workerJob()
+	if err != nil {
+		log.Printf("worker: %s may outlive the orchestrator: %v", tool, err)
 		return
 	}
-	if err := assignToJob(workerJobHandle, process); err != nil {
+	if err := assignToJob(job, process); err != nil {
 		log.Printf("worker: %s may outlive the orchestrator: %v", tool, err)
 	}
 }

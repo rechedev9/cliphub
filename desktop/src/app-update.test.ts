@@ -314,6 +314,7 @@ test('Reiniciar waits while a capture or a render runs', async (t) => {
   assert.equal(fake.quit, 0);
 
   busy = false;
+  fake.host.fetchText = async () => { throw new Error('HTTP 503'); };
   await controller.check();
   assert.deepEqual(controller.status(), { state: APP_UPDATE_STATE.ready, version: '2.4.29' });
   await controller.install();
