@@ -116,6 +116,12 @@ There is no event stream; the UI polls.
   running with stage "capture queued" while `active` is true, and reports the failure
   (`capture_failed` when it has no code) unless a render of that run's variant is newer than
   `failed_at`.
+- A failed job's `failure_code` names the cause the Studio UI explains (`obs.ClassOf`):
+  `interrupted` (Studio closed mid-work; retrying helps, the demo is fine), `capture_incompatible`
+  (recorder exit 6: a CS2 update broke HLAE; Studio must restart to fetch the newest HLAE, and a plain
+  retry fails again), `parse_timeout` (the scan or the analysis ran out of time on both attempts:
+  a slow PC, so close heavy programs and import again), and `demo_incompatible`, `pov_demo` and
+  `truncated_demo` (the demo itself: another demo or a full download).
 - Library demos have their own states (`queued`, `parsing`, `ready`, `failed`): `wait_for_demo`.
 - In a host with MCP Apps, the tools that start or follow a long job show the progress view
   `ui://cliphub/job-progress`: a bar with the Spanish stage ("Montando corte 17 de 18"), the

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -345,6 +346,20 @@ func TestProcessScanRosterEndsUnreadableDemoOnFirstAttempt(t *testing.T) {
 	}
 	if missing.lastStatus() == job.StatusFailed {
 		t.Fatal("missing demo was marked failed before its last attempt")
+	}
+}
+
+func TestAParseThatRanOutOfTimeIsRecordedAsATimeout(t *testing.T) {
+	repo := newFakeJobRepo(job.Job{ID: uuid.New(), Status: job.StatusScanning})
+	cause := fmt.Errorf("scan roster: parsing demo: %w", context.DeadlineExceeded)
+
+	err := NewParserWorker(repo, newFakeStorage()).recordParserFailure(context.Background(), repo.only().ID, tasks.TypeScanRoster, cause)
+
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("error = %v, want it to keep context.DeadlineExceeded", err)
+	}
+	if got := repo.only().FailureCode; got != obs.ClassParseTimeout {
+		t.Fatalf("failure code = %q (reason %q), want %q", got, repo.only().FailureReason, obs.ClassParseTimeout)
 	}
 }
 

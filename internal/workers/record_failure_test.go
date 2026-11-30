@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -97,6 +98,18 @@ func TestRecordFailureReason(t *testing.T) {
 			want:      "steam_not_running: CS2 could not reach the Steam client (Steam is not running or not signed in)",
 		},
 		{
+			name:      "recorder exit 6 is a CS2 update that broke HLAE",
+			err:       fmt.Errorf("zv-recorder.exe failed: %w: error: something odd", exitCodeError(6)),
+			requested: []string{"seg-001"},
+			want:      "capture_incompatible: HLAE no longer matches the installed CS2 build",
+		},
+		{
+			name:      "the HLAE hook dialog text without its exit code",
+			err:       errors.New(`zv-recorder.exe failed: exit status 1: error: HLAE hook crashed with a native error dialog ("Error - AfxHookSource2") instead of capturing`),
+			requested: []string{"seg-001"},
+			want:      "capture_incompatible: HLAE no longer matches the installed CS2 build",
+		},
+		{
 			name:      "generic failure uses last error line",
 			err:       errors.New("zv-recorder.exe failed: exit status 1: some noise\nerror: first problem\nmore noise\nerror: hlae launch failed"),
 			requested: []string{"seg-001"},
@@ -118,6 +131,12 @@ func TestRecordFailureReason(t *testing.T) {
 		})
 	}
 }
+
+type exitCodeError int
+
+func (e exitCodeError) Error() string { return fmt.Sprintf("exit status %d", int(e)) }
+
+func (e exitCodeError) ExitCode() int { return int(e) }
 
 func TestNewRecordFailureUnwrapsOriginal(t *testing.T) {
 	orig := errors.New(observedRecorderError)

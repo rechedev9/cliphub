@@ -45,6 +45,7 @@ import (
 	"github.com/rechedev9/cliphub/internal/renderplan"
 	"github.com/rechedev9/cliphub/internal/rules"
 	"github.com/rechedev9/cliphub/internal/steamresolve"
+	"github.com/rechedev9/cliphub/internal/terminalstate"
 	"github.com/rechedev9/cliphub/internal/storage"
 	"github.com/rechedev9/cliphub/internal/store"
 	"github.com/rechedev9/cliphub/internal/streamclips"
@@ -136,6 +137,7 @@ type Handlers struct {
 	storage             storage.Storage
 	storageFiles        storageFileIndex
 	generateIntents     *generateintent.Store
+	terminal            *terminalstate.Files
 	killHolds           killHoldsBackfill
 	voiceProfiles       *voiceprofile.Store
 	queue               Enqueuer
@@ -1979,41 +1981,6 @@ func (h *Handlers) listRenderArtifactNames(state renderplan.RenderVariantState, 
 		names = append(names, strings.TrimSuffix(f, ext))
 	}
 	return names, nil
-}
-
-func (h *Handlers) readRenderVariantState(id uuid.UUID, variant string) (*renderplan.RenderVariantState, bool, error) {
-	key, err := renderplan.RenderVariantStateKey(id, variant)
-	if err != nil {
-		return nil, false, err
-	}
-	rc, err := h.storage.Open(key)
-	if err != nil {
-		if !storage.IsNotExist(err) {
-			return nil, false, err
-		}
-		return nil, false, nil
-	}
-	defer rc.Close()
-	var state renderplan.RenderVariantState
-	if err := json.NewDecoder(rc).Decode(&state); err != nil {
-		return nil, false, err
-	}
-	if state.JobID != id || state.Variant != variant {
-		return nil, false, fmt.Errorf("render state identity does not match request")
-	}
-	return &state, true, nil
-}
-
-func (h *Handlers) writeRenderVariantState(state renderplan.RenderVariantState) error {
-	key, err := renderplan.RenderVariantStateKey(state.JobID, state.Variant)
-	if err != nil {
-		return err
-	}
-	b, err := json.MarshalIndent(state, "", "  ")
-	if err != nil {
-		return err
-	}
-	return h.storage.Put(key, bytes.NewReader(b))
 }
 
 func mustRenderVariantStatusKey(id uuid.UUID, variant string) string {
