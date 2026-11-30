@@ -150,12 +150,9 @@ try {
   return result;
 }
 
-async function waitForPath(path, timeoutMs = 5000) {
-  const deadline = Date.now() + timeoutMs;
+async function waitForPath(path, child) {
   while (!existsSync(path)) {
-    if (Date.now() >= deadline) {
-      throw new Error(`timed out waiting for ${path}`);
-    }
+    if (child.exitCode !== null || child.signalCode !== null) throw new Error(`process ended before it created ${path}`);
     await delay(20);
   }
 }
@@ -1303,12 +1300,13 @@ winTest('overlapping build publishers cannot recover a live transaction', async 
   const secondBackup = join(bin, '.backup-d55');
   const ready = join(root, 'first-publisher-ready');
   const release = join(root, 'release-first-publisher');
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  let running;
+  t.after(async () => { running?.child.kill(); await running?.completion.catch(() => {}); rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
   writeSet(bin, { a: 'old-a', b: 'old-b' });
   writeSet(firstStage, { a: 'first-a', b: 'first-b' });
   writeSet(secondStage, { a: 'second-a', b: 'second-b' });
 
-  const running = startPublication({
+  running = startPublication({
     bin,
     stage: firstStage,
     backup: firstBackup,
@@ -1323,7 +1321,7 @@ if ($From -eq '${join(firstStage, 'a.exe').replaceAll("'", "''")}') {
   });
 
   try {
-    await waitForPath(ready);
+    await waitForPath(ready, running.child);
     const overlapping = invokePublication({
       bin,
       stage: secondStage,

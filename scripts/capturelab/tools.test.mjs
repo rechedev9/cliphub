@@ -1,14 +1,22 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
-import test from 'node:test';
+import test, { after } from 'node:test';
 import { processTreeSpawnOptions, terminateProcessTree } from './process-tree.mjs';
 import { captureLabEnvironment } from './safe-env.mjs';
 import { protectedCaptureWindow } from './media-oracle.mjs';
 
 const root = resolve(import.meta.dirname, '..', '..');
+const temporaryDirectories = [];
+after(() => Promise.all(temporaryDirectories.map((directory) => rm(directory, { recursive: true, force: true }))));
+
+async function temporaryDirectory() {
+  const directory = await mkdtemp(join(tmpdir(), 'cliphub-capturelab-tools-'));
+  temporaryDirectories.push(directory);
+  return directory;
+}
 
 function node(script, args) {
   return spawnSync(process.execPath, [join(root, 'scripts', 'capturelab', script), ...args], {
@@ -85,7 +93,7 @@ test('process-tree timeout cleanup terminates a spawned grandchild', async () =>
 });
 
 test('capture boundary fingerprint is deterministic and names its inputs', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'cliphub-capturelab-tools-'));
+  const dir = await temporaryDirectory();
   const firstPath = join(dir, 'first.json');
   const secondPath = join(dir, 'second.json');
   let result = node('certificate.mjs', ['fingerprint', '--out', firstPath]);
@@ -99,7 +107,7 @@ test('capture boundary fingerprint is deterministic and names its inputs', async
 
 // Encodes one synthetic 64x64 segment clip and returns the oracle's failures for it.
 async function oracleFailures({ id, videoSource, audioSource, seconds }) {
-  const dir = await mkdtemp(join(tmpdir(), 'cliphub-capturelab-tools-'));
+  const dir = await temporaryDirectory();
   const video = join(dir, `${id}.mp4`);
   let result = spawnSync('ffmpeg', [
     '-y', '-v', 'error', '-f', 'lavfi', '-i', videoSource,
@@ -168,7 +176,7 @@ test('media oracle rejects a picture that freezes after its two motion samples',
 });
 
 test('certificate check fails closed when mandatory evidence is unavailable', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'cliphub-capturelab-tools-'));
+  const dir = await temporaryDirectory();
   const fingerprintPath = join(dir, 'fingerprint.json');
   let result = node('certificate.mjs', ['fingerprint', '--out', fingerprintPath]);
   assert.equal(result.status, 0, result.stderr);
@@ -194,7 +202,7 @@ test('certificate check fails closed when mandatory evidence is unavailable', as
 });
 
 test('a fake capture can never issue a real compatibility certificate', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'cliphub-capturelab-tools-'));
+  const dir = await temporaryDirectory();
   const resultPath = join(dir, 'recording-result.json');
   await writeFile(resultPath, JSON.stringify({
     capture_mode: 'fake', capture_verified: false,
