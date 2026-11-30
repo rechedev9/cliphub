@@ -105,7 +105,11 @@ test('a real exclusive delete-on-close handle blocks the launch until its proces
     assert.equal(installerCopyingFiles(locks), false);
     assert.equal(fs.existsSync(file), false);
   } finally {
-    holder.kill();
-    fs.rmSync(dir, { recursive: true, force: true });
+    if (holder.exitCode === null && holder.signalCode === null) {
+      const closed = new Promise((resolve) => holder.once('close', resolve));
+      holder.kill();
+      await closed;
+    }
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });

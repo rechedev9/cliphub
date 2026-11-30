@@ -90,6 +90,18 @@ export async function localDeleteJob(jobId: string): Promise<Response> {
   return new Response(null, { status: 204 });
 }
 
+export async function localCancelJob(jobId: string): Promise<Response> {
+  const url = jobUrl(jobId, '/cancel');
+  if (!url) return NextResponse.json({ error: 'invalid job id' }, { status: 400 });
+
+  const res = await callOrchestrator(url, { method: 'POST' });
+  if (res === null) return serviceUnavailable();
+  if (!res.ok) return forwardError(res);
+  const body: unknown = await res.json();
+  const cancelled = typeof body === 'object' && body !== null && Reflect.get(body, 'cancelled') === true;
+  return NextResponse.json({ cancelled });
+}
+
 /** GET /api/demos/storage: disk use per job folder, camelCased and whitelisted. */
 export async function localStorageUsage(): Promise<Response> {
   const res = await callOrchestrator(`${orchestratorUrl()}/api/storage`, { cache: 'no-store' });

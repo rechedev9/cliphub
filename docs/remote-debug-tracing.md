@@ -22,7 +22,17 @@ and the final cause) and the `job_id`; both are optional on the wire, so older S
 compatible. The filter replaces known credentials, paths, URLs, emails, SteamIDs, IPv4 addresses
 and media filenames, in the desktop queue and again before storage; events keep the 30-day
 retention and the queue revocation of the diagnostic choice. Updater failures use `component=electron`, `name=update.failed`, with the failed step
-(`check`, `checksum`, `download`, `verify`, `apply`) as the class. Query an installation by its
+(`check`, `checksum`, `download`, `verify`, `apply`) as the class; class `guard` is an install the
+update guard refused (running work, stray `zv-recorder`, `zv-editor`, FFmpeg or yt-dlp processes from Studio's own folders, or an orchestrator that could not say whether work runs); class `install` means a start found
+the running version still older than the one Studio quit to install. When the window closes and the
+orchestrator cannot say whether work is running, Studio closes without asking and sends
+`name=close.work_unreadable`, class `orchestrator_unreachable`. A boot "Reintentar" that cannot stop the
+previous attempt's processes sends `name=desktop.boot_retry_blocked`, class `retry_blocked`. A capture or render process
+that could not join the orchestrator's kill-on-close job, and so may outlive it, sends stage `worker`, class
+`worker_job_unavailable`, with the tool as the task; an orchestrator that could not join Studio's kill-on-close
+job sends stage `worker`, class `holder_job_unavailable`, and a stalled job the user cancels sends class `cancelled`. Each new
+class and electron event name must be in the collector allowlists of `internal/telemetry/types.go`, or the VPS
+rejects the batch. Query an installation by its
 support code:
 
 ```sh

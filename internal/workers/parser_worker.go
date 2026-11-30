@@ -60,19 +60,26 @@ func (w *ParserWorker) HandleParseDemo(ctx context.Context, t *asynq.Task) error
 func (w *ParserWorker) ProcessParseDemo(ctx context.Context, jobID uuid.UUID) error {
 	j, err := w.repo.GetMeta(ctx, jobID)
 	if err != nil {
-		return fmt.Errorf("load job %s: %w", jobID, err)
+		return w.recordLoadFailure(ctx, jobID, tasks.TypeParseDemo, err)
 	}
+	if err := w.runParse(ctx, j); err != nil {
+		return w.recordParserFailure(ctx, j.ID, tasks.TypeParseDemo, err)
+	}
+	logWorkerTransition(j.ID, tasks.TypeParseDemo, job.StatusParsed)
+	return nil
+}
+
+func (w *ParserWorker) runParse(ctx context.Context, j job.Job) error {
 	if err := w.repo.UpdateStatus(ctx, j.ID, job.StatusParsing, ""); err != nil {
 		return fmt.Errorf("mark parsing: %w", err)
 	}
 	logWorkerTransition(j.ID, tasks.TypeParseDemo, job.StatusParsing)
-
 	if err := w.ensureRoster(ctx, j); err != nil {
-		return w.recordParserFailure(ctx, j.ID, tasks.TypeParseDemo, err)
+		return err
 	}
-	plan, parseErr := w.parse(ctx, j)
-	if parseErr != nil {
-		return w.recordParserFailure(ctx, j.ID, tasks.TypeParseDemo, parseErr)
+	plan, err := w.parse(ctx, j)
+	if err != nil {
+		return err
 	}
 	if err := w.repo.SetKillPlan(ctx, j.ID, plan); err != nil {
 		return fmt.Errorf("save plan: %w", err)
@@ -85,7 +92,6 @@ func (w *ParserWorker) ProcessParseDemo(ctx context.Context, jobID uuid.UUID) er
 	if err := w.repo.UpdateStatus(ctx, j.ID, job.StatusParsed, ""); err != nil {
 		return fmt.Errorf("mark parsed: %w", err)
 	}
-	logWorkerTransition(j.ID, tasks.TypeParseDemo, job.StatusParsed)
 	return nil
 }
 
@@ -105,29 +111,46 @@ func (w *ParserWorker) HandleScanRoster(ctx context.Context, t *asynq.Task) erro
 func (w *ParserWorker) ProcessScanRoster(ctx context.Context, jobID uuid.UUID) error {
 	j, err := w.repo.GetMeta(ctx, jobID)
 	if err != nil {
-		return fmt.Errorf("load job %s: %w", jobID, err)
+		return w.recordLoadFailure(ctx, jobID, tasks.TypeScanRoster, err)
 	}
+	if err := w.runScan(ctx, j); err != nil {
+		return w.recordParserFailure(ctx, j.ID, tasks.TypeScanRoster, err)
+	}
+	logWorkerTransition(j.ID, tasks.TypeScanRoster, job.StatusScanned)
+	return nil
+}
+
+func (w *ParserWorker) runScan(ctx context.Context, j job.Job) error {
 	if err := w.repo.UpdateStatus(ctx, j.ID, job.StatusScanning, ""); err != nil {
 		return fmt.Errorf("mark scanning: %w", err)
 	}
 	logWorkerTransition(j.ID, tasks.TypeScanRoster, job.StatusScanning)
-
-	rosterKey, scanErr := w.scanRoster(ctx, j, tasks.TypeScanRoster)
-	if scanErr != nil {
-		return w.recordParserFailure(ctx, j.ID, tasks.TypeScanRoster, scanErr)
+	rosterKey, err := w.scanRoster(ctx, j, tasks.TypeScanRoster)
+	if err != nil {
+		return err
 	}
 	logWorkerArtifacts(j.ID, tasks.TypeScanRoster, []string{rosterKey})
 	if err := w.repo.UpdateStatus(ctx, j.ID, job.StatusScanned, ""); err != nil {
 		return fmt.Errorf("mark scanned: %w", err)
 	}
-	logWorkerTransition(j.ID, tasks.TypeScanRoster, job.StatusScanned)
 	return nil
+}
+
+func (w *ParserWorker) recordLoadFailure(ctx context.Context, id uuid.UUID, taskType string, err error) error {
+	err = fmt.Errorf("load job %s: %w", id, err)
+	if errors.Is(err, job.ErrNotFound) {
+		return err
+	}
+	return w.recordParserFailure(ctx, id, taskType, err)
 }
 
 // recordParserFailure records a failed scan or parse. A POV demo, a truncated
 // demo, a demo the parser cannot read or a target missing from it fails the
 // same way on every attempt, so it ends the task now.
 func (w *ParserWorker) recordParserFailure(ctx context.Context, id uuid.UUID, taskType string, err error) error {
+	if taskIsTerminal(ctx) && (errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded)) {
+		err = fmt.Errorf("%s %w", obs.PrefixParseTimeout, err)
+	}
 	class := obs.ClassOf(err.Error())
 	final := class == obs.ClassPOVDemo || class == obs.ClassTruncatedDemo || class == obs.ClassDemoIncompatible || class == obs.ClassTargetNotFound
 	if final {

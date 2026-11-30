@@ -49,6 +49,7 @@ import (
 	"github.com/rechedev9/cliphub/internal/store"
 	"github.com/rechedev9/cliphub/internal/streamclips"
 	"github.com/rechedev9/cliphub/internal/tasks"
+	"github.com/rechedev9/cliphub/internal/terminalstate"
 	"github.com/rechedev9/cliphub/internal/timelineplan"
 	"github.com/rechedev9/cliphub/internal/voiceprofile"
 )
@@ -119,66 +120,67 @@ type Enqueuer interface {
 
 // Handlers bundles the dependencies needed by every endpoint.
 type Handlers struct {
-	repo                JobRepository
-	streamRepo          StreamJobRepository
-	editorAssets        EditorAssetRepository
-	editorProjects      EditorProjectRepository
+	repo                       JobRepository
+	streamRepo                 StreamJobRepository
+	editorAssets               EditorAssetRepository
+	editorProjects             EditorProjectRepository
 	streamPlanMu, editorPlanMu sync.Mutex
 	captures                   captureSettings
-	renderStateMu       sync.Mutex
-	rosterCache         rosterSummaryCache
-	playerCards         playerCardCache
-	jobsListJSON        cachedJSON
-	streamListJSON      cachedJSON
-	streamJobLocks      *streamclips.JobLocks
-	streamRenderBoard   *streamclips.RenderProgressBoard
-	acquireProgress     *streamclips.AcquireProgress
-	storage             storage.Storage
-	storageFiles        storageFileIndex
-	generateIntents     *generateintent.Store
-	killHolds           killHoldsBackfill
-	voiceProfiles       *voiceprofile.Store
-	queue               Enqueuer
-	mutationToken       string
-	requireReadAuth     bool
-	rateLimiter         *rateLimiter
-	uploadLimiter       *uploadLimiter
-	streamProber        streamclips.Prober
-	streamFFmpeg        string
-	playScans           streamPlayScans
-	summaries           streamSummaries
-	musicDir            string
-	capabilities        Capabilities
-	youtubeTrends       YouTubeTrends
-	publishAssistant    *publishAssistantCache
-	faceit              *faceit.Client
-	faceitFollows       *faceit.FollowStore
-	faceitRankings      *faceit.RankingStore
-	faceitCache         faceitResponseCache
-	faceitRoster        faceitRosterRefresh
-	steamAvatarResolver steamAvatarResolver
-	steamResolver       *steamresolve.Service
-	steamTransport      steamresolve.Transport
-	steamFactory        func(steamresolve.Session) steamresolve.Transport
-	steamAccounts       *steamresolve.AccountStore
-	steamHistory        *steamresolve.HistoryClient
-	steamFetcher        *steamresolve.Fetcher
-	steamSessionMu      sync.Mutex
-	steamSessionCache   steamresolve.Session
-	labBundles          LabBundlePreparer
-	labBundleRoot       string
-	captureCheck        CaptureCheck
-	importedVideos      ImportedVideos
-	libraryRepo         LibraryRepository
-	hudThemes           HUDThemeRepository
-	brandKit            BrandKitRepository
-	lineups             lineups.Catalog
-	practiceGame        practice.Game
-	references          referenceCaches
-	voice               *voiceService
-	replayVideo         *ReplayVideoDeps
-	syncLog             *store.SyncLog
-	clipmind            clipmindOptions
+	renderStateMu              sync.Mutex
+	rosterCache                rosterSummaryCache
+	playerCards                playerCardCache
+	jobsListJSON               cachedJSON
+	streamListJSON             cachedJSON
+	streamJobLocks             *streamclips.JobLocks
+	streamRenderBoard          *streamclips.RenderProgressBoard
+	acquireProgress            *streamclips.AcquireProgress
+	storage                    storage.Storage
+	storageFiles               storageFileIndex
+	generateIntents            *generateintent.Store
+	terminal                   *terminalstate.Files
+	killHolds                  killHoldsBackfill
+	voiceProfiles              *voiceprofile.Store
+	queue                      Enqueuer
+	mutationToken              string
+	requireReadAuth            bool
+	rateLimiter                *rateLimiter
+	uploadLimiter              *uploadLimiter
+	streamProber               streamclips.Prober
+	streamFFmpeg               string
+	playScans                  streamPlayScans
+	summaries                  streamSummaries
+	musicDir                   string
+	capabilities               Capabilities
+	youtubeTrends              YouTubeTrends
+	publishAssistant           *publishAssistantCache
+	faceit                     *faceit.Client
+	faceitFollows              *faceit.FollowStore
+	faceitRankings             *faceit.RankingStore
+	faceitCache                faceitResponseCache
+	faceitRoster               faceitRosterRefresh
+	steamAvatarResolver        steamAvatarResolver
+	steamResolver              *steamresolve.Service
+	steamTransport             steamresolve.Transport
+	steamFactory               func(steamresolve.Session) steamresolve.Transport
+	steamAccounts              *steamresolve.AccountStore
+	steamHistory               *steamresolve.HistoryClient
+	steamFetcher               *steamresolve.Fetcher
+	steamSessionMu             sync.Mutex
+	steamSessionCache          steamresolve.Session
+	labBundles                 LabBundlePreparer
+	labBundleRoot              string
+	captureCheck               CaptureCheck
+	importedVideos             ImportedVideos
+	libraryRepo                LibraryRepository
+	hudThemes                  HUDThemeRepository
+	brandKit                   BrandKitRepository
+	lineups                    lineups.Catalog
+	practiceGame               practice.Game
+	references                 referenceCaches
+	voice                      *voiceService
+	replayVideo                *ReplayVideoDeps
+	syncLog                    *store.SyncLog
+	clipmind                   clipmindOptions
 	// labBundleMu serializes bundle writes: bundles of one job share a directory.
 	labBundleMu sync.Mutex
 }
@@ -1117,11 +1119,11 @@ func (h *Handlers) StartGenerate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Preset       string                 `json:"preset"`
-		Music        renderMusicRequest     `json:"music"`
-		Edit         generateEditRequest    `json:"edit"`
-		SegmentIDs   []string               `json:"segment_ids"`
-		AllowCapture *bool                  `json:"allow_capture"` // false: a page load, which must never open CS2
+		Preset       string              `json:"preset"`
+		Music        renderMusicRequest  `json:"music"`
+		Edit         generateEditRequest `json:"edit"`
+		SegmentIDs   []string            `json:"segment_ids"`
+		AllowCapture *bool               `json:"allow_capture"` // false: a page load, which must never open CS2
 	}
 	if r.Body != nil {
 		switch err := decodeRenderJSONBody(w, r, &req, false); {
@@ -1979,41 +1981,6 @@ func (h *Handlers) listRenderArtifactNames(state renderplan.RenderVariantState, 
 		names = append(names, strings.TrimSuffix(f, ext))
 	}
 	return names, nil
-}
-
-func (h *Handlers) readRenderVariantState(id uuid.UUID, variant string) (*renderplan.RenderVariantState, bool, error) {
-	key, err := renderplan.RenderVariantStateKey(id, variant)
-	if err != nil {
-		return nil, false, err
-	}
-	rc, err := h.storage.Open(key)
-	if err != nil {
-		if !storage.IsNotExist(err) {
-			return nil, false, err
-		}
-		return nil, false, nil
-	}
-	defer rc.Close()
-	var state renderplan.RenderVariantState
-	if err := json.NewDecoder(rc).Decode(&state); err != nil {
-		return nil, false, err
-	}
-	if state.JobID != id || state.Variant != variant {
-		return nil, false, fmt.Errorf("render state identity does not match request")
-	}
-	return &state, true, nil
-}
-
-func (h *Handlers) writeRenderVariantState(state renderplan.RenderVariantState) error {
-	key, err := renderplan.RenderVariantStateKey(state.JobID, state.Variant)
-	if err != nil {
-		return err
-	}
-	b, err := json.MarshalIndent(state, "", "  ")
-	if err != nil {
-		return err
-	}
-	return h.storage.Put(key, bytes.NewReader(b))
 }
 
 func mustRenderVariantStatusKey(id uuid.UUID, variant string) string {

@@ -154,7 +154,7 @@ test('freshness expires so the shell resumes polling when a page stops pushing',
 
 test('nothing has ever published before the first push', () => {
   assert.equal(shellActivityIsStale(0), true);
-  const empty = { jobs: [], capturing: false, publishedAt: 0 };
+  const empty = { jobs: [], capturing: false, publishedAt: 0, progressSince: new Map() };
   assert.deepEqual(serverShellActivitySnapshot(), empty);
   assert.deepEqual(shellActivitySnapshot(), empty);
 });
@@ -204,4 +204,21 @@ test('a rendering stream job carries its encode percent and clip into the pill',
     jobs.map((job) => job.progress),
     [{ done: 1, total: 4, percent: 42, stage: 'Short 2 de 4' }, null],
   );
+});
+
+test('the shell remembers since when each job has shown the same progress', () => {
+  const capture = reel({ id: 'a', status: 'recording', captureProgress: { done: 2, total: 9 } });
+  publishReels([capture], 1000);
+  publishReels([capture], 5000);
+  assert.equal(shellActivitySnapshot().progressSince.get('a'), 1000);
+  publishReels([{ ...capture, captureProgress: { done: 3, total: 9 } }], 9000);
+  assert.equal(shellActivitySnapshot().progressSince.get('a'), 9000);
+});
+
+test('a reel and a scan name the job that Cancelar stops', () => {
+  const jobs = collectShellJobs({
+    videos: [reel({ id: 'v1', status: 'composing', jobId: 'j1', variant: 'short-9x16' })],
+    matches: [{ id: 'j2', map: 'de_mirage', score: '', playedAt: '', stats: { kills: 0, deaths: 0, adr: 0, hsPct: 0, rating: 0 }, decentPlays: 0, status: 'scanning' } as never],
+  });
+  assert.deepEqual(jobs.map((job) => job.cancel), [{ jobId: 'j1' }, { jobId: 'j2' }]);
 });

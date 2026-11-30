@@ -13,6 +13,10 @@ export const DEMO_PARSE_FAIL_HINT =
   'No se pudieron analizar las jugadas de ese jugador. Elige otro.';
 
 /** Why a scan failed, in words the user can act on; keyed by the failure cause. */
+function slowPcHint(work: string, retry: string): string {
+  return `El ${work} superó dos veces el tiempo máximo: este equipo va justo para esta demo. Cierra los programas pesados (juegos, navegador con muchas pestañas) y ${retry}.`;
+}
+
 export const DEMO_SCAN_HINTS = {
   csgo: 'Esa demo es de CS:GO. ClipHub solo lee demos de CS2.',
   notDemo:
@@ -25,6 +29,8 @@ export const DEMO_SCAN_HINTS = {
   tooLarge: 'La demo supera el límite de 700 MB.',
   // The scan keeps running server-side; re-uploading would start a duplicate job.
   timeout: 'El escaneo está tardando más de lo normal. Espera un minuto y búscala en la lista de demos cargadas antes de volver a cargarla.',
+  slowPc: slowPcHint('escaneo', 'vuelve a cargarla'),
+  interrupted: 'Studio se cerró durante el escaneo; la demo está bien. Vuelve a cargarla.',
   session: 'La sesión de ClipHub caducó. Recarga la ventana y vuelve a cargar la demo.',
 } as const;
 
@@ -38,7 +44,30 @@ const SCAN_FAILURE_HINTS: Readonly<Record<string, string>> = {
   pov_demo: DEMO_SCAN_HINTS.povDemo,
   payload_too_large: DEMO_SCAN_HINTS.tooLarge,
   [JOB_WAIT_TIMEOUT_CODE]: DEMO_SCAN_HINTS.timeout,
+  parse_timeout: DEMO_SCAN_HINTS.slowPc,
+  interrupted: DEMO_SCAN_HINTS.interrupted,
 };
+
+export const DEMO_PARSE_HINTS = {
+  stillRunning:
+    'El análisis sigue en marcha y está tardando más de lo normal. Espera un minuto y ábrelo desde la lista de partidas antes de volver a elegir al jugador.',
+  slowPc: slowPcHint('análisis', 'vuelve a elegir al jugador'),
+  interrupted: 'Studio se cerró durante el análisis; la demo está bien. Vuelve a elegir al jugador.',
+} as const;
+
+const PARSE_JOB_FAILURE_HINTS: Readonly<Record<string, string>> = {
+  demo_incompatible: DEMO_SCAN_HINTS.incompatible,
+  pov_demo: DEMO_SCAN_HINTS.povDemo,
+  truncated_demo: DEMO_SCAN_HINTS.truncated,
+  parse_timeout: DEMO_PARSE_HINTS.slowPc,
+  interrupted: DEMO_PARSE_HINTS.interrupted,
+};
+
+function parseJobHint(err: unknown): string | undefined {
+  const code = errorField(err, 'code');
+  if (typeof code !== 'string' || !Object.hasOwn(PARSE_JOB_FAILURE_HINTS, code)) return undefined;
+  return PARSE_JOB_FAILURE_HINTS[code];
+}
 
 function errorField(err: unknown, key: 'code' | 'status' | 'message'): unknown {
   if (typeof err !== 'object' || err === null || !(key in err)) return undefined;
@@ -69,7 +98,9 @@ export function demoScanError(err: unknown): string {
 }
 
 export function demoParseError(err: unknown): string {
-  return isDemoServiceUnavailable(err) ? DEMO_SERVICE_OFFLINE_HINT : DEMO_PARSE_FAIL_HINT;
+  if (isDemoServiceUnavailable(err)) return DEMO_SERVICE_OFFLINE_HINT;
+  if (errorField(err, 'code') === JOB_WAIT_TIMEOUT_CODE) return DEMO_PARSE_HINTS.stillRunning;
+  return parseJobHint(err) ?? DEMO_PARSE_FAIL_HINT;
 }
 
 export const DEMO_SERIES_PARSE_FAIL_HINT = 'No se pudo analizar este mapa.';
@@ -80,9 +111,5 @@ export const DEMO_SERIES_PARSE_FAIL_HINT = 'No se pudo analizar este mapa.';
  */
 export function demoSeriesParseError(err: unknown): string {
   if (isDemoServiceUnavailable(err)) return DEMO_SERVICE_OFFLINE_HINT;
-  const code = errorField(err, 'code');
-  if (code === 'demo_incompatible') return DEMO_SCAN_HINTS.incompatible;
-  if (code === 'pov_demo') return DEMO_SCAN_HINTS.povDemo;
-  if (code === 'truncated_demo') return DEMO_SCAN_HINTS.truncated;
-  return DEMO_SERIES_PARSE_FAIL_HINT;
+  return parseJobHint(err) ?? DEMO_SERIES_PARSE_FAIL_HINT;
 }

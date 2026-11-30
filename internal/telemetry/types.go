@@ -38,8 +38,9 @@ var (
 		"auth_required", "unavailable", "blocked", "too_large", "not_playable", "error",
 		"demo_unreadable", "demo_incompatible", "pov_demo", "map_uncalibrated", "write_artifact", "tactical_internal",
 		"file_error", "corrupt", "target_not_found", "parse_failed",
-		"capture_incompatible", "unplayable_start", "record_failed", "rhythm_failed",
-		"render_failed", "stage_failed", "write_plan", "ffmpeg_failed", "unknown",
+		"capture_incompatible", "unplayable_start", "record_failed", "rhythm_failed", "parse_timeout",
+		"render_failed", "stage_failed", "write_plan", "ffmpeg_failed",
+		"worker_job_unavailable", "holder_job_unavailable", "cancelled", "unknown",
 	)
 	allowedTaskNames = stringSet(
 		"parse:demo", "scan:roster", "analyze:anticheat", "analyze:tactical",
@@ -189,13 +190,17 @@ func validateEventCode(event Event) error {
 	case "electron":
 		if event.Kind == KindError {
 			if event.Name == "update.failed" && event.Stage == "update" &&
-				stringSet("check", "checksum", "download", "verify", "apply")[event.Class] {
+				stringSet("check", "checksum", "download", "verify", "apply", "guard", "install")[event.Class] {
 				return nil
 			}
 			allowed := map[string][2]string{
 				"process.uncaught_exception":  {"runtime", "uncaught_exception"},
 				"process.unhandled_rejection": {"runtime", "unhandled_rejection"},
 				"desktop.boot_failed":         {"boot", "boot_failed"},
+				"desktop.boot_retry_blocked":  {"boot", "retry_blocked"},
+				"desktop.boot_orphan_found":   {"boot", "orphan_orchestrator"},
+				"desktop.orphan_close_failed": {"boot", "orphan_close_failed"},
+				"close.work_unreadable":       {"shutdown", "orchestrator_unreachable"},
 			}
 			if labels, ok := allowed[event.Name]; ok && event.Stage == labels[0] && event.Class == labels[1] {
 				return nil

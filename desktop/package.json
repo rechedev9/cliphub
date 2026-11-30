@@ -9,7 +9,7 @@
     "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint src scripts",
-    "test:unit": "node --no-warnings --test --test-reporter=dot \"src/**/*.test.ts\" \"src/**/*.test.mjs\" \"scripts/**/*.test.mjs\"",
+    "test:unit": "node --no-warnings --test --test-reporter=dot \"src/**/*.test.ts\" && node --no-warnings --test --test-concurrency=1 --test-reporter=dot \"src/**/*.test.mjs\" \"scripts/**/*.test.mjs\"",
     "assemble": "node scripts/assemble.mjs",
     "start": "pnpm run build && electron .",
     "dist": "node scripts/dist.mjs",

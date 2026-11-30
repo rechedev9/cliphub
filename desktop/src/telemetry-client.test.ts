@@ -2,16 +2,27 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import test from 'node:test';
+import test, { after } from 'node:test';
 import { TelemetryClient } from './telemetry-client.ts';
 import { TelemetrySettingsStore } from './telemetry-settings.ts';
+
+const temporaryDirectories: string[] = [];
+after(() => {
+  for (const directory of temporaryDirectories) fs.rmSync(directory, { recursive: true, force: true });
+});
+
+function temporaryDirectory(prefix: string): string {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  temporaryDirectories.push(directory);
+  return directory;
+}
 
 function fixture(responseStatus = 202, release = '2.4.35'): {
   client: TelemetryClient;
   queuePath: string;
   requests: Array<{ body: string; headers: Record<string, string> }>;
 } {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'cliphub-telemetry-client-'));
+  const directory = temporaryDirectory('cliphub-telemetry-client-');
   const settings = new TelemetrySettingsStore(path.join(directory, 'settings.json'));
   const queuePath = path.join(directory, 'queue.json');
   const requests: Array<{ body: string; headers: Record<string, string> }> = [];
@@ -67,7 +78,7 @@ test('normalizes app versions to the collector release contract', async () => {
 });
 
 test('disabling diagnostics aborts an in-flight upload before clearing the queue', async () => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'cliphub-telemetry-revoke-'));
+  const directory = temporaryDirectory('cliphub-telemetry-revoke-');
   const settings = new TelemetrySettingsStore(path.join(directory, 'settings.json'));
   const queuePath = path.join(directory, 'queue.json');
   let aborted = false;
@@ -95,7 +106,7 @@ test('disabling diagnostics aborts an in-flight upload before clearing the queue
 });
 
 test('a stale queue cannot upload after revocation even when deletion fails', async () => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'cliphub-telemetry-epoch-'));
+  const directory = temporaryDirectory('cliphub-telemetry-epoch-');
   const settings = new TelemetrySettingsStore(path.join(directory, 'settings.json'));
   const queuePath = path.join(directory, 'queue.json');
   let fetches = 0;
@@ -131,10 +142,12 @@ test('disabling diagnostics immediately deletes the pending queue', () => {
 });
 
 test('isolates a rejected batch before discarding only its poison event', async () => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'cliphub-telemetry-isolate-'));
+  const directory = temporaryDirectory('cliphub-telemetry-isolate-');
   const settings = new TelemetrySettingsStore(path.join(directory, 'settings.json'));
   const queuePath = path.join(directory, 'queue.json');
   const batchClasses: string[][] = [];
+  let sawThirdBatch: () => void = () => {};
+  const thirdBatch = new Promise<void>((resolve) => { sawThirdBatch = resolve; });
   const client = new TelemetryClient({
     settings,
     queuePath,
@@ -143,6 +156,7 @@ test('isolates a rejected batch before discarding only its poison event', async 
     fetch: async (_input, init) => {
       const events = JSON.parse(init.body).events as Array<{ class: string }>;
       batchClasses.push(events.map((event) => event.class));
+      if (batchClasses.length === 3) sawThirdBatch();
       const rejected = events.length > 1 || events[0]?.class === 'poison';
       return { ok: !rejected, status: rejected ? 422 : 202 };
     },
@@ -152,9 +166,8 @@ test('isolates a rejected batch before discarding only its poison event', async 
   client.recordError({ component: 'renderer', name: 'route.error', stage: 'renderer', class: 'valid' });
   client.recordError({ component: 'renderer', name: 'route.error', stage: 'renderer', class: 'poison' });
   await client.flush();
-  for (let attempt = 0; attempt < 20 && batchClasses.length < 3; attempt++) {
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
+  await thirdBatch;
+  await client.flush();
   assert.deepEqual(batchClasses, [['valid', 'poison'], ['valid'], ['poison']]);
   assert.equal(JSON.parse(fs.readFileSync(queuePath, 'utf8')).events.length, 0);
 });

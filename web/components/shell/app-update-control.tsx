@@ -1,52 +1,45 @@
 'use client';
 
-import { useEffect, useState, useSyncExternalStore, type ReactElement } from 'react';
+import { useSyncExternalStore, type ReactElement } from 'react';
 import { ArrowDownToLine, RefreshCw, TriangleAlert } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button, FOCUS_RING } from '@/components/ui/button';
 import {
   APP_UPDATE_STATE,
   appUpdateAction,
   appUpdateLabel,
+  appUpdateNotice,
   appUpdateTitle,
   appUpdateVisible,
-  parseAppUpdateStatus,
   type AppUpdateStatus,
 } from '@/lib/app-update';
 import { getDesktopUpdateBridge } from '@/lib/desktop-update';
+import { useAppUpdateStatus } from '@/hooks/use-app-update-status';
 import {
   serverShellActivitySnapshot,
   shellActivitySnapshot,
   subscribeToShellActivity,
 } from '@/lib/shell-activity';
 
-const IDLE: AppUpdateStatus = { state: APP_UPDATE_STATE.idle };
-
 export function AppUpdateControl(): ReactElement | null {
-  const [status, setStatus] = useState<AppUpdateStatus>(IDLE);
+  const status = useAppUpdateStatus();
   const activity = useSyncExternalStore(
     subscribeToShellActivity,
     shellActivitySnapshot,
     serverShellActivitySnapshot,
   );
 
-  useEffect(() => {
-    const bridge = getDesktopUpdateBridge();
-    if (bridge === null) return undefined;
-    let cancelled = false;
-    void bridge.getStatus().then((value) => {
-      const next = parseAppUpdateStatus(value);
-      if (!cancelled && next !== null) setStatus(next);
-    }).catch(() => undefined);
-    const stop = bridge.onStatus((value) => {
-      const next = parseAppUpdateStatus(value);
-      if (next !== null) setStatus(next);
-    });
-    return () => {
-      cancelled = true;
-      stop();
-    };
-  }, []);
-
+  const notice = appUpdateNotice(status);
+  if (notice !== null) {
+    return (
+      <div role="alert" title={notice.text} className="flex min-w-0 shrink items-center gap-2 text-meta text-warning" data-testid="app-update-notice">
+        <TriangleAlert aria-hidden className="size-4 shrink-0" />
+        <span className="max-w-[32ch] truncate">{notice.text}</span>
+        <a href={notice.link} target="_blank" rel="noreferrer" className={`shrink-0 font-semibold underline underline-offset-4 ${FOCUS_RING}`}>
+          Descargar el instalador
+        </a>
+      </div>
+    );
+  }
   if (!appUpdateVisible(status)) return null;
 
   const jobsBusy = activity.jobs.length > 0;

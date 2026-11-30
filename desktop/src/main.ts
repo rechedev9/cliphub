@@ -1,5 +1,3 @@
-// Desktop wrapper: boot the orchestrator and Next server, then show Studio.
-
 import {
   app,
   BrowserWindow,
@@ -16,7 +14,10 @@ import * as path from 'node:path';
 import * as fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { escapeHtml } from './escaping';
+import { BOOT_SURFACE, bootErrorScreenHtml } from './boot-error-screen';
+import { createOrphanBootActions } from './orphan-orchestrators';
 import { StreamDownloads } from './stream-downloads';
+import { guardStudioClose } from './studio-close';
 import {
   createBootSecurityCapabilities,
   installProxyCapabilityCookie,
@@ -51,6 +52,7 @@ import { provisionRuntimeTools, RUNTIME_TOOL_LABELS } from './runtime-tools';
 import { PINNED_HLAE_TOOL } from './hlae-tool';
 import { fetchLatestHLAERelease } from './hlae-latest';
 import { ProcessSession, type LaunchedProcess } from './process-session';
+import { reportBlockedRetry } from './boot-retry';
 import { waitForDesktopServices } from './service-health';
 import { provisionMusicLibrary } from './music-library';
 import { allocateStableServicePorts } from './stable-ports';
@@ -281,6 +283,7 @@ const allowedInternalUrls = new Set<string>();
 
 // Error-screen retry href; will-navigate intercepts it and never resolves it.
 const RETRY_URL = 'https://retry.cliphub.invalid/';
+const CLOSE_ORPHANS_URL = 'https://close-orphans.cliphub.invalid/';
 
 const windowFile = path.join(app.getPath('userData'), 'window.json');
 
@@ -317,10 +320,6 @@ function saveWindowBounds(): void {
 // instead of hammering a dead server forever.
 let renderProcessGoneReloaded = false;
 
-// The dark --surface-1 and --fg-1 of web/app/globals.css, Studio's default
-// theme, for the screens shown before the web UI exists.
-const BOOT_SURFACE = '#121314';
-const BOOT_INK = '#f3f3f4';
 let renderProcessGoneResetTimer: NodeJS.Timeout | null = null;
 
 // After this, a later unrelated crash gets its own free reload.
@@ -333,32 +332,32 @@ function createWindow(): BrowserWindow {
     backgroundColor: BOOT_SURFACE,
     title: 'ClipHub Studio',
     webPreferences: {
-      // Leave throttling on when hidden so the GPU can sleep.
       backgroundThrottling: true,
       contextIsolation: true,
       nodeIntegration: false,
       preload: path.join(__dirname, 'preload.js'),
       sandbox: true,
-      // Packaged users have no menu; diagnosis is the studio.log tail.
       devTools: !app.isPackaged,
     },
   });
   mainWindow = win;
-  // Keep the desktop product name; the page titles itself "ClipHub".
   win.on('page-title-updated', (event) => event.preventDefault());
   win.removeMenu();
   if (isMaximized) win.maximize();
   win.on('close', saveWindowBounds);
-  // A Studio left open for hours can lose the HttpOnly capability cookie while
-  // the web child still holds the capability, and every save and export then
-  // fails with "local API mutation capability required". Same value, same
-  // session: re-seeding it on focus weakens nothing.
+  guardStudioClose(win, {
+    quitting: () => quitting,
+    orchestrator: () => activeAgentSession,
+    reportError: (error) => {
+      logLine(`[close] could not read running work: ${error}\n`);
+      telemetryClient.recordError({ component: 'electron', name: 'close.work_unreadable', stage: 'shutdown', class: 'orchestrator_unreachable', message: error });
+    },
+  });
   win.on('focus', () => {
     if (activeWebOrigin === null || activeProxyCapability === null) return;
     installProxyCapabilityCookie(win.webContents.session.cookies, activeWebOrigin, activeProxyCapability)
       .catch((err: unknown) => logLine(`[session] could not re-seed the proxy capability: ${String(err)}\n`));
   });
-  // Clear the ref so aliveWindow() fails closed if boot() is still awaiting.
   win.on('closed', () => {
     mainWindow = null;
   });
@@ -370,6 +369,11 @@ function createWindow(): BrowserWindow {
     if (url === RETRY_URL) {
       event.preventDefault();
       retryBoot();
+      return;
+    }
+    if (url === CLOSE_ORPHANS_URL) {
+      event.preventDefault();
+      orphanBoot.closeAndRetry();
       return;
     }
     if (url === loadingFileUrl || allowedInternalUrls.has(url) || isLoopbackOrigin(url)) return;
@@ -402,11 +406,10 @@ function createWindow(): BrowserWindow {
       return;
     }
     // Second crash in the window: reload did not help; stop looping.
-    showErrorScreen(
-      `La interfaz se ha bloqueado repetidamente (motivo: ${details.reason}).`,
-      'La interfaz se ha bloqueado repetidamente',
-      'Cierra ClipHub Studio y vuelve a abrirlo. Si el problema persiste, revisa el registro.',
-    );
+    showErrorScreen(`La interfaz se ha bloqueado repetidamente (motivo: ${details.reason}).`, {
+      title: 'La interfaz se ha bloqueado repetidamente',
+      hint: 'Cierra ClipHub Studio y vuelve a abrirlo. Si el problema persiste, revisa el registro.',
+    });
   });
 
   return win;
@@ -428,27 +431,13 @@ function setLoadingStatus(text: string): void {
 }
 
 /** Renders the fatal-error screen as a data: URL, so it never depends on the servers that just failed or died. */
-function showErrorScreen(err: unknown, title?: string, hint?: string): void {
+function showErrorScreen(err: unknown, screen: { title?: string; hint?: string; offerCloseOrphans?: boolean } = {}): void {
   loadingScreenShowing = false;
   const win = aliveWindow();
   if (win === null) return;
-  const defaultTitle = 'ClipHub Studio no pudo arrancar';
-  const defaultHint =
-    'Si un antivirus ha bloqueado o puesto en cuarentena archivos de ClipHub, restáuralos y vuelve a abrir la app.';
-  const html = `<!doctype html><html><head><meta charset="utf-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-    <style>
-      body{font:15px/1.5 "Segoe UI",system-ui,sans-serif;background:${BOOT_SURFACE};color:${BOOT_INK};padding:2rem}
-      a.retry{display:inline-block;margin-top:1rem;padding:.5rem 1rem;background:${BOOT_INK};color:${BOOT_SURFACE};
-        font-weight:600;text-decoration:none;border-radius:6px}
-    </style></head>
-    <body>
-      <h2>${escapeHtml(title || defaultTitle)}</h2>
-      <p>${escapeHtml(err)}</p>
-      <p style="color:#b9babd">${hint || defaultHint} Registro completo: ${escapeHtml(logFile)}</p>
-      <a class="retry" href="${RETRY_URL}">Reintentar</a>
-      <pre style="background:#1a1b1d;border:1px solid #2a2b2e;border-radius:6px;padding:1rem;overflow:auto;max-height:40vh;font-size:12px">${logTail()}</pre>
-    </body></html>`;
+  const html = bootErrorScreenHtml({
+    title: screen.title || 'ClipHub Studio no pudo arrancar', message: err, logFile, logTail: logTail(), retryUrl: RETRY_URL, closeOrphansUrl: CLOSE_ORPHANS_URL,
+    offerCloseOrphans: screen.offerCloseOrphans ?? false, hint: screen.hint || 'Si un antivirus ha bloqueado o puesto en cuarentena archivos de ClipHub, restáuralos y vuelve a abrir la app.' });
   const url = 'data:text/html;charset=utf-8,' + encodeURIComponent(html);
   // Only the error screen currently on display is a trusted navigation
   // target; drop whatever the previous error screen (if any) allowed.
@@ -631,6 +620,7 @@ async function runBootAttempt(attempt: BootAttempt): Promise<void> {
       securityEnvironment: orchestratorSecurityEnvironment(security),
       toolEnvironment: toolEnv,
       steamEnvironment: steamEnvironment(process.env),
+      jobHolder: process.platform === 'win32' ? { pid: process.pid, memberPids: [web.pid] } : undefined,
     }),
   );
 
@@ -702,7 +692,8 @@ function failBootAttempt(attempt: BootAttempt, err: unknown, details: BootFailur
     message: err,
   });
   if (quitting) return;
-  showErrorScreen(err, details.title, details.hint);
+  showErrorScreen(err, details);
+  void orphanBoot.offer(err, details.title);
 }
 
 function assertBootAttemptActive(attempt: BootAttempt): void {
@@ -727,6 +718,10 @@ function stopActiveBootAttempt(): boolean {
 
 // Guards against overlapping boot() runs from startup and Retry.
 let booting = false;
+const orphanBoot = createOrphanBootActions({
+  orchestratorExe, studioExe: process.execPath, enabled: process.platform === 'win32', idle: () => !quitting && !booting && activeBootAttempt === null,
+  logLine, recordError: (error) => telemetryClient.recordError({ component: 'electron', stage: 'boot', ...error }), showError: showErrorScreen, retryBoot,
+});
 
 function runBoot(): void {
   if (booting || quitting) return;
@@ -738,12 +733,12 @@ function runBoot(): void {
     });
 }
 
-/** The Reintentar button: stops what is left of the last attempt and boots again. */
 function retryBoot(): void {
   if (booting || quitting) return;
+  const previous = activeBootAttempt?.processes;
   if (!stopActiveBootAttempt()) {
-    logLine('[boot] retry deferred because an existing process tree could not be stopped\n');
-    return;
+    const notice = reportBlockedRetry(previous?.unstopped() ?? [], { logLine, recordError: (input) => telemetryClient.recordError(input) });
+    return showErrorScreen(notice.message, { title: notice.title, hint: notice.hint });
   }
   runBoot();
 }
@@ -891,7 +886,8 @@ function registerAppUpdateIPC(): void {
       void telemetryClient.flush();
     },
     quitApp: () => app.quit(),
-    log: logLine,
+    log: logLine, orchestrator: () => activeAgentSession,
+    workerRoots: [path.dirname(orchestratorExe), path.join(app.getPath('userData'), 'tools')],
   }));
   appUpdate = controller;
   controller.subscribe((status) => {

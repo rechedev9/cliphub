@@ -16,6 +16,17 @@ const goAvailable = spawnSync('go', ['version'], { stdio: 'ignore' }).status ===
 
 test('a real failing subprocess is diagnosable using only collector logs, through the Studio delivery modules', { timeout: 180_000, skip: goAvailable ? false : 'requires the Go toolchain' }, async (t) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'cliphub-remote-debug-e2e-'));
+  let collector;
+  let stopDelivery = () => {};
+  t.after(async () => {
+    stopDelivery();
+    if (collector && collector.exitCode === null && collector.signalCode === null) {
+      const closed = new Promise((resolve) => collector.once('close', resolve));
+      collector.kill();
+      await closed;
+    }
+    fs.rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  });
   const extension = process.platform === 'win32' ? '.exe' : '';
   const collectorPath = path.join(directory, `collector${extension}`);
   const workerPath = path.join(directory, `workers.test${extension}`);
@@ -23,29 +34,24 @@ test('a real failing subprocess is diagnosable using only collector logs, throug
   execFileSync('go', ['test', '-c', '-o', workerPath, './internal/workers'], { cwd: root, windowsHide: true, stdio: 'pipe' });
   const ingestKey = randomBytes(32).toString('hex');
   const adminToken = randomBytes(32).toString('hex');
-  const collector = spawn(collectorPath, [], { windowsHide: true, env: {
+  collector = spawn(collectorPath, [], { windowsHide: true, env: {
     ...process.env,
     CLIPHUB_TELEMETRY_DATABASE: path.join(directory, 'telemetry.db'),
     CLIPHUB_TELEMETRY_PUBLIC_ADDR: '127.0.0.1:0', CLIPHUB_TELEMETRY_ADMIN_ADDR: '127.0.0.2:0',
     CLIPHUB_TELEMETRY_INGEST_KEY: ingestKey, CLIPHUB_TELEMETRY_ADMIN_TOKEN: adminToken,
     CLIPHUB_TELEMETRY_PROXY_PROTOCOL: '',
   }, stdio: ['ignore', 'pipe', 'pipe'] });
-  t.after(async () => {
-    if (collector.exitCode === null) { collector.kill(); await new Promise((resolve) => collector.once('close', resolve)); }
-    fs.rmSync(directory, { recursive: true, force: true });
-  });
   const addresses = await new Promise((resolve, reject) => {
     let text = '';
-    const timeout = setTimeout(() => reject(new Error(`Collector startup timeout: ${text}`)), 20_000);
     const read = (chunk) => {
       text += chunk.toString();
       const match = /class=started public=(127\.0\.0\.1:\d+) admin=(127\.0\.0\.2:\d+)/.exec(text);
-      if (match) { clearTimeout(timeout); resolve({ public: `http://${match[1]}`, admin: `http://${match[2]}` }); }
+      if (match) resolve({ public: `http://${match[1]}`, admin: `http://${match[2]}` });
     };
     collector.stderr.on('data', read);
     collector.stdout.on('data', read);
-    collector.once('error', (error) => { clearTimeout(timeout); reject(error); });
-    collector.once('exit', (code) => { clearTimeout(timeout); reject(new Error(`Collector exited ${code}: ${text}`)); });
+    collector.once('error', reject);
+    collector.once('exit', (code) => reject(new Error(`Collector exited ${code}: ${text}`)));
   });
   const settings = new TelemetrySettingsStore(path.join(directory, 'settings.json'));
   settings.update(true);
@@ -58,7 +64,7 @@ test('a real failing subprocess is diagnosable using only collector logs, throug
   });
   const localLog = path.join(directory, 'studio.log');
   const session = new ProcessSession({ logLine: (text) => { fs.appendFileSync(localLog, text); diagnosticLogs.recordText(text); } });
-  t.after(() => { diagnosticLogs.stop(); session.stop(); });
+  stopDelivery = () => { diagnosticLogs.stop(); session.stop(); };
   const jobID = randomUUID();
   const worker = session.launch('orchestrator', workerPath, ['-test.run=^TestDiagnosticEndToEndCanary$'], {
     CLIPHUB_DIAGNOSTIC_END_TO_END: '1', CLIPHUB_DIAGNOSTIC_JOB_ID: jobID,

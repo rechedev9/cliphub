@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -10,6 +10,17 @@ import {
   type OpenRequestOptions,
   type RaisableWindow,
 } from './studio-raise.ts';
+
+const temporaryDirectories: string[] = [];
+after(() => {
+  for (const directory of temporaryDirectories) fs.rmSync(directory, { recursive: true, force: true });
+});
+
+function temporaryDirectory(prefix: string): string {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  temporaryDirectories.push(directory);
+  return directory;
+}
 
 const WEB = 'http://127.0.0.1:4200';
 const ID = 'a'.repeat(32);
@@ -31,7 +42,7 @@ function fakeWindow(options: { url: string; fails?: boolean }): RaisableWindow &
 }
 
 function setup(win: RaisableWindow, extra: Partial<OpenRequestOptions> = {}) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-raise-'));
+  const dir = temporaryDirectory('studio-raise-');
   const options: OpenRequestOptions = {
     userData: dir, window: () => win, webOrigin: () => WEB, log: () => {}, routeInApp: async () => false, ...extra,
   };

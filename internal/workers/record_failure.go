@@ -1,10 +1,12 @@
 package workers
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/rechedev9/cliphub/internal/demostart"
+	"github.com/rechedev9/cliphub/internal/obs"
 	"github.com/rechedev9/cliphub/internal/recording"
 )
 
@@ -22,6 +24,10 @@ const captureStalledPrefix = "capture_stalled:"
 
 // steamNotRunningPrefix is the stable reason when CS2 could not reach the Steam client.
 const steamNotRunningPrefix = "steam_not_running:"
+
+const captureIncompatibleReason = obs.PrefixCaptureIncompatible + " HLAE no longer matches the installed CS2 build"
+
+const recorderExitHookIncompatible = 6
 
 // steamNotRunningMarker is the Steamworks SteamAPI_Init failure text the
 // recorder forwards from the CS2 console tail.
@@ -115,6 +121,9 @@ func recordFailureReason(runErr error, result recording.RecordingResult, request
 	if steamUnreachable(text + "\n" + result.Error) {
 		return steamNotRunningPrefix + " CS2 could not reach the Steam client (Steam is not running or not signed in)"
 	}
+	if hlaeBrokenByCS2Update(runErr) {
+		return captureIncompatibleReason
+	}
 	if strings.Contains(text, networkDisconnectMarker) || strings.Contains(text, playbackEndedMarker) {
 		reason := demoIncompatiblePrefix + demoIncompatibleMessage(text)
 		if captured := capturedSegmentCount(result); captured > 0 {
@@ -139,6 +148,14 @@ func recordFailureReason(runErr error, result recording.RecordingResult, request
 		return "recorder failed: " + line
 	}
 	return text
+}
+
+func hlaeBrokenByCS2Update(runErr error) bool {
+	var exit interface{ ExitCode() int }
+	if errors.As(runErr, &exit) && exit.ExitCode() == recorderExitHookIncompatible {
+		return true
+	}
+	return strings.Contains(runErr.Error(), obs.PhraseHLAEHook)
 }
 
 // demoIncompatibleMessage selects the explanation for a deterministic demo

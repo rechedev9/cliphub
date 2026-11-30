@@ -51,6 +51,12 @@ A render attempt writes durable state only while it still owns that state. A tas
 - Editor timeline: `TimelineRenderWorker.ownedState` (`internal/workers/timeline_worker.go`) lets a task write its failure or published render, and the project row, only while `timelineplan.RenderState.AttemptID` is the payload's attempt; every writer goes through `StartAttempt`, `Fail` and `Publish` (`internal/timelineplan/render_state.go`). Test: `internal/workers/timeline_render_owner_test.go`.
 - Tests: `internal/workers/full_demo_state_test.go`, `internal/httpapi/full_demo_handlers_test.go`, `internal/workers/stream_render_intent_test.go`.
 
+## Terminal states
+
+Every demo job and render ends ready, failed or cancelled. A parse or scan error after the job is read, store errors included, goes through `recordParserFailure`; a render whose job cannot be loaded, or a recap chain that cannot queue its render, writes a failed render state. When the store refuses the failed write, `internal/terminalstate` retries it and keeps it in memory, and the API reports it until restart or until the job or that render state is deleted (`Files.Forget`). Write job statuses and render states through it (the orchestrator wraps the job repository; workers and handlers take `UseTerminalFiles` / `WithTerminalFiles`). Tests: `internal/terminalstate`, `internal/workers/terminal_state_test.go`.
+
+What still escapes shows in Trabajos as Sin progreso desde hace X min with Cancelar once a job's progress has not moved for its stage's threshold (`web/lib/job-stall.ts`: a scan its two 15 min attempts, a capture, a render or a stream render the 20 min default timeout; a stream render, which has no cancel route, says to restart Studio instead). Cancelar is `POST /api/jobs/{id}/cancel` (`internal/httpapi/job_cancel.go`, MCP `cancel_job`): it stops the worker through the inline queue's `CancelJob` and writes a `cancelled:` failure to the job, its active render states and its generate run. `TestTheStallNoticeWaitsForTheWorkerTimeouts` (`cmd/zv-orchestrator`) fails when a threshold drifts from the orchestrator's default timeouts. Tests: `web/lib/job-stall.test.ts`, `internal/httpapi/job_cancel_test.go`.
+
 ## Interrupted work on startup
 
 `reconcile.InterruptedWork` (`internal/reconcile/startup_reconciliation.go`) runs before the orchestrator serves and repairs work that died with the previous desktop process. A non-nil error means the process does not serve. Do not downgrade it to a log line: clients would see an active state with no queue owner. Tests live in `internal/reconcile/`.

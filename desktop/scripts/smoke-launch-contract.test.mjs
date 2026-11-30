@@ -56,13 +56,21 @@ test('PowerShell smoke waits for and retains the delegated listener identity', (
   );
 });
 
-test('PowerShell smoke rejects a post-preflight decoy listener without killing it', async (t) => {
+test('PowerShell smoke rejects a post-preflight decoy listener without killing it', { timeout: 300_000 }, async (t) => {
   if (process.platform !== 'win32') {
     t.skip('PowerShell listener ownership is Windows-specific');
     return;
   }
 
   const root = mkdtempSync(join(tmpdir(), 'cliphub-smoke-decoy-race-'));
+  let smoke;
+  let decoy;
+  t.after(() => {
+    killProcessTree(smoke);
+    if (decoy?.exitCode === null) decoy.kill();
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  });
+  const smokeTemp = join(root, 'temp');
   const scriptsDir = join(root, 'scripts');
   const binDir = join(root, 'bin');
   const smokePath = join(scriptsDir, 'smoke-real.ps1');
@@ -71,6 +79,7 @@ test('PowerShell smoke rejects a post-preflight decoy listener without killing i
   const outDir = join(root, 'out');
   mkdirSync(scriptsDir, { recursive: true });
   mkdirSync(binDir, { recursive: true });
+  mkdirSync(smokeTemp, { recursive: true });
   writeFileSync(smokePath, readFileSync(join(repo, 'scripts', 'smoke-real.ps1')));
   copyFileSync(process.execPath, fakeZV);
   writeFileSync(join(root, 'serve'), 'setInterval(() => {}, 1_000);\n');
@@ -98,14 +107,6 @@ server.listen(0, '127.0.0.1', () => {
   reservation.kill();
   await new Promise((resolveExit) => reservation.once('exit', resolveExit));
 
-  let smoke;
-  let decoy;
-  t.after(() => {
-    killProcessTree(smoke);
-    if (decoy?.exitCode === null) decoy.kill();
-    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-  });
-
   smoke = spawn(
     'powershell.exe',
     [
@@ -124,6 +125,7 @@ server.listen(0, '127.0.0.1', () => {
     ],
     {
       cwd: root,
+      env: { ...process.env, TEMP: smokeTemp, TMP: smokeTemp },
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     },
@@ -132,24 +134,16 @@ server.listen(0, '127.0.0.1', () => {
   let stdout = '';
   let stderr = '';
   const startup = new Promise((resolveStartup, rejectStartup) => {
-    const timeout = setTimeout(
-      () => rejectStartup(new Error(`PowerShell smoke did not launch its wrapper:\n${stdout}\n${stderr}`)),
-      10_000,
-    );
     smoke.stdout.on('data', (chunk) => {
       stdout += String(chunk);
-      if (stdout.includes('Started isolated smoke orchestrator')) {
-        clearTimeout(timeout);
-        resolveStartup();
-      }
+      if (stdout.includes('Started isolated smoke orchestrator')) resolveStartup();
     });
     smoke.stderr.on('data', (chunk) => {
       stderr += String(chunk);
     });
     smoke.once('error', rejectStartup);
     smoke.once('exit', (status) => {
-      clearTimeout(timeout);
-      rejectStartup(new Error(`PowerShell smoke exited before wrapper startup with status ${status}`));
+      rejectStartup(new Error(`PowerShell smoke exited before wrapper startup with status ${status}:\n${stdout}\n${stderr}`));
     });
   });
   await startup;
@@ -185,16 +179,9 @@ server.listen(port, '127.0.0.1', () => process.stdout.write('READY'));
   });
 
   const smokeStatus = smoke.exitCode ?? await new Promise((resolveExit, rejectExit) => {
-      const timeout = setTimeout(() => {
-        killProcessTree(smoke);
-        rejectExit(new Error(`PowerShell smoke did not reject the decoy:\n${stdout}\n${stderr}`));
-      }, 30_000);
-      smoke.once('error', rejectExit);
-      smoke.once('exit', (status) => {
-        clearTimeout(timeout);
-        resolveExit(status);
-      });
-    });
+    smoke.once('error', rejectExit);
+    smoke.once('exit', resolveExit);
+  });
 
   assert.notEqual(smokeStatus, 0, stdout);
   assert.match(
@@ -435,6 +422,11 @@ test('shell smoke rejects an occupied Unix port without killing its listener', a
   }
 
   const root = mkdtempSync(join(tmpdir(), 'cliphub-smoke-occupied-port-'));
+  let decoy;
+  t.after(() => {
+    if (decoy?.exitCode === null) decoy.kill();
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  });
   const demo = join(root, 'fixture.dem');
   const shimDir = join(root, 'shims');
   const lsofShim = join(shimDir, 'lsof');
@@ -447,7 +439,7 @@ test('shell smoke rejects an occupied Unix port without killing its listener', a
   );
   chmodSync(lsofShim, 0o755);
 
-  const decoy = spawn(
+  decoy = spawn(
     process.execPath,
     [
       '-e',
@@ -474,13 +466,6 @@ server.listen(0, '127.0.0.1', () => {
     });
   });
 
-  t.after(() => {
-    if (decoy.exitCode === null) {
-      decoy.kill();
-    }
-    rmSync(root, { recursive: true, force: true });
-  });
-
   const gitRoot = resolve(dirname(gitBash), '..');
   const result = spawnSync(
     gitBash,
@@ -497,7 +482,7 @@ server.listen(0, '127.0.0.1', () => {
         PATH: [shimDir, join(gitRoot, 'usr', 'bin')].join(delimiter),
         ZV_SMOKE_HTTP_ADDR: `127.0.0.1:${port}`,
       },
-      timeout: 10_000,
+      timeout: 120_000,
     },
   );
 

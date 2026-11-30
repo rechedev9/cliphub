@@ -24,9 +24,11 @@ export type AppUpdateStatus =
   }
   | { state: typeof APP_UPDATE_STATE.ready; version: string }
   | { state: typeof APP_UPDATE_STATE.installing; version: string }
-  | { state: typeof APP_UPDATE_STATE.error; message: string };
+  | { state: typeof APP_UPDATE_STATE.error; message: string; action?: typeof CLOSE_WORKERS_ACTION; link?: string };
 
 const VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
+const RELEASE_LINK_PATTERN = /^https:\/\/github\.com\/rechedev9\/cliphub\/releases\/tag\/v\d+\.\d+\.\d+$/;
+const CLOSE_WORKERS_ACTION = 'close-workers';
 
 export function parseAppUpdateStatus(value: unknown): AppUpdateStatus | null {
   if (!isRecord(value) || typeof value.state !== 'string') return null;
@@ -82,7 +84,7 @@ export function appUpdateLabel(status: AppUpdateStatus): string | null {
     case APP_UPDATE_STATE.checking:
       return 'Buscando';
     case APP_UPDATE_STATE.error:
-      return 'Reintentar';
+      return status.action === CLOSE_WORKERS_ACTION ? 'Cerrar procesos y actualizar' : 'Reintentar';
     default:
       return null;
   }
@@ -110,8 +112,52 @@ export function appUpdateTitle(status: AppUpdateStatus, jobsBusy: boolean): stri
   }
 }
 
+export type AppUpdateCheckOutcome = {
+  tone: 'progress' | 'success' | 'info' | 'error';
+  text: string;
+};
+
+export function appUpdateCheckOutcome(status: AppUpdateStatus): AppUpdateCheckOutcome | null {
+  switch (status.state) {
+    case APP_UPDATE_STATE.checking:
+      return { tone: 'progress', text: 'Comprobando…' };
+    case APP_UPDATE_STATE.current:
+      return { tone: 'success', text: `Tienes la última versión (${status.version}).` };
+    case APP_UPDATE_STATE.available:
+      return {
+        tone: 'info',
+        text: `Hay una versión nueva: ${status.version}. Tienes la ${status.currentVersion}. Pulsa Actualizar para descargarla.`,
+      };
+    case APP_UPDATE_STATE.downloading: {
+      const percent = appUpdatePercent(status);
+      return {
+        tone: 'progress',
+        text: percent === undefined ? `Descargando ${status.version}.` : `Descargando ${status.version} (${percent} %).`,
+      };
+    }
+    case APP_UPDATE_STATE.ready:
+      return {
+        tone: 'info',
+        text: `La versión ${status.version} está descargada y verificada. Pulsa Actualizar para instalarla.`,
+      };
+    case APP_UPDATE_STATE.installing:
+      return { tone: 'progress', text: `Instalando ${status.version}. Studio se cierra y se vuelve a abrir.` };
+    case APP_UPDATE_STATE.error:
+      return { tone: 'error', text: status.message };
+    case APP_UPDATE_STATE.unavailable:
+      return { tone: 'info', text: 'Las actualizaciones solo funcionan en Studio instalado.' };
+    default:
+      return null;
+  }
+}
+
+export function appUpdateNotice(status: AppUpdateStatus): { text: string; link: string } | null {
+  if (status.state !== APP_UPDATE_STATE.error || status.link === undefined) return null;
+  return { text: status.message, link: status.link };
+}
+
 export function appUpdateAction(status: AppUpdateStatus): 'check' | 'install' | null {
-  if (status.state === APP_UPDATE_STATE.error) return 'check';
+  if (status.state === APP_UPDATE_STATE.error) return status.action === CLOSE_WORKERS_ACTION ? 'install' : 'check';
   if (
     status.state === APP_UPDATE_STATE.available
     || status.state === APP_UPDATE_STATE.ready
@@ -178,10 +224,14 @@ function downloadingState(
 function errorState(
   value: Record<string, unknown>,
 ): Extract<AppUpdateStatus, { state: typeof APP_UPDATE_STATE.error }> | null {
-  if (!hasOnlyKeys(value, ['state', 'message']) || typeof value.message !== 'string' || value.message.length === 0) {
-    return null;
+  if (typeof value.message !== 'string' || value.message.length === 0) return null;
+  if (hasOnlyKeys(value, ['state', 'message'])) return { state: APP_UPDATE_STATE.error, message: value.message };
+  if (hasOnlyKeys(value, ['state', 'message', 'link'])) {
+    if (typeof value.link !== 'string' || !RELEASE_LINK_PATTERN.test(value.link)) return null;
+    return { state: APP_UPDATE_STATE.error, message: value.message, link: value.link };
   }
-  return { state: APP_UPDATE_STATE.error, message: value.message };
+  if (!hasOnlyKeys(value, ['state', 'message', 'action']) || value.action !== CLOSE_WORKERS_ACTION) return null;
+  return { state: APP_UPDATE_STATE.error, message: value.message, action: CLOSE_WORKERS_ACTION };
 }
 
 function hasOnlyKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {

@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { closePrompt, readRunningWork, WORK_UNREADABLE, type WorkFetch } from './studio-work.ts';
+
+const ORCH = 'http://127.0.0.1:4100';
+
+function serving(jobs: unknown, streams: unknown, seen: string[] = []): WorkFetch {
+  return async (url, init) => {
+    seen.push(`${url} ${init.headers['X-ClipHub-Token']}`);
+    const body = url.includes('/api/stream-jobs') ? streams : jobs;
+    if (body instanceof Error) throw body;
+    return { ok: true, json: async () => body };
+  };
+}
+
+test('the orchestrator jobs say which work a close would cut', async () => {
+  const cases: Array<{ jobs: string[]; streams: string[]; want: string | null }> = [
+    { jobs: ['done', 'parsed', 'failed'], streams: ['ready', 'rendered'], want: null },
+    { jobs: ['composing'], streams: [], want: 'render' },
+    { jobs: ['recording', 'composing'], streams: ['acquiring'], want: 'capture' },
+    { jobs: ['done'], streams: ['rendering'], want: 'render' },
+    { jobs: [], streams: ['acquiring'], want: 'download' },
+  ];
+  for (const row of cases) {
+    const fetch = serving(
+      { jobs: row.jobs.map((status) => ({ status })) },
+      { jobs: row.streams.map((status) => ({ status })) },
+    );
+    assert.equal(await readRunningWork({ orchestratorUrl: ORCH, token: 't', fetch }), row.want, JSON.stringify(row));
+  }
+});
+
+test('both lists are read from the orchestrator with the session token', async () => {
+  const seen: string[] = [];
+  await readRunningWork({ orchestratorUrl: ORCH, token: 'secret', fetch: serving({ jobs: [] }, { jobs: [] }, seen) });
+  assert.deepEqual(seen.sort(), [`${ORCH}/api/jobs?limit=100 secret`, `${ORCH}/api/stream-jobs secret`]);
+});
+
+test('a list the orchestrator cannot give makes the reading unknown unless the other list shows work', async () => {
+  const failures: string[] = [];
+  const work = await readRunningWork({
+    orchestratorUrl: ORCH,
+    token: 't',
+    fetch: serving(new Error('ECONNREFUSED'), { jobs: [{ status: 'rendering' }] }),
+    onError: (error) => failures.push(error),
+  });
+  assert.equal(work, 'render');
+  assert.equal(failures.length, 1);
+  const none = await readRunningWork({ orchestratorUrl: ORCH, token: 't', fetch: async () => ({ ok: false, json: async () => ({}) }) });
+  assert.equal(none, WORK_UNREADABLE);
+  const halfIdle = await readRunningWork({ orchestratorUrl: ORCH, token: 't', fetch: serving({ jobs: [] }, new Error('ECONNREFUSED')) });
+  assert.equal(halfIdle, WORK_UNREADABLE);
+});
+
+test('the question names the work and offers Cancelar first', () => {
+  const prompt = closePrompt('render');
+  assert.equal(prompt.message, 'Hay un render en marcha. Si cierras, se cancela.');
+  assert.deepEqual(prompt.buttons, ['Cancelar', 'Cerrar igualmente']);
+  assert.equal(prompt.defaultId, 0);
+  assert.equal(prompt.cancelId, 0);
+  assert.equal(closePrompt('capture').message, 'Hay una grabación en marcha. Si cierras, se cancela.');
+  assert.equal(closePrompt('download').message, 'Hay una descarga en marcha. Si cierras, se cancela.');
+});

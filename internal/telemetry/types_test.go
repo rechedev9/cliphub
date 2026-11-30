@@ -43,6 +43,16 @@ func TestValidateBatch(t *testing.T) {
 			event.Stage = "update"
 			event.Class = "user-specific-phase"
 		}, wantErr: "allowlisted"},
+		{name: "update refused by the install guard", mutate: electronError("update.failed", "update", "guard")},
+		{name: "install that did not complete", mutate: electronError("update.failed", "update", "install")},
+		{name: "close with unreadable work", mutate: electronError("close.work_unreadable", "shutdown", "orchestrator_unreachable")},
+		{name: "blocked boot retry", mutate: electronError("desktop.boot_retry_blocked", "boot", "retry_blocked")},
+		{name: "orphan orchestrator at boot", mutate: electronError("desktop.boot_orphan_found", "boot", "orphan_orchestrator")},
+		{name: "orphan close failed", mutate: electronError("desktop.orphan_close_failed", "boot", "orphan_close_failed")},
+		{name: "boot retry blocked under another stage", mutate: electronError("desktop.boot_retry_blocked", "update", "retry_blocked"), wantErr: "allowlisted"},
+		{name: "worker outside the kill-on-close job", mutate: func(event *Event) { event.Stage = "worker"; event.Class = "worker_job_unavailable" }},
+		{name: "orchestrator outside Studio's job", mutate: func(event *Event) { event.Stage = "worker"; event.Class = "holder_job_unavailable" }},
+		{name: "user cancelled stalled work", mutate: func(event *Event) { event.Stage = "worker"; event.Class = "cancelled" }},
 		{name: "POV demo scan failure", mutate: func(event *Event) { event.Stage = "worker"; event.Class = "pov_demo" }},
 		{name: "invalid job correlation", mutate: func(event *Event) { event.JobID = "player-name" }, wantErr: "job_id"},
 		{name: "span message", mutate: func(event *Event) { event.Kind = KindSpan; event.Class = ""; event.Message = "not a performance field" }, wantErr: "span diagnostics"},
@@ -84,6 +94,34 @@ func TestValidateBatch(t *testing.T) {
 				t.Fatalf("ValidateBatch error = %v, want containing %q", err, tt.wantErr)
 			}
 		})
+	}
+}
+
+func TestValidateBatchKeepsTheCriticalFlowPipelineClasses(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 8, 29, 12, 0, 0, 0, time.UTC)
+	for _, class := range []string{"worker_job_unavailable", "holder_job_unavailable", "cancelled", "parse_timeout"} {
+		event := Event{
+			SchemaVersion: SchemaVersion, ID: "b838ff59-f6a1-49fc-b11d-7478550238d1", OccurredAt: now, Kind: KindError,
+			SupportCode: "CH-ABCD-1234-5678-90AB-CDEF", SessionID: "a20a070d-c99f-4744-a613-5759d6ecc74c", Release: "2.4.35",
+			Component: "orchestrator", Name: "pipeline.error", Stage: "worker", Class: class, OS: "win32", Arch: "x64",
+		}
+		events, err := ValidateBatch(Batch{Events: []Event{event}}, now)
+		if err != nil {
+			t.Fatalf("%s: %v", class, err)
+		}
+		if events[0].Class != class {
+			t.Errorf("class %q was stored as %q", class, events[0].Class)
+		}
+	}
+}
+
+func electronError(name, stage, class string) func(*Event) {
+	return func(event *Event) {
+		event.Component = "electron"
+		event.Name = name
+		event.Stage = stage
+		event.Class = class
 	}
 }
 

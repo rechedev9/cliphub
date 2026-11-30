@@ -13,6 +13,13 @@ import (
 	"github.com/rechedev9/cliphub/internal/capturetools"
 	"github.com/rechedev9/cliphub/internal/httpapi"
 	"github.com/rechedev9/cliphub/internal/recording"
+	"github.com/rechedev9/cliphub/internal/workers"
+)
+
+const (
+	defaultRecordTimeout  = "20m"
+	defaultComposeTimeout = "20m"
+	defaultRenderTimeout  = "20m"
 )
 
 type config struct {
@@ -130,15 +137,15 @@ func loadConfig() (config, error) {
 	}
 	c.WorkerConcurrency = conc
 
-	c.RecordTimeout, err = durationEnv("ZV_RECORD_TIMEOUT", "20m")
+	c.RecordTimeout, err = durationEnv("ZV_RECORD_TIMEOUT", defaultRecordTimeout)
 	if err != nil {
 		return c, err
 	}
-	c.ComposeTimeout, err = durationEnv("ZV_COMPOSE_TIMEOUT", "20m")
+	c.ComposeTimeout, err = durationEnv("ZV_COMPOSE_TIMEOUT", defaultComposeTimeout)
 	if err != nil {
 		return c, err
 	}
-	c.RenderTimeout, err = durationEnv("ZV_RENDER_TIMEOUT", "20m")
+	c.RenderTimeout, err = durationEnv("ZV_RENDER_TIMEOUT", defaultRenderTimeout)
 	if err != nil {
 		return c, err
 	}
@@ -279,6 +286,7 @@ func (c config) captureCapabilities(src captureToolSource) httpapi.Capabilities 
 			tool("ZV_YTDLP_PATH", c.YtdlpPath),
 		},
 		FaceitEnabled: c.faceitEnabled(),
+		OrphanRisk:    workers.OrphanRisk,
 	}
 }
 

@@ -37,6 +37,28 @@ A new profile shows the first-run guide and fetches HLAE on first boot.
 3. In the PR, write a few lines on what you did and saw. A PR that changes what a user sees embeds screenshots of the changed screen from the browser pane, attached with `gh pr create --attach` or `gh pr edit --attach`. Never commit them.
 4. Redact the PR text and screenshots: `<user>` and `%APPDATA%`, no tokens, keys, support codes or contents of `agent-session.json`.
 
+## Update N to N+1 through a local feed
+
+This checks the updater of a packaged build before a release reaches GitHub. With `CLIPHUB_UPDATE_FEED` set to an `http://127.0.0.1:<port>` or `http://localhost:<port>` base URL, Studio reads `<feed>/releases/latest`, `<feed>/releases/download/v<version>/SHA256SUMS.txt` and the installer next to it instead of GitHub (`updateFeedBase` in `desktop/src/app-update.ts`). `studio.log` says `[update] local update feed active` at boot; any other host is ignored and logged.
+
+The installer is per user and shares its install folder and registry entry with the real Studio, and the relaunch after an update drops any profile switch. So run this in a second Windows account (or a VM) that has no real Studio: its `%APPDATA%\cliphub-studio` is the throwaway profile.
+
+1. Build N: `pnpm --dir desktop run dist`, then copy `desktop\dist-installer\ClipHub.Studio.Setup.<N>.exe` out of the repo.
+2. Build N+1: raise the patch of `version` in `desktop/package.json` without committing it, run `dist` again, and lay the feed out outside the repo. Set the version back afterwards.
+
+```powershell
+$n1 = "<N+1>"; $feed = "C:\temp\cliphub-feed"; $dl = "$feed\releases\download\v$n1"
+mkdir $dl -Force
+Copy-Item "desktop\dist-installer\ClipHub.Studio.Setup.$n1.exe", "desktop\dist-installer\SHA256SUMS.txt" $dl
+"{""tag_name"":""v$n1"",""draft"":false,""prerelease"":false}" | Set-Content -Encoding ascii "$feed\releases\latest"
+python -m http.server 8765 --bind 127.0.0.1 --directory $feed
+```
+
+3. In the test account: `setx CLIPHUB_UPDATE_FEED http://127.0.0.1:8765`, sign out and in, install N, start it.
+4. The owner clicks: wait for the update button in the header to offer Reiniciar (the background check runs 8 s after boot), then click it. Repeat once with a render running: Reiniciar must refuse with a visible message.
+5. Check the evidence: `studio.log` shows the feed line and the update steps, the http server log shows the three requests, and Studio comes back on its own reporting N+1 (`studio_status`).
+6. Clean up: uninstall Studio in the test account, `setx CLIPHUB_UPDATE_FEED ""`, delete `C:\temp\cliphub-feed` and the copied installers.
+
 ## Clean up
 
 Each profile keeps demos, captures and renders, and stale ones once filled 200 GB of `C:`. When the check is done, close Studio and the `zv-mcp.exe` you started, then delete your profile and any profile older than two days:

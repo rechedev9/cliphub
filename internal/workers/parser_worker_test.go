@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -345,6 +346,44 @@ func TestProcessScanRosterEndsUnreadableDemoOnFirstAttempt(t *testing.T) {
 	}
 	if missing.lastStatus() == job.StatusFailed {
 		t.Fatal("missing demo was marked failed before its last attempt")
+	}
+}
+
+func TestAParseThatRanOutOfTimeIsRecordedAsATimeout(t *testing.T) {
+	repo := newFakeJobRepo(job.Job{ID: uuid.New(), Status: job.StatusScanning})
+	cause := fmt.Errorf("scan roster: parsing demo: %w", context.DeadlineExceeded)
+
+	err := NewParserWorker(repo, newFakeStorage()).recordParserFailure(context.Background(), repo.only().ID, tasks.TypeScanRoster, cause)
+
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("error = %v, want it to keep context.DeadlineExceeded", err)
+	}
+	if got := repo.only().FailureCode; got != obs.ClassParseTimeout {
+		t.Fatalf("failure code = %q (reason %q), want %q", got, repo.only().FailureReason, obs.ClassParseTimeout)
+	}
+}
+
+func TestAFirstAttemptThatRanOutOfTimeIsNotYetAParseTimeout(t *testing.T) {
+	repo := newFakeJobRepo(job.Job{ID: uuid.New(), Status: job.StatusScanning})
+	cause := fmt.Errorf("scan roster: parsing demo: %w", context.DeadlineExceeded)
+	firstOfTwo := tasks.WithTaskAttempt(context.Background(), 0, 1)
+
+	err := NewParserWorker(repo, newFakeStorage()).recordParserFailure(firstOfTwo, repo.only().ID, tasks.TypeScanRoster, cause)
+
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("error = %v, want it to keep context.DeadlineExceeded for the retry", err)
+	}
+	if class := obs.ClassOf(err.Error()); class == obs.ClassParseTimeout {
+		t.Fatalf("first attempt error = %v, classed %q before the second attempt ran", err, class)
+	}
+	if repo.lastStatus() == job.StatusFailed {
+		t.Fatal("the job failed before its second attempt")
+	}
+
+	lastOfTwo := tasks.WithTaskAttempt(context.Background(), 1, 1)
+	err = NewParserWorker(repo, newFakeStorage()).recordParserFailure(lastOfTwo, repo.only().ID, tasks.TypeScanRoster, cause)
+	if class := obs.ClassOf(err.Error()); class != obs.ClassParseTimeout {
+		t.Fatalf("second attempt error = %v classed %q, want %q", err, class, obs.ClassParseTimeout)
 	}
 }
 

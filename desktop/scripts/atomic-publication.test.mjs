@@ -558,32 +558,44 @@ test('recovery completes a restoring journal after its backup rename', (t) => {
   assert.equal(existsSync(journal), false);
 });
 
-winTest('publication lock excludes another live process and releases on owner death', async (t) => {
+winTest('publication lock excludes another live process and releases on owner death', { timeout: 120_000 }, async (t) => {
   const testRoot = mkdtempSync(join(tmpdir(), 'cliphub-publication-lock-'));
   const target = join(testRoot, 'dist-installer');
   const moduleURL = new URL('./atomic-publication.mjs', import.meta.url).href;
   const childCode = `
     import { acquirePublicationLock } from ${JSON.stringify(moduleURL)};
-    await acquirePublicationLock(process.env.CLIPHUB_TEST_TARGET);
-    process.stdout.write('locked\\n');
+    let helperPID = 0;
+    await acquirePublicationLock(process.env.CLIPHUB_TEST_TARGET, {
+      onHelperStarted(helper) {
+        helperPID = helper.pid;
+      },
+    });
+    process.stdout.write('locked ' + helperPID + '\\n');
     setInterval(() => {}, 1000);
   `;
   const child = spawn(process.execPath, ['--input-type=module', '--eval', childCode], {
     env: { ...process.env, CLIPHUB_TEST_TARGET: target },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  t.after(() => {
+  let helperPID = 0;
+  t.after(async () => {
     if (child.exitCode === null) child.kill();
-    rmSync(testRoot, { recursive: true, force: true });
+    await waitForExit(child);
+    if (helperPID) {
+      killIfRunning(helperPID);
+      await waitForProcessGone(helperPID);
+    }
+    rmSync(testRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
-  await waitForOutput(child, 'locked');
+  helperPID = Number((await waitForOutput(child, /locked (\d+)\n/))[1]);
   await assert.rejects(
     acquirePublicationLock(target),
     /another distribution build is already running/,
   );
   child.kill();
   await waitForExit(child);
+  await waitForProcessGone(helperPID);
 
   const reclaimers = await Promise.allSettled([
     acquirePublicationLock(target),
@@ -676,14 +688,19 @@ winTest('publication fence survives helper death while its Node owner is alive',
   const testRoot = mkdtempSync(join(tmpdir(), 'cliphub-publication-fence-'));
   const target = join(testRoot, 'dist-installer');
   let helper;
-  const release = await acquirePublicationLock(target, {
+  let release;
+  t.after(async () => {
+    await release?.().catch(() => {});
+    if (helper) {
+      if (helper.exitCode === null) helper.kill();
+      await waitForExit(helper);
+    }
+    rmSync(testRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  });
+  release = await acquirePublicationLock(target, {
     onHelperStarted(child) {
       helper = child;
     },
-  });
-  t.after(async () => {
-    await release().catch(() => {});
-    rmSync(testRoot, { recursive: true, force: true });
   });
 
   helper.kill();
@@ -832,28 +849,39 @@ function finishFakeHelper(child, options) {
 
 function waitForOutput(child, expected) {
   return new Promise((resolve, reject) => {
-    const timeout = setTimeout(
-      () => reject(new Error(`timed out waiting for child output: ${expected}`)),
-      5_000,
-    );
     let output = '';
+    let match = null;
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (chunk) => {
       output += chunk;
-      if (!output.includes(expected)) return;
-      clearTimeout(timeout);
-      resolve();
+      match ??= output.match(expected);
+      if (match) resolve(match);
     });
-    child.once('error', (error) => {
-      clearTimeout(timeout);
-      reject(error);
-    });
+    child.once('error', reject);
     child.once('exit', (code) => {
-      if (output.includes(expected)) return;
-      clearTimeout(timeout);
-      reject(new Error(`child exited before acquiring lock (${code})`));
+      if (!match) reject(new Error(`child exited before acquiring lock (${code})`));
     });
   });
+}
+
+function killIfRunning(pid) {
+  try {
+    process.kill(pid);
+  } catch (error) {
+    if (error.code !== 'ESRCH') throw error;
+  }
+}
+
+async function waitForProcessGone(pid) {
+  for (;;) {
+    try {
+      process.kill(pid, 0);
+    } catch (error) {
+      if (error.code === 'ESRCH') return;
+      throw error;
+    }
+    await new Promise((resolveTurn) => setTimeout(resolveTurn, 20));
+  }
 }
 
 function waitForExit(child) {

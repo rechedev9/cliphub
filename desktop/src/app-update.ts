@@ -3,15 +3,22 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { downloadFile, fetchText, type DownloadOptions } from './http-download.ts';
-import { studioJobsRunning } from './studio-jobs.ts';
+import { closeWorkers, findStrayWorkers, type StrayWorker } from './studio-jobs.ts';
+import { readOrchestratorWork, runningWorkName, WORK_UNREADABLE, type OrchestratorTarget, type WorkReading } from './studio-work.ts';
+import { removeInstallMarker, takeInstallMarker, writeInstallMarker } from './update-install-marker.ts';
 
 const GITHUB_LATEST_RELEASE_URL =
   'https://api.github.com/repos/rechedev9/cliphub/releases/latest';
+const GITHUB_RELEASES_BASE = 'https://github.com/rechedev9/cliphub';
+const UPDATE_FEED_HOSTS = new Set(['127.0.0.1', 'localhost']);
+const UPDATE_FEED_IGNORED =
+  '[update] CLIPHUB_UPDATE_FEED ignored: only http://127.0.0.1 or http://localhost is allowed\n';
 
 const CHECKSUM_LINE = /^([a-f0-9]{64})  ([^\r\n]+)$/;
 const VERSION_PATTERN = /^v?(\d+)\.(\d+)\.(\d+)$/;
 const PROGRESS_THROTTLE_MS = 200;
-const JOBS_RUNNING_MESSAGE = 'Hay una captura o un render en marcha. Reintenta cuando termine para instalar.';
+const UPDATE_CAUSE_MAX_CHARS = 200;
+const CLOSE_WORKERS_ACTION = 'close-workers';
 
 export const APP_UPDATE_STATE = {
   unavailable: 'unavailable',
@@ -39,9 +46,9 @@ export type AppUpdateStatus =
   }
   | { state: typeof APP_UPDATE_STATE.ready; version: string }
   | { state: typeof APP_UPDATE_STATE.installing; version: string }
-  | { state: typeof APP_UPDATE_STATE.error; message: string };
+  | { state: typeof APP_UPDATE_STATE.error; message: string; action?: typeof CLOSE_WORKERS_ACTION; link?: string };
 
-export type UpdateFailurePhase = 'check' | 'checksum' | 'download' | 'verify' | 'apply';
+export type UpdateFailurePhase = 'check' | 'checksum' | 'download' | 'verify' | 'apply' | 'guard' | 'install';
 
 export interface AppUpdateHost {
   currentVersion: string;
@@ -49,11 +56,15 @@ export interface AppUpdateHost {
   platform: NodeJS.Platform;
   userAgent: string;
   updatesDirectory: string;
+  feedBase?: string | null;
+  installMarkerPath?: string;
+  diagnosticLogPath?: string;
   fetchText(url: string, options?: { signal?: AbortSignal; headers?: Record<string, string> }): Promise<string>;
   downloadFile(url: string, destination: string, options?: DownloadOptions): Promise<string>;
   spawnInstaller(installerPath: string): Promise<void>;
-  /** True while a capture or render runs; Reiniciar waits for it. */
-  jobsRunning(): Promise<boolean>;
+  runningWork(): Promise<WorkReading>;
+  strayWorkers(): Promise<StrayWorker[]>;
+  closeWorkers(workers: readonly StrayWorker[]): Promise<StrayWorker[]>;
   quitApp(): void;
   log(line: string): void;
   reportError?: (phase: UpdateFailurePhase, error: unknown) => void;
@@ -115,12 +126,32 @@ export function spawnVerifiedInstaller(
   });
 }
 
-export function releaseDownloadUrl(version: string, fileName: string): string {
+export function updateFeedBase(value: string | undefined, log: (line: string) => void): string | null {
+  const trimmed = value?.trim() ?? '';
+  if (trimmed === '') return null;
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    log(UPDATE_FEED_IGNORED);
+    return null;
+  }
+  if (url.protocol !== 'http:' || !UPDATE_FEED_HOSTS.has(url.hostname)
+    || url.username !== '' || url.password !== '' || url.search !== '' || url.hash !== '') {
+    log(UPDATE_FEED_IGNORED);
+    return null;
+  }
+  const base = `${url.origin}${url.pathname.replace(/\/+$/, '')}`;
+  log(`[update] local update feed active: ${base}\n`);
+  return base;
+}
+
+export function releaseDownloadUrl(version: string, fileName: string, base = GITHUB_RELEASES_BASE): string {
   const normalized = parseReleaseVersion(version);
   if (fileName !== installerAssetName(normalized) && fileName !== 'SHA256SUMS.txt') {
     throw new Error(`unexpected release asset: ${fileName}`);
   }
-  return `https://github.com/rechedev9/cliphub/releases/download/v${normalized}/${fileName}`;
+  return `${base}/releases/download/v${normalized}/${fileName}`;
 }
 
 export function parseGithubLatestRelease(body: string): string {
@@ -154,6 +185,17 @@ export function digestMatches(got: string, want: string): boolean {
   return timingSafeEqual(Buffer.from(got, 'hex'), Buffer.from(want, 'hex'));
 }
 
+type UpdateRun = {
+  quiet: boolean;
+  promoted: boolean;
+  downloadingVersion: string | null;
+  progress: { received: number; total: number | null };
+};
+
+function newUpdateRun(quiet: boolean): UpdateRun {
+  return { quiet, promoted: false, downloadingVersion: null, progress: { received: 0, total: null } };
+}
+
 export class AppUpdateController {
   private readonly host: AppUpdateHost;
   private statusValue: AppUpdateStatus;
@@ -164,12 +206,37 @@ export class AppUpdateController {
   private failurePhase: UpdateFailurePhase = 'check';
   private readyInstaller: { version: string; path: string } | null = null;
   private backgroundFailed: string | null = null;
+  private background: Promise<void> | null = null;
+  private runState: UpdateRun = newUpdateRun(false);
+  private guardRefusal: { strays: StrayWorker[] } | null = null;
+  private installFailedNotice = false;
 
   constructor(host: AppUpdateHost) {
     this.host = host;
     this.statusValue = host.isPackaged && host.platform === 'win32'
       ? { state: APP_UPDATE_STATE.idle }
       : { state: APP_UPDATE_STATE.unavailable };
+    if (this.statusValue.state !== APP_UPDATE_STATE.unavailable) this.reportUnfinishedInstall();
+  }
+
+  private reportUnfinishedInstall(): void {
+    const markerPath = this.host.installMarkerPath;
+    if (markerPath === undefined) return;
+    const version = takeInstallMarker(markerPath);
+    if (version === null || compareVersions(this.host.currentVersion, version) >= 0) return;
+    this.host.log(`[update] install of ${version} did not complete; running ${this.host.currentVersion}\n`);
+    try {
+      this.host.reportError?.('install', new Error(`install of ${version} did not complete; running ${this.host.currentVersion}`));
+    } catch {
+      this.host.log('[update] could not report the unfinished install\n');
+    }
+    const logHint = this.host.diagnosticLogPath ? ` Revisa ${this.host.diagnosticLogPath}` : ' Revisa studio.log';
+    this.installFailedNotice = true;
+    this.statusValue = {
+      state: APP_UPDATE_STATE.error,
+      message: `La actualización a ${version} no se completó.${logHint} o descarga el instalador.`,
+      link: `${GITHUB_RELEASES_BASE}/releases/tag/v${version}`,
+    };
   }
 
   status(): AppUpdateStatus {
@@ -190,36 +257,68 @@ export class AppUpdateController {
 
   async check({ quiet = false }: { quiet?: boolean } = {}): Promise<void> {
     if (this.statusValue.state === APP_UPDATE_STATE.unavailable) return;
+    if (!quiet) await this.waitForQuietRun();
     if (this.isBusy()) return;
     if (this.statusValue.state === APP_UPDATE_STATE.error
-      && this.statusValue.message === JOBS_RUNNING_MESSAGE
+      && this.guardRefusal !== null
       && this.readyInstaller !== null) {
       this.setStatus({ state: APP_UPDATE_STATE.ready, version: this.readyInstaller.version });
       return;
     }
+    if (!quiet) this.installFailedNotice = false;
     await this.run(() => this.performCheck(quiet), quiet);
   }
 
   /** The scheduled check: a newer version is fetched and verified unseen, so the button only offers Reiniciar. */
   async checkInBackground(): Promise<void> {
     if (this.statusValue.state === APP_UPDATE_STATE.unavailable) return;
+    if (this.installFailedNotice) return;
     if (this.isBusy()) return;
+    const pending = this.runBackground();
+    this.background = pending;
+    try {
+      await pending;
+    } finally {
+      if (this.background === pending) this.background = null;
+    }
+  }
+
+  private async runBackground(): Promise<void> {
     await this.run(() => this.performBackground(), true);
     const failed = this.backgroundFailed;
-    if (failed !== null && this.statusValue.state !== APP_UPDATE_STATE.ready) {
+    const shown = this.runState.promoted && this.statusValue.state === APP_UPDATE_STATE.error;
+    if (failed !== null && !shown && this.statusValue.state !== APP_UPDATE_STATE.ready) {
       this.setStatus({ state: APP_UPDATE_STATE.available, version: failed, currentVersion: this.host.currentVersion });
+    }
+  }
+
+  private async promoteBackground(background: Promise<void>): Promise<void> {
+    this.host.log('[update] click during a background check: showing its progress\n');
+    this.runState.quiet = false;
+    this.runState.promoted = true;
+    const version = this.runState.downloadingVersion;
+    this.setStatus(version === null
+      ? { state: APP_UPDATE_STATE.checking }
+      : { state: APP_UPDATE_STATE.downloading, version, ...this.runState.progress });
+    await background;
+    if (this.statusValue.state === APP_UPDATE_STATE.ready || this.statusValue.state === APP_UPDATE_STATE.available) {
+      await this.install();
     }
   }
 
   async install(): Promise<void> {
     if (this.statusValue.state === APP_UPDATE_STATE.unavailable) return;
+    if (this.background !== null && this.runState.quiet) {
+      await this.promoteBackground(this.background);
+      return;
+    }
+    if (this.statusValue.state === APP_UPDATE_STATE.error && (this.guardRefusal?.strays.length ?? 0) > 0 && !this.isBusy()) {
+      await this.closeStraysAndInstall();
+      return;
+    }
     if (this.statusValue.state === APP_UPDATE_STATE.ready) {
       if (this.isBusy()) return;
-      if (await this.host.jobsRunning()) {
-        this.host.log('[update] waiting: a capture or render is running\n');
-        this.setStatus({ state: APP_UPDATE_STATE.error, message: JOBS_RUNNING_MESSAGE });
-        return;
-      }
+      if (await this.refusedByGuard()) return;
       if (this.isBusy()) return;
       await this.run(() => this.performApply());
       return;
@@ -231,6 +330,75 @@ export class AppUpdateController {
     }
   }
 
+  private async waitForQuietRun(): Promise<void> {
+    const pending = this.inFlight;
+    if (pending === null
+      || this.statusValue.state === APP_UPDATE_STATE.downloading
+      || this.statusValue.state === APP_UPDATE_STATE.installing) {
+      return;
+    }
+    this.setStatus({ state: APP_UPDATE_STATE.checking });
+    await pending;
+  }
+
+  private async refusedByGuard(): Promise<boolean> {
+    if (await this.refusedByWork()) return true;
+    const strays = await this.host.strayWorkers();
+    if (strays.length === 0) return false;
+    this.refuse(
+      `Siguen abiertos procesos de Studio sin trabajo: ${workerNames(strays)}. Ciérralos para actualizar.`,
+      `stray workers ${workerNames(strays)}`,
+      strays,
+    );
+    return true;
+  }
+
+  private async closeStraysAndInstall(): Promise<void> {
+    const ready = this.readyInstaller;
+    if (ready === null) return;
+    const reported = this.guardRefusal?.strays ?? [];
+    if (await this.refusedByWork()) return;
+    const alive = (await this.host.strayWorkers())
+      .filter((worker) => reported.some((seen) => seen.pid === worker.pid && seen.image === worker.image));
+    const left = await this.host.closeWorkers(alive);
+    if (left.length > 0) {
+      this.refuse(
+        `No se han podido cerrar ${workerNames(left)}. Ciérralos desde el Administrador de tareas y reintenta.`,
+        `workers survived taskkill ${workerNames(left)}`,
+      );
+      return;
+    }
+    this.setStatus({ state: APP_UPDATE_STATE.ready, version: ready.version });
+    await this.install();
+  }
+
+  private async refusedByWork(): Promise<boolean> {
+    const work = await this.host.runningWork();
+    if (work === null) return false;
+    if (work === WORK_UNREADABLE) {
+      this.refuse(
+        'No se ha podido comprobar si hay trabajo en marcha. Reintenta en unos segundos; si sigue, reinicia Studio.',
+        'running work unreadable',
+      );
+      return true;
+    }
+    this.refuse(`Hay ${runningWorkName(work)} en marcha. Reintenta cuando termine para instalar.`, `running ${work}`);
+    return true;
+  }
+
+  private refuse(message: string, cause: string, strays: StrayWorker[] = []): void {
+    this.host.log(`[update] waiting: ${cause}\n`);
+    try {
+      this.host.reportError?.('guard', new Error(cause));
+    } catch (error) {
+      this.host.log(`[update] could not report the refusal: ${String(error)}\n`);
+    }
+    this.setStatus(strays.length === 0
+      ? { state: APP_UPDATE_STATE.error, message }
+      : { state: APP_UPDATE_STATE.error, message, action: CLOSE_WORKERS_ACTION });
+    this.guardRefusal = { strays };
+  }
+
   private isBusy(): boolean {
     return this.inFlight !== null
       || this.statusValue.state === APP_UPDATE_STATE.downloading
@@ -238,6 +406,7 @@ export class AppUpdateController {
   }
 
   private async run(work: () => Promise<void>, quiet = false): Promise<void> {
+    this.runState = newUpdateRun(quiet);
     const pending = work().catch((error: unknown) => {
       this.host.log(`[update] phase=${this.failurePhase} ${String(error)}\n`);
       try {
@@ -245,14 +414,17 @@ export class AppUpdateController {
       } catch {
         // Diagnostics must never hide the updater's original failure.
       }
-      if (quiet) return;
+      if (this.runState.quiet) return;
       this.readyInstaller = null;
       this.setStatus({
         state: APP_UPDATE_STATE.error,
         message: userFacingUpdateError(error),
       });
     }).finally(() => {
-      if (this.inFlight === pending) this.inFlight = null;
+      if (this.inFlight === pending) {
+        this.inFlight = null;
+        this.runState.quiet = false;
+      }
     });
     this.inFlight = pending;
     await pending;
@@ -281,7 +453,7 @@ export class AppUpdateController {
 
   private async latestRelease(): Promise<string> {
     return parseGithubLatestRelease(
-      await this.host.fetchText(GITHUB_LATEST_RELEASE_URL, {
+      await this.host.fetchText(this.host.feedBase ? `${this.host.feedBase}/releases/latest` : GITHUB_LATEST_RELEASE_URL, {
         signal: this.work.signal,
         headers: this.apiHeaders(),
       }),
@@ -304,14 +476,16 @@ export class AppUpdateController {
     // A version that failed in the background waits for the user's click instead of failing on every check.
     if (this.backgroundFailed === latest) return;
     this.backgroundFailed = latest;
-    await this.performDownload(latest, { quiet: true });
+    await this.performDownload(latest, { quiet: this.runState.quiet });
     this.backgroundFailed = null;
   }
 
   private async performDownload(version: string, { quiet = false }: { quiet?: boolean } = {}): Promise<void> {
     const fileName = installerAssetName(version);
-    const installerUrl = releaseDownloadUrl(version, fileName);
-    const checksumUrl = releaseDownloadUrl(version, 'SHA256SUMS.txt');
+    const releases = this.host.feedBase ?? GITHUB_RELEASES_BASE;
+    const installerUrl = releaseDownloadUrl(version, fileName, releases);
+    const checksumUrl = releaseDownloadUrl(version, 'SHA256SUMS.txt', releases);
+    this.runState.downloadingVersion = version;
     if (!quiet) {
       this.setStatus({ state: APP_UPDATE_STATE.downloading, version, received: 0, total: null });
     }
@@ -331,14 +505,13 @@ export class AppUpdateController {
       this.setStatus({ state: APP_UPDATE_STATE.ready, version });
       return;
     }
-    fs.rmSync(this.host.updatesDirectory, { recursive: true, force: true });
     fs.mkdirSync(this.host.updatesDirectory, { recursive: true });
     let digest: string;
     try {
       digest = await this.host.downloadFile(installerUrl, destination, {
         signal: this.work.signal,
         headers: this.downloadHeaders(),
-        onProgress: quiet ? undefined : (received, total) => this.reportProgress(version, received, total),
+        onProgress: (received, total) => this.reportProgress(version, received, total),
       });
     } catch (error) {
       fs.rmSync(destination, { force: true });
@@ -349,6 +522,7 @@ export class AppUpdateController {
       fs.rmSync(destination, { force: true });
       throw new Error('installer sha256 mismatch');
     }
+    removeOtherInstallers(this.host.updatesDirectory, fileName);
     this.readyInstaller = { version, path: destination };
     this.setStatus({ state: APP_UPDATE_STATE.ready, version });
   }
@@ -363,11 +537,20 @@ export class AppUpdateController {
       throw new Error('installer path does not match the verified asset');
     }
     this.setStatus({ state: APP_UPDATE_STATE.installing, version: ready.version });
-    await this.host.spawnInstaller(ready.path);
+    const markerPath = this.host.installMarkerPath;
+    if (markerPath !== undefined) writeInstallMarker(markerPath, ready.version);
+    try {
+      await this.host.spawnInstaller(ready.path);
+    } catch (error) {
+      if (markerPath !== undefined) removeInstallMarker(markerPath);
+      throw error;
+    }
     this.host.quitApp();
   }
 
   private reportProgress(version: string, received: number, total: number | undefined): void {
+    this.runState.progress = { received, total: total ?? null };
+    if (this.runState.quiet) return;
     const now = Date.now();
     if (now - this.lastProgressAt < PROGRESS_THROTTLE_MS && total !== undefined && received < total) {
       return;
@@ -394,6 +577,7 @@ export class AppUpdateController {
 
   private setStatus(status: AppUpdateStatus): void {
     this.statusValue = status;
+    this.guardRefusal = null;
     for (const listener of this.listeners) listener(status);
   }
 }
@@ -407,12 +591,23 @@ export function createDefaultAppUpdateHost(input: {
   quitApp: () => void;
   log: (line: string) => void;
   reportError?: AppUpdateHost['reportError'];
+  orchestrator: () => OrchestratorTarget | null;
+  workerRoots: readonly string[];
 }): AppUpdateHost {
+  const unreadable = (error: string): void => {
+    input.log(`[update] could not read running work: ${error}\n`);
+    input.reportError?.('guard', new Error(error));
+  };
   const userAgent = `ClipHub-Studio/${input.currentVersion}`;
   return {
     ...input,
     userAgent,
-    jobsRunning: () => studioJobsRunning(),
+    feedBase: updateFeedBase(process.env.CLIPHUB_UPDATE_FEED, input.log),
+    runningWork: () => readOrchestratorWork(input.orchestrator(), unreadable),
+    strayWorkers: () => findStrayWorkers({ roots: input.workerRoots, onError: unreadable }),
+    closeWorkers: (workers) => closeWorkers(workers),
+    installMarkerPath: path.join(path.dirname(input.updatesDirectory), 'update-installing.json'),
+    diagnosticLogPath: path.join(path.dirname(input.updatesDirectory), 'studio.log'),
     fetchText: (url, options) => fetchText(url, options),
     downloadFile,
   };
@@ -425,6 +620,16 @@ async function fileDigest(file: string): Promise<string> {
   return hash.digest('hex');
 }
 
+function workerNames(workers: readonly StrayWorker[]): string {
+  return workers.map((worker) => `${worker.image} (PID ${worker.pid})`).join(', ');
+}
+
+function removeOtherInstallers(directory: string, keep: string): void {
+  for (const entry of fs.readdirSync(directory)) {
+    if (entry !== keep) fs.rmSync(path.join(directory, entry), { recursive: true, force: true });
+  }
+}
+
 function versionParts(version: string): [number, number, number] {
   const match = VERSION_PATTERN.exec(version);
   if (match === null) throw new Error(`unsupported version: ${version}`);
@@ -433,6 +638,12 @@ function versionParts(version: string): [number, number, number] {
 
 function userFacingUpdateError(error: unknown): string {
   const text = error instanceof Error ? error.message : String(error);
+  const cause = text.split(/\r?\n/)[0]?.trim().slice(0, UPDATE_CAUSE_MAX_CHARS) ?? '';
+  const advice = updateErrorAdvice(text);
+  return cause === '' ? advice : `${advice} Causa: ${cause}`;
+}
+
+function updateErrorAdvice(text: string): string {
   if (text.includes('sha256 mismatch')) {
     return 'El instalador no coincide con SHA256SUMS.txt. Vuelve a intentarlo.';
   }

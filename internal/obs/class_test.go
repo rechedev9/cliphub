@@ -18,6 +18,11 @@ func TestClassOfCaptureIncompatible(t *testing.T) {
 			want:    ClassCaptureIncompatible,
 		},
 		{
+			name:    "a stalled job the user cancelled",
+			message: "cancelled: the user cancelled work that had stopped making progress",
+			want:    ClassCancelled,
+		},
+		{
 			name:    "restart reason still wins",
 			message: "interrupted: orchestrator restarted during recording",
 			want:    ClassInterrupted,
@@ -32,6 +37,16 @@ func TestClassOfCaptureIncompatible(t *testing.T) {
 			name:    "POV demo wrapped by the scan worker",
 			message: "scan roster: parsing demo: pov_demo: the demo was recorded by a player's client, not by GOTV",
 			want:    ClassPOVDemo,
+		},
+		{
+			name:    "the record worker's exit 6 reason",
+			message: "capture_incompatible: HLAE no longer matches the installed CS2 build",
+			want:    ClassCaptureIncompatible,
+		},
+		{
+			name:    "a scan that ran out of time on every attempt",
+			message: "parse_timeout: scan roster: parsing demo: context deadline exceeded",
+			want:    ClassParseTimeout,
 		},
 		{
 			name:    "truncated demo wrapped by the scan worker",

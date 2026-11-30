@@ -2,10 +2,21 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import test from 'node:test';
+import test, { after } from 'node:test';
 import { TelemetryClient } from './telemetry-client.ts';
 import { TelemetryJournal } from './telemetry-journal.ts';
 import { TelemetrySettingsStore } from './telemetry-settings.ts';
+
+const temporaryDirectories: string[] = [];
+after(() => {
+  for (const directory of temporaryDirectories) fs.rmSync(directory, { recursive: true, force: true });
+});
+
+function temporaryDirectory(prefix: string): string {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  temporaryDirectories.push(directory);
+  return directory;
+}
 
 // The client drops queued events outside its age window, so fixture times follow the clock.
 function minutesAgo(minutes: number): string {
@@ -13,7 +24,7 @@ function minutesAgo(minutes: number): string {
 }
 
 test('journal startup stays fail-open when an ineligible cursor cannot persist', () => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'cliphub-telemetry-journal-fail-'));
+  const directory = temporaryDirectory('cliphub-telemetry-journal-fail-');
   const errors = path.join(directory, 'obs', 'journal.jsonl');
   const queue = path.join(directory, 'queue.json');
   const unwritableCursorTarget = path.join(directory, 'cursor-is-a-directory');
@@ -48,7 +59,7 @@ test('journal startup stays fail-open when an ineligible cursor cannot persist',
 });
 
 test('journal importer discards pre-notice events and filters messages without importing media metadata', () => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'cliphub-telemetry-journal-'));
+  const directory = temporaryDirectory('cliphub-telemetry-journal-');
   const errors = path.join(directory, 'obs', 'journal.jsonl');
   const spans = path.join(directory, 'obs', 'spans.jsonl');
   const queue = path.join(directory, 'queue.json');
@@ -162,4 +173,38 @@ test('journal importer discards pre-notice events and filters messages without i
     events.slice(3).map((event: { name: string }) => event.name),
     ['compose:final', 'render:variant', 'record:demo'],
   );
+});
+
+test('journal importer keeps the class of a worker that may outlive the orchestrator', () => {
+  const directory = temporaryDirectory('cliphub-telemetry-journal-orphan-');
+  const errors = path.join(directory, 'obs', 'journal.jsonl');
+  const queue = path.join(directory, 'queue.json');
+  fs.mkdirSync(path.dirname(errors), { recursive: true });
+  const client = new TelemetryClient({
+    settings: new TelemetrySettingsStore(path.join(directory, 'settings.json')),
+    queuePath: queue,
+    release: '2.4.35',
+    config: { endpoint: 'https://collector.example/v1/ingest', ingestKey: 'public-ingest-key-with-24-characters' },
+    fetch: async () => ({ ok: true, status: 202 }),
+    log: () => {},
+  });
+  const journal = new TelemetryJournal({
+    client,
+    errorJournalPath: errors,
+    spanJournalPath: path.join(directory, 'obs', 'spans.jsonl'),
+    cursorPath: path.join(directory, 'cursors.json'),
+    log: () => {},
+  });
+  client.update(true);
+  journal.poll();
+  fs.writeFileSync(errors, `${JSON.stringify({
+    time: minutesAgo(3),
+    stage: 'worker',
+    class: 'worker_job_unavailable',
+    message: 'zv-editor.exe may outlive the orchestrator',
+  })}\n`);
+  journal.poll();
+
+  const events = JSON.parse(fs.readFileSync(queue, 'utf8')).events;
+  assert.equal(events.at(-1).class, 'worker_job_unavailable');
 });

@@ -40,6 +40,7 @@ import (
 	"github.com/rechedev9/cliphub/internal/storage"
 	"github.com/rechedev9/cliphub/internal/streamclips"
 	"github.com/rechedev9/cliphub/internal/tasks"
+	"github.com/rechedev9/cliphub/internal/terminalstate"
 	"github.com/rechedev9/cliphub/internal/voicecomms"
 )
 
@@ -269,6 +270,7 @@ type RecordWorker struct {
 	cfg             RecordWorkerConfig
 	runner          commandRunner
 	enqueuer        Enqueuer
+	terminal        *terminalstate.Files
 	// jobLocks serializes recording per job so two reels for the same job (each a
 	// distinct, non-deduped task with different segment ids) never launch the
 	// recorder concurrently or race on the job-level recording result. The
@@ -458,43 +460,6 @@ func (w *RecordWorker) chainRender(id uuid.UUID, intent renderplan.GenerateInten
 	logWorkerTransition(id, tasks.TypeRenderVariant, job.StatusRecorded)
 }
 
-// chainRecapRender enqueues the locked 16:9 Full Demo render after a recap
-// capture that did not carry generate intent (Studio POST /record).
-func (w *RecordWorker) chainRecapRender(id uuid.UUID, demoSource string) {
-	if w.enqueuer == nil {
-		logWorkerError(id, "enqueue recap render", errors.New("render queue is not configured"))
-		return
-	}
-	if strings.TrimSpace(demoSource) == "" {
-		demoSource = loadFullDemoSource(w.storage, id)
-	}
-	edit := renderplan.RecapEditRequestWithSource(demoSource)
-	task, err := tasks.NewRenderVariantTask(id, editor.PresetGameplayPOV60, "", 0, nil, edit, nil)
-	if err != nil {
-		logWorkerError(id, "build recap render task", err)
-		return
-	}
-	_, err = w.enqueuer.EnqueueWithTransition(task, func(decision error) error {
-		switch {
-		case decision == nil:
-			return w.writeQueuedRenderState(id, editor.PresetGameplayPOV60)
-		case errors.Is(decision, asynq.ErrDuplicateTask):
-			return nil
-		default:
-			return w.writeFailedRenderState(id, editor.PresetGameplayPOV60, fmt.Sprintf("enqueue render: %v", decision))
-		}
-	}, asynq.Unique(chainedRenderUniqueTTL))
-	if err != nil {
-		if errors.Is(err, asynq.ErrDuplicateTask) {
-			logWorkerTransition(id, tasks.TypeRenderVariant, job.StatusRecorded)
-			return
-		}
-		logWorkerError(id, "enqueue recap render", err)
-		return
-	}
-	logWorkerTransition(id, tasks.TypeRenderVariant, job.StatusRecorded)
-}
-
 func loadFullDemoSource(store storage.Storage, id uuid.UUID) string {
 	if store == nil {
 		return ""
@@ -527,67 +492,6 @@ func (w *RecordWorker) completeGenerateIntent(id, runID uuid.UUID) error {
 	return w.generateIntents.Complete(id, runID)
 }
 
-func (w *RecordWorker) writeQueuedRenderState(id uuid.UUID, variant string, fullDemo ...*recapplan.Snapshot) error {
-	return w.writeRenderState(id, variant, renderplan.RenderVariantStatusQueued, "", fullDemo...)
-}
-
-func (w *RecordWorker) writeFailedRenderState(id uuid.UUID, variant, message string) error {
-	return w.writeRenderState(id, variant, renderplan.RenderVariantStatusFailed, message)
-}
-
-func (w *RecordWorker) writeRenderState(id uuid.UUID, variant, status, message string, fullDemo ...*recapplan.Snapshot) error {
-	loadout, err := renderplan.LoadoutForVariant(variant)
-	if err != nil {
-		return err
-	}
-	previous, _, err := w.readRenderVariantState(id, variant)
-	if err != nil {
-		return fmt.Errorf("read previous render state: %w", err)
-	}
-	state, err := renderplan.NewRenderVariantStateForLoadout(renderplan.NewRenderVariantStateForLoadoutOptions{
-		JobID:    id,
-		Loadout:  loadout,
-		Status:   status,
-		Error:    message,
-		Previous: previous,
-	})
-	if len(fullDemo) != 0 {
-		state.FullDemo = fullDemo[0]
-	}
-	if err != nil {
-		return err
-	}
-	key, err := renderplan.RenderVariantStateKey(id, variant)
-	if err != nil {
-		return err
-	}
-	b, err := json.MarshalIndent(state, "", "  ")
-	if err != nil {
-		return err
-	}
-	return w.storage.Put(key, bytes.NewReader(b))
-}
-
-func (w *RecordWorker) readRenderVariantState(id uuid.UUID, variant string) (*renderplan.RenderVariantState, bool, error) {
-	key, err := renderplan.RenderVariantStateKey(id, variant)
-	if err != nil {
-		return nil, false, err
-	}
-	rc, err := w.storage.Open(key)
-	if err != nil {
-		if storage.IsNotExist(err) {
-			return nil, false, nil
-		}
-		return nil, false, err
-	}
-	defer rc.Close()
-	var state renderplan.RenderVariantState
-	if err := json.NewDecoder(rc).Decode(&state); err != nil {
-		return nil, false, err
-	}
-	return &state, true, nil
-}
-
 // clearNotReusableRenderFailures drops failed render status documents whose
 // error says the stored capture is not reusable under the current contract.
 // After a successful re-record the client must see render status "none" so it
@@ -617,7 +521,9 @@ func (w *RecordWorker) clearNotReusableRenderFailures(id uuid.UUID) error {
 		}
 		if err := deleter.Delete(key); err != nil {
 			errs = append(errs, fmt.Errorf("delete render state %q: %w", variant, err))
+			continue
 		}
+		w.terminal.Forget(key)
 	}
 	return errors.Join(errs...)
 }
@@ -644,6 +550,7 @@ func (w *RecordWorker) invalidateReadyRender(id uuid.UUID, variant string) error
 	if err := deleter.Delete(key); err != nil {
 		return fmt.Errorf("delete render state %q: %w", variant, err)
 	}
+	w.terminal.Forget(key)
 	return nil
 }
 
@@ -1115,6 +1022,7 @@ type RenderWorker struct {
 	runner          commandRunner
 	voiceExtract    voiceExtractFunc
 	subtitles       subtitleReader
+	terminal        *terminalstate.Files
 }
 
 func NewRenderWorker(repo StatusRepository, store storage.Storage, cfg RenderWorkerConfig) *RenderWorker {
@@ -1790,13 +1698,13 @@ func (w *RenderWorker) HandleRenderVariant(ctx context.Context, t *asynq.Task) e
 		return fmt.Errorf("decode payload: %w", err)
 	}
 
-	j, err := w.repo.Get(ctx, payload.JobID)
-	if err != nil {
-		return fmt.Errorf("load job %s: %w", payload.JobID, err)
-	}
 	variant := payload.Variant
 	if variant == "" {
 		variant = editor.DefaultPreset().Name
+	}
+	j, err := w.repo.Get(ctx, payload.JobID)
+	if err != nil {
+		return w.failRenderWithoutJob(payload.JobID, variant, payload.Edit, fmt.Errorf("load job %s: %w", payload.JobID, err))
 	}
 	if err := w.render(ctx, j, variant, payload.MusicKey, payload.MusicVolume, payload.GameVolume, payload.Edit, payload.SegmentIDs); err != nil {
 		recordStageFailure(j.ID, obs.StageWorker, tasks.TypeRenderVariant, errorClass(tasks.TypeRenderVariant, err), err)
@@ -2477,38 +2385,6 @@ func (w *RenderWorker) writeEditDocument(outDir string, id uuid.UUID, loadout re
 		return err
 	}
 	return writeJSONFile(filepath.Join(outDir, "edit-document.json"), doc)
-}
-
-func (w *RenderWorker) readRenderVariantState(id uuid.UUID, variant string) (*renderplan.RenderVariantState, bool, error) {
-	key, err := renderplan.RenderVariantStateKey(id, variant)
-	if err != nil {
-		return nil, false, err
-	}
-	rc, err := w.storage.Open(key)
-	if err != nil {
-		if !storage.IsNotExist(err) {
-			return nil, false, err
-		}
-		return nil, false, nil
-	}
-	defer rc.Close()
-	var state renderplan.RenderVariantState
-	if err := json.NewDecoder(rc).Decode(&state); err != nil {
-		return nil, false, err
-	}
-	return &state, true, nil
-}
-
-func (w *RenderWorker) writeRenderVariantState(state renderplan.RenderVariantState) error {
-	key, err := renderplan.RenderVariantStateKey(state.JobID, state.Variant)
-	if err != nil {
-		return err
-	}
-	b, err := json.MarshalIndent(state, "", "  ")
-	if err != nil {
-		return err
-	}
-	return w.storage.Put(key, bytes.NewReader(b))
 }
 
 func probeRenderResult(ctx context.Context, runner commandRunner, ffprobePath string, result *editor.Result) error {

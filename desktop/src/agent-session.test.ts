@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -12,8 +12,15 @@ import {
   type AgentSessionFs,
 } from './agent-session.ts';
 
+const temporaryDirectories: string[] = [];
+after(() => {
+  for (const directory of temporaryDirectories) fs.rmSync(directory, { recursive: true, force: true });
+});
+
 function tempDir(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'agent-session-'));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-session-'));
+  temporaryDirectories.push(directory);
+  return directory;
 }
 
 const TOKEN = 'a'.repeat(64);

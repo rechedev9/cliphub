@@ -11,6 +11,19 @@ func (c *Client) DeleteRenderVideo(ctx context.Context, jobID, variant, name str
 	return c.doJSON(ctx, http.MethodDelete, jobPath(jobID)+"/renders/"+url.PathEscape(variant)+"/videos/"+url.PathEscape(name), nil, nil)
 }
 
+type CancelJobResult struct {
+	Cancelled bool     `json:"cancelled"`
+	Stopped   bool     `json:"stopped"`
+	Job       bool     `json:"job"`
+	Renders   []string `json:"renders,omitempty"`
+}
+
+func (c *Client) CancelJob(ctx context.Context, jobID string) (CancelJobResult, error) {
+	var out CancelJobResult
+	err := c.doJSON(ctx, http.MethodPost, jobPath(jobID)+"/cancel", nil, &out)
+	return out, err
+}
+
 // DeleteStreamJob removes a stream with its source and every render.
 func (c *Client) DeleteStreamJob(ctx context.Context, id string) error {
 	return c.doJSON(ctx, http.MethodDelete, "/api/stream-jobs/"+url.PathEscape(id), nil, nil)

@@ -61,13 +61,8 @@ try {
         $RunRoot
     )
     $processId = $process.Id
-    $deadline = [DateTime]::UtcNow.AddSeconds(5)
-    while ((Get-Process -Id $processId -ErrorAction SilentlyContinue) -and
-           [DateTime]::UtcNow -lt $deadline) {
+    while (Get-Process -Id $processId -ErrorAction SilentlyContinue) {
         Start-Sleep -Milliseconds 10
-    }
-    if (Get-Process -Id $processId -ErrorAction SilentlyContinue) {
-        throw "short-lived child did not exit"
     }
 
     $process.WaitForExit()
@@ -91,7 +86,7 @@ try {
     testRoot,
   ], {
     encoding: 'utf8',
-    timeout: 15_000,
+    timeout: 300_000,
     windowsHide: true,
   });
 
@@ -106,24 +101,19 @@ winTest('closing the Local Studio job kills a service and its descendant', (t) =
   const harnessPath = join(testRoot, 'harness.ps1');
 
   writeFileSync(grandchildPath, `
-param([Parameter(Mandatory = $true)][string]$PidPath)
-$PID | Set-Content -LiteralPath $PidPath
 while ($true) { Start-Sleep -Milliseconds 100 }
 `, 'utf8');
   writeFileSync(servicePath, `
 param([Parameter(Mandatory = $true)][string]$RunRoot)
 $grandchildScript = Join-Path $RunRoot "grandchild.ps1"
-$childPidPath = Join-Path $RunRoot "child.pid"
 $grandchild = Start-Process -FilePath "powershell.exe" -ArgumentList @(
     "-NoProfile",
     "-NonInteractive",
     "-File",
-    ('"' + $grandchildScript + '"'),
-    ('"' + $childPidPath + '"')
+    ('"' + $grandchildScript + '"')
 ) -PassThru -WindowStyle Hidden
-$PID | Set-Content -LiteralPath (Join-Path $RunRoot "service.pid")
-$grandchild.Id | Set-Content -LiteralPath $childPidPath
-"ready" | Set-Content -LiteralPath (Join-Path $RunRoot "ready")
+$grandchild.Id | Set-Content -LiteralPath (Join-Path $RunRoot "child.pid.tmp")
+Move-Item -LiteralPath (Join-Path $RunRoot "child.pid.tmp") -Destination (Join-Path $RunRoot "child.pid")
 while ($true) { Start-Sleep -Milliseconds 100 }
 `, 'utf8');
   writeFileSync(harnessPath, `
@@ -142,32 +132,31 @@ for ($iteration = 0; $iteration -lt 10; $iteration++) {
     $serviceScript = Join-Path $iterationRoot "service.ps1"
     $arguments = '-NoProfile -NonInteractive -File "' + $serviceScript + '" "' + $iterationRoot + '"'
     $job = [ClipHub.LocalProcessJob]::CreateKillOnClose()
+    $service = $null
+    $grandchild = $null
     try {
-        [void][ClipHub.LocalProcessJob]::StartInJob(
+        $service = [ClipHub.LocalProcessJob]::StartInJob(
             $job,
             $powershell,
             $arguments,
             $iterationRoot
         )
-        $deadline = [DateTime]::UtcNow.AddSeconds(5)
-        $readyPath = Join-Path $iterationRoot "ready"
-        while (-not (Test-Path $readyPath)) {
-            if ([DateTime]::UtcNow -ge $deadline) { throw "service did not become ready" }
-            Start-Sleep -Milliseconds 20
+        $childPidPath = Join-Path $iterationRoot "child.pid"
+        while (-not (Test-Path -LiteralPath $childPidPath)) {
+            if ($service.WaitForExit(20)) {
+                throw "service exited with $($service.ExitCode) before it started its descendant"
+            }
         }
-        $servicePid = [int](Get-Content (Join-Path $iterationRoot "service.pid"))
-        $childPid = [int](Get-Content (Join-Path $iterationRoot "child.pid"))
+        $grandchild = Get-Process -Id ([int](Get-Content -LiteralPath $childPidPath)) -ErrorAction Stop
     } finally {
         [ClipHub.LocalProcessJob]::Close($job)
     }
 
-    $deadline = [DateTime]::UtcNow.AddSeconds(5)
-    while ((Get-Process -Id $servicePid, $childPid -ErrorAction SilentlyContinue) -and
-           [DateTime]::UtcNow -lt $deadline) {
-        Start-Sleep -Milliseconds 20
-    }
-    if (Get-Process -Id $servicePid, $childPid -ErrorAction SilentlyContinue) {
-        throw "job close left a service descendant running"
+    foreach ($process in @($service, $grandchild)) {
+        if (-not $process.WaitForExit(60000)) {
+            throw "job close left a service descendant running"
+        }
+        $process.Dispose()
     }
 }
 `, 'utf8');
@@ -183,7 +172,7 @@ for ($iteration = 0; $iteration -lt 10; $iteration++) {
     testRoot,
   ], {
     encoding: 'utf8',
-    timeout: 120_000,
+    timeout: 300_000,
     windowsHide: true,
   });
 

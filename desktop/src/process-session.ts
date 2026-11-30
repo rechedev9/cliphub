@@ -15,6 +15,7 @@ export interface ProcessHandle {
 }
 
 export interface LaunchedProcess {
+  pid: number | undefined;
   // Rejects when the child fails to start or exits; it intentionally never resolves.
   exited: Promise<never>;
   outputClosed: Promise<void>;
@@ -44,6 +45,7 @@ export interface ProcessSessionOptions {
 
 interface OwnedProcess {
   label: string;
+  name: string;
   handle: ProcessHandle;
 }
 
@@ -80,7 +82,7 @@ export class ProcessSession {
       if (value !== undefined) childEnvironment[name] = value;
     }
     const handle = this.launchProcess(executable, args, childEnvironment);
-    this.processes.push({ label, handle });
+    this.processes.push({ label, name: executable.split(/[\\/]/).pop() ?? executable, handle });
     const stdout = new ProcessLogLines((text) => this.logLine(`[${label}] ${text}`));
     const stderr = new ProcessLogLines((text) => this.logLine(`[${label}] ${text}`));
     let outputClosedResolve = (): void => {};
@@ -110,7 +112,7 @@ export class ProcessSession {
       });
     });
     exited.catch(() => {}); // Consumers observe it selectively; never leave an unhandled rejection.
-    return { exited, outputClosed };
+    return { pid: handle.pid, exited, outputClosed };
   }
 
   /** Runs a callback only when a child exits while this boot session is still active. */
@@ -143,6 +145,10 @@ export class ProcessSession {
     }
     this.pendingTermination = failed;
     return failed.length === 0;
+  }
+
+  unstopped(): string[] {
+    return (this.pendingTermination ?? []).map((owned) => `${owned.name} (PID ${owned.handle.pid ?? '?'})`);
   }
 }
 

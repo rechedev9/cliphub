@@ -2,11 +2,22 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import test from 'node:test';
+import test, { after } from 'node:test';
 import { TelemetrySettingsStore } from './telemetry-settings.ts';
 
+const temporaryDirectories: string[] = [];
+after(() => {
+  for (const directory of temporaryDirectories) fs.rmSync(directory, { recursive: true, force: true });
+});
+
+function temporaryDirectory(prefix: string): string {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  temporaryDirectories.push(directory);
+  return directory;
+}
+
 test('creates an enabled but unacknowledged pseudonymous installation', () => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'cliphub-telemetry-settings-'));
+  const directory = temporaryDirectory('cliphub-telemetry-settings-');
   const file = path.join(directory, 'telemetry.json');
   const store = new TelemetrySettingsStore(file);
   const status = store.get();
@@ -22,7 +33,7 @@ test('creates an enabled but unacknowledged pseudonymous installation', () => {
 });
 
 test('each consent change rotates a persisted queue epoch', () => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'cliphub-telemetry-consent-'));
+  const directory = temporaryDirectory('cliphub-telemetry-consent-');
   const file = path.join(directory, 'telemetry.json');
   const store = new TelemetrySettingsStore(file);
   const initial = store.consentEpoch();
