@@ -5,6 +5,7 @@ import { getDesktopSettingsBridge, type StudioAppInfo } from '@/lib/desktop-sett
 import { StudioDataRow } from '@/components/studio/data-row';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SettingsSection } from './settings-section';
+import { UpdateCheck } from './update-check';
 
 /** The build facts, in the order an operator reads them. */
 const INFO_ROWS: ReadonlyArray<{ key: keyof StudioAppInfo; label: string }> = [
@@ -60,6 +61,7 @@ export function StudioInfo(): ReactNode {
   return (
     <SettingsSection id="studio" title="Versión de Studio" description="Lo que pide el soporte cuando algo falla.">
       {body}
+      <UpdateCheck />
     </SettingsSection>
   );
 }
