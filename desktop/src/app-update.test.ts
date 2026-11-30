@@ -731,6 +731,47 @@ test('Buscar actualizaciones shows the cause of a failure in the message', async
   }
 });
 
+test('a failed background download of the next version keeps the ready installer, and Reiniciar installs it', async (t) => {
+  const payload = Buffer.from('cliphub-installer-bytes');
+  const digest = createHash('sha256').update(payload).digest('hex');
+  const fake = makeHost(t, { currentVersion: '2.4.28', latest: '2.4.29', installer: payload, digest });
+  const controller = new AppUpdateController(fake.host);
+  await controller.checkInBackground();
+  assert.deepEqual(controller.status(), { state: APP_UPDATE_STATE.ready, version: '2.4.29' });
+
+  fake.host.fetchText = async (url) => {
+    if (url === 'https://api.github.com/repos/rechedev9/cliphub/releases/latest') return JSON.stringify({ tag_name: 'v2.4.30' });
+    if (url === 'https://github.com/rechedev9/cliphub/releases/download/v2.4.30/SHA256SUMS.txt') {
+      return `${digest}  ClipHub.Studio.Setup.2.4.30.exe\n`;
+    }
+    throw new Error(`unexpected fetch ${url}`);
+  };
+  fake.host.downloadFile = async (_url, destination) => {
+    fs.writeFileSync(destination, 'partial');
+    throw new Error('ECONNRESET');
+  };
+  await controller.checkInBackground();
+  assert.deepEqual(controller.status(), { state: APP_UPDATE_STATE.ready, version: '2.4.29' });
+  assert.equal(fs.existsSync(path.join(fake.host.updatesDirectory, 'ClipHub.Studio.Setup.2.4.30.exe')), false);
+
+  await controller.install();
+  assert.deepEqual(fake.spawned, [path.join(fake.host.updatesDirectory, 'ClipHub.Studio.Setup.2.4.29.exe')]);
+  assert.equal(fs.existsSync(fake.spawned[0] ?? ''), true, 'the installer of 2.4.29 is still on disk');
+  assert.equal(fake.quit, 1);
+});
+
+test('a verified download of the next version replaces the older installer', async (t) => {
+  const payload = Buffer.from('cliphub-installer-bytes');
+  const digest = createHash('sha256').update(payload).digest('hex');
+  const fake = makeHost(t, { currentVersion: '2.4.28', latest: '2.4.29', installer: payload, digest });
+  await new AppUpdateController(fake.host).checkInBackground();
+  const next = makeHost(t, { currentVersion: '2.4.28', latest: '2.4.30', installer: payload, digest });
+  const controller = new AppUpdateController({ ...next.host, updatesDirectory: fake.host.updatesDirectory });
+  await controller.checkInBackground();
+  assert.deepEqual(controller.status(), { state: APP_UPDATE_STATE.ready, version: '2.4.30' });
+  assert.deepEqual(fs.readdirSync(fake.host.updatesDirectory), ['ClipHub.Studio.Setup.2.4.30.exe']);
+});
+
 function makeHost(
   t: { after: (fn: () => void) => void },
   input: { currentVersion: string; latest: string; installer: Buffer; digest: string },

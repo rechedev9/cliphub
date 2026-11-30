@@ -473,7 +473,6 @@ export class AppUpdateController {
       this.setStatus({ state: APP_UPDATE_STATE.ready, version });
       return;
     }
-    fs.rmSync(this.host.updatesDirectory, { recursive: true, force: true });
     fs.mkdirSync(this.host.updatesDirectory, { recursive: true });
     let digest: string;
     try {
@@ -491,6 +490,7 @@ export class AppUpdateController {
       fs.rmSync(destination, { force: true });
       throw new Error('installer sha256 mismatch');
     }
+    removeOtherInstallers(this.host.updatesDirectory, fileName);
     this.readyInstaller = { version, path: destination };
     this.setStatus({ state: APP_UPDATE_STATE.ready, version });
   }
@@ -584,6 +584,12 @@ async function fileDigest(file: string): Promise<string> {
 
 function workerNames(workers: readonly StrayWorker[]): string {
   return workers.map((worker) => `${worker.image} (PID ${worker.pid})`).join(', ');
+}
+
+function removeOtherInstallers(directory: string, keep: string): void {
+  for (const entry of fs.readdirSync(directory)) {
+    if (entry !== keep) fs.rmSync(path.join(directory, entry), { recursive: true, force: true });
+  }
 }
 
 function versionParts(version: string): [number, number, number] {
