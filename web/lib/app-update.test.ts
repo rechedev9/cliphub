@@ -58,3 +58,14 @@ test('hides current builds and labels the actionable states', () => {
     'Espera a que terminen captura y edición para instalar',
   );
 });
+
+test('an error that names stray Studio processes offers to close them and update', () => {
+  const value = { state: 'error', message: 'Siguen abiertos procesos de Studio sin trabajo: zv-editor.exe (PID 4120).', action: 'close-workers' };
+  const parsed = parseAppUpdateStatus(value);
+  assert.deepEqual(parsed, value);
+  if (parsed === null) return;
+  assert.equal(appUpdateLabel(parsed), 'Cerrar procesos y actualizar');
+  assert.equal(appUpdateAction(parsed), 'install');
+  assert.equal(appUpdateTitle(parsed, false), value.message);
+  assert.equal(parseAppUpdateStatus({ ...value, action: 'kill-everything' }), null);
+});

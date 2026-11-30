@@ -23,6 +23,8 @@ import {
   type UpdateFailurePhase,
   updateFeedBase,
 } from './app-update.ts';
+import type { StrayWorker } from './studio-jobs.ts';
+import type { RunningWork } from './studio-work.ts';
 
 test('parses and compares release versions', () => {
   const cases: Array<[string, string, string]> = [
@@ -295,7 +297,7 @@ for (const failure of ['download', 'verify'] as const) {
   });
 }
 
-test('Reiniciar waits while a capture or a render runs', async (t) => {
+test('a stream render the orchestrator reports blocks the install with a message that names it', async (t) => {
   const payload = Buffer.from('cliphub-installer-bytes');
   const fake = makeHost(t, {
     currentVersion: '2.4.28',
@@ -303,24 +305,118 @@ test('Reiniciar waits while a capture or a render runs', async (t) => {
     installer: payload,
     digest: createHash('sha256').update(payload).digest('hex'),
   });
-  let busy = true;
-  fake.host.jobsRunning = async () => busy;
+  let work: RunningWork | null = 'render';
+  fake.host.runningWork = async () => work;
+  const reported: UpdateFailurePhase[] = [];
+  fake.host.reportError = (phase) => { reported.push(phase); };
   const controller = new AppUpdateController(fake.host);
   await controller.checkInBackground();
   await controller.install();
-  const blocked = controller.status();
-  assert.equal(blocked.state, APP_UPDATE_STATE.error);
-  assert.match(blocked.state === APP_UPDATE_STATE.error ? blocked.message : '', /captura o un render en marcha/);
+  assert.deepEqual(controller.status(), {
+    state: APP_UPDATE_STATE.error,
+    message: 'Hay un render en marcha. Reintenta cuando termine para instalar.',
+  });
+  assert.deepEqual(reported, ['guard']);
   assert.equal(fake.spawned.length, 0);
   assert.equal(fake.quit, 0);
 
-  busy = false;
+  work = null;
   fake.host.fetchText = async () => { throw new Error('HTTP 503'); };
   await controller.check();
   assert.deepEqual(controller.status(), { state: APP_UPDATE_STATE.ready, version: '2.4.29' });
   await controller.install();
   assert.equal(fake.spawned.length, 1);
   assert.equal(fake.quit, 1);
+});
+
+test('a worker the orchestrator does not own is named, and the error closes it and installs', async (t) => {
+  const payload = Buffer.from('cliphub-installer-bytes');
+  const fake = makeHost(t, {
+    currentVersion: '2.4.28',
+    latest: '2.4.29',
+    installer: payload,
+    digest: createHash('sha256').update(payload).digest('hex'),
+  });
+  const orphan = { image: 'zv-editor.exe', pid: 4120 };
+  let alive = [orphan];
+  const closed: number[] = [];
+  fake.host.strayWorkers = async () => alive;
+  fake.host.closeWorkers = async (workers) => {
+    closed.push(...workers.map((worker) => worker.pid));
+    alive = [];
+    return [];
+  };
+  const reported: UpdateFailurePhase[] = [];
+  fake.host.reportError = (phase) => { reported.push(phase); };
+  const controller = new AppUpdateController(fake.host);
+  await controller.checkInBackground();
+  await controller.install();
+  assert.deepEqual(controller.status(), {
+    state: APP_UPDATE_STATE.error,
+    message: 'Siguen abiertos procesos de Studio sin trabajo: zv-editor.exe (PID 4120). Ciérralos para actualizar.',
+    action: 'close-workers',
+  });
+  assert.deepEqual(reported, ['guard']);
+  assert.equal(fake.spawned.length, 0);
+
+  await controller.install();
+  assert.deepEqual(closed, [4120]);
+  assert.equal(fake.spawned.length, 1);
+  assert.equal(fake.quit, 1);
+});
+
+test('a worker that cannot be closed says so and points to the Task Manager', async (t) => {
+  const payload = Buffer.from('cliphub-installer-bytes');
+  const fake = makeHost(t, {
+    currentVersion: '2.4.28',
+    latest: '2.4.29',
+    installer: payload,
+    digest: createHash('sha256').update(payload).digest('hex'),
+  });
+  const orphan = { image: 'zv-recorder.exe', pid: 77 };
+  fake.host.strayWorkers = async () => [orphan];
+  fake.host.closeWorkers = async (workers) => [...workers];
+  const reported: UpdateFailurePhase[] = [];
+  fake.host.reportError = (phase) => { reported.push(phase); };
+  const controller = new AppUpdateController(fake.host);
+  await controller.checkInBackground();
+  await controller.install();
+  await controller.install();
+  assert.deepEqual(controller.status(), {
+    state: APP_UPDATE_STATE.error,
+    message: 'No se han podido cerrar zv-recorder.exe (PID 77). Ciérralos desde el Administrador de tareas y reintenta.',
+  });
+  assert.deepEqual(reported, ['guard', 'guard']);
+  assert.equal(fake.spawned.length, 0);
+  assert.equal(fake.quit, 0);
+});
+
+test('a worker that started a job since the error is not closed', async (t) => {
+  const payload = Buffer.from('cliphub-installer-bytes');
+  const fake = makeHost(t, {
+    currentVersion: '2.4.28',
+    latest: '2.4.29',
+    installer: payload,
+    digest: createHash('sha256').update(payload).digest('hex'),
+  });
+  let work: RunningWork | null = null;
+  fake.host.runningWork = async () => work;
+  fake.host.strayWorkers = async () => [{ image: 'zv-editor.exe', pid: 9 }];
+  const closed: number[] = [];
+  fake.host.closeWorkers = async (workers) => {
+    closed.push(...workers.map((worker) => worker.pid));
+    return [];
+  };
+  const controller = new AppUpdateController(fake.host);
+  await controller.checkInBackground();
+  await controller.install();
+  work = 'capture';
+  await controller.install();
+  assert.deepEqual(closed, []);
+  assert.deepEqual(controller.status(), {
+    state: APP_UPDATE_STATE.error,
+    message: 'Hay una grabación en marcha. Reintenta cuando termine para instalar.',
+  });
 });
 
 test('controller treats an equal or older latest tag as current', async (t) => {
@@ -527,7 +623,9 @@ function makeHost(
       spawnInstaller: async (installerPath: string): Promise<void> => {
         spawned.push(installerPath);
       },
-      jobsRunning: async (): Promise<boolean> => false,
+      runningWork: async (): Promise<RunningWork | null> => null,
+      strayWorkers: async (): Promise<StrayWorker[]> => [],
+      closeWorkers: async (): Promise<StrayWorker[]> => [],
       quitApp: (): void => {
         fake.quit += 1;
       },

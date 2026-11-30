@@ -22,7 +22,8 @@ and the final cause) and the `job_id`; both are optional on the wire, so older S
 compatible. The filter replaces known credentials, paths, URLs, emails, SteamIDs, IPv4 addresses
 and media filenames, in the desktop queue and again before storage; events keep the 30-day
 retention and the queue revocation of the diagnostic choice. Updater failures use `component=electron`, `name=update.failed`, with the failed step
-(`check`, `checksum`, `download`, `verify`, `apply`) as the class. When the window closes and the
+(`check`, `checksum`, `download`, `verify`, `apply`) as the class; class `guard` is an install the
+update guard refused (running work, stray `zv-recorder` or `zv-editor` processes, or a running-work read that failed). When the window closes and the
 orchestrator cannot say whether work is running, Studio closes without asking and sends
 `name=close.work_unreadable`, class `orchestrator_unreachable`. Query an installation by its
 support code:

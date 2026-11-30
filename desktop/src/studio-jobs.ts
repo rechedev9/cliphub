@@ -1,15 +1,21 @@
 import { execFile } from 'node:child_process';
 
-// The capture and render workers the orchestrator spawns; while one lives, replacing Studio would cut its job.
-const JOB_IMAGES: ReadonlySet<string> = new Set(['zv-recorder.exe', 'zv-editor.exe']);
+const WORKER_IMAGES: ReadonlySet<string> = new Set(['zv-recorder.exe', 'zv-editor.exe']);
 
-/** Whether `tasklist /FO CSV /NH` output lists a capture or render worker. */
-export function tasklistHasStudioJob(csv: string): boolean {
+export interface StrayWorker {
+  image: string;
+  pid: number;
+}
+
+export function tasklistWorkers(csv: string): StrayWorker[] {
+  const workers: StrayWorker[] = [];
   for (const line of csv.split(/\r?\n/)) {
-    const image = /^"([^"]+)"/.exec(line)?.[1];
-    if (image !== undefined && JOB_IMAGES.has(image.toLowerCase())) return true;
+    const match = /^"([^"]+)","(\d+)"/.exec(line);
+    if (match === null) continue;
+    const image = match[1].toLowerCase();
+    if (WORKER_IMAGES.has(image)) workers.push({ image, pid: Number(match[2]) });
   }
-  return false;
+  return workers;
 }
 
 function readTasklist(): Promise<string> {
@@ -21,11 +27,38 @@ function readTasklist(): Promise<string> {
   });
 }
 
-/** True while a capture or render runs, and when the process list cannot be read. */
-export async function studioJobsRunning(list: () => Promise<string> = readTasklist): Promise<boolean> {
+function killTree(pid: number): Promise<void> {
+  return new Promise((resolve, reject) => {
+    execFile('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, timeout: 10_000 }, (error) => {
+      if (error !== null) reject(error);
+      else resolve();
+    });
+  });
+}
+
+export async function findStrayWorkers(
+  list: () => Promise<string> = readTasklist,
+  onError: (error: string) => void = () => {},
+): Promise<StrayWorker[]> {
   try {
-    return tasklistHasStudioJob(await list());
-  } catch {
-    return true;
+    return tasklistWorkers(await list());
+  } catch (err) {
+    onError(`tasklist: ${String(err)}`);
+    return [];
   }
+}
+
+export async function closeWorkers(
+  workers: readonly StrayWorker[],
+  kill: (pid: number) => Promise<void> = killTree,
+): Promise<StrayWorker[]> {
+  const left: StrayWorker[] = [];
+  for (const worker of workers) {
+    try {
+      await kill(worker.pid);
+    } catch {
+      left.push(worker);
+    }
+  }
+  return left;
 }
