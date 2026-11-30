@@ -539,16 +539,22 @@ func TestWaitForWindowsProcessRunAndExitWatchdogNeverStopsAnUnobservedProcess(t 
 
 func TestWaitForWindowsProcessRunAndExitLogsDiagnosticsAtTheDeadline(t *testing.T) {
 	logs := captureLog(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
-	defer cancel()
+	ctx := &deadlineAtFirstPoll{Context: context.Background(), done: make(chan struct{})}
 	var terminated string
+	polls := 0
 	err := waitForWindowsProcessRunAndExitWith(ctx, captureWait{
 		image:        "cs2.exe",
 		firstWait:    time.Hour,
 		pollInterval: time.Millisecond,
 		closeGrace:   time.Hour,
 		verified:     func() bool { return false },
-		status:       runningCS2,
+		status: func(image string) (bool, string, error) {
+			polls++
+			if polls == 1 {
+				close(ctx.done)
+			}
+			return runningCS2(image)
+		},
 		terminate: func(image string) error {
 			terminated = image
 			return nil
@@ -562,6 +568,22 @@ func TestWaitForWindowsProcessRunAndExitLogsDiagnosticsAtTheDeadline(t *testing.
 		if !strings.Contains(logs.String(), want) {
 			t.Fatalf("logs = %q, want %q", logs, want)
 		}
+	}
+}
+
+type deadlineAtFirstPoll struct {
+	context.Context
+	done chan struct{}
+}
+
+func (d *deadlineAtFirstPoll) Done() <-chan struct{} { return d.done }
+
+func (d *deadlineAtFirstPoll) Err() error {
+	select {
+	case <-d.done:
+		return context.DeadlineExceeded
+	default:
+		return nil
 	}
 }
 

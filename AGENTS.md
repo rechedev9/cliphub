@@ -17,9 +17,9 @@ thumbnails) and **CS2 analysis with AI over MCP**. Three products serve them:
 - **ClipMind (ClipHub Strats)**, the web edition of the analysis at `cliphubstrats.rechedev.cloud`:
   accounts, team workspaces and a library that syncs with Studio. PC-bound features stay in Studio.
 - **The content product**, the owner's own YouTube pipeline: owner-only, never in the installer. It
-  lives in `content/` as the `cliphub-content` stdio MCP server
-  ([docs/content/README.md](docs/content/README.md)); its design and PR plan are
-  [ADR 0003](docs/adr/0003-content-vertical-and-monorepo.md).
+  runs as agent skills on the owner's PC, outside this repository, and uses Studio, `zv-mcp` and the
+  HLTV harvester from here ([ADR 0004](docs/adr/0004-content-runs-as-skills.md)). Its earlier
+  TypeScript start, `content/`, is frozen ([docs/content/README.md](docs/content/README.md)).
 - **Widepeek** (`widepeek/`), a standalone MV3 browser extension (Chrome and Firefox) strictly for
   CS2 on `faceit.com`. Its UI is in English, it is 100% client-side with zero telemetry, and it
   ships independently from Studio and ClipMind (`pnpm --dir widepeek run zip:chrome` / `zip:firefox`).
@@ -36,7 +36,8 @@ it. [ClipMind and the VPS](.claude/rules/clipmind.md).
 | `desktop/` | Electron shell of Studio and the installer build |
 | `cmd/`, `internal/` | Go: the orchestrator, workers, parser, recorder, editor, store and the CLIs |
 | `mcp-apps/` | React views that `zv-mcp` serves as MCP Apps (built into `cmd/zv-mcp/apps/`) |
-| `content/` | The content product: the `cliphub-content` MCP server, its CLI and its SQLite state ([docs/content/README.md](docs/content/README.md)) |
+| `content/` | Frozen: the `cliphub-content` MCP server, its CLI and its SQLite state, unused since ADR 0004 ([docs/content/README.md](docs/content/README.md)) |
+| `widepeek/` | Standalone Chrome and Firefox MV3 browser extension for CS2 on `faceit.com` (English UI, zero telemetry) |
 | `landing/` | The public site `cliphub.rechedev.cloud`, a static export |
 | `services/community` | Community API on the VPS: pro reference, rankings, pro lineups, pro matches (`pro_match_maps`) |
 | `services/telemetry` | Telemetry collector on the VPS. [Remote debugging](docs/remote-debug-tracing.md) |
@@ -66,9 +67,6 @@ it. [ClipMind and the VPS](.claude/rules/clipmind.md).
   `cliphub-community prepare-hltv` scans them into analyses on the same PC; the community API on the
   VPS serves the pro match catalog that Studio reads. The harvester's `ingest` commands chain these
   steps: [tools/hltv-harvester/README.md](tools/hltv-harvester/README.md).
-- Content: the root `.mcp.json` starts `content/` as the `cliphub-content` MCP server in a session
-  of this repo. It keeps its own SQLite state outside the repo and reaches Studio only by spawning
-  `zv-mcp`, never through the orchestrator API. [Content product](.claude/rules/content.md).
 - On the VPS (SSH alias `openclaw`), never in the installer: ClipMind, the community API, telemetry
   and the landing.
 
@@ -130,7 +128,7 @@ Each rule names what enforces it. "Review only" means nothing fails when an agen
 - [Web inside Electron](.claude/rules/web-electron.md): the desktop edition's Chromium, the local request guard, the capability cookie, `landing/`, the WebMCP preview, React attribute types.
 - [ClipMind and the VPS](.claude/rules/clipmind.md): the web edition, Studio sync, the servers on the VPS, and how ClipMind and the landing are deployed.
 - [Release](.claude/rules/release.md): the bar before a tag, and the one hosted workflow.
-- [Content product](.claude/rules/content.md): the boundaries of `content/`, tools over prompts, its derived state, and how to run and check it.
+- [Content product](.claude/rules/content.md): `content/` is frozen; its boundaries, its derived state, and how to run and check it.
 
 ### Skills
 
@@ -142,15 +140,14 @@ Each rule names what enforces it. "Review only" means nothing fails when an agen
 - [Diff review](.claude/skills/diff-review/SKILL.md): review a branch, diff or PR. Read-only.
 - [Post-work review](.claude/skills/post-work-review/SKILL.md): review and fix the staged change before each commit, then record it for `.githooks/pre-commit`.
 - [Release check](.claude/skills/release-check/SKILL.md): full checks and a dry-run release workflow before a tag. It does not publish.
-- [Shorts thumbnail](.claude/skills/shorts-thumbnail/SKILL.md): pixel-art Shorts thumbnail with Aseprite. The owner's content skills still call it; the thumbnails PR of ADR 0003 replaces it.
 
 ### Docs
 
 - `docs/incidents.md`: domain rules and incident history (HLAE pin, Full Demo audio and overlays, telemetry, performance, release steps). The rules name its sections.
 - [docs/studio-mcp.md](docs/studio-mcp.md): the Studio MCP server, its design and its tool table.
 - [docs/remote-debug-tracing.md](docs/remote-debug-tracing.md): telemetry error events and the log channel, and how to query them.
-- [docs/adr/](docs/adr/): architecture decisions. [ADR 0003](docs/adr/0003-content-vertical-and-monorepo.md) holds the monorepo and content-product plan.
-- [docs/content/README.md](docs/content/README.md): the content product's process, state tables, tools and scheduled tasks. [docs/content/thumbnails.md](docs/content/thumbnails.md) is the thumbnail spec its renderer is written against.
+- [docs/adr/](docs/adr/): architecture decisions. [ADR 0003](docs/adr/0003-content-vertical-and-monorepo.md) holds the monorepo plan; [ADR 0004](docs/adr/0004-content-runs-as-skills.md) moves the content flow to skills and freezes `content/`.
+- [docs/content/README.md](docs/content/README.md): what the frozen `content/` package holds, its state tables and its tools.
 - [tools/hltv-harvester/README.md](tools/hltv-harvester/README.md): the harvester's store, its modes and the `ingest` commands.
 - `docs/product-vision.md` is a human doc on the product direction. Agents need not read it.
 
