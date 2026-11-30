@@ -10,6 +10,8 @@ import {
   type AppUpdateHost,
   type UpdateFailurePhase,
 } from './app-update.ts';
+import type { StrayWorker } from './studio-jobs.ts';
+import type { RunningWork } from './studio-work.ts';
 
 test('a start still on the old version after an install of a newer one tells the user and reports it', (t) => {
   const fake = makeHost(t, '2.4.28');
@@ -124,7 +126,9 @@ function makeHost(
         return digest;
       },
       spawnInstaller: async (): Promise<void> => {},
-      jobsRunning: async (): Promise<boolean> => false,
+      runningWork: async (): Promise<RunningWork | null> => null,
+      strayWorkers: async (): Promise<StrayWorker[]> => [],
+      closeWorkers: async (): Promise<StrayWorker[]> => [],
       quitApp: (): void => {
         quits += 1;
       },
