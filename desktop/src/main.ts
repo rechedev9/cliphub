@@ -1,5 +1,3 @@
-// Desktop wrapper: boot the orchestrator and Next server, then show Studio.
-
 import {
   app,
   BrowserWindow,
@@ -17,6 +15,7 @@ import * as fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { escapeHtml } from './escaping';
 import { StreamDownloads } from './stream-downloads';
+import { guardStudioClose } from './studio-close';
 import {
   createBootSecurityCapabilities,
   installProxyCapabilityCookie,
@@ -333,32 +332,32 @@ function createWindow(): BrowserWindow {
     backgroundColor: BOOT_SURFACE,
     title: 'ClipHub Studio',
     webPreferences: {
-      // Leave throttling on when hidden so the GPU can sleep.
       backgroundThrottling: true,
       contextIsolation: true,
       nodeIntegration: false,
       preload: path.join(__dirname, 'preload.js'),
       sandbox: true,
-      // Packaged users have no menu; diagnosis is the studio.log tail.
       devTools: !app.isPackaged,
     },
   });
   mainWindow = win;
-  // Keep the desktop product name; the page titles itself "ClipHub".
   win.on('page-title-updated', (event) => event.preventDefault());
   win.removeMenu();
   if (isMaximized) win.maximize();
   win.on('close', saveWindowBounds);
-  // A Studio left open for hours can lose the HttpOnly capability cookie while
-  // the web child still holds the capability, and every save and export then
-  // fails with "local API mutation capability required". Same value, same
-  // session: re-seeding it on focus weakens nothing.
+  guardStudioClose(win, {
+    quitting: () => quitting,
+    orchestrator: () => activeAgentSession,
+    reportError: (error) => {
+      logLine(`[close] could not read running work: ${error}\n`);
+      telemetryClient.recordError({ component: 'electron', name: 'close.work_unreadable', stage: 'shutdown', class: 'orchestrator_unreachable', message: error });
+    },
+  });
   win.on('focus', () => {
     if (activeWebOrigin === null || activeProxyCapability === null) return;
     installProxyCapabilityCookie(win.webContents.session.cookies, activeWebOrigin, activeProxyCapability)
       .catch((err: unknown) => logLine(`[session] could not re-seed the proxy capability: ${String(err)}\n`));
   });
-  // Clear the ref so aliveWindow() fails closed if boot() is still awaiting.
   win.on('closed', () => {
     mainWindow = null;
   });

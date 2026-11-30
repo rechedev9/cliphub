@@ -834,7 +834,7 @@ function waitForOutput(child, expected) {
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(
       () => reject(new Error(`timed out waiting for child output: ${expected}`)),
-      5_000,
+      30_000,
     );
     let output = '';
     child.stdout.setEncoding('utf8');

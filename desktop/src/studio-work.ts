@@ -1,0 +1,82 @@
+export type RunningWork = 'capture' | 'render' | 'download';
+
+export interface WorkFetchInit {
+  headers: Record<string, string>;
+  signal: AbortSignal;
+}
+
+export type WorkFetch = (url: string, init: WorkFetchInit) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
+
+export interface RunningWorkSource {
+  orchestratorUrl: string;
+  token: string;
+  fetch: WorkFetch;
+  onError?: (error: string) => void;
+  timeoutMs?: number;
+}
+
+const JOB_WORK: Readonly<Record<string, RunningWork>> = { recording: 'capture', composing: 'render' };
+const STREAM_WORK: Readonly<Record<string, RunningWork>> = { rendering: 'render', acquiring: 'download' };
+const WORK_RANK: readonly RunningWork[] = ['capture', 'render', 'download'];
+
+const WORK_NAMES: Readonly<Record<RunningWork, string>> = {
+  capture: 'una grabación',
+  render: 'un render',
+  download: 'una descarga',
+};
+
+export async function readRunningWork(source: RunningWorkSource): Promise<RunningWork | null> {
+  const [jobs, streams] = await Promise.all([
+    readStatuses(source, '/api/jobs?limit=100'),
+    readStatuses(source, '/api/stream-jobs'),
+  ]);
+  const found = new Set<RunningWork>([
+    ...jobs.flatMap((status) => JOB_WORK[status] ?? []),
+    ...streams.flatMap((status) => STREAM_WORK[status] ?? []),
+  ]);
+  return WORK_RANK.find((work) => found.has(work)) ?? null;
+}
+
+async function readStatuses(source: RunningWorkSource, route: string): Promise<string[]> {
+  try {
+    const response = await source.fetch(`${source.orchestratorUrl}${route}`, {
+      headers: { 'X-ClipHub-Token': source.token },
+      signal: AbortSignal.timeout(source.timeoutMs ?? 3000),
+    });
+    if (!response.ok) throw new Error(`${route} answered an error`);
+    const jobs = fieldOf(await response.json(), 'jobs');
+    if (!Array.isArray(jobs)) return [];
+    return jobs.flatMap((job: unknown) => {
+      const status = fieldOf(job, 'status');
+      return typeof status === 'string' ? [status] : [];
+    });
+  } catch (err) {
+    source.onError?.(`${route}: ${String(err)}`);
+    return [];
+  }
+}
+
+function fieldOf(value: unknown, key: string): unknown {
+  if (typeof value !== 'object' || value === null) return undefined;
+  return Reflect.get(value, key);
+}
+
+export function closePrompt(work: RunningWork): {
+  type: 'warning';
+  title: string;
+  message: string;
+  buttons: string[];
+  defaultId: number;
+  cancelId: number;
+  noLink: boolean;
+} {
+  return {
+    type: 'warning',
+    title: 'ClipHub Studio',
+    message: `Hay ${WORK_NAMES[work]} en marcha. Si cierras, se cancela.`,
+    buttons: ['Cancelar', 'Cerrar igualmente'],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+  };
+}
