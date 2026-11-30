@@ -485,6 +485,105 @@ test('a local update feed serves the latest release, SHA256SUMS.txt and the inst
   assert.deepEqual(downloaded, [`${feed}/releases/download/v2.4.29/ClipHub.Studio.Setup.2.4.29.exe`]);
 });
 
+function gate(): { wait: Promise<void>; open: () => void } {
+  let open = (): void => {};
+  const wait = new Promise<void>((resolve) => { open = resolve; });
+  return { wait, open };
+}
+
+test('Actualizar during a quiet background download shows the download and installs when it ends', async (t) => {
+  const payload = Buffer.from('cliphub-installer-bytes');
+  const fake = makeHost(t, {
+    currentVersion: '2.4.28',
+    latest: '2.4.29',
+    installer: payload,
+    digest: createHash('sha256').update(payload).digest('hex'),
+  });
+  const download = fake.host.downloadFile;
+  const started = gate();
+  const release = gate();
+  fake.host.downloadFile = async (url, destination, options) => {
+    options?.onProgress?.(43, 100);
+    started.open();
+    await release.wait;
+    return download(url, destination, options);
+  };
+  const controller = new AppUpdateController(fake.host);
+  await controller.check();
+  const seen: AppUpdateStatus[] = [];
+  controller.subscribe((status) => seen.push(status));
+  const background = controller.checkInBackground();
+  await started.wait;
+  assert.equal(seen.length, 0, 'the background download is quiet until the click');
+
+  const click = controller.install();
+  assert.deepEqual(controller.status(), {
+    state: APP_UPDATE_STATE.downloading, version: '2.4.29', received: 43, total: 100,
+  });
+  release.open();
+  await Promise.all([background, click]);
+  assert.equal(fake.spawned.length, 1, 'installs with no second click');
+  assert.equal(fake.quit, 1);
+  assert.deepEqual(seen.map((status) => status.state), [
+    APP_UPDATE_STATE.downloading, APP_UPDATE_STATE.ready, APP_UPDATE_STATE.installing,
+  ]);
+});
+
+test('Actualizar during a quiet background check shows the check, then the download, then installs', async (t) => {
+  const payload = Buffer.from('cliphub-installer-bytes');
+  const fake = makeHost(t, {
+    currentVersion: '2.4.28',
+    latest: '2.4.29',
+    installer: payload,
+    digest: createHash('sha256').update(payload).digest('hex'),
+  });
+  const controller = new AppUpdateController(fake.host);
+  await controller.check();
+  const fetch = fake.host.fetchText;
+  const started = gate();
+  const release = gate();
+  fake.host.fetchText = async (url, options) => {
+    if (url.endsWith('/releases/latest')) {
+      started.open();
+      await release.wait;
+    }
+    return fetch(url, options);
+  };
+  const seen: AppUpdateStatus['state'][] = [];
+  controller.subscribe((status) => seen.push(status.state));
+  const background = controller.checkInBackground();
+  await started.wait;
+
+  const click = controller.install();
+  assert.equal(controller.status().state, APP_UPDATE_STATE.checking);
+  release.open();
+  await Promise.all([background, click]);
+  assert.equal(fake.spawned.length, 1);
+  assert.equal(fake.quit, 1);
+  assert.deepEqual(seen.slice(0, 2), [APP_UPDATE_STATE.checking, APP_UPDATE_STATE.downloading]);
+  assert.deepEqual(seen.slice(-2), [APP_UPDATE_STATE.ready, APP_UPDATE_STATE.installing]);
+});
+
+test('a failed background download after the click shows the error instead of a silent offer', async (t) => {
+  const fake = makeHost(t, { currentVersion: '2.4.28', latest: '2.4.29', installer: Buffer.from('x'), digest: '00'.repeat(32) });
+  const started = gate();
+  const release = gate();
+  fake.host.downloadFile = async () => {
+    started.open();
+    await release.wait;
+    throw new Error('ECONNRESET');
+  };
+  const controller = new AppUpdateController(fake.host);
+  await controller.check();
+  const background = controller.checkInBackground();
+  await started.wait;
+  const click = controller.install();
+  release.open();
+  await Promise.all([background, click]);
+  assert.equal(controller.status().state, APP_UPDATE_STATE.error);
+  assert.equal(fake.spawned.length, 0);
+});
+
 function makeHost(
   t: { after: (fn: () => void) => void },
   input: { currentVersion: string; latest: string; installer: Buffer; digest: string },
