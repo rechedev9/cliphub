@@ -327,6 +327,18 @@ test('a job-level failure that is not a capture keeps the processing title', () 
   assert.equal(jobFailureTitle(undefined), JOB_FAILED_TITLE);
 });
 
+test('a job the user cancelled after it stopped advancing says so and offers a retry', () => {
+  const reason = 'cancelled: the user cancelled work that had stopped making progress';
+  const reel = parseFailureReason(reason);
+  assert.equal(reel.kind, 'cancelled');
+  assert.equal(reel.retryCanHelp, true);
+  assert.match(reel.message, /Cancelaste/);
+  const job = parseFailureReason(reason, { job: true });
+  assert.equal(job.kind, 'cancelled');
+  assert.match(job.message, /Cancelaste/);
+  assert.doesNotMatch(job.message, /Reintenta/);
+});
+
 test('work a restart interrupted says Studio closed and never blames the demo', () => {
   const reasons = [
     'interrupted: the orchestrator restarted before render completed',

@@ -2,9 +2,12 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState, useSyncExternalStore, type ReactElement } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactElement } from 'react';
+import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { cancelJob } from '@/lib/api/cancel-job';
 import { captureProgressPercent } from '@/lib/capture-progress';
+import { stallNotice } from '@/lib/job-stall';
 import { sectionForPath } from '@/lib/nav';
 import { RESULTS_HREF } from '@/lib/clips/routes';
 import {
@@ -35,6 +38,7 @@ export function JobTransport(): ReactElement | null {
     serverShellActivitySnapshot,
   );
   const [open, setOpen] = useState(false);
+  const now = useNow(open);
 
   const [top] = activity.jobs;
   if (top === undefined && sectionForPath(pathname)?.area !== 'create') return null;
@@ -101,7 +105,7 @@ export function JobTransport(): ReactElement | null {
           <ul>
             {activity.jobs.map((job) => (
               <li key={job.id} className="border-b border-border-subtle last:border-b-0">
-                <JobRow job={job} onNavigate={() => setOpen(false)} />
+                <JobRow job={job} since={activity.progressSince.get(job.id)} now={now} onNavigate={() => setOpen(false)} />
               </li>
             ))}
           </ul>
@@ -111,7 +115,57 @@ export function JobTransport(): ReactElement | null {
   );
 }
 
-function JobRow({ job, onNavigate }: { job: ShellJob; onNavigate: () => void }): ReactElement {
+const STALL_TICK_MS = 30_000;
+
+function useNow(active: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return undefined;
+    setNow(Date.now());
+    const id = window.setInterval(() => setNow(Date.now()), STALL_TICK_MS);
+    return () => window.clearInterval(id);
+  }, [active]);
+  return now;
+}
+
+function JobRow({ job, since, now, onNavigate }: { job: ShellJob; since: number | undefined; now: number; onNavigate: () => void }): ReactElement {
+  const stall = job.cancel === undefined ? null : stallNotice(job, since, now);
+  return (
+    <>
+      <JobLink job={job} onNavigate={onNavigate} />
+      {stall !== null && job.cancel !== undefined ? <StallRow label={stall.label} jobId={job.cancel.jobId} /> : null}
+    </>
+  );
+}
+
+function StallRow({ label, jobId }: { label: string; jobId: string }): ReactElement {
+  const [state, setState] = useState<'idle' | 'cancelling' | 'failed'>('idle');
+  const [error, setError] = useState('');
+  const cancel = async (): Promise<void> => {
+    setState('cancelling');
+    try {
+      await cancelJob(jobId);
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : 'Studio no respondió');
+      setState('failed');
+    }
+  };
+  return (
+    <div className="flex flex-col gap-1.5 px-3.5 pb-3 text-meta" role="status">
+      <span className="flex items-center justify-between gap-2.5">
+        <span className="text-warning">{label}</span>
+        <Button type="button" size="sm" variant="outline" disabled={state === 'cancelling'} onClick={() => void cancel()}>
+          {state === 'cancelling' ? 'Cancelando…' : 'Cancelar'}
+        </Button>
+      </span>
+      {state === 'failed' ? (
+        <span className="text-fg-2">No se pudo cancelar: {error}. Vuelve a pulsar Cancelar; si sigue igual, cierra y abre Studio.</span>
+      ) : null}
+    </div>
+  );
+}
+
+function JobLink({ job, onNavigate }: { job: ShellJob; onNavigate: () => void }): ReactElement {
   const meta = STAGE_META[job.stage];
   const percent = job.progress === null ? null : captureProgressPercent(job.progress);
   return (

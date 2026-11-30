@@ -13,6 +13,7 @@ const STEAM_NOT_RUNNING_PREFIX = 'steam_not_running:' as const;
 /** Stable prefix when zv-editor ran past its deadline. */
 const RENDER_TIMEOUT_PREFIX = 'render_timeout:' as const;
 
+const CANCELLED_PREFIX = 'cancelled:' as const;
 const INTERRUPTED_PREFIX = 'interrupted:' as const;
 const CAPTURE_INCOMPATIBLE_PREFIX = 'capture_incompatible:' as const;
 const HLAE_HOOK_MODULE = 'AfxHookSource2' as const;
@@ -83,6 +84,7 @@ export type FailureReason = {
     | 'capture-stalled'
     | 'steam-not-running'
     | 'render-timeout'
+    | 'cancelled'
     | 'interrupted'
     | 'capture-incompatible'
     | 'render-mismatch'
@@ -138,6 +140,10 @@ export const JOB_CAPTURE_STALLED_MESSAGE =
   'Comprueba que Steam está abierto, borra esta partida y vuelve a subir la demo para grabarla de nuevo; ' +
   'si se repite, comparte el diagnóstico desde Ajustes.';
 
+export const JOB_CANCELLED_MESSAGE =
+  'Cancelaste este trabajo porque no avanzaba; la demo está bien. ' +
+  'Bórrala de Partidas y vuelve a subirla para empezar de nuevo; si se repite, comparte el diagnóstico desde Ajustes.';
+
 /** Eyebrow for a failed partida that is not a capture failure. */
 export const JOB_FAILED_TITLE = 'La demo no se pudo procesar';
 
@@ -185,6 +191,9 @@ const CAPTURE_STALLED_MESSAGE =
 const STEAM_NOT_RUNNING_MESSAGE =
   'CS2 no pudo conectar con Steam. Abre Steam con tu sesión iniciada y reintenta; ' +
   'si ya estaba abierto, ciérralo del todo, vuelve a abrirlo y no ejecutes Steam ni ClipHub como administrador.';
+
+const CANCELLED_MESSAGE =
+  'Cancelaste este trabajo porque no avanzaba. Reintenta; si vuelve a quedarse parado, comparte el diagnóstico desde Ajustes.';
 
 const RENDER_TIMEOUT_MESSAGE =
   'El vídeo tardó más de lo previsto en este equipo. Reintenta con Studio en primer plano y sin otros programas pesados.';
@@ -244,6 +253,7 @@ export function parseFailureReason(reason: string | undefined, context: FailureC
     else if (failure.kind === 'recording-not-reusable') message = JOB_RECAPTURE_FAILURE_MESSAGE;
     else if (failure.kind === 'steam-not-running') message = JOB_STEAM_NOT_RUNNING_MESSAGE;
     else if (failure.kind === 'capture-stalled') message = JOB_CAPTURE_STALLED_MESSAGE;
+    else if (failure.kind === 'cancelled') message = JOB_CANCELLED_MESSAGE;
     else if (failure.kind === 'interrupted') message = JOB_INTERRUPTED_MESSAGE;
     return { ...failure, message, retryCanHelp: false };
   }
@@ -285,6 +295,10 @@ function classifyFailureReason(reason: string | undefined, context: FailureConte
 
   if (reason.startsWith(CAPTURE_STALLED_PREFIX)) {
     return { kind: 'capture-stalled', message: CAPTURE_STALLED_MESSAGE, retryCanHelp: true };
+  }
+
+  if (reason.startsWith(CANCELLED_PREFIX)) {
+    return { kind: 'cancelled', message: CANCELLED_MESSAGE, retryCanHelp: true };
   }
 
   if (reason.startsWith(RENDER_TIMEOUT_PREFIX)) {

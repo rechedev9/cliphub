@@ -16,6 +16,8 @@ const (
 	ClassTargetNotFound         = "target_not_found"
 	ClassCaptureIncompatible    = "capture_incompatible"
 	ClassWorkerJobUnavailable   = "worker_job_unavailable"
+	ClassCancelled              = "cancelled"
+	PrefixCancelled             = "cancelled:"
 	ClassParseTimeout           = "parse_timeout"
 	prefixCaptureIncompatible   = "capture_incompatible:"
 	prefixParseTimeout          = "parse_timeout:"
@@ -52,6 +54,8 @@ func ClassOf(message string) string {
 		return ClassUnplayableStart
 	case strings.HasPrefix(message, prefixRecordingNotReusable):
 		return ClassRecordingNotReusable
+	case strings.HasPrefix(message, PrefixCancelled):
+		return ClassCancelled
 	case strings.HasPrefix(message, prefixInterrupted) || strings.Contains(message, phraseOrchestratorRestarted):
 		return ClassInterrupted
 	// The recorder names the HLAE hook module when a CS2 update breaks it.

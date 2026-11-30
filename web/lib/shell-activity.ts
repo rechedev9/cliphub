@@ -3,6 +3,7 @@ import type { Match, Video } from './api/types.ts';
 import { RESULTS_HREF, SHORTS_HREF } from './clips/routes.ts';
 import { prettyMapName } from './format.ts';
 import { streamRenderProgressView } from './streams/render-progress.ts';
+import { progressSince } from './job-stall.ts';
 
 /** Live jobs for the command-strip transport and the html capture-active gate. */
 
@@ -33,6 +34,7 @@ export interface ShellJob {
   readonly progress: { readonly done: number; readonly total: number; readonly percent?: number; readonly stage?: string } | null;
   /** Where the job lives; the transport's row links there. */
   readonly href: string;
+  readonly cancel?: { readonly jobId: string };
 }
 
 export interface ShellActivity {
@@ -42,9 +44,10 @@ export interface ShellActivity {
   readonly capturing: boolean;
   /** Epoch ms of the last push; 0 means nothing has ever published. */
   readonly publishedAt: number;
+  readonly progressSince: ReadonlyMap<string, number>;
 }
 
-const EMPTY: ShellActivity = { jobs: [], capturing: false, publishedAt: 0 };
+const EMPTY: ShellActivity = { jobs: [], capturing: false, publishedAt: 0, progressSince: new Map() };
 
 const STAGE_RANK: Record<ShellJobStage, number> = {
   recording: 0,
@@ -73,7 +76,7 @@ export function publishShellJobs(input: readonly ShellJob[], now: number): void 
     current = { ...current, publishedAt: now };
     return;
   }
-  current = { jobs, capturing, publishedAt: now };
+  current = { jobs, capturing, publishedAt: now, progressSince: progressSince(current.jobs, current.progressSince, jobs, now) };
   for (const listener of listeners) listener();
 }
 
@@ -133,7 +136,8 @@ function reelJob(video: Video): ShellJob[] {
       progress = { ...progress, stage: capture.stage };
     }
   }
-  return [{ id: video.id, kind: 'reel', title: video.title, stage, startedAt: video.createdAt, progress, href: RESULTS_HREF }];
+  const job: ShellJob = { id: video.id, kind: 'reel', title: video.title, stage, startedAt: video.createdAt, progress, href: RESULTS_HREF };
+  return [video.jobId ? { ...job, cancel: { jobId: video.jobId } } : job];
 }
 
 function reelStage(status: Video['status']): ShellJobStage | null {
@@ -156,6 +160,7 @@ function parseJob(match: Match): ShellJob[] {
       progress: null,
       // A demo being parsed is listed on every flow home; Shorts is the first one.
       href: SHORTS_HREF,
+      cancel: { jobId: match.id },
     },
   ];
 }
