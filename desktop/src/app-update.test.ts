@@ -307,11 +307,16 @@ test('Reiniciar waits while a capture or a render runs', async (t) => {
   const controller = new AppUpdateController(fake.host);
   await controller.checkInBackground();
   await controller.install();
-  assert.deepEqual(controller.status(), { state: APP_UPDATE_STATE.ready, version: '2.4.29' });
+  const blocked = controller.status();
+  assert.equal(blocked.state, APP_UPDATE_STATE.error);
+  assert.match(blocked.state === APP_UPDATE_STATE.error ? blocked.message : '', /captura o un render en marcha/);
   assert.equal(fake.spawned.length, 0);
   assert.equal(fake.quit, 0);
 
   busy = false;
+  fake.host.fetchText = async () => { throw new Error('HTTP 503'); };
+  await controller.check();
+  assert.deepEqual(controller.status(), { state: APP_UPDATE_STATE.ready, version: '2.4.29' });
   await controller.install();
   assert.equal(fake.spawned.length, 1);
   assert.equal(fake.quit, 1);

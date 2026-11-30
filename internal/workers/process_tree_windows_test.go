@@ -93,7 +93,7 @@ func TestACommandTimeoutEndsEverythingItStarted(t *testing.T) {
 }
 
 // Only a canceled command loses its tree: one that ends by itself keeps
-// whatever it left running, as before.
+// whatever it left running until the orchestrator exits.
 func TestACommandThatEndsByItselfLeavesWhatItStartedAlone(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv(treeHelperDirEnv, dir)

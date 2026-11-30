@@ -11,6 +11,7 @@ const GITHUB_LATEST_RELEASE_URL =
 const CHECKSUM_LINE = /^([a-f0-9]{64})  ([^\r\n]+)$/;
 const VERSION_PATTERN = /^v?(\d+)\.(\d+)\.(\d+)$/;
 const PROGRESS_THROTTLE_MS = 200;
+const JOBS_RUNNING_MESSAGE = 'Hay una captura o un render en marcha. Reintenta cuando termine para instalar.';
 
 export const APP_UPDATE_STATE = {
   unavailable: 'unavailable',
@@ -190,6 +191,12 @@ export class AppUpdateController {
   async check({ quiet = false }: { quiet?: boolean } = {}): Promise<void> {
     if (this.statusValue.state === APP_UPDATE_STATE.unavailable) return;
     if (this.isBusy()) return;
+    if (this.statusValue.state === APP_UPDATE_STATE.error
+      && this.statusValue.message === JOBS_RUNNING_MESSAGE
+      && this.readyInstaller !== null) {
+      this.setStatus({ state: APP_UPDATE_STATE.ready, version: this.readyInstaller.version });
+      return;
+    }
     await this.run(() => this.performCheck(quiet), quiet);
   }
 
@@ -210,6 +217,7 @@ export class AppUpdateController {
       if (this.isBusy()) return;
       if (await this.host.jobsRunning()) {
         this.host.log('[update] waiting: a capture or render is running\n');
+        this.setStatus({ state: APP_UPDATE_STATE.error, message: JOBS_RUNNING_MESSAGE });
         return;
       }
       if (this.isBusy()) return;
