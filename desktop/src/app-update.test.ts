@@ -485,6 +485,58 @@ test('a local update feed serves the latest release, SHA256SUMS.txt and the inst
   assert.deepEqual(downloaded, [`${feed}/releases/download/v2.4.29/ClipHub.Studio.Setup.2.4.29.exe`]);
 });
 
+test('Buscar actualizaciones during a scheduled check shows Comprobando and ends in a visible state', async (t) => {
+  const payload = Buffer.from('cliphub-installer-bytes');
+  const fake = makeHost(t, {
+    currentVersion: '2.4.29',
+    latest: '2.4.29',
+    installer: payload,
+    digest: createHash('sha256').update(payload).digest('hex'),
+  });
+  const fetch = fake.host.fetchText;
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let calls = 0;
+  fake.host.fetchText = async (url, options) => {
+    calls += 1;
+    if (calls === 1) await gate;
+    return fetch(url, options);
+  };
+  const controller = new AppUpdateController(fake.host);
+  const seen: AppUpdateStatus['state'][] = [];
+  controller.subscribe((status) => seen.push(status.state));
+  const background = controller.checkInBackground();
+  const manual = controller.check();
+  await Promise.resolve();
+  assert.equal(controller.status().state, APP_UPDATE_STATE.checking, 'the click shows Comprobando at once');
+  release();
+  await Promise.all([background, manual]);
+  assert.deepEqual(controller.status(), { state: APP_UPDATE_STATE.current, version: '2.4.29' });
+  assert.equal(seen[0], APP_UPDATE_STATE.checking);
+});
+
+test('Buscar actualizaciones shows the cause of a failure in the message', async (t) => {
+  const fake = makeHost(t, {
+    currentVersion: '2.4.28',
+    latest: '2.4.29',
+    installer: Buffer.from('unused'),
+    digest: '00'.repeat(32),
+  });
+  const cases: Array<[Error, RegExp]> = [
+    [new Error('GET https://api.github.com/repos/rechedev9/cliphub/releases/latest: HTTP 503'), /HTTP 503/],
+    [new Error('getaddrinfo ENOTFOUND api.github.com'), /ENOTFOUND/],
+    [new Error('EPERM: operation not permitted'), /EPERM/],
+  ];
+  for (const [failure, cause] of cases) {
+    fake.host.fetchText = async () => { throw failure; };
+    const controller = new AppUpdateController(fake.host);
+    await controller.check();
+    const status = controller.status();
+    assert.equal(status.state, APP_UPDATE_STATE.error);
+    assert.match(status.state === APP_UPDATE_STATE.error ? status.message : '', cause, failure.message);
+  }
+});
+
 function makeHost(
   t: { after: (fn: () => void) => void },
   input: { currentVersion: string; latest: string; installer: Buffer; digest: string },

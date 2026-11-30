@@ -110,6 +110,45 @@ export function appUpdateTitle(status: AppUpdateStatus, jobsBusy: boolean): stri
   }
 }
 
+export type AppUpdateCheckOutcome = {
+  tone: 'progress' | 'success' | 'info' | 'error';
+  text: string;
+};
+
+export function appUpdateCheckOutcome(status: AppUpdateStatus): AppUpdateCheckOutcome | null {
+  switch (status.state) {
+    case APP_UPDATE_STATE.checking:
+      return { tone: 'progress', text: 'Comprobando…' };
+    case APP_UPDATE_STATE.current:
+      return { tone: 'success', text: `Tienes la última versión (${status.version}).` };
+    case APP_UPDATE_STATE.available:
+      return {
+        tone: 'info',
+        text: `Hay una versión nueva: ${status.version}. Tienes la ${status.currentVersion}. Pulsa Actualizar para descargarla.`,
+      };
+    case APP_UPDATE_STATE.downloading: {
+      const percent = appUpdatePercent(status);
+      return {
+        tone: 'progress',
+        text: percent === undefined ? `Descargando ${status.version}.` : `Descargando ${status.version} (${percent} %).`,
+      };
+    }
+    case APP_UPDATE_STATE.ready:
+      return {
+        tone: 'info',
+        text: `La versión ${status.version} está descargada y verificada. Pulsa Actualizar para instalarla.`,
+      };
+    case APP_UPDATE_STATE.installing:
+      return { tone: 'progress', text: `Instalando ${status.version}. Studio se cierra y se vuelve a abrir.` };
+    case APP_UPDATE_STATE.error:
+      return { tone: 'error', text: status.message };
+    case APP_UPDATE_STATE.unavailable:
+      return { tone: 'info', text: 'Las actualizaciones solo funcionan en Studio instalado.' };
+    default:
+      return null;
+  }
+}
+
 export function appUpdateAction(status: AppUpdateStatus): 'check' | 'install' | null {
   if (status.state === APP_UPDATE_STATE.error) return 'check';
   if (

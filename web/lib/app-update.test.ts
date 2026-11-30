@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   APP_UPDATE_STATE,
   appUpdateAction,
+  appUpdateCheckOutcome,
   appUpdateLabel,
   appUpdatePercent,
   appUpdateTitle,
@@ -56,5 +57,38 @@ test('hides current builds and labels the actionable states', () => {
   assert.equal(
     appUpdateTitle({ state: APP_UPDATE_STATE.ready, version: '2.4.29' }, true),
     'Espera a que terminen captura y edición para instalar',
+  );
+});
+
+test('Buscar actualizaciones names every outcome in words, the error with its cause', () => {
+  assert.deepEqual(appUpdateCheckOutcome({ state: APP_UPDATE_STATE.checking }), { tone: 'progress', text: 'Comprobando…' });
+  assert.deepEqual(
+    appUpdateCheckOutcome({ state: APP_UPDATE_STATE.current, version: '5.37.0' }),
+    { tone: 'success', text: 'Tienes la última versión (5.37.0).' },
+  );
+  assert.deepEqual(
+    appUpdateCheckOutcome({ state: APP_UPDATE_STATE.available, version: '5.38.0', currentVersion: '5.37.0' }),
+    { tone: 'info', text: 'Hay una versión nueva: 5.38.0. Tienes la 5.37.0. Pulsa Actualizar para descargarla.' },
+  );
+  assert.deepEqual(
+    appUpdateCheckOutcome({ state: APP_UPDATE_STATE.downloading, version: '5.38.0', received: 25, total: 100 }),
+    { tone: 'progress', text: 'Descargando 5.38.0 (25 %).' },
+  );
+  assert.deepEqual(
+    appUpdateCheckOutcome({ state: APP_UPDATE_STATE.ready, version: '5.38.0' }),
+    { tone: 'info', text: 'La versión 5.38.0 está descargada y verificada. Pulsa Actualizar para instalarla.' },
+  );
+  assert.deepEqual(
+    appUpdateCheckOutcome({ state: APP_UPDATE_STATE.installing, version: '5.38.0' }),
+    { tone: 'progress', text: 'Instalando 5.38.0. Studio se cierra y se vuelve a abrir.' },
+  );
+  assert.deepEqual(
+    appUpdateCheckOutcome({ state: APP_UPDATE_STATE.error, message: 'No se ha podido consultar GitHub Releases. Causa: HTTP 503' }),
+    { tone: 'error', text: 'No se ha podido consultar GitHub Releases. Causa: HTTP 503' },
+  );
+  assert.equal(appUpdateCheckOutcome({ state: APP_UPDATE_STATE.idle }), null);
+  assert.deepEqual(
+    appUpdateCheckOutcome({ state: APP_UPDATE_STATE.unavailable }),
+    { tone: 'info', text: 'Las actualizaciones solo funcionan en Studio instalado.' },
   );
 });

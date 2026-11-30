@@ -15,6 +15,7 @@ const UPDATE_FEED_IGNORED =
 const CHECKSUM_LINE = /^([a-f0-9]{64})  ([^\r\n]+)$/;
 const VERSION_PATTERN = /^v?(\d+)\.(\d+)\.(\d+)$/;
 const PROGRESS_THROTTLE_MS = 200;
+const UPDATE_CAUSE_MAX_CHARS = 200;
 const JOBS_RUNNING_MESSAGE = 'Hay una captura o un render en marcha. Reintenta cuando termine para instalar.';
 
 export const APP_UPDATE_STATE = {
@@ -215,6 +216,7 @@ export class AppUpdateController {
 
   async check({ quiet = false }: { quiet?: boolean } = {}): Promise<void> {
     if (this.statusValue.state === APP_UPDATE_STATE.unavailable) return;
+    if (!quiet) await this.waitForQuietRun();
     if (this.isBusy()) return;
     if (this.statusValue.state === APP_UPDATE_STATE.error
       && this.statusValue.message === JOBS_RUNNING_MESSAGE
@@ -254,6 +256,17 @@ export class AppUpdateController {
       const version = this.statusValue.version;
       await this.run(() => this.performDownload(version));
     }
+  }
+
+  private async waitForQuietRun(): Promise<void> {
+    const pending = this.inFlight;
+    if (pending === null
+      || this.statusValue.state === APP_UPDATE_STATE.downloading
+      || this.statusValue.state === APP_UPDATE_STATE.installing) {
+      return;
+    }
+    this.setStatus({ state: APP_UPDATE_STATE.checking });
+    await pending;
   }
 
   private isBusy(): boolean {
@@ -460,6 +473,12 @@ function versionParts(version: string): [number, number, number] {
 
 function userFacingUpdateError(error: unknown): string {
   const text = error instanceof Error ? error.message : String(error);
+  const cause = text.split(/\r?\n/)[0]?.trim().slice(0, UPDATE_CAUSE_MAX_CHARS) ?? '';
+  const advice = updateErrorAdvice(text);
+  return cause === '' ? advice : `${advice} Causa: ${cause}`;
+}
+
+function updateErrorAdvice(text: string): string {
   if (text.includes('sha256 mismatch')) {
     return 'El instalador no coincide con SHA256SUMS.txt. Vuelve a intentarlo.';
   }
