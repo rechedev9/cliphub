@@ -102,8 +102,7 @@ test('hands the orchestrator and the web server to a job Studio holds', () => {
     recorderPath: 'bin/zv-recorder',
     securityEnvironment: {},
     toolEnvironment: {},
-    jobHolderPid: 4100,
-    jobMemberPids: [4200, undefined],
+    jobHolder: { pid: 4100, memberPids: [4200, undefined] },
   });
 
   assert.equal(environment.ZV_JOB_HOLDER_PID, '4100');

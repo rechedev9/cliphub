@@ -36,8 +36,6 @@ type JobRepository interface {
 	SetKillPlan(ctx context.Context, id uuid.UUID, plan killplan.Plan) error
 }
 
-const parseTimeoutPrefix = "parse_timeout:"
-
 // ParserWorker handles the "parse:demo" Asynq task.
 type ParserWorker struct {
 	repo    JobRepository
@@ -151,7 +149,7 @@ func (w *ParserWorker) recordLoadFailure(ctx context.Context, id uuid.UUID, task
 // same way on every attempt, so it ends the task now.
 func (w *ParserWorker) recordParserFailure(ctx context.Context, id uuid.UUID, taskType string, err error) error {
 	if taskIsTerminal(ctx) && (errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded)) {
-		err = fmt.Errorf("%s %w", parseTimeoutPrefix, err)
+		err = fmt.Errorf("%s %w", obs.PrefixParseTimeout, err)
 	}
 	class := obs.ClassOf(err.Error())
 	final := class == obs.ClassPOVDemo || class == obs.ClassTruncatedDemo || class == obs.ClassDemoIncompatible || class == obs.ClassTargetNotFound

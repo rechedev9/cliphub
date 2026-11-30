@@ -45,11 +45,11 @@ import (
 	"github.com/rechedev9/cliphub/internal/renderplan"
 	"github.com/rechedev9/cliphub/internal/rules"
 	"github.com/rechedev9/cliphub/internal/steamresolve"
-	"github.com/rechedev9/cliphub/internal/terminalstate"
 	"github.com/rechedev9/cliphub/internal/storage"
 	"github.com/rechedev9/cliphub/internal/store"
 	"github.com/rechedev9/cliphub/internal/streamclips"
 	"github.com/rechedev9/cliphub/internal/tasks"
+	"github.com/rechedev9/cliphub/internal/terminalstate"
 	"github.com/rechedev9/cliphub/internal/timelineplan"
 	"github.com/rechedev9/cliphub/internal/voiceprofile"
 )
@@ -120,67 +120,67 @@ type Enqueuer interface {
 
 // Handlers bundles the dependencies needed by every endpoint.
 type Handlers struct {
-	repo                JobRepository
-	streamRepo          StreamJobRepository
-	editorAssets        EditorAssetRepository
-	editorProjects      EditorProjectRepository
+	repo                       JobRepository
+	streamRepo                 StreamJobRepository
+	editorAssets               EditorAssetRepository
+	editorProjects             EditorProjectRepository
 	streamPlanMu, editorPlanMu sync.Mutex
 	captures                   captureSettings
-	renderStateMu       sync.Mutex
-	rosterCache         rosterSummaryCache
-	playerCards         playerCardCache
-	jobsListJSON        cachedJSON
-	streamListJSON      cachedJSON
-	streamJobLocks      *streamclips.JobLocks
-	streamRenderBoard   *streamclips.RenderProgressBoard
-	acquireProgress     *streamclips.AcquireProgress
-	storage             storage.Storage
-	storageFiles        storageFileIndex
-	generateIntents     *generateintent.Store
-	terminal            *terminalstate.Files
-	killHolds           killHoldsBackfill
-	voiceProfiles       *voiceprofile.Store
-	queue               Enqueuer
-	mutationToken       string
-	requireReadAuth     bool
-	rateLimiter         *rateLimiter
-	uploadLimiter       *uploadLimiter
-	streamProber        streamclips.Prober
-	streamFFmpeg        string
-	playScans           streamPlayScans
-	summaries           streamSummaries
-	musicDir            string
-	capabilities        Capabilities
-	youtubeTrends       YouTubeTrends
-	publishAssistant    *publishAssistantCache
-	faceit              *faceit.Client
-	faceitFollows       *faceit.FollowStore
-	faceitRankings      *faceit.RankingStore
-	faceitCache         faceitResponseCache
-	faceitRoster        faceitRosterRefresh
-	steamAvatarResolver steamAvatarResolver
-	steamResolver       *steamresolve.Service
-	steamTransport      steamresolve.Transport
-	steamFactory        func(steamresolve.Session) steamresolve.Transport
-	steamAccounts       *steamresolve.AccountStore
-	steamHistory        *steamresolve.HistoryClient
-	steamFetcher        *steamresolve.Fetcher
-	steamSessionMu      sync.Mutex
-	steamSessionCache   steamresolve.Session
-	labBundles          LabBundlePreparer
-	labBundleRoot       string
-	captureCheck        CaptureCheck
-	importedVideos      ImportedVideos
-	libraryRepo         LibraryRepository
-	hudThemes           HUDThemeRepository
-	brandKit            BrandKitRepository
-	lineups             lineups.Catalog
-	practiceGame        practice.Game
-	references          referenceCaches
-	voice               *voiceService
-	replayVideo         *ReplayVideoDeps
-	syncLog             *store.SyncLog
-	clipmind            clipmindOptions
+	renderStateMu              sync.Mutex
+	rosterCache                rosterSummaryCache
+	playerCards                playerCardCache
+	jobsListJSON               cachedJSON
+	streamListJSON             cachedJSON
+	streamJobLocks             *streamclips.JobLocks
+	streamRenderBoard          *streamclips.RenderProgressBoard
+	acquireProgress            *streamclips.AcquireProgress
+	storage                    storage.Storage
+	storageFiles               storageFileIndex
+	generateIntents            *generateintent.Store
+	terminal                   *terminalstate.Files
+	killHolds                  killHoldsBackfill
+	voiceProfiles              *voiceprofile.Store
+	queue                      Enqueuer
+	mutationToken              string
+	requireReadAuth            bool
+	rateLimiter                *rateLimiter
+	uploadLimiter              *uploadLimiter
+	streamProber               streamclips.Prober
+	streamFFmpeg               string
+	playScans                  streamPlayScans
+	summaries                  streamSummaries
+	musicDir                   string
+	capabilities               Capabilities
+	youtubeTrends              YouTubeTrends
+	publishAssistant           *publishAssistantCache
+	faceit                     *faceit.Client
+	faceitFollows              *faceit.FollowStore
+	faceitRankings             *faceit.RankingStore
+	faceitCache                faceitResponseCache
+	faceitRoster               faceitRosterRefresh
+	steamAvatarResolver        steamAvatarResolver
+	steamResolver              *steamresolve.Service
+	steamTransport             steamresolve.Transport
+	steamFactory               func(steamresolve.Session) steamresolve.Transport
+	steamAccounts              *steamresolve.AccountStore
+	steamHistory               *steamresolve.HistoryClient
+	steamFetcher               *steamresolve.Fetcher
+	steamSessionMu             sync.Mutex
+	steamSessionCache          steamresolve.Session
+	labBundles                 LabBundlePreparer
+	labBundleRoot              string
+	captureCheck               CaptureCheck
+	importedVideos             ImportedVideos
+	libraryRepo                LibraryRepository
+	hudThemes                  HUDThemeRepository
+	brandKit                   BrandKitRepository
+	lineups                    lineups.Catalog
+	practiceGame               practice.Game
+	references                 referenceCaches
+	voice                      *voiceService
+	replayVideo                *ReplayVideoDeps
+	syncLog                    *store.SyncLog
+	clipmind                   clipmindOptions
 	// labBundleMu serializes bundle writes: bundles of one job share a directory.
 	labBundleMu sync.Mutex
 }
@@ -1119,11 +1119,11 @@ func (h *Handlers) StartGenerate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Preset       string                 `json:"preset"`
-		Music        renderMusicRequest     `json:"music"`
-		Edit         generateEditRequest    `json:"edit"`
-		SegmentIDs   []string               `json:"segment_ids"`
-		AllowCapture *bool                  `json:"allow_capture"` // false: a page load, which must never open CS2
+		Preset       string              `json:"preset"`
+		Music        renderMusicRequest  `json:"music"`
+		Edit         generateEditRequest `json:"edit"`
+		SegmentIDs   []string            `json:"segment_ids"`
+		AllowCapture *bool               `json:"allow_capture"` // false: a page load, which must never open CS2
 	}
 	if r.Body != nil {
 		switch err := decodeRenderJSONBody(w, r, &req, false); {

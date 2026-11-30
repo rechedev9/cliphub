@@ -109,12 +109,16 @@ func resumeProcess(process *os.Process) error {
 	return nil
 }
 
+func (n *orphanRiskNote) write(text string) {
+	n.mu.Lock()
+	n.text = text
+	n.mu.Unlock()
+}
+
 func noteOrphanRisk(tool string, err error) {
 	text := fmt.Sprintf("%s may outlive the orchestrator: %v", tool, err)
 	log.Printf("worker: %s", text)
-	orphanRisk.mu.Lock()
-	orphanRisk.text = text
-	orphanRisk.mu.Unlock()
+	orphanRisk.write(text)
 	if rec := obs.Default(); rec != nil {
 		_ = rec.RecordError(obs.Event{Stage: obs.StageWorker, Task: tool, Class: obs.ClassWorkerJobUnavailable, Message: text})
 	}

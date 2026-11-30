@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/rechedev9/cliphub/internal/demostart"
+	"github.com/rechedev9/cliphub/internal/obs"
 	"github.com/rechedev9/cliphub/internal/recording"
 )
 
@@ -24,11 +25,9 @@ const captureStalledPrefix = "capture_stalled:"
 // steamNotRunningPrefix is the stable reason when CS2 could not reach the Steam client.
 const steamNotRunningPrefix = "steam_not_running:"
 
-const captureIncompatibleReason = "capture_incompatible: HLAE no longer matches the installed CS2 build"
+const captureIncompatibleReason = obs.PrefixCaptureIncompatible + " HLAE no longer matches the installed CS2 build"
 
 const recorderExitHookIncompatible = 6
-
-const hlaeHookModule = "AfxHookSource2"
 
 // steamNotRunningMarker is the Steamworks SteamAPI_Init failure text the
 // recorder forwards from the CS2 console tail.
@@ -156,7 +155,7 @@ func hlaeBrokenByCS2Update(runErr error) bool {
 	if errors.As(runErr, &exit) && exit.ExitCode() == recorderExitHookIncompatible {
 		return true
 	}
-	return strings.Contains(runErr.Error(), hlaeHookModule)
+	return strings.Contains(runErr.Error(), obs.PhraseHLAEHook)
 }
 
 // demoIncompatibleMessage selects the explanation for a deterministic demo

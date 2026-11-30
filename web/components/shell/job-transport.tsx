@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cancelJob } from '@/lib/api/cancel-job';
 import { captureProgressPercent } from '@/lib/capture-progress';
+import { currentEdition } from '@/lib/edition-routes';
 import { stallNotice } from '@/lib/job-stall';
 import { sectionForPath } from '@/lib/nav';
 import { RESULTS_HREF } from '@/lib/clips/routes';
@@ -132,7 +133,7 @@ function JobRow({ job, since, now, onNavigate }: { job: ShellJob; since: number 
   const stall = stallNotice(job, since, now);
   let notice: ReactElement | null = null;
   if (stall !== null) {
-    notice = job.cancel === undefined ? <StallHint label={stall.label} /> : <StallRow label={stall.label} jobId={job.cancel.jobId} />;
+    notice = job.cancel === undefined || currentEdition() !== 'desktop' ? <StallHint label={stall.label} /> : <StallRow label={stall.label} jobId={job.cancel.jobId} />;
   }
   return (
     <>

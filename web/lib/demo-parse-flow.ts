@@ -13,6 +13,10 @@ export const DEMO_PARSE_FAIL_HINT =
   'No se pudieron analizar las jugadas de ese jugador. Elige otro.';
 
 /** Why a scan failed, in words the user can act on; keyed by the failure cause. */
+function slowPcHint(work: string, retry: string): string {
+  return `El ${work} superó dos veces el tiempo máximo: este equipo va justo para esta demo. Cierra los programas pesados (juegos, navegador con muchas pestañas) y ${retry}.`;
+}
+
 export const DEMO_SCAN_HINTS = {
   csgo: 'Esa demo es de CS:GO. ClipHub solo lee demos de CS2.',
   notDemo:
@@ -25,8 +29,7 @@ export const DEMO_SCAN_HINTS = {
   tooLarge: 'La demo supera el límite de 700 MB.',
   // The scan keeps running server-side; re-uploading would start a duplicate job.
   timeout: 'El escaneo está tardando más de lo normal. Espera un minuto y búscala en la lista de demos cargadas antes de volver a cargarla.',
-  slowPc:
-    'El escaneo superó dos veces el tiempo máximo: este equipo va justo para esta demo. Cierra los programas pesados (juegos, navegador con muchas pestañas) y vuelve a cargarla.',
+  slowPc: slowPcHint('escaneo', 'vuelve a cargarla'),
   interrupted: 'Studio se cerró durante el escaneo; la demo está bien. Vuelve a cargarla.',
   session: 'La sesión de ClipHub caducó. Recarga la ventana y vuelve a cargar la demo.',
 } as const;
@@ -48,8 +51,7 @@ const SCAN_FAILURE_HINTS: Readonly<Record<string, string>> = {
 export const DEMO_PARSE_HINTS = {
   stillRunning:
     'El análisis sigue en marcha y está tardando más de lo normal. Espera un minuto y ábrelo desde la lista de partidas antes de volver a elegir al jugador.',
-  slowPc:
-    'El análisis superó dos veces el tiempo máximo: este equipo va justo para esta demo. Cierra los programas pesados (juegos, navegador con muchas pestañas) y vuelve a elegir al jugador.',
+  slowPc: slowPcHint('análisis', 'vuelve a elegir al jugador'),
   interrupted: 'Studio se cerró durante el análisis; la demo está bien. Vuelve a elegir al jugador.',
 } as const;
 

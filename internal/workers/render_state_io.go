@@ -25,7 +25,6 @@ func (w *RenderWorker) UseTerminalFiles(files *terminalstate.Files) {
 	w.terminal = files
 }
 
-
 func (w *RenderWorker) readRenderVariantState(id uuid.UUID, variant string) (*renderplan.RenderVariantState, bool, error) {
 	return terminalstate.ReadRenderState(w.storage, w.terminal, id, variant)
 }

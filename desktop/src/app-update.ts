@@ -185,6 +185,17 @@ export function digestMatches(got: string, want: string): boolean {
   return timingSafeEqual(Buffer.from(got, 'hex'), Buffer.from(want, 'hex'));
 }
 
+type UpdateRun = {
+  quiet: boolean;
+  promoted: boolean;
+  downloadingVersion: string | null;
+  progress: { received: number; total: number | null };
+};
+
+function newUpdateRun(quiet: boolean): UpdateRun {
+  return { quiet, promoted: false, downloadingVersion: null, progress: { received: 0, total: null } };
+}
+
 export class AppUpdateController {
   private readonly host: AppUpdateHost;
   private statusValue: AppUpdateStatus;
@@ -196,12 +207,8 @@ export class AppUpdateController {
   private readyInstaller: { version: string; path: string } | null = null;
   private backgroundFailed: string | null = null;
   private background: Promise<void> | null = null;
-  private quietRun = false;
-  private promoted = false;
-  private downloadingVersion: string | null = null;
-  private lastProgress: { received: number; total: number | null } = { received: 0, total: null };
-  private guardBlocked = false;
-  private strays: StrayWorker[] = [];
+  private runState: UpdateRun = newUpdateRun(false);
+  private guardRefusal: { strays: StrayWorker[] } | null = null;
   private installFailedNotice = false;
 
   constructor(host: AppUpdateHost) {
@@ -253,7 +260,7 @@ export class AppUpdateController {
     if (!quiet) await this.waitForQuietRun();
     if (this.isBusy()) return;
     if (this.statusValue.state === APP_UPDATE_STATE.error
-      && this.guardBlocked
+      && this.guardRefusal !== null
       && this.readyInstaller !== null) {
       this.setStatus({ state: APP_UPDATE_STATE.ready, version: this.readyInstaller.version });
       return;
@@ -279,7 +286,7 @@ export class AppUpdateController {
   private async runBackground(): Promise<void> {
     await this.run(() => this.performBackground(), true);
     const failed = this.backgroundFailed;
-    const shown = this.promoted && this.statusValue.state === APP_UPDATE_STATE.error;
+    const shown = this.runState.promoted && this.statusValue.state === APP_UPDATE_STATE.error;
     if (failed !== null && !shown && this.statusValue.state !== APP_UPDATE_STATE.ready) {
       this.setStatus({ state: APP_UPDATE_STATE.available, version: failed, currentVersion: this.host.currentVersion });
     }
@@ -287,12 +294,12 @@ export class AppUpdateController {
 
   private async promoteBackground(background: Promise<void>): Promise<void> {
     this.host.log('[update] click during a background check: showing its progress\n');
-    this.quietRun = false;
-    this.promoted = true;
-    const version = this.downloadingVersion;
+    this.runState.quiet = false;
+    this.runState.promoted = true;
+    const version = this.runState.downloadingVersion;
     this.setStatus(version === null
       ? { state: APP_UPDATE_STATE.checking }
-      : { state: APP_UPDATE_STATE.downloading, version, ...this.lastProgress });
+      : { state: APP_UPDATE_STATE.downloading, version, ...this.runState.progress });
     await background;
     if (this.statusValue.state === APP_UPDATE_STATE.ready || this.statusValue.state === APP_UPDATE_STATE.available) {
       await this.install();
@@ -301,11 +308,11 @@ export class AppUpdateController {
 
   async install(): Promise<void> {
     if (this.statusValue.state === APP_UPDATE_STATE.unavailable) return;
-    if (this.background !== null && this.quietRun) {
+    if (this.background !== null && this.runState.quiet) {
       await this.promoteBackground(this.background);
       return;
     }
-    if (this.statusValue.state === APP_UPDATE_STATE.error && this.strays.length > 0 && !this.isBusy()) {
+    if (this.statusValue.state === APP_UPDATE_STATE.error && (this.guardRefusal?.strays.length ?? 0) > 0 && !this.isBusy()) {
       await this.closeStraysAndInstall();
       return;
     }
@@ -349,7 +356,7 @@ export class AppUpdateController {
   private async closeStraysAndInstall(): Promise<void> {
     const ready = this.readyInstaller;
     if (ready === null) return;
-    const reported = this.strays;
+    const reported = this.guardRefusal?.strays ?? [];
     if (await this.refusedByWork()) return;
     const alive = (await this.host.strayWorkers())
       .filter((worker) => reported.some((seen) => seen.pid === worker.pid && seen.image === worker.image));
@@ -389,8 +396,7 @@ export class AppUpdateController {
     this.setStatus(strays.length === 0
       ? { state: APP_UPDATE_STATE.error, message }
       : { state: APP_UPDATE_STATE.error, message, action: CLOSE_WORKERS_ACTION });
-    this.guardBlocked = true;
-    this.strays = strays;
+    this.guardRefusal = { strays };
   }
 
   private isBusy(): boolean {
@@ -400,10 +406,7 @@ export class AppUpdateController {
   }
 
   private async run(work: () => Promise<void>, quiet = false): Promise<void> {
-    this.quietRun = quiet;
-    this.promoted = false;
-    this.downloadingVersion = null;
-    this.lastProgress = { received: 0, total: null };
+    this.runState = newUpdateRun(quiet);
     const pending = work().catch((error: unknown) => {
       this.host.log(`[update] phase=${this.failurePhase} ${String(error)}\n`);
       try {
@@ -411,7 +414,7 @@ export class AppUpdateController {
       } catch {
         // Diagnostics must never hide the updater's original failure.
       }
-      if (this.quietRun) return;
+      if (this.runState.quiet) return;
       this.readyInstaller = null;
       this.setStatus({
         state: APP_UPDATE_STATE.error,
@@ -420,7 +423,7 @@ export class AppUpdateController {
     }).finally(() => {
       if (this.inFlight === pending) {
         this.inFlight = null;
-        this.quietRun = false;
+        this.runState.quiet = false;
       }
     });
     this.inFlight = pending;
@@ -473,7 +476,7 @@ export class AppUpdateController {
     // A version that failed in the background waits for the user's click instead of failing on every check.
     if (this.backgroundFailed === latest) return;
     this.backgroundFailed = latest;
-    await this.performDownload(latest, { quiet: this.quietRun });
+    await this.performDownload(latest, { quiet: this.runState.quiet });
     this.backgroundFailed = null;
   }
 
@@ -482,7 +485,7 @@ export class AppUpdateController {
     const releases = this.host.feedBase ?? GITHUB_RELEASES_BASE;
     const installerUrl = releaseDownloadUrl(version, fileName, releases);
     const checksumUrl = releaseDownloadUrl(version, 'SHA256SUMS.txt', releases);
-    this.downloadingVersion = version;
+    this.runState.downloadingVersion = version;
     if (!quiet) {
       this.setStatus({ state: APP_UPDATE_STATE.downloading, version, received: 0, total: null });
     }
@@ -546,8 +549,8 @@ export class AppUpdateController {
   }
 
   private reportProgress(version: string, received: number, total: number | undefined): void {
-    this.lastProgress = { received, total: total ?? null };
-    if (this.quietRun) return;
+    this.runState.progress = { received, total: total ?? null };
+    if (this.runState.quiet) return;
     const now = Date.now();
     if (now - this.lastProgressAt < PROGRESS_THROTTLE_MS && total !== undefined && received < total) {
       return;
@@ -574,8 +577,7 @@ export class AppUpdateController {
 
   private setStatus(status: AppUpdateStatus): void {
     this.statusValue = status;
-    this.guardBlocked = false;
-    this.strays = [];
+    this.guardRefusal = null;
     for (const listener of this.listeners) listener(status);
   }
 }

@@ -620,8 +620,7 @@ async function runBootAttempt(attempt: BootAttempt): Promise<void> {
       securityEnvironment: orchestratorSecurityEnvironment(security),
       toolEnvironment: toolEnv,
       steamEnvironment: steamEnvironment(process.env),
-      jobHolderPid: process.platform === 'win32' ? process.pid : undefined,
-      jobMemberPids: [web.pid],
+      jobHolder: process.platform === 'win32' ? { pid: process.pid, memberPids: [web.pid] } : undefined,
     }),
   );
 

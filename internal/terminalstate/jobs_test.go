@@ -3,11 +3,13 @@ package terminalstate
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"testing"
 
 	"github.com/google/uuid"
 
 	"github.com/rechedev9/cliphub/internal/job"
+	"github.com/rechedev9/cliphub/internal/rules"
 	"github.com/rechedev9/cliphub/internal/store"
 )
 
@@ -32,8 +34,22 @@ func (r *brokenFailureWrites) UpdateStatus(ctx context.Context, id uuid.UUID, s 
 
 func seededJob(t *testing.T, status job.Status) (store.JobRepository, uuid.UUID) {
 	t.Helper()
-	repo := store.NewMemoryJobRepository()
-	j := &job.Job{ID: uuid.New(), Status: status, DemoPath: "demos/a.dem"}
+	return seededJobIn(t, store.NewMemoryJobRepository(), status)
+}
+
+func jobRepositoriesUnderTest(t *testing.T) map[string]store.JobRepository {
+	t.Helper()
+	sqlite, err := store.NewSQLiteJobRepository(filepath.Join(t.TempDir(), "jobs.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = sqlite.Close() })
+	return map[string]store.JobRepository{"memory": store.NewMemoryJobRepository(), "sqlite": sqlite}
+}
+
+func seededJobIn(t *testing.T, repo store.JobRepository, status job.Status) (store.JobRepository, uuid.UUID) {
+	t.Helper()
+	j := &job.Job{ID: uuid.New(), Status: status, DemoPath: "demos/a.dem", DemoSHA256: "sha", Rules: rules.Default()}
 	if err := repo.Create(context.Background(), j); err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +74,15 @@ func TestAFailedStatusWriteIsRetried(t *testing.T) {
 }
 
 func TestAFailedStatusTheStoreRefusesIsReportedFromMemory(t *testing.T) {
-	inner, id := seededJob(t, job.StatusParsing)
+	for name, repo := range jobRepositoriesUnderTest(t) {
+		t.Run(name, func(t *testing.T) {
+			failedStatusIsReportedFromMemory(t, repo)
+		})
+	}
+}
+
+func failedStatusIsReportedFromMemory(t *testing.T, base store.JobRepository) {
+	inner, id := seededJobIn(t, base, job.StatusParsing)
 	repo := NewJobs(&brokenFailureWrites{JobRepository: inner, remaining: -1}, 0)
 	ctx := context.Background()
 

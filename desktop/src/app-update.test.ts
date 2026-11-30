@@ -848,3 +848,13 @@ function makeHost(
   };
   return fake;
 }
+
+test('the close-workers action matches the one the web UI reads', () => {
+  const declared = (file: string): string | undefined => {
+    const source = fs.readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8');
+    return /const CLOSE_WORKERS_ACTION = '([^']+)'/.exec(source)?.[1];
+  };
+  const desktop = declared('./app-update.ts');
+  assert.ok(desktop);
+  assert.equal(declared('../../web/lib/app-update.ts'), desktop);
+});

@@ -18,10 +18,10 @@ const (
 	ClassWorkerJobUnavailable   = "worker_job_unavailable"
 	ClassHolderJobUnavailable   = "holder_job_unavailable"
 	ClassCancelled              = "cancelled"
-	PrefixCancelled             = "cancelled:"
 	ClassParseTimeout           = "parse_timeout"
-	prefixCaptureIncompatible   = "capture_incompatible:"
-	prefixParseTimeout          = "parse_timeout:"
+	PrefixCancelled             = "cancelled:"
+	PrefixCaptureIncompatible   = "capture_incompatible:"
+	PrefixParseTimeout          = "parse_timeout:"
 	prefixDemoIncompatible      = "demo_incompatible:"
 	prefixPOVDemo               = "pov_demo:"
 	prefixTruncatedDemo         = "truncated_demo:"
@@ -34,7 +34,7 @@ const (
 	phraseDoesNotMatch          = "does not match"
 	phraseTargetNotFound        = "not found in demo"
 	phraseOrchestratorRestarted = "orchestrator restarted"
-	phraseHLAEHook              = "AfxHookSource2"
+	PhraseHLAEHook              = "AfxHookSource2"
 )
 
 // ClassOf maps a failure message onto a stable class. Unknown text returns
@@ -60,9 +60,9 @@ func ClassOf(message string) string {
 	case strings.HasPrefix(message, prefixInterrupted) || strings.Contains(message, phraseOrchestratorRestarted):
 		return ClassInterrupted
 	// The recorder names the HLAE hook module when a CS2 update breaks it.
-	case strings.HasPrefix(message, prefixCaptureIncompatible) || strings.Contains(message, phraseHLAEHook):
+	case strings.HasPrefix(message, PrefixCaptureIncompatible) || strings.Contains(message, PhraseHLAEHook):
 		return ClassCaptureIncompatible
-	case strings.HasPrefix(message, prefixParseTimeout):
+	case strings.HasPrefix(message, PrefixParseTimeout):
 		return ClassParseTimeout
 	case strings.Contains(message, phrasePlateMissing):
 		return ClassMissingPlate

@@ -76,9 +76,7 @@ func processInJob(t *testing.T, pid int, job windows.Handle) bool {
 
 func resetOrphanRisk(t *testing.T) {
 	t.Cleanup(func() {
-		orphanRisk.mu.Lock()
-		orphanRisk.text = ""
-		orphanRisk.mu.Unlock()
+		orphanRisk.write("")
 	})
 }
 
