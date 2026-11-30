@@ -46,7 +46,7 @@ export type AppUpdateStatus =
   }
   | { state: typeof APP_UPDATE_STATE.ready; version: string }
   | { state: typeof APP_UPDATE_STATE.installing; version: string }
-  | { state: typeof APP_UPDATE_STATE.error; message: string; action?: typeof CLOSE_WORKERS_ACTION };
+  | { state: typeof APP_UPDATE_STATE.error; message: string; action?: typeof CLOSE_WORKERS_ACTION; link?: string };
 
 export type UpdateFailurePhase = 'check' | 'checksum' | 'download' | 'verify' | 'apply' | 'guard' | 'install';
 
@@ -227,7 +227,8 @@ export class AppUpdateController {
     this.installFailedNotice = true;
     this.statusValue = {
       state: APP_UPDATE_STATE.error,
-      message: `La actualización a ${version} no se completó.${logHint} o descarga el instalador desde ${GITHUB_RELEASES_BASE}/releases/tag/v${version}`,
+      message: `La actualización a ${version} no se completó.${logHint} o descarga el instalador.`,
+      link: `${GITHUB_RELEASES_BASE}/releases/tag/v${version}`,
     };
   }
 

@@ -5,6 +5,7 @@ import {
   appUpdateAction,
   appUpdateCheckOutcome,
   appUpdateLabel,
+  appUpdateNotice,
   appUpdatePercent,
   appUpdateTitle,
   appUpdateVisible,
@@ -102,4 +103,19 @@ test('an error that names stray Studio processes offers to close them and update
   assert.equal(appUpdateAction(parsed), 'install');
   assert.equal(appUpdateTitle(parsed, false), value.message);
   assert.equal(parseAppUpdateStatus({ ...value, action: 'kill-everything' }), null);
+});
+
+test('an unfinished install shows its notice with a link to the release', () => {
+  const value = {
+    state: 'error',
+    message: 'La actualización a 2.4.29 no se completó. Revisa C:/studio.log o descarga el instalador.',
+    link: 'https://github.com/rechedev9/cliphub/releases/tag/v2.4.29',
+  };
+  const parsed = parseAppUpdateStatus(value);
+  assert.deepEqual(parsed, value);
+  if (parsed === null) return;
+  assert.deepEqual(appUpdateNotice(parsed), { text: value.message, link: value.link });
+  assert.equal(appUpdateNotice({ state: APP_UPDATE_STATE.error, message: 'falló' }), null);
+  assert.equal(parseAppUpdateStatus({ ...value, link: 'https://evil.example/cliphub.exe' }), null);
+  assert.equal(parseAppUpdateStatus({ ...value, link: 'https://github.com/rechedev9/cliphub/releases/tag/v2.4.29/../../x' }), null);
 });

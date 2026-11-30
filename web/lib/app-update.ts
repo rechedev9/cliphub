@@ -24,9 +24,10 @@ export type AppUpdateStatus =
   }
   | { state: typeof APP_UPDATE_STATE.ready; version: string }
   | { state: typeof APP_UPDATE_STATE.installing; version: string }
-  | { state: typeof APP_UPDATE_STATE.error; message: string; action?: typeof CLOSE_WORKERS_ACTION };
+  | { state: typeof APP_UPDATE_STATE.error; message: string; action?: typeof CLOSE_WORKERS_ACTION; link?: string };
 
 const VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
+const RELEASE_LINK_PATTERN = /^https:\/\/github\.com\/rechedev9\/cliphub\/releases\/tag\/v\d+\.\d+\.\d+$/;
 const CLOSE_WORKERS_ACTION = 'close-workers';
 
 export function parseAppUpdateStatus(value: unknown): AppUpdateStatus | null {
@@ -150,6 +151,11 @@ export function appUpdateCheckOutcome(status: AppUpdateStatus): AppUpdateCheckOu
   }
 }
 
+export function appUpdateNotice(status: AppUpdateStatus): { text: string; link: string } | null {
+  if (status.state !== APP_UPDATE_STATE.error || status.link === undefined) return null;
+  return { text: status.message, link: status.link };
+}
+
 export function appUpdateAction(status: AppUpdateStatus): 'check' | 'install' | null {
   if (status.state === APP_UPDATE_STATE.error) return status.action === CLOSE_WORKERS_ACTION ? 'install' : 'check';
   if (
@@ -220,6 +226,10 @@ function errorState(
 ): Extract<AppUpdateStatus, { state: typeof APP_UPDATE_STATE.error }> | null {
   if (typeof value.message !== 'string' || value.message.length === 0) return null;
   if (hasOnlyKeys(value, ['state', 'message'])) return { state: APP_UPDATE_STATE.error, message: value.message };
+  if (hasOnlyKeys(value, ['state', 'message', 'link'])) {
+    if (typeof value.link !== 'string' || !RELEASE_LINK_PATTERN.test(value.link)) return null;
+    return { state: APP_UPDATE_STATE.error, message: value.message, link: value.link };
+  }
   if (!hasOnlyKeys(value, ['state', 'message', 'action']) || value.action !== CLOSE_WORKERS_ACTION) return null;
   return { state: APP_UPDATE_STATE.error, message: value.message, action: CLOSE_WORKERS_ACTION };
 }

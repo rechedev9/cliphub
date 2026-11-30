@@ -23,8 +23,7 @@ test('a start still on the old version after an install of a newer one tells the
   assert.equal(status.state, APP_UPDATE_STATE.error);
   assert.match(status.state === APP_UPDATE_STATE.error ? status.message : '', /La actualización a 2\.4\.29 no se completó/);
   assert.ok(status.state === APP_UPDATE_STATE.error && status.message.includes(fake.host.diagnosticLogPath));
-  assert.ok(status.state === APP_UPDATE_STATE.error
-    && status.message.includes('https://github.com/rechedev9/cliphub/releases/tag/v2.4.29'));
+  assert.equal(status.state === APP_UPDATE_STATE.error ? status.link : undefined, 'https://github.com/rechedev9/cliphub/releases/tag/v2.4.29');
   assert.deepEqual(fake.reported.map((row) => row.phase), ['install']);
   assert.equal(fs.existsSync(fake.host.installMarkerPath), false);
 });

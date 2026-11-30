@@ -2,11 +2,12 @@
 
 import { useSyncExternalStore, type ReactElement } from 'react';
 import { ArrowDownToLine, RefreshCw, TriangleAlert } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button, FOCUS_RING } from '@/components/ui/button';
 import {
   APP_UPDATE_STATE,
   appUpdateAction,
   appUpdateLabel,
+  appUpdateNotice,
   appUpdateTitle,
   appUpdateVisible,
   type AppUpdateStatus,
@@ -27,6 +28,18 @@ export function AppUpdateControl(): ReactElement | null {
     serverShellActivitySnapshot,
   );
 
+  const notice = appUpdateNotice(status);
+  if (notice !== null) {
+    return (
+      <div role="alert" title={notice.text} className="flex min-w-0 shrink items-center gap-2 text-meta text-warning" data-testid="app-update-notice">
+        <TriangleAlert aria-hidden className="size-4 shrink-0" />
+        <span className="max-w-[32ch] truncate">{notice.text}</span>
+        <a href={notice.link} target="_blank" rel="noreferrer" className={`shrink-0 font-semibold underline underline-offset-4 ${FOCUS_RING}`}>
+          Descargar el instalador
+        </a>
+      </div>
+    );
+  }
   if (!appUpdateVisible(status)) return null;
 
   const jobsBusy = activity.jobs.length > 0;

@@ -2,8 +2,8 @@
 
 import type { ReactNode } from 'react';
 import { RefreshCw } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { APP_UPDATE_STATE, appUpdateCheckOutcome, type AppUpdateCheckOutcome } from '@/lib/app-update';
+import { Button, FOCUS_RING } from '@/components/ui/button';
+import { APP_UPDATE_STATE, appUpdateCheckOutcome, appUpdateNotice, type AppUpdateCheckOutcome } from '@/lib/app-update';
 import { getDesktopUpdateBridge } from '@/lib/desktop-update';
 import { useAppUpdateStatus } from '@/hooks/use-app-update-status';
 
@@ -19,6 +19,7 @@ export function UpdateCheck(): ReactNode {
   const outcome = appUpdateCheckOutcome(status);
   const busy = outcome?.tone === 'progress';
   const unavailable = status.state === APP_UPDATE_STATE.unavailable;
+  const notice = appUpdateNotice(status);
 
   return (
     <div className="flex flex-col items-start gap-2">
@@ -40,6 +41,11 @@ export function UpdateCheck(): ReactNode {
       <p role="status" aria-live="polite" className={`text-body-sm ${outcome ? TONE_CLASS[outcome.tone] : ''}`}>
         {outcome?.text ?? ''}
       </p>
+      {notice ? (
+        <a href={notice.link} target="_blank" rel="noreferrer" className={`text-body-sm text-fg-1 underline decoration-fg-4 underline-offset-4 hover:decoration-fg-1 ${FOCUS_RING}`}>
+          Descargar el instalador
+        </a>
+      ) : null}
     </div>
   );
 }
