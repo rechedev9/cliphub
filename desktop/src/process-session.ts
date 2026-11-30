@@ -15,6 +15,7 @@ export interface ProcessHandle {
 }
 
 export interface LaunchedProcess {
+  pid: number | undefined;
   // Rejects when the child fails to start or exits; it intentionally never resolves.
   exited: Promise<never>;
   outputClosed: Promise<void>;
@@ -111,7 +112,7 @@ export class ProcessSession {
       });
     });
     exited.catch(() => {}); // Consumers observe it selectively; never leave an unhandled rejection.
-    return { exited, outputClosed };
+    return { pid: handle.pid, exited, outputClosed };
   }
 
   /** Runs a callback only when a child exits while this boot session is still active. */

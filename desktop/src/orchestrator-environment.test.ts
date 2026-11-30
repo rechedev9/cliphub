@@ -92,3 +92,20 @@ test('preserves the remaining orchestrator runtime environment', () => {
     ZV_WEB_ORIGIN: 'http://127.0.0.1:45976',
   });
 });
+
+test('hands the orchestrator and the web server to a job Studio holds', () => {
+  const environment = createOrchestratorEnvironment({
+    dataDir: 'data',
+    httpAddress: '127.0.0.1:45975',
+    webOrigin: 'http://127.0.0.1:45976',
+    musicDir: 'music',
+    recorderPath: 'bin/zv-recorder',
+    securityEnvironment: {},
+    toolEnvironment: {},
+    jobHolderPid: 4100,
+    jobMemberPids: [4200, undefined],
+  });
+
+  assert.equal(environment.ZV_JOB_HOLDER_PID, '4100');
+  assert.equal(environment.ZV_JOB_MEMBER_PIDS, '4200');
+});

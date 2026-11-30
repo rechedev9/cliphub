@@ -48,6 +48,7 @@ func main() {
 }
 
 func run() error {
+	joinHolderJobFromEnvironment()
 	cfg, err := loadConfig()
 	if err != nil {
 		return fmt.Errorf("config: %w", err)
