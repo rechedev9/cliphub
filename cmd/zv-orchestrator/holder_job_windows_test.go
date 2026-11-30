@@ -24,7 +24,9 @@ func TestMain(m *testing.M) {
 		time.Sleep(time.Hour)
 		os.Exit(0)
 	case "orchestrator":
-		joinHolderJobFromEnvironment()
+		if err := joinHolderJobFromEnvironment(); err != nil {
+			os.Exit(4)
+		}
 		launch := exec.Command(os.Args[0], "-test.run=^$")
 		launch.Env = append(os.Environ(), holderHelperEnv+"=hold")
 		if err := launch.Start(); err != nil {

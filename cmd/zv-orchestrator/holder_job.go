@@ -6,6 +6,8 @@ import (
 	"os"
 	"strconv"
 	"strings"
+
+	"github.com/rechedev9/cliphub/internal/obs"
 )
 
 const (
@@ -13,18 +15,24 @@ const (
 	jobMemberPIDsEnv = "ZV_JOB_MEMBER_PIDS"
 )
 
-func joinHolderJobFromEnvironment() {
+func joinHolderJobFromEnvironment() error {
 	holder, members, err := holderJobEnvironment(os.Getenv(jobHolderPIDEnv), os.Getenv(jobMemberPIDsEnv))
-	if err != nil {
-		log.Printf("startup: the orchestrator may outlive Studio: %v", err)
+	if err != nil || holder == 0 {
+		return err
+	}
+	return joinHolderJob(holder, members)
+}
+
+func recordHolderJobFailure(rec *obs.Recorder, err error) {
+	if err == nil {
 		return
 	}
-	if holder == 0 {
+	text := fmt.Sprintf("the orchestrator may outlive Studio: %v", err)
+	log.Printf("startup: %s", text)
+	if rec == nil {
 		return
 	}
-	if err := joinHolderJob(holder, members); err != nil {
-		log.Printf("startup: the orchestrator may outlive Studio: %v", err)
-	}
+	_ = rec.RecordError(obs.Event{Stage: obs.StageWorker, Task: "zv-orchestrator", Class: obs.ClassHolderJobUnavailable, Message: text})
 }
 
 func holderJobEnvironment(holderValue, membersValue string) (int, []int, error) {

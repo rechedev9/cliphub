@@ -29,7 +29,10 @@ orchestrator cannot say whether work is running, Studio closes without asking an
 `name=close.work_unreadable`, class `orchestrator_unreachable`. A boot "Reintentar" that cannot stop the
 previous attempt's processes sends `name=desktop.boot_retry_blocked`, class `retry_blocked`. A capture or render process
 that could not join the orchestrator's kill-on-close job, and so may outlive it, sends stage `worker`, class
-`worker_job_unavailable`, with the tool as the task. Query an installation by its
+`worker_job_unavailable`, with the tool as the task; an orchestrator that could not join Studio's kill-on-close
+job sends stage `worker`, class `holder_job_unavailable`, and a stalled job the user cancels sends class `cancelled`. Each new
+class and electron event name must be in the collector allowlists of `internal/telemetry/types.go`, or the VPS
+rejects the batch. Query an installation by its
 support code:
 
 ```sh

@@ -16,6 +16,7 @@ const (
 	ClassTargetNotFound         = "target_not_found"
 	ClassCaptureIncompatible    = "capture_incompatible"
 	ClassWorkerJobUnavailable   = "worker_job_unavailable"
+	ClassHolderJobUnavailable   = "holder_job_unavailable"
 	ClassCancelled              = "cancelled"
 	PrefixCancelled             = "cancelled:"
 	ClassParseTimeout           = "parse_timeout"

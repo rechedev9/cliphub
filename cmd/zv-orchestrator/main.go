@@ -48,7 +48,7 @@ func main() {
 }
 
 func run() error {
-	joinHolderJobFromEnvironment()
+	holderJobErr := joinHolderJobFromEnvironment()
 	cfg, err := loadConfig()
 	if err != nil {
 		return fmt.Errorf("config: %w", err)
@@ -107,6 +107,7 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("observability: %w", err)
 	}
+	recordHolderJobFailure(observability, holderJobErr)
 	generateIntents := generateintent.New(files)
 	youtubeTrends, err := youtubetrends.New(youtubetrends.Options{APIKey: cfg.FirecrawlAPIKey})
 	if err != nil {

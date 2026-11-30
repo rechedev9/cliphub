@@ -20,7 +20,8 @@ const ALLOWED_CLASSES = new Set([
   'demo_unreadable', 'demo_incompatible', 'pov_demo', 'map_uncalibrated', 'write_artifact', 'tactical_internal',
   'file_error', 'corrupt', 'target_not_found', 'parse_failed',
   'capture_incompatible', 'unplayable_start', 'record_failed', 'rhythm_failed', 'parse_timeout',
-  'render_failed', 'stage_failed', 'write_plan', 'ffmpeg_failed', 'worker_job_unavailable', 'unknown',
+  'render_failed', 'stage_failed', 'write_plan', 'ffmpeg_failed',
+  'worker_job_unavailable', 'holder_job_unavailable', 'cancelled', 'unknown',
 ]);
 const ALLOWED_SPAN_NAMES = new Set([
   'parse:demo', 'scan:roster', 'analyze:anticheat', 'analyze:tactical',
