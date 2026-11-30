@@ -44,8 +44,14 @@ test('a job that changes stage starts the count again', () => {
   assert.equal(stalledFor(capture, render, 25), null);
 });
 
-test('queued work and streams never show the notice', () => {
+test('queued work and stream downloads never show the notice', () => {
   assert.equal(stalledFor(job({ stage: 'queued' }), job({ stage: 'queued' }), 120), null);
+  const download = job({ id: 'stream:s1', kind: 'stream', stage: 'acquiring' });
+  assert.equal(stalledFor(download, download, 120), null);
+});
+
+test('a stream render stuck on the same clip for 20 min shows the notice', () => {
   const stream = job({ id: 'stream:s1', kind: 'stream', stage: 'composing', progress: { done: 0, total: 3, percent: 10 } });
-  assert.equal(stalledFor(stream, stream, 120), null);
+  assert.equal(stalledFor(stream, stream, 19), null);
+  assert.equal(stalledFor(stream, stream, 20), 'Sin progreso desde hace 20 min');
 });

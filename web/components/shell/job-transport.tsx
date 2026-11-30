@@ -129,12 +129,25 @@ function useNow(active: boolean): number {
 }
 
 function JobRow({ job, since, now, onNavigate }: { job: ShellJob; since: number | undefined; now: number; onNavigate: () => void }): ReactElement {
-  const stall = job.cancel === undefined ? null : stallNotice(job, since, now);
+  const stall = stallNotice(job, since, now);
+  let notice: ReactElement | null = null;
+  if (stall !== null) {
+    notice = job.cancel === undefined ? <StallHint label={stall.label} /> : <StallRow label={stall.label} jobId={job.cancel.jobId} />;
+  }
   return (
     <>
       <JobLink job={job} onNavigate={onNavigate} />
-      {stall !== null && job.cancel !== undefined ? <StallRow label={stall.label} jobId={job.cancel.jobId} /> : null}
+      {notice}
     </>
+  );
+}
+
+function StallHint({ label }: { label: string }): ReactElement {
+  return (
+    <div className="flex flex-col gap-1.5 px-3.5 pb-3 text-meta" role="status">
+      <span className="text-warning">{label}</span>
+      <span className="text-fg-2">Para pararlo, cierra y abre Studio; el render quedará como interrumpido.</span>
+    </div>
   );
 }
 
