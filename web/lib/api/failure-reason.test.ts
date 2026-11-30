@@ -338,3 +338,40 @@ test('a job the user cancelled after it stopped advancing says so and offers a r
   assert.match(job.message, /Cancelaste/);
   assert.doesNotMatch(job.message, /Reintenta/);
 });
+
+test('work a restart interrupted says Studio closed and never blames the demo', () => {
+  const reasons = [
+    'interrupted: the orchestrator restarted before render completed',
+    'interrupted: the orchestrator restarted mid-recording',
+    'interrupted: the orchestrator restarted before the editor render completed',
+  ];
+  for (const reason of reasons) {
+    const reel = parseFailureReason(reason);
+    assert.equal(reel.kind, 'interrupted', reason);
+    assert.equal(reel.message, 'Studio se cerró durante el render. Reintenta.', reason);
+    assert.equal(reel.retryCanHelp, true, reason);
+
+    const job = parseFailureReason(reason, { job: true });
+    assert.equal(job.kind, 'interrupted', reason);
+    assert.match(job.message, /^Studio se cerró/, reason);
+    assert.match(job.message, /la demo está bien/, reason);
+    assert.doesNotMatch(job.message, /Elimínala/, reason);
+    assert.notEqual(jobFailureTitle(reason), JOB_FAILED_TITLE, reason);
+  }
+});
+
+test('recorder exit 6 asks for a Studio restart to fetch the new HLAE, with no plain retry', () => {
+  const reasons = [
+    'capture_incompatible: HLAE no longer matches the installed CS2 build',
+    'zv-recorder.exe failed: exit status 6: error: HLAE hook crashed with a native error dialog ("Error - AfxHookSource2")',
+  ];
+  for (const reason of reasons) {
+    for (const context of [{}, { job: true }, { fullDemo: true }]) {
+      const failure = parseFailureReason(reason, context);
+      assert.equal(failure.kind, 'capture-incompatible', reason);
+      assert.equal(failure.message, 'CS2 se actualizó. Reinicia Studio para descargar HLAE nuevo.', reason);
+      assert.equal(failure.retryCanHelp, false, reason);
+    }
+    assert.equal(jobFailureTitle(reason), FAILED_STRIP_LABEL.capture, reason);
+  }
+});

@@ -14,6 +14,9 @@ const STEAM_NOT_RUNNING_PREFIX = 'steam_not_running:' as const;
 const RENDER_TIMEOUT_PREFIX = 'render_timeout:' as const;
 
 const CANCELLED_PREFIX = 'cancelled:' as const;
+const INTERRUPTED_PREFIX = 'interrupted:' as const;
+const CAPTURE_INCOMPATIBLE_PREFIX = 'capture_incompatible:' as const;
+const HLAE_HOOK_MODULE = 'AfxHookSource2' as const;
 
 /** Parser marker for a client-recorded demo; scan and parse failures carry it after a wrap prefix. */
 const POV_DEMO_MARKER = 'pov_demo:' as const;
@@ -82,6 +85,8 @@ export type FailureReason = {
     | 'steam-not-running'
     | 'render-timeout'
     | 'cancelled'
+    | 'interrupted'
+    | 'capture-incompatible'
     | 'render-mismatch'
     | 'studio-session'
     | 'generic';
@@ -142,6 +147,16 @@ export const JOB_CANCELLED_MESSAGE =
 /** Eyebrow for a failed partida that is not a capture failure. */
 export const JOB_FAILED_TITLE = 'La demo no se pudo procesar';
 
+const INTERRUPTED_MESSAGE = 'Studio se cerró durante el render. Reintenta.';
+
+const JOB_INTERRUPTED_MESSAGE =
+  'Studio se cerró mientras trabajaba en esta partida; la demo está bien. ' +
+  'Borra esta partida y vuelve a subir la demo para procesarla de nuevo.';
+
+const JOB_INTERRUPTED_TITLE = 'Studio se cerró a mitad del trabajo';
+
+const CAPTURE_INCOMPATIBLE_MESSAGE = 'CS2 se actualizó. Reinicia Studio para descargar HLAE nuevo.';
+
 const CAPTURE_KINDS: ReadonlySet<FailureReason['kind']> = new Set([
   'pov-verification',
   'pov-acquisition',
@@ -150,6 +165,7 @@ const CAPTURE_KINDS: ReadonlySet<FailureReason['kind']> = new Set([
   'steam-not-running',
   'recording-not-reusable',
   'silent-capture',
+  'capture-incompatible',
 ]);
 
 const DEMO_INCOMPATIBLE_MESSAGE =
@@ -238,6 +254,7 @@ export function parseFailureReason(reason: string | undefined, context: FailureC
     else if (failure.kind === 'steam-not-running') message = JOB_STEAM_NOT_RUNNING_MESSAGE;
     else if (failure.kind === 'capture-stalled') message = JOB_CAPTURE_STALLED_MESSAGE;
     else if (failure.kind === 'cancelled') message = JOB_CANCELLED_MESSAGE;
+    else if (failure.kind === 'interrupted') message = JOB_INTERRUPTED_MESSAGE;
     return { ...failure, message, retryCanHelp: false };
   }
   return failure;
@@ -246,6 +263,7 @@ export function parseFailureReason(reason: string | undefined, context: FailureC
 /** Row eyebrow for a failed partida: capture failures are not a broken demo. */
 export function jobFailureTitle(reason: string | undefined): string {
   const kind = parseFailureReason(reason, { job: true }).kind;
+  if (kind === 'interrupted') return JOB_INTERRUPTED_TITLE;
   if (CAPTURE_KINDS.has(kind)) return FAILED_STRIP_LABEL.capture;
   return JOB_FAILED_TITLE;
 }
@@ -257,6 +275,14 @@ function classifyFailureReason(reason: string | undefined, context: FailureConte
 
   if (reason.startsWith(LOCAL_API_REFUSAL_PREFIX)) {
     return { kind: 'studio-session', message: STUDIO_SESSION_MESSAGE, retryCanHelp: true };
+  }
+
+  if (reason.startsWith(INTERRUPTED_PREFIX)) {
+    return { kind: 'interrupted', message: INTERRUPTED_MESSAGE, retryCanHelp: true };
+  }
+
+  if (reason.startsWith(CAPTURE_INCOMPATIBLE_PREFIX) || reason.includes(HLAE_HOOK_MODULE)) {
+    return { kind: 'capture-incompatible', message: CAPTURE_INCOMPATIBLE_MESSAGE, retryCanHelp: false };
   }
 
   if (reason.startsWith(UNPLAYABLE_START_PREFIX)) {

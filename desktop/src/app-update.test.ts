@@ -21,6 +21,7 @@ import {
   type AppUpdateHost,
   type AppUpdateStatus,
   type UpdateFailurePhase,
+  updateFeedBase,
 } from './app-update.ts';
 
 test('parses and compares release versions', () => {
@@ -413,6 +414,75 @@ test('a diagnostic callback failure does not replace the update error', async (t
   const status = controller.status();
   assert.equal(status.state, APP_UPDATE_STATE.error);
   if (status.state === APP_UPDATE_STATE.error) assert.match(status.message, /GitHub ha limitado/);
+});
+
+test('CLIPHUB_UPDATE_FEED is honored only for a loopback http base URL', () => {
+  const accepted: Array<[string, string]> = [
+    ['http://127.0.0.1:8765', 'http://127.0.0.1:8765'],
+    ['http://localhost:8765/', 'http://localhost:8765'],
+    [' http://127.0.0.1:8765/qa/ ', 'http://127.0.0.1:8765/qa'],
+  ];
+  for (const [value, want] of accepted) {
+    const lines: string[] = [];
+    assert.equal(updateFeedBase(value, (line) => lines.push(line)), want, value);
+    assert.equal(lines.length, 1, value);
+    assert.match(lines[0] ?? '', new RegExp(`^\\[update\\] local update feed active: ${want.replaceAll('.', '\\.')}\\n$`));
+  }
+
+  for (const value of [undefined, '', '   ']) {
+    const lines: string[] = [];
+    assert.equal(updateFeedBase(value, (line) => lines.push(line)), null);
+    assert.deepEqual(lines, [], 'no feed set logs nothing');
+  }
+
+  for (const value of [
+    'https://127.0.0.1:8765',
+    'http://example.com:8765',
+    'http://192.168.1.20:8765',
+    'http://127.0.0.1.example.com:8765',
+    'http://localhost.example.com:8765',
+    'http://user:secret@127.0.0.1:8765',
+    'http://127.0.0.1:8765/?next=https://example.com',
+    'file:///C:/feed',
+    'not a url',
+  ]) {
+    const lines: string[] = [];
+    assert.equal(updateFeedBase(value, (line) => lines.push(line)), null, value);
+    assert.equal(lines.length, 1, value);
+    assert.match(lines[0] ?? '', /^\[update\] CLIPHUB_UPDATE_FEED ignored: only http:\/\/127\.0\.0\.1 or http:\/\/localhost is allowed\n$/, value);
+    assert.equal((lines[0] ?? '').includes('secret'), false, 'the ignored value is never echoed');
+  }
+});
+
+test('a local update feed serves the latest release, SHA256SUMS.txt and the installer', async (t) => {
+  const payload = Buffer.from('cliphub-installer-bytes');
+  const digest = createHash('sha256').update(payload).digest('hex');
+  const fake = makeHost(t, { currentVersion: '2.4.28', latest: '2.4.29', installer: payload, digest });
+  const feed = 'http://127.0.0.1:8765';
+  const fetched: string[] = [];
+  const downloaded: string[] = [];
+  const download = fake.host.downloadFile;
+  const host: AppUpdateHost = {
+    ...fake.host,
+    feedBase: feed,
+    fetchText: async (url) => {
+      fetched.push(url);
+      if (url === `${feed}/releases/latest`) return JSON.stringify({ tag_name: 'v2.4.29' });
+      if (url === `${feed}/releases/download/v2.4.29/SHA256SUMS.txt`) {
+        return `${digest}  ClipHub.Studio.Setup.2.4.29.exe\n`;
+      }
+      throw new Error(`unexpected fetch ${url}`);
+    },
+    downloadFile: async (url, destination, options) => {
+      downloaded.push(url);
+      return download(url, destination, options);
+    },
+  };
+  const controller = new AppUpdateController(host);
+  await controller.checkInBackground();
+  assert.deepEqual(controller.status(), { state: APP_UPDATE_STATE.ready, version: '2.4.29' });
+  assert.deepEqual(fetched, [`${feed}/releases/latest`, `${feed}/releases/download/v2.4.29/SHA256SUMS.txt`]);
+  assert.deepEqual(downloaded, [`${feed}/releases/download/v2.4.29/ClipHub.Studio.Setup.2.4.29.exe`]);
 });
 
 function makeHost(
