@@ -19,6 +19,7 @@ This file holds the bar a branch clears and the release steps. The checklist tha
 - The full Go suite, locally: `go test ./... -count=1 -timeout 30m`. The release workflow runs Go with `-short`, which skips the slow FFmpeg renders and `TestNoDeadCode`.
 - The pin is the latest official HLAE, proved with a real capture when the pin moves. [HLAE pin and capture](capture-hlae.md).
 - A dry run of the release workflow from `main`.
+- The published Studio N updates to the candidate N+1 through the local update feed (`CLIPHUB_UPDATE_FEED`), once with no running work and once with a render running, where Reiniciar refuses with a visible message until the render ends. The owner clicks; the installed version and `studio.log` are the evidence. Step 5 of [Release check](../skills/release-check/SKILL.md) holds the recipe and the checklist.
 
 ## Steps
 
