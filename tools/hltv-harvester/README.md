@@ -1,8 +1,11 @@
 # HLTV harvester
 
-An operator tool that runs on the owner's PC: a visible Electron window walks HLTV the way a person
-would and downloads demo archives. It never solves a Cloudflare challenge; it waits for the user.
-Downloads stay on the PC because HLTV's Cloudflare needs the home IP and CS2 capture needs Windows.
+An operator tool that runs on the owner's PC: a hidden Electron window walks HLTV the way a person
+would and downloads demo archives. The window shows itself only when a Cloudflare check or a FACEIT
+sign-in needs the user. It never solves a Cloudflare challenge; it waits for the user.
+Downloads stay on the PC because HLTV's Cloudflare needs the home IP and CS2 capture needs Windows:
+from the VPS the HLTV pages load, but the demo CDN (`r2-demos.hltv.org`) answers demo downloads
+with a Cloudflare challenge (checked from `openclaw` on 2026-11-29).
 
 ## One store, one registry
 
