@@ -2,6 +2,8 @@
 
 package workers
 
-import "os"
+import "os/exec"
 
-func adoptWorkerProcess(*os.Process, string) {}
+func startWorkerProcess(cmd *exec.Cmd, _ string) error {
+	return cmd.Start()
+}

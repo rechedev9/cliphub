@@ -24,7 +24,10 @@ and media filenames, in the desktop queue and again before storage; events keep 
 retention and the queue revocation of the diagnostic choice. Updater failures use `component=electron`, `name=update.failed`, with the failed step
 (`check`, `checksum`, `download`, `verify`, `apply`) as the class. When the window closes and the
 orchestrator cannot say whether work is running, Studio closes without asking and sends
-`name=close.work_unreadable`, class `orchestrator_unreachable`. Query an installation by its
+`name=close.work_unreadable`, class `orchestrator_unreachable`. A boot "Reintentar" that cannot stop the
+previous attempt's processes sends `name=desktop.boot_retry_blocked`, class `retry_blocked`. A capture or render process
+that could not join the orchestrator's kill-on-close job, and so may outlive it, sends stage `worker`, class
+`worker_job_unavailable`, with the tool as the task. Query an installation by its
 support code:
 
 ```sh

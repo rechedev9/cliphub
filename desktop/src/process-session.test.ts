@@ -111,6 +111,30 @@ test('continues stopping siblings when one terminator fails', () => {
   assert.match(harness.logs.join(''), /orchestrator.*could not stop process/);
 });
 
+test('names the process trees it could not stop until a retry ends them', () => {
+  let failing = true;
+  const children: FakeProcess[] = [];
+  const session = new ProcessSession({
+    logLine: () => {},
+    launchProcess: () => {
+      const child = new FakeProcess(1000 + children.length);
+      children.push(child);
+      return child;
+    },
+    terminateProcess: (child) => {
+      if (child.pid === 1000 && failing) throw new Error('Access is denied');
+    },
+  });
+  session.launch('orchestrator', 'C:\\Program Files\\ClipHub Studio\\bin\\zv-orchestrator.exe', [], {});
+  session.launch('web', 'C:\\Program Files\\ClipHub Studio\\ClipHub Studio.exe', [], {});
+
+  assert.equal(session.stop(), false);
+  assert.deepEqual(session.unstopped(), ['zv-orchestrator.exe (PID 1000)']);
+  failing = false;
+  assert.equal(session.stop(), true);
+  assert.deepEqual(session.unstopped(), []);
+});
+
 test('retries only process trees whose first termination failed', () => {
   const children: FakeProcess[] = [];
   const attempts: number[] = [];

@@ -13,6 +13,7 @@ import (
 	"github.com/rechedev9/cliphub/internal/capturetools"
 	"github.com/rechedev9/cliphub/internal/httpapi"
 	"github.com/rechedev9/cliphub/internal/recording"
+	"github.com/rechedev9/cliphub/internal/workers"
 )
 
 type config struct {
@@ -279,6 +280,7 @@ func (c config) captureCapabilities(src captureToolSource) httpapi.Capabilities 
 			tool("ZV_YTDLP_PATH", c.YtdlpPath),
 		},
 		FaceitEnabled: c.faceitEnabled(),
+		OrphanRisk:    workers.OrphanRisk,
 	}
 }
 

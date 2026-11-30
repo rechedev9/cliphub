@@ -6,10 +6,14 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"os/exec"
 	"sync"
+	"syscall"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/rechedev9/cliphub/internal/obs"
 )
 
 var (
@@ -59,13 +63,59 @@ func workerJob() (windows.Handle, error) {
 	return workerJobHandle, workerJobErr
 }
 
-func adoptWorkerProcess(process *os.Process, tool string) {
-	job, err := workerJob()
-	if err != nil {
-		log.Printf("worker: %s may outlive the orchestrator: %v", tool, err)
-		return
+func startWorkerProcess(cmd *exec.Cmd, tool string) error {
+	if err := startSuspended(cmd); err != nil {
+		return err
 	}
-	if err := assignToJob(job, process); err != nil {
-		log.Printf("worker: %s may outlive the orchestrator: %v", tool, err)
+	job, err := workerJob()
+	return releaseIntoJob(cmd, tool, job, err)
+}
+
+func startSuspended(cmd *exec.Cmd) error {
+	if cmd.SysProcAttr == nil {
+		cmd.SysProcAttr = &syscall.SysProcAttr{}
+	}
+	cmd.SysProcAttr.CreationFlags |= windows.CREATE_SUSPENDED
+	return cmd.Start()
+}
+
+func releaseIntoJob(cmd *exec.Cmd, tool string, job windows.Handle, jobErr error) error {
+	err := jobErr
+	if err == nil {
+		err = assignToJob(job, cmd.Process)
+	}
+	if err != nil {
+		noteOrphanRisk(tool, err)
+	}
+	if err := resumeProcess(cmd.Process); err != nil {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+		return fmt.Errorf("resume %s: %w", tool, err)
+	}
+	return nil
+}
+
+var ntResumeProcess = windows.NewLazySystemDLL("ntdll.dll").NewProc("NtResumeProcess")
+
+func resumeProcess(process *os.Process) error {
+	handle, err := windows.OpenProcess(windows.PROCESS_SUSPEND_RESUME, false, uint32(process.Pid))
+	if err != nil {
+		return fmt.Errorf("open process %d: %w", process.Pid, err)
+	}
+	defer windows.CloseHandle(handle)
+	if status, _, _ := ntResumeProcess.Call(uintptr(handle)); status != 0 {
+		return fmt.Errorf("NtResumeProcess %d: status 0x%x", process.Pid, status)
+	}
+	return nil
+}
+
+func noteOrphanRisk(tool string, err error) {
+	text := fmt.Sprintf("%s may outlive the orchestrator: %v", tool, err)
+	log.Printf("worker: %s", text)
+	orphanRisk.mu.Lock()
+	orphanRisk.text = text
+	orphanRisk.mu.Unlock()
+	if rec := obs.Default(); rec != nil {
+		_ = rec.RecordError(obs.Event{Stage: obs.StageWorker, Task: tool, Class: obs.ClassWorkerJobUnavailable, Message: text})
 	}
 }

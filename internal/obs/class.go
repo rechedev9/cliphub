@@ -15,6 +15,7 @@ const (
 	ClassInterrupted            = "interrupted"
 	ClassTargetNotFound         = "target_not_found"
 	ClassCaptureIncompatible    = "capture_incompatible"
+	ClassWorkerJobUnavailable   = "worker_job_unavailable"
 	ClassParseTimeout           = "parse_timeout"
 	prefixCaptureIncompatible   = "capture_incompatible:"
 	prefixParseTimeout          = "parse_timeout:"
