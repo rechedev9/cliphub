@@ -34,7 +34,7 @@ export interface ShellJob {
   readonly progress: { readonly done: number; readonly total: number; readonly percent?: number; readonly stage?: string } | null;
   /** Where the job lives; the transport's row links there. */
   readonly href: string;
-  readonly cancel?: { readonly jobId: string };
+  readonly cancel?: { readonly jobId: string; readonly kind?: 'job' | 'stream' };
 }
 
 export interface ShellActivity {
@@ -183,6 +183,7 @@ function streamJob(job: StreamJob): ShellJob[] {
       startedAt: Number.isNaN(startedAt) ? 0 : startedAt,
       progress,
       href: `/streams/${encodeURIComponent(job.id)}`,
+      ...(stage === 'composing' ? { cancel: { jobId: job.id, kind: 'stream' as const } } : {}),
     },
   ];
 }

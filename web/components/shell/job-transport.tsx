@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore, type ReactElement } from 'react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { cancelJob } from '@/lib/api/cancel-job';
+import { cancelJob, cancelStream } from '@/lib/api/cancel-job';
 import { captureProgressPercent } from '@/lib/capture-progress';
 import { currentEdition } from '@/lib/edition-routes';
 import { stallNotice } from '@/lib/job-stall';
@@ -133,7 +133,7 @@ function JobRow({ job, since, now, onNavigate }: { job: ShellJob; since: number 
   const stall = stallNotice(job, since, now);
   let notice: ReactElement | null = null;
   if (stall !== null) {
-    notice = job.cancel === undefined || currentEdition() !== 'desktop' ? <StallHint label={stall.label} /> : <StallRow label={stall.label} jobId={job.cancel.jobId} />;
+    notice = job.cancel === undefined || currentEdition() !== 'desktop' ? <StallHint label={stall.label} /> : <StallRow label={stall.label} jobId={job.cancel.jobId} kind={job.cancel.kind} />;
   }
   return (
     <>
@@ -152,13 +152,13 @@ function StallHint({ label }: { label: string }): ReactElement {
   );
 }
 
-function StallRow({ label, jobId }: { label: string; jobId: string }): ReactElement {
+function StallRow({ label, jobId, kind }: { label: string; jobId: string; kind?: 'job' | 'stream' }): ReactElement {
   const [state, setState] = useState<'idle' | 'cancelling' | 'failed'>('idle');
   const [error, setError] = useState('');
   const cancel = async (): Promise<void> => {
     setState('cancelling');
     try {
-      await cancelJob(jobId);
+      await (kind === 'stream' ? cancelStream(jobId) : cancelJob(jobId));
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : 'Studio no respondió');
       setState('failed');

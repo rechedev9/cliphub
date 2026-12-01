@@ -24,6 +24,12 @@ func (c *Client) CancelJob(ctx context.Context, jobID string) (CancelJobResult, 
 	return out, err
 }
 
+func (c *Client) CancelStreamJob(ctx context.Context, id string) (CancelJobResult, error) {
+	var out CancelJobResult
+	err := c.doJSON(ctx, http.MethodPost, "/api/stream-jobs/"+url.PathEscape(id)+"/cancel", nil, &out)
+	return out, err
+}
+
 // DeleteStreamJob removes a stream with its source and every render.
 func (c *Client) DeleteStreamJob(ctx context.Context, id string) error {
 	return c.doJSON(ctx, http.MethodDelete, "/api/stream-jobs/"+url.PathEscape(id), nil, nil)

@@ -139,6 +139,7 @@ func Routes(h *Handlers) chi.Router {
 	r.Get("/api/stream-jobs", h.ListStreamJobs)
 	r.Get("/api/stream-jobs/{id}", h.GetStreamJob)
 	r.Delete("/api/stream-jobs/{id}", h.DeleteStreamJob)
+	r.Post("/api/stream-jobs/{id}/cancel", h.CancelStreamJob)
 	r.Get("/api/stream-jobs/{id}/source", h.GetStreamSource)
 	r.Get("/api/stream-jobs/{id}/edit-plan", h.GetStreamEditPlan)
 	r.Put("/api/stream-jobs/{id}/edit-plan", h.PutStreamEditPlan)
