@@ -222,3 +222,14 @@ test('a reel and a scan name the job that Cancelar stops', () => {
   });
   assert.deepEqual(jobs.map((job) => job.cancel), [{ jobId: 'j1' }, { jobId: 'j2' }]);
 });
+
+test('a rendering stream names the stream that Cancelar stops', () => {
+  const jobs = collectShellJobs({
+    videos: [],
+    streams: [
+      { id: 's1', status: 'rendering', created_at: '2026-09-01T00:00:00Z' },
+      { id: 's2', status: 'acquiring', created_at: '2026-09-01T00:00:00Z' },
+    ],
+  });
+  assert.deepEqual(jobs.map((job) => job.cancel), [{ jobId: 's1', kind: 'stream' }, undefined]);
+});
