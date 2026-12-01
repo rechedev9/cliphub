@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { AlertTriangle, ChevronLeft, SearchX, Unplug, Users } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { Match, Play } from '@/lib/api/types';
-import { jobFailureTitle, parseFailureReason } from '@/lib/api/failure-reason';
+import { jobAsksStudioRestart, jobFailureTitle, jobOffersRetry, parseFailureReason } from '@/lib/api/failure-reason';
 import { HUB_ROW_STAGE, matchRowStage, type HubRowStage } from '@/lib/clips/hub';
 import { flowHref, parseRoundsParam, parseVideoEditParam, PRODUCE_FORMAT, PRODUCE_QUERY, seriesHref, type ProduceFormat } from '@/lib/clips/routes';
 import { classifyFullDemoLoadFailure, fullDemoEmptyState, type FullDemoLoadFailure } from '@/lib/full-demo';
@@ -36,6 +36,8 @@ import {
   shellActivitySnapshot,
   subscribeToShellActivity,
 } from '@/lib/shell-activity';
+import { RetryMatchButton } from '@/components/produce/retry-match-button';
+import { RestartStudioButton } from '@/components/shell/restart-studio-button';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StudioBackLink } from '@/components/studio/back-link';
@@ -211,6 +213,8 @@ export function ProducePage({ id, format, query }: { id: string; format: Produce
         description={parseFailureReason(match.failureReason, { job: true }).message}
         actions={
           <>
+            {jobOffersRetry(match.failureReason) ? <RetryMatchButton jobId={id} /> : null}
+            {jobAsksStudioRestart(match.failureReason) ? <RestartStudioButton /> : null}
             <ExitButton href={backHref} variant="outline">{backLabel}</ExitButton>
             <Button variant="outline" onClick={() => router.push(DIAGNOSTICS_SETTINGS_HREF)}>
               Abrir Ajustes

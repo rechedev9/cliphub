@@ -233,6 +233,27 @@ func (r *MemoryJobRepository) UpdateStatus(ctx context.Context, id uuid.UUID, st
 	return nil
 }
 
+func (r *MemoryJobRepository) ReleaseFailed(ctx context.Context, id uuid.UUID, next job.Status) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	j, ok := r.jobs[id]
+	if !ok {
+		return job.ErrNotFound
+	}
+	if j.Status != job.StatusFailed {
+		return job.ErrConflict
+	}
+	j.Status = next
+	j.FailureReason = ""
+	j.FailureCode = ""
+	j.UpdatedAt = time.Now().UTC()
+	r.jobs[id] = j
+	return nil
+}
+
 func (r *MemoryJobRepository) SetParseInputs(ctx context.Context, id uuid.UUID, in job.ParseInputs) error {
 	if err := ctx.Err(); err != nil {
 		return err

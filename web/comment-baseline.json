@@ -712,7 +712,7 @@
   "lib/api/faceit-scoreboard.ts": 11,
   "lib/api/faceit.ts": 4,
   "lib/api/failure-reason.test.ts": 7,
-  "lib/api/failure-reason.ts": 37,
+  "lib/api/failure-reason.ts": 35,
   "lib/api/first-death.ts": 7,
   "lib/api/fixtures.ts": 49,
   "lib/api/game-assets.ts": 36,

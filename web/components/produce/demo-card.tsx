@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { jobFailureTitle, parseFailureReason } from '@/lib/api/failure-reason';
+import { jobAsksStudioRestart, jobFailureTitle, jobOffersRetry, parseFailureReason } from '@/lib/api/failure-reason';
 import type { LibraryDemo } from '@/lib/api/library';
 import { engineMapName, mapShotUrl } from '@/lib/api/game-assets';
 import { MATCH_ROW_UNPICKED_CTA, MATCH_ROW_UNPICKED_HINT } from '@/lib/clips/copy';
@@ -18,6 +18,8 @@ import { DeleteMatchButton } from '@/components/matches/delete-match-button';
 import { OpenInCrearButton } from '@/components/matches/open-in-crear-button';
 import { parseScore } from '@/components/matches/match-score';
 import { DemoCardHeading, DemoLabels } from '@/components/produce/demo-card-library';
+import { RetryMatchButton } from '@/components/produce/retry-match-button';
+import { RestartStudioButton } from '@/components/shell/restart-studio-button';
 import { CoverImage } from '@/components/studio/cover-image';
 import { FORMAT_TONE } from '@/components/studio/format-tone';
 import { StatusTag } from '@/components/studio/status-tag';
@@ -93,7 +95,9 @@ export function DemoCard({ row, format, library, onChange, onTitleSaved, onDelet
             </Button>
           ) : null}
           {parsing ? <span className="flex-1 text-body-sm text-fg-3">Podrás crear al terminar</span> : null}
-          {stage === HUB_ROW_STAGE.failed ? <span className="flex-1" /> : null}
+          {stage === HUB_ROW_STAGE.failed && jobOffersRetry(match.failureReason) ? <RetryMatchButton jobId={match.id} onRetried={onChange} /> : null}
+          {stage === HUB_ROW_STAGE.failed && jobAsksStudioRestart(match.failureReason) ? <RestartStudioButton /> : null}
+          {stage === HUB_ROW_STAGE.failed && !jobOffersRetry(match.failureReason) ? <span className="flex-1" /> : null}
           <DeleteMatchButton label={demoDeleteLabel(row, mapName)} confirmText={demoDeletePrompt(row)} onConfirm={onDelete} onDeleted={onChange} messageBelow />
         </div>
       </div>

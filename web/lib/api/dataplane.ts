@@ -18,6 +18,7 @@ export type DataPlane = {
   /** DELETE target for freeing a job's Full Demo round captures. */
   jobCapturesUrl(jobId: string): string;
   jobCancelUrl(jobId: string): string;
+  jobRetryUrl(jobId: string): string;
   /** Disk use of every job folder (Ajustes, Almacenamiento). */
   storageUrl: string;
   /** Almacenamiento: PC demos and Studio videos, and the actions on one file. */
@@ -68,6 +69,7 @@ export function dataPlane(): DataPlane {
     jobDeleteUrl: (jobId) => `/api/demos/${jobId}`,
     jobCapturesUrl: (jobId) => `/api/demos/${jobId}/captures`,
     jobCancelUrl: (jobId) => `/api/demos/${jobId}/cancel`,
+    jobRetryUrl: (jobId) => `/api/demos/${jobId}/retry`,
     storageUrl: '/api/demos/storage',
     storageFilesUrl: '/api/demos/storage/files',
     storageFileActionUrl: (action) => `/api/demos/storage/files/${action}`,

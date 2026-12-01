@@ -18,6 +18,7 @@ import { BOOT_SURFACE, bootErrorScreenHtml } from './boot-error-screen';
 import { createOrphanBootActions } from './orphan-orchestrators';
 import { StreamDownloads } from './stream-downloads';
 import { guardStudioClose } from './studio-close';
+import { registerStudioRestartIPC } from './studio-restart-ipc';
 import {
   createBootSecurityCapabilities,
   installProxyCapabilityCookie,
@@ -1004,6 +1005,7 @@ app.whenReady().then(() => {
   registerReportPdfIPC(saveFiles);
   registerReplayGifIPC(saveFiles);
   registerAppUpdateIPC();
+  registerStudioRestartIPC({ isTrustedSender: trustedSettingsSender, window: aliveWindow, orchestrator: () => activeAgentSession, reportError: (error) => logLine(`[restart] could not read running work: ${error}\n`), markQuitting: () => { quitting = true; } });
   registerMatchModeIPC({ isTrustedSender: trustedSettingsSender, webOrigin: () => activeWebOrigin, isLoopbackOrigin, backgroundColor: BOOT_SURFACE });
   const studioShown = (): string | null => (loadingScreenShowing || !readAgentAccess(agentAccessFile).enabled ? null : activeWebOrigin);
   const routeInApp = ipcRouter({ ipc: ipcMain, window: aliveWindow });

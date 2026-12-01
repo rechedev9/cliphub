@@ -323,6 +323,31 @@ func TestJobRepositoryContract(t *testing.T) {
 			},
 		},
 		{
+			name: "ReleaseFailed moves only a failed job and clears the failure",
+			run: func(t *testing.T, repo JobRepository) {
+				j := contractJob(job.StatusParsed)
+				if err := repo.Create(ctx, j); err != nil {
+					t.Fatal(err)
+				}
+				if err := repo.UpdateStatus(ctx, j.ID, job.StatusFailed, "parse_timeout: slow"); err != nil {
+					t.Fatal(err)
+				}
+				if err := repo.ReleaseFailed(ctx, j.ID, job.StatusQueued); err != nil {
+					t.Fatal(err)
+				}
+				status, reason, _, err := repo.GetStatus(ctx, j.ID)
+				if err != nil || status != job.StatusQueued || reason != "" {
+					t.Fatalf("released = %s %q err=%v", status, reason, err)
+				}
+				if err := repo.ReleaseFailed(ctx, j.ID, job.StatusQueued); !errors.Is(err, job.ErrConflict) {
+					t.Fatalf("second release = %v, want ErrConflict", err)
+				}
+				if err := repo.ReleaseFailed(ctx, uuid.New(), job.StatusQueued); !errors.Is(err, job.ErrNotFound) {
+					t.Fatalf("missing release = %v, want ErrNotFound", err)
+				}
+			},
+		},
+		{
 			name: "UpdateStatus, Delete, Get and GetStatus report a missing job consistently",
 			run: func(t *testing.T, repo JobRepository) {
 				if err := repo.UpdateStatus(ctx, uuid.New(), job.StatusFailed, "x"); !errors.Is(err, job.ErrNotFound) {

@@ -240,6 +240,7 @@ func registerTools(server *mcp.Server, s *studio) {
 	registerDeleteTools(server, s)
 	registerCancelJobTool(server, s)
 	registerCancelStreamTool(server, s)
+	registerRetryJobTool(server, s)
 	registerLibraryDemoTools(server, s)
 	registerStorageTools(server, s)
 	registerSteamTools(server, s)

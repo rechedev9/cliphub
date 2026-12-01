@@ -114,35 +114,31 @@ export type FailureContext = {
 const GENERIC_MESSAGE =
   'No se pudo completar el vídeo en este equipo. Reintenta; si vuelve a fallar, comparte el diagnóstico desde Ajustes.';
 
-/** Job-level fallback: the failed partida UI has no retry, only delete / diagnostics. */
 export const JOB_GENERIC_FAILURE_MESSAGE =
-  'No se pudo procesar esta demo. Elimínala de Partidas o comparte el diagnóstico desde Ajustes.';
+  'No se pudo procesar esta demo. Pulsa Reintentar; si vuelve a fallar, comparte el diagnóstico desde Ajustes.';
 
 /** Job-level capture failure: the demo is fine, the recording is what failed. */
 export const JOB_CAPTURE_FAILURE_MESSAGE =
   'La cámara perdió el POV del jugador durante la captura; la demo está bien. ' +
-  'Borra esta partida y vuelve a subir la demo para grabarla de nuevo; si se repite, comparte el diagnóstico desde Ajustes.';
+  'Pulsa Reintentar para dejarla lista para crear, sin abrir CS2; si se repite, comparte el diagnóstico desde Ajustes.';
 
 /** Job-level stale capture: the stored recording must be redone; nothing says the POV was lost. */
 export const JOB_RECAPTURE_FAILURE_MESSAGE =
   'La captura guardada no se puede reutilizar con esta versión de ClipHub; la demo está bien. ' +
-  'Borra esta partida y vuelve a subir la demo para grabarla de nuevo; si se repite, comparte el diagnóstico desde Ajustes.';
+  'Pulsa Reintentar para dejarla lista para crear, sin abrir CS2; si se repite, comparte el diagnóstico desde Ajustes.';
 
 /** Job-level Steam failure: CS2 could not reach Steam, so nothing was recorded. */
 export const JOB_STEAM_NOT_RUNNING_MESSAGE =
   'No se pudo grabar porque CS2 no pudo conectar con Steam; la demo está bien. ' +
-  'Abre Steam con tu sesión iniciada (si ya estaba abierto, reinícialo sin ejecutarlo como administrador), ' +
-  'borra esta partida y vuelve a subir la demo para grabarla de nuevo.';
+  'Abre Steam con tu sesión iniciada (si ya estaba abierto, reinícialo sin ejecutarlo como administrador). Pulsa Reintentar.';
 
 /** Job-level stall: the watchdog stopped a CS2 that made no capture progress. */
 export const JOB_CAPTURE_STALLED_MESSAGE =
   'CS2 dejó de avanzar durante la captura y ClipHub lo cerró; la demo está bien. ' +
-  'Comprueba que Steam está abierto, borra esta partida y vuelve a subir la demo para grabarla de nuevo; ' +
-  'si se repite, comparte el diagnóstico desde Ajustes.';
+  'Comprueba que Steam está abierto. Pulsa Reintentar; si se repite, comparte el diagnóstico desde Ajustes.';
 
 export const JOB_CANCELLED_MESSAGE =
-  'Cancelaste este trabajo porque no avanzaba; la demo está bien. ' +
-  'Bórrala de Partidas y vuelve a subirla para empezar de nuevo; si se repite, comparte el diagnóstico desde Ajustes.';
+  'Cancelaste este trabajo porque no avanzaba; la demo está bien. Pulsa Reintentar para empezar de nuevo.';
 
 /** Eyebrow for a failed partida that is not a capture failure. */
 export const JOB_FAILED_TITLE = 'La demo no se pudo procesar';
@@ -150,8 +146,7 @@ export const JOB_FAILED_TITLE = 'La demo no se pudo procesar';
 const INTERRUPTED_MESSAGE = 'Studio se cerró durante el render. Reintenta.';
 
 const JOB_INTERRUPTED_MESSAGE =
-  'Studio se cerró mientras trabajaba en esta partida; la demo está bien. ' +
-  'Borra esta partida y vuelve a subir la demo para procesarla de nuevo.';
+  'Studio se cerró mientras trabajaba en esta partida; la demo está bien. Pulsa Reintentar para procesarla de nuevo.';
 
 const JOB_INTERRUPTED_TITLE = 'Studio se cerró a mitad del trabajo';
 
@@ -238,7 +233,7 @@ function capturedSentence(counts: CapturedCounts): string {
 
 function genericFailure(context: FailureContext): FailureReason {
   if (context.job) {
-    return { kind: 'generic', message: JOB_GENERIC_FAILURE_MESSAGE, retryCanHelp: false };
+    return { kind: 'generic', message: JOB_GENERIC_FAILURE_MESSAGE, retryCanHelp: true };
   }
   return { kind: 'generic', message: GENERIC_MESSAGE, retryCanHelp: true };
 }
@@ -246,18 +241,40 @@ function genericFailure(context: FailureContext): FailureReason {
 /** Classifies `failureReason` into a Spanish card message. Pure; the card does not parse the raw string. */
 export function parseFailureReason(reason: string | undefined, context: FailureContext = {}): FailureReason {
   const failure = classifyFailureReason(reason, context);
-  // A failed partida offers delete and diagnostics only, so its copy must not promise a retry.
-  if (context.job && failure.retryCanHelp) {
-    let message = JOB_GENERIC_FAILURE_MESSAGE;
-    if (failure.kind === 'capture-flake') message = JOB_CAPTURE_FAILURE_MESSAGE;
-    else if (failure.kind === 'recording-not-reusable') message = JOB_RECAPTURE_FAILURE_MESSAGE;
-    else if (failure.kind === 'steam-not-running') message = JOB_STEAM_NOT_RUNNING_MESSAGE;
-    else if (failure.kind === 'capture-stalled') message = JOB_CAPTURE_STALLED_MESSAGE;
-    else if (failure.kind === 'cancelled') message = JOB_CANCELLED_MESSAGE;
-    else if (failure.kind === 'interrupted') message = JOB_INTERRUPTED_MESSAGE;
-    return { ...failure, message, retryCanHelp: false };
+  if (context.job && jobRetryMessage(failure.kind) !== null) {
+    return { ...failure, message: jobRetryMessage(failure.kind) ?? failure.message, retryCanHelp: true };
   }
   return failure;
+}
+
+function jobRetryMessage(kind: FailureReason['kind']): string | null {
+  if (kind === 'capture-flake') return JOB_CAPTURE_FAILURE_MESSAGE;
+  if (kind === 'recording-not-reusable') return JOB_RECAPTURE_FAILURE_MESSAGE;
+  if (kind === 'steam-not-running') return JOB_STEAM_NOT_RUNNING_MESSAGE;
+  if (kind === 'capture-stalled') return JOB_CAPTURE_STALLED_MESSAGE;
+  if (kind === 'cancelled') return JOB_CANCELLED_MESSAGE;
+  if (kind === 'interrupted') return JOB_INTERRUPTED_MESSAGE;
+  if (kind === 'generic' || kind === 'render-timeout') return JOB_GENERIC_FAILURE_MESSAGE;
+  return null;
+}
+
+const JOB_NO_RETRY: ReadonlySet<FailureReason['kind']> = new Set([
+  'demo-incompatible',
+  'pov-demo',
+  'truncated-demo',
+  'capture-incompatible',
+  'unplayable-start',
+  'silent-capture',
+]);
+
+export function jobOffersRetry(reason: string | undefined): boolean {
+  const failure = parseFailureReason(reason, { job: true });
+  return failure.retryCanHelp && !JOB_NO_RETRY.has(failure.kind);
+}
+
+export function jobAsksStudioRestart(reason: string | undefined): boolean {
+  const failure = parseFailureReason(reason, { job: true });
+  return failure.kind === 'capture-incompatible' || failure.kind === 'studio-session';
 }
 
 /** Row eyebrow for a failed partida: capture failures are not a broken demo. */
