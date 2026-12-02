@@ -1,32 +1,20 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useSyncExternalStore, type ReactElement } from 'react';
+import { useSyncExternalStore, type ReactElement } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Check } from 'lucide-react';
 import { TOUR_CHAPTERS, TOUR_TITLE, type TourChapter } from '@/lib/app-tour';
 import {
   appTourSnapshot,
   closeAppTour,
-  markTourSeen,
   openAppTour,
   serverAppTourSnapshot,
   setAppTourChapter,
-  shouldAutoOpenTour,
   subscribeToAppTour,
-  tourWasSeen,
 } from '@/lib/app-tour-state';
-import { getDesktopSettingsBridge } from '@/lib/desktop-settings';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-
-function browserStorage(): Storage | null {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Studio tour: one layer over the shell that walks every section. Opens by
@@ -38,18 +26,7 @@ export function AppTour(): ReactElement {
   const index = Math.min(Math.max(state.chapter, 0), last);
   const chapter = TOUR_CHAPTERS[index];
 
-  useEffect(() => {
-    const autoOpen = shouldAutoOpenTour({
-      desktop: getDesktopSettingsBridge() !== null,
-      seen: tourWasSeen(browserStorage()),
-      telemetryNotice: state.telemetryNotice,
-    });
-    if (autoOpen) openAppTour(0);
-  }, [state.telemetryNotice]);
-
   const close = (): void => {
-    // Any exit counts: a tour dismissed on chapter two is still a tour seen.
-    markTourSeen(browserStorage(), Date.now());
     closeAppTour();
   };
 

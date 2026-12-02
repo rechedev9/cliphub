@@ -23,7 +23,7 @@ This file holds the bar a branch clears and the release steps. The checklist tha
 
 ## Steps
 
-1. Bump the version in `desktop/package.json` and in `landing/lib/site.ts` (`DOWNLOAD_URL`, `RELEASE_VERSION`, `INSTALLER_SIZE`). `desktop/scripts/landing-version.test.mjs` fails when the two disagree.
+1. Bump the version in `desktop/package.json` and in `landing/lib/site.ts` (`DOWNLOAD_URL`, `RELEASE_VERSION`, `INSTALLER_SIZE`), and add the release notes entry in `web/lib/release-notes.ts`. `desktop/scripts/landing-version.test.mjs` and `desktop/scripts/release-notes-version.test.mjs` fail when they disagree.
 2. Commit `chore(release): prepare Studio X.Y.Z` on `main` and push it.
 3. Push an annotated tag `vX.Y.Z` ("ClipHub Studio X.Y.Z"). The workflow builds the installer and publishes the GitHub Release as `latest`, which the in-app updater reads.
 4. Once the release is published, deploy ClipMind and the landing from the same commit: [ClipMind and the VPS](clipmind.md). Until then web users run older code than Studio, and the sync contract can refuse Studio.
