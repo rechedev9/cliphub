@@ -205,21 +205,21 @@ func writeHUDThemeError(w http.ResponseWriter, op string, err error) {
 	}
 }
 
-// fullDemoTeamNames names the teams by starting side from the library match
-// of the job's demo: the assigned team first, then the clan name.
-func (h *Handlers) fullDemoTeamNames(ctx context.Context, jobID uuid.UUID) customhud.Teams {
+// fullDemoLibraryContext names the teams by starting side and returns the
+// library match ID of the job's demo: the assigned team first, then the clan name.
+func (h *Handlers) fullDemoLibraryContext(ctx context.Context, jobID uuid.UUID) (customhud.Teams, uuid.UUID) {
 	if h.libraryRepo == nil {
-		return customhud.Teams{}
+		return customhud.Teams{}, uuid.Nil
 	}
 	demo, err := h.libraryRepo.DemoForJob(ctx, jobID)
 	if err != nil || demo.MatchID == nil {
-		return customhud.Teams{}
+		return customhud.Teams{}, uuid.Nil
 	}
 	match, err := h.libraryRepo.GetMatch(ctx, *demo.MatchID)
 	if err != nil {
-		return customhud.Teams{}
+		return customhud.Teams{}, *demo.MatchID
 	}
-	return teamNamesFromMatch(match)
+	return teamNamesFromMatch(match), *demo.MatchID
 }
 
 func teamNamesFromMatch(match library.Match) customhud.Teams {

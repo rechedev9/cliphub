@@ -5,11 +5,12 @@ import { jobUrl, callOrchestrator, forwardError, serviceUnavailable } from '../.
 export const runtime = 'nodejs';
 type Context = { params: Promise<{ jobId: string }> };
 
-export async function GET(_request: Request, { params }: Context): Promise<Response> {
+export async function GET(request: Request, { params }: Context): Promise<Response> {
   const { jobId } = await params;
-  const url = jobUrl(jobId, '/full-demo/plan');
-  if (!url) return NextResponse.json({ code: 'invalid_job_id', error: 'invalid job id' }, { status: 400 });
-  const response = await callOrchestrator(url, { cache: 'no-store' });
+  const baseUrl = jobUrl(jobId, '/full-demo/plan');
+  if (!baseUrl) return NextResponse.json({ code: 'invalid_job_id', error: 'invalid job id' }, { status: 400 });
+  const suffix = new URL(request.url).searchParams.get('second_camera') === '1' ? '?second_camera=1' : '';
+  const response = await callOrchestrator(`${baseUrl}${suffix}`, { cache: 'no-store' });
   if (response === null) return serviceUnavailable();
   if (!response.ok) return forwardError(response);
   const body: unknown = await response.json();

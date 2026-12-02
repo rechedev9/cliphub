@@ -310,3 +310,64 @@ func TestSecondCameraNeverFilmsTheKillThatEndsTheMatch(t *testing.T) {
 		t.Fatalf("windows = %v, want none: the demo ends too soon after the window to rewind", got)
 	}
 }
+
+func TestSecondCameraCandidatesListsAllEligibleMomentsWithContext(t *testing.T) {
+	missing := standardCameraFacts()
+	missing.Holds = nil
+	if got, err := SecondCameraCandidates(missing, nil); err != nil || got.Status != SecondCameraCandidatesNeedsScan || len(got.Candidates) != 0 {
+		t.Fatalf("without holds = %+v, %v", got, err)
+	}
+	facts := standardCameraFacts()
+	facts.Rounds[2].Kills[2].Headshot = true
+	facts.Rounds[2].Kills[2].Entry = true
+	facts.Rounds[2].Kills[2].ClutchVs = 2
+	facts.Rounds[2].Kills[2].ClutchResult = killplan.ClutchWon
+	got, err := SecondCameraCandidates(facts, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != SecondCameraCandidatesReady || len(got.Candidates) != 3 {
+		t.Fatalf("candidates = %+v", got)
+	}
+	if got.Candidates[0].ID != "round-001-camera-8000" || got.Candidates[1].ID != "round-002-camera-13500" || got.Candidates[2].ID != "round-025-camera-18000" {
+		t.Fatalf("candidate order = %+v", got.Candidates)
+	}
+	last := got.Candidates[2]
+	if last.Rank != 1 || last.Weapon != "ak47" || !last.Headshot || last.RoundKills != 3 {
+		t.Fatalf("last candidate = %+v", last)
+	}
+	if !reflect.DeepEqual(last.Highlights, []string{"clutch_won:1v2", "entry"}) {
+		t.Fatalf("highlights = %v", last.Highlights)
+	}
+	filtered, err := SecondCameraCandidates(facts, []int{1, 2})
+	if err != nil || len(filtered.Candidates) != 2 {
+		t.Fatalf("filtered candidates = %+v, %v", filtered, err)
+	}
+}
+
+func TestSecondCameraExplicitSelectionOverridesAutoCap(t *testing.T) {
+	facts := standardCameraFacts()
+	facts.Crosshairs = []CrosshairSample{{Tick: 1, Code: "CSGO-abcde-fghij-klmno-pqrst-uvwxy"}}
+	o := DefaultOptions()
+	o.Audio.Voice.Enabled = false
+	o.SecondCamera = &SecondCameraOptions{Enabled: true, MaxWindows: 1, Selected: []string{"round-002-camera-13500", "round-001-camera-8000"}}
+	canonical, err := CanonicalNewOptions(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(canonical.SecondCamera.Selected, []string{"round-001-camera-8000", "round-002-camera-13500"}) || canonical.SecondCamera.MaxWindows != 2 {
+		t.Fatalf("canonical selected = %+v", canonical.SecondCamera)
+	}
+	d := hookPlan(t, facts, canonical)
+	if got, want := windowIDs(d), []string{"round-001-camera-8000", "round-002-camera-13500"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("selected windows = %v, want %v", got, want)
+	}
+	if err := d.Validate(); err != nil {
+		t.Fatalf("validate selected plan: %v", err)
+	}
+	dup := fixtureOptions()
+	dup.SecondCamera = &SecondCameraOptions{Enabled: true, MaxWindows: 2, Selected: []string{"round-002-camera-13000", "round-002-camera-13500"}}
+	if err := dup.Validate(); err == nil {
+		t.Fatal("duplicate round in second_camera.selected must fail validation")
+	}
+}

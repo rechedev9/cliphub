@@ -3,9 +3,12 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"testing"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/rechedev9/cliphub/internal/job"
 	"github.com/rechedev9/cliphub/internal/killplan"
 	"github.com/rechedev9/cliphub/internal/recapplan"
@@ -102,5 +105,57 @@ func TestSecondCameraPlansWithoutWindowsWhenTheDemoCannotBeRead(t *testing.T) {
 	stored, _, err := recapplan.LoadFacts(store, j.ID)
 	if err != nil || stored.Holds != nil {
 		t.Fatalf("a failed read must not write hold evidence: %+v %v", stored.Holds, err)
+	}
+}
+
+func TestGetFullDemoPlanListsSecondCameraCandidatesWithoutSavingAPlan(t *testing.T) {
+	h, j, store, _, _ := fullDemoAPIFixture(t)
+	olderParseWithAKill(t, store, j)
+	reads := 0
+	h.killHolds.read = func(context.Context, storage.Storage, job.Job) (*recapplan.HoldEvidence, error) {
+		reads++
+		return &recapplan.HoldEvidence{Version: recapplan.HoldEvidenceVersion, Kills: []recapplan.KillHold{
+			{Tick: 15000, VictimSteamID64: holdsFixtureEnemy, MoveUnits: 12, Covered: true},
+		}}, nil
+	}
+	router := chi.NewRouter()
+	router.Get("/api/jobs/{id}/full-demo/plan", h.GetFullDemoPlan)
+
+	get := func(suffix string) struct {
+		Document   *recapplan.Document         `json:"document"`
+		Candidates *recapplan.CameraCandidates `json:"second_camera_candidates"`
+	} {
+		t.Helper()
+		rw := httptest.NewRecorder()
+		router.ServeHTTP(rw, httptest.NewRequest(http.MethodGet, "/api/jobs/"+j.ID.String()+"/full-demo/plan"+suffix, nil))
+		if rw.Code != http.StatusOK {
+			t.Fatalf("get%s: %d %s", suffix, rw.Code, rw.Body)
+		}
+		var body struct {
+			Document   *recapplan.Document         `json:"document"`
+			Candidates *recapplan.CameraCandidates `json:"second_camera_candidates"`
+		}
+		if err := json.Unmarshal(rw.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		return body
+	}
+
+	first := get("")
+	if reads != 0 || first.Document != nil || first.Candidates == nil || first.Candidates.Status != recapplan.SecondCameraCandidatesNeedsScan {
+		t.Fatalf("initial get = %+v (%d reads)", first, reads)
+	}
+
+	backfilled := get("?second_camera=1")
+	if reads != 1 || backfilled.Document != nil || backfilled.Candidates == nil || backfilled.Candidates.Status != recapplan.SecondCameraCandidatesReady || len(backfilled.Candidates.Candidates) != 1 {
+		t.Fatalf("backfilled get = %+v (%d reads)", backfilled, reads)
+	}
+	if got := backfilled.Candidates.Candidates[0]; got.Round != 2 || got.EnemySteamID64 != holdsFixtureEnemy || got.Weapon != "ak47" || got.Rank != 1 {
+		t.Fatalf("candidate = %+v", got)
+	}
+
+	cached := get("")
+	if reads != 1 || cached.Document != nil || cached.Candidates == nil || cached.Candidates.Status != recapplan.SecondCameraCandidatesReady || len(cached.Candidates.Candidates) != 1 {
+		t.Fatalf("cached get = %+v (%d reads)", cached, reads)
 	}
 }

@@ -139,7 +139,7 @@ const optionsShape = object({
   // translation of 5.25.0 plans: still readable, but currentFullDemoOptions drops it.
   subtitles: object({ enabled: boolean, english: boolean, hidden: array(string, 2000) }, ['english', 'hidden']),
   hook: object({ enabled: boolean }),
-  second_camera: object({ enabled: boolean, max_windows: integerRange(0, FULL_DEMO_CAMERA_MAX), removed: array(string, FULL_DEMO_CAMERA_REMOVED_MAX) }, ['removed']),
+  second_camera: object({ enabled: boolean, max_windows: integerRange(0, FULL_DEMO_CAMERA_MAX), removed: array(string, FULL_DEMO_CAMERA_REMOVED_MAX), selected: array(string, FULL_DEMO_CAMERA_MAX) }, ['removed', 'selected']),
 }, ['transitions', 'bumpers', 'sponsor', 'rounds', 'subtitles', 'hook', 'second_camera']);
 export type FullDemoOptions = Guarded<typeof optionsShape>;
 
@@ -221,6 +221,8 @@ export function currentFullDemoOptions(options: FullDemoOptions): FullDemoOption
 
 function canonicalSecondCamera(camera: FullDemoOptions['second_camera']): Pick<FullDemoOptions, 'second_camera'> {
   if (!camera?.enabled) return {};
+  const selected = [...new Set(camera.selected ?? [])].sort();
+  if (selected.length > 0) return { second_camera: { enabled: true, max_windows: selected.length, selected } };
   const removed = [...new Set(camera.removed ?? [])].sort();
   return { second_camera: { enabled: true, max_windows: camera.max_windows || FULL_DEMO_CAMERA_DEFAULT, ...(removed.length > 0 ? { removed } : {}) } };
 }
@@ -321,6 +323,20 @@ export function withFullDemoCameraRemoved(options: FullDemoOptions, change: { id
   let next: string[] = [];
   if (id !== null) next = change.removed ? [...new Set([...previous, id])].sort() : previous.filter((entry) => entry !== id);
   return { ...options, second_camera: next.length > 0 ? { ...rest, removed: next } : rest };
+}
+
+export function withFullDemoCameraSelection(options: FullDemoOptions, change: { selected: readonly string[]; allIds: readonly string[] }): FullDemoOptions {
+  if (!options.second_camera?.enabled) return options;
+  const picked = [...new Set(change.selected)].sort().slice(0, FULL_DEMO_CAMERA_MAX);
+  if (picked.length > 0) return { ...options, second_camera: { enabled: true, max_windows: picked.length, selected: picked } };
+  const removed = [...new Set(change.allIds)].sort().slice(0, FULL_DEMO_CAMERA_REMOVED_MAX);
+  return { ...options, second_camera: { enabled: true, max_windows: FULL_DEMO_CAMERA_DEFAULT, ...(removed.length > 0 ? { removed } : {}) } };
+}
+
+export function withFullDemoCameraAuto(options: FullDemoOptions, max = FULL_DEMO_CAMERA_DEFAULT): FullDemoOptions {
+  if (!options.second_camera?.enabled) return options;
+  const clamped = Math.min(FULL_DEMO_CAMERA_MAX, Math.max(1, Math.round(max)));
+  return { ...options, second_camera: { enabled: true, max_windows: clamped } };
 }
 
 export function isFullDemoOptions(value: unknown): value is FullDemoOptions {
@@ -442,12 +458,27 @@ export async function responseJSON(response: Response): Promise<unknown> {
   }
   return value;
 }
+const cameraCandidate = object({
+  id: string, round_id: string, round: integer, kill_tick: integer, start_tick: integer, end_tick: integer,
+  round_seconds: integer, enemy_steamid64: string, enemy_name: string, weapon: string, headshot: boolean,
+  round_kills: integer, highlights: array(string, 20), score: number(-1e9, 1e9), rank: integer, move_units: number(0, 1e9),
+}, ['weapon', 'headshot', 'round_kills', 'highlights']);
+export type FullDemoCameraCandidate = Guarded<typeof cameraCandidate>;
+const cameraCandidatesShape = object({
+  status: oneOf('ready', 'needs_scan', 'unavailable'),
+  candidates: array(cameraCandidate, 200),
+});
+export type FullDemoCameraCandidates = Guarded<typeof cameraCandidatesShape>;
 // `capture` comes with a saved plan: whether rendering it again opens CS2.
 const captureShape = object({ needed: boolean, missing_rounds: array(integer, 1000), missing_cameras: array(string, 100), omitted_cameras: array(string, 100), space: object({ free_bytes: integer, needed_bytes: integer, short: boolean }) }, ['missing_cameras', 'omitted_cameras', 'space']);
-const envelopeShape = object({ document: nullable(documentShape), defaults: isFullDemoOptions, pro_players: array(proPlayer, 500), compatibility: oneOf('legacy-until-planned-and-approved', 'editorial-v1'), capture: captureShape }, ['pro_players', 'capture']);
+const envelopeShape = object({ document: nullable(documentShape), defaults: isFullDemoOptions, pro_players: array(proPlayer, 500), compatibility: oneOf('legacy-until-planned-and-approved', 'editorial-v1'), capture: captureShape, second_camera_candidates: cameraCandidatesShape, library_match_id: uuid }, ['pro_players', 'capture', 'second_camera_candidates', 'library_match_id']);
 export type FullDemoPlanEnvelope = Guarded<typeof envelopeShape>;
 export async function loadFullDemoPlan(jobId: string, signal?: AbortSignal): Promise<FullDemoPlanEnvelope> {
   return envelopeFrom(await apiFetch(planURL(jobId), { cache: 'no-store', signal }));
+}
+export async function loadFullDemoCameraCandidates(jobId: string, signal?: AbortSignal): Promise<FullDemoCameraCandidates | null> {
+  const envelope = await envelopeFrom(await apiFetch(`${planURL(jobId)}?second_camera=1`, { cache: 'no-store', signal }));
+  return envelope.second_camera_candidates ?? null;
 }
 /** The plan a finished version rendered, for Editar in Mis vídeos. */
 export async function loadFullDemoPlanVersion({ jobId, planId, signal }: { jobId: string; planId: string; signal?: AbortSignal }): Promise<FullDemoPlanEnvelope> {

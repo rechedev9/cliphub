@@ -43,6 +43,17 @@ func TestApplyFullDemoChoicesSecondCamera(t *testing.T) {
 	if _, err := applyFullDemoChoices(recapplan.DefaultOptions(), planFullDemoIn{secondCameraIn: secondCameraIn{SecondCameraMax: &max}}); err == nil {
 		t.Fatal("a cap without the switch must be refused")
 	}
+	selected, err := applyFullDemoChoices(recapplan.DefaultOptions(), planFullDemoIn{secondCameraIn: secondCameraIn{
+		SecondCamera: &on, SecondCameraSelect: []string{"round-009-camera-5960", "round-003-camera-5800", "round-003-camera-5800"},
+	}})
+	if err != nil || selected.SecondCamera == nil || selected.SecondCamera.MaxWindows != 2 || strings.Join(selected.SecondCamera.Selected, ",") != "round-003-camera-5800,round-009-camera-5960" {
+		t.Fatalf("selected = %+v %v", selected.SecondCamera, err)
+	}
+	if _, err := applyFullDemoChoices(recapplan.DefaultOptions(), planFullDemoIn{secondCameraIn: secondCameraIn{
+		SecondCamera: &on, SecondCameraSelect: []string{"round-003-camera-5800"}, SecondCameraRemove: []string{"round-009-camera-5960"},
+	}}); err == nil {
+		t.Fatal("mixing second_camera_select and second_camera_remove must be refused")
+	}
 }
 
 func TestDescribeFullDemoPlanSecondCamera(t *testing.T) {
@@ -78,9 +89,19 @@ func TestDescribeFullDemoPlanSecondCamera(t *testing.T) {
 	if !strings.Contains(both.Summary, "También graba 2 segundas cámaras.") {
 		t.Fatalf("rounds and cameras = %s", both.Summary)
 	}
-	for _, want := range []string{"plan_full_demo second_camera", "second_camera_moments", "second_camera_remove", "extra capture pass"} {
+	for _, want := range []string{"plan_full_demo second_camera", "second_camera_candidates", "second_camera_moments", "second_camera_select", "second_camera_remove", "extra capture pass"} {
 		if !strings.Contains(serverInstructions, want) {
 			t.Fatalf("the server instructions lack %q", want)
 		}
+	}
+	candidates := describeSecondCameraCandidates(&recapplan.CameraCandidates{
+		Status: recapplan.SecondCameraCandidatesReady,
+		Candidates: []recapplan.CameraCandidate{
+			{ID: "round-003-camera-5800", Round: 3, RoundSeconds: 75, EnemyName: "Zed", Weapon: "ak47", Headshot: true, RoundKills: 3, Highlights: []string{"entry"}, Rank: 1},
+			{ID: "round-009-camera-5960", Round: 9, RoundSeconds: 66, EnemyName: "Kai", Rank: 6},
+		},
+	})
+	if len(candidates) != 2 || !candidates[0].Recommended || candidates[1].Recommended || candidates[0].RoundTime != "1:15" || candidates[0].Weapon != "ak47" || !candidates[0].Headshot || candidates[0].RoundKills != 3 {
+		t.Fatalf("candidates = %+v", candidates)
 	}
 }
