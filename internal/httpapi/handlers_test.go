@@ -298,6 +298,20 @@ func (f *fakeRepo) Delete(_ context.Context, id uuid.UUID) error {
 	delete(f.jobs, id)
 	return nil
 }
+func (f *fakeRepo) ReleaseFailed(_ context.Context, id uuid.UUID, next job.Status) error {
+	j, ok := f.jobs[id]
+	if !ok {
+		return job.ErrNotFound
+	}
+	if j.Status != job.StatusFailed {
+		return job.ErrConflict
+	}
+	j.Status = next
+	j.FailureReason = ""
+	j.FailureCode = ""
+	f.jobs[id] = j
+	return nil
+}
 func (f *fakeRepo) SetParseInputs(_ context.Context, id uuid.UUID, in job.ParseInputs) error {
 	j, ok := f.jobs[id]
 	if !ok {

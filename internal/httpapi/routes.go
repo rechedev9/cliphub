@@ -79,6 +79,7 @@ func Routes(h *Handlers) chi.Router {
 	r.Delete("/api/jobs/{id}", h.DeleteJob)
 	r.Delete("/api/jobs/{id}/captures", h.DeleteJobCaptures)
 	r.Post("/api/jobs/{id}/cancel", h.CancelJob)
+	r.Post("/api/jobs/{id}/retry", h.RetryJob)
 	r.Get("/api/jobs/{id}/plan", h.GetPlan)
 	r.Get("/api/jobs/{id}/recap-plan", h.GetRecapPlan)
 	r.Get("/api/jobs/{id}/full-demo/plan", h.GetFullDemoPlan)

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore, type ReactElement } from 'react';
+import { RestartStudioButton } from '@/components/shell/restart-studio-button';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cancelJob, cancelStream } from '@/lib/api/cancel-job';
@@ -148,6 +149,7 @@ function StallHint({ label }: { label: string }): ReactElement {
     <div className="flex flex-col gap-1.5 px-3.5 pb-3 text-meta" role="status">
       <span className="text-warning">{label}</span>
       <span className="text-fg-2">Para pararlo, cierra y abre Studio; el render quedará como interrumpido.</span>
+      <RestartStudioButton />
     </div>
   );
 }
@@ -173,7 +175,10 @@ function StallRow({ label, jobId, kind }: { label: string; jobId: string; kind?:
         </Button>
       </span>
       {state === 'failed' ? (
-        <span className="text-fg-2">No se pudo cancelar: {error}. Vuelve a pulsar Cancelar; si sigue igual, cierra y abre Studio.</span>
+        <>
+          <span className="text-fg-2">No se pudo cancelar: {error}. Vuelve a pulsar Cancelar; si sigue igual, cierra y abre Studio.</span>
+          <RestartStudioButton />
+        </>
       ) : null}
     </div>
   );

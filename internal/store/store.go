@@ -28,6 +28,7 @@ type JobRepository interface {
 	ListBySeries(context.Context, string) ([]job.Job, error)
 	ListByStatus(context.Context, job.Status) ([]job.Job, error)
 	UpdateStatus(context.Context, uuid.UUID, job.Status, string) error
+	ReleaseFailed(context.Context, uuid.UUID, job.Status) error
 	SetParseInputs(context.Context, uuid.UUID, job.ParseInputs) error
 	SetKillPlan(context.Context, uuid.UUID, killplan.Plan) error
 	Delete(context.Context, uuid.UUID) error

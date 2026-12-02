@@ -12,6 +12,7 @@ const STUDIO_MATCH_MODE_CHANNEL = 'cliphub:match-mode';
 const STUDIO_REPLAY_GIF_CHANNEL = 'cliphub:replay-gif';
 const STUDIO_OPEN_PATH_CHANNEL = 'cliphub:open-path';
 const STUDIO_OPEN_PATH_ACK_CHANNEL = 'cliphub:open-path-ack';
+const STUDIO_RESTART_CHANNEL = 'cliphub:restart';
 
 interface PreloadBrowserScope {
   navigator?: {
@@ -61,6 +62,13 @@ contextBridge.exposeInMainWorld('cliphubTelemetry', {
     STUDIO_TELEMETRY_EVENT_CHANNEL,
     value,
   ),
+});
+
+contextBridge.exposeInMainWorld('cliphubRestart', {
+  restart: (): Promise<unknown> => {
+    if (!userIsActive()) return Promise.resolve({ ok: false, error: 'Studio se reinicia desde un clic.' });
+    return ipcRenderer.invoke(STUDIO_RESTART_CHANNEL);
+  },
 });
 
 contextBridge.exposeInMainWorld('cliphubUpdate', {

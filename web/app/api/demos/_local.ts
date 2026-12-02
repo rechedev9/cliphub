@@ -90,6 +90,17 @@ export async function localDeleteJob(jobId: string): Promise<Response> {
   return new Response(null, { status: 204 });
 }
 
+export async function localRetryJob(jobId: string): Promise<Response> {
+  const url = jobUrl(jobId, '/retry');
+  if (!url) return NextResponse.json({ error: 'invalid job id' }, { status: 400 });
+  const res = await callOrchestrator(url, { method: 'POST' });
+  if (res === null) return serviceUnavailable();
+  if (!res.ok) return forwardError(res);
+  const body: unknown = await res.json();
+  const status = typeof body === 'object' && body !== null ? Reflect.get(body, 'status') : undefined;
+  return NextResponse.json({ status: typeof status === 'string' ? status : '' });
+}
+
 export async function localCancelJob(jobId: string): Promise<Response> {
   const url = jobUrl(jobId, '/cancel');
   if (!url) return NextResponse.json({ error: 'invalid job id' }, { status: 400 });

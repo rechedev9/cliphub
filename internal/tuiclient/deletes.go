@@ -30,6 +30,16 @@ func (c *Client) CancelStreamJob(ctx context.Context, id string) (CancelJobResul
 	return out, err
 }
 
+type RetryJobResult struct {
+	Status string `json:"status"`
+}
+
+func (c *Client) RetryJob(ctx context.Context, jobID string) (RetryJobResult, error) {
+	var out RetryJobResult
+	err := c.doJSON(ctx, http.MethodPost, jobPath(jobID)+"/retry", nil, &out)
+	return out, err
+}
+
 // DeleteStreamJob removes a stream with its source and every render.
 func (c *Client) DeleteStreamJob(ctx context.Context, id string) error {
 	return c.doJSON(ctx, http.MethodDelete, "/api/stream-jobs/"+url.PathEscape(id), nil, nil)

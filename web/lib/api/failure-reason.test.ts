@@ -15,7 +15,9 @@ import {
   POV_DEMO_MESSAGE,
   SILENT_CAPTURE_MESSAGE,
   UNPLAYABLE_START_PREFIX,
+  jobAsksStudioRestart,
   jobFailureTitle,
+  jobOffersRetry,
   parseFailureReason,
   requiresRecapture,
 } from './failure-reason.ts';
@@ -123,7 +125,7 @@ test('a stalled capture, a missing Steam and a slow render each get their own re
   assert.equal(jobFailureTitle('steam_not_running: CS2 could not reach the Steam client'), FAILED_STRIP_LABEL.capture);
 });
 
-test('a failed partida keeps the Steam and stalled-capture guidance without a retry or a delete-the-demo hint', () => {
+test('a failed partida keeps the Steam and stalled-capture guidance and asks to retry', () => {
   const cases = [
     { reason: 'steam_not_running: CS2 could not reach the Steam client (Steam is not running or not signed in)', message: JOB_STEAM_NOT_RUNNING_MESSAGE },
     { reason: 'capture_stalled: cs2.exe kept running but made no capture progress for 5m0s', message: JOB_CAPTURE_STALLED_MESSAGE },
@@ -131,9 +133,10 @@ test('a failed partida keeps the Steam and stalled-capture guidance without a re
   for (const { reason, message } of cases) {
     const result = parseFailureReason(reason, { job: true });
     assert.equal(result.message, message, reason);
-    assert.equal(result.retryCanHelp, false, reason);
+    assert.equal(result.retryCanHelp, true, reason);
     assert.match(result.message, /Steam/, reason);
-    assert.doesNotMatch(result.message, /Elimínala de Partidas|Reintenta|reintenta/, reason);
+    assert.match(result.message, /Pulsa Reintentar/, reason);
+    assert.doesNotMatch(result.message, /Elimínala de Partidas/, reason);
   }
 });
 
@@ -182,13 +185,14 @@ test('a non-reusable capture reason is retryable with a Spanish re-record messag
   }
 });
 
-test('a job-level generic failure does not talk about completing a video or retrying', () => {
+test('a job-level generic failure asks to retry the saved demo and does not talk about completing a video', () => {
   for (const reason of [undefined, '', 'scan exploded: bad header', 'ffmpeg exited with code 1']) {
     const result = parseFailureReason(reason, { job: true });
     assert.equal(result.kind, 'generic', reason);
-    assert.equal(result.retryCanHelp, false, reason);
+    assert.equal(result.retryCanHelp, true, reason);
     assert.equal(result.message, JOB_GENERIC_FAILURE_MESSAGE, reason);
-    assert.doesNotMatch(result.message, /completar el vídeo|Reintenta/);
+    assert.match(result.message, /Pulsa Reintentar/);
+    assert.doesNotMatch(result.message, /completar el vídeo/);
   }
 });
 
@@ -304,9 +308,9 @@ test('a job-level capture failure explains the capture and does not promise a re
   const reason = 'recorder failed: observer target drifted from 76561198305036904 during seg-003';
   const result = parseFailureReason(reason, { job: true });
   assert.equal(result.kind, 'capture-flake');
-  assert.equal(result.retryCanHelp, false);
+  assert.equal(result.retryCanHelp, true);
   assert.equal(result.message, JOB_CAPTURE_FAILURE_MESSAGE);
-  assert.doesNotMatch(result.message, /Reintentar/);
+  assert.match(result.message, /Pulsa Reintentar/);
   assert.equal(jobFailureTitle(reason), FAILED_STRIP_LABEL.capture);
   // The same reason on a reel keeps its retry copy: that card has a retry button.
   assert.equal(parseFailureReason(reason).retryCanHelp, true);
@@ -316,8 +320,9 @@ test('a job-level stale capture asks for a recapture without claiming the POV wa
   const reason = 'recording_not_reusable: full_demo_capture_incomplete: round-006: clip has 1909 frames';
   const result = parseFailureReason(reason, { job: true });
   assert.equal(result.kind, 'recording-not-reusable');
-  assert.equal(result.retryCanHelp, false);
+  assert.equal(result.retryCanHelp, true);
   assert.equal(result.message, JOB_RECAPTURE_FAILURE_MESSAGE);
+  assert.match(result.message, /Pulsa Reintentar/);
   assert.doesNotMatch(result.message, /POV/);
   assert.equal(jobFailureTitle(reason), FAILED_STRIP_LABEL.capture);
 });
@@ -336,7 +341,8 @@ test('a job the user cancelled after it stopped advancing says so and offers a r
   const job = parseFailureReason(reason, { job: true });
   assert.equal(job.kind, 'cancelled');
   assert.match(job.message, /Cancelaste/);
-  assert.doesNotMatch(job.message, /Reintenta/);
+  assert.match(job.message, /Pulsa Reintentar/);
+  assert.equal(job.retryCanHelp, true);
 });
 
 test('work a restart interrupted says Studio closed and never blames the demo', () => {
@@ -373,5 +379,15 @@ test('recorder exit 6 asks for a Studio restart to fetch the new HLAE, with no p
       assert.equal(failure.retryCanHelp, false, reason);
     }
     assert.equal(jobFailureTitle(reason), FAILED_STRIP_LABEL.capture, reason);
+    assert.equal(jobOffersRetry(reason), false, reason);
+    assert.equal(jobAsksStudioRestart(reason), true, reason);
   }
+});
+
+test('Partidas offers retry except for a demo a retry cannot fix', () => {
+  assert.equal(jobOffersRetry('interrupted: the orchestrator restarted mid-parsing'), true);
+  assert.equal(jobOffersRetry('parse_timeout: scan roster: parsing demo: context deadline exceeded'), true);
+  assert.equal(jobOffersRetry('pov_demo: client'), false);
+  assert.equal(jobOffersRetry('truncated_demo: cut'), false);
+  assert.equal(jobOffersRetry('audio_silent: silent'), false);
 });
