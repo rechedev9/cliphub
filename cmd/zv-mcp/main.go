@@ -114,9 +114,8 @@ not in the video or the job has no round results. subscribe_button shows a SUBSC
 the bottom right corner twice, about 6 s each near 25% and 75% of the match, only over rounds and never over the
 intro, the halftime card or the final scoreboard, above a bottom right brand watermark; a short video shows it
 once or not at all, with the brand kit's logo and channel name when it has them. Both are off by default, follow intro_design and only change the render.
-plan_full_demo hook opens the video with a teaser of the player's best play: 8 to 20 s from about 3 s before the
-play's first kill to 1.5 s after its last, after the intro clip and before round 1, with a MEJOR JUGADA label in the
-top left corner that follows intro_design. The match then plays from round 1 and shows the play again in its round.
+plan_full_demo hook opens the video with a minimalist black-and-white cinematic teaser of the player's best play: 8 to 20 s from about 3 s before the
+play's first kill to 1.5 s after its last, after the intro clip and before round 1, graded in high-contrast B&W with subtle vignette and 2.39:1 letterbox bars and without custom HUD, radar, subtitles or overlays. The match then plays from round 1 and shows the play again in its round.
 The play is the best scored one (as list_moments scores) among the rounds in the video; hook_round names it. It is
 skipped with a warning when the video has one round or the player has no kill. Off by default; it only changes the
 render and reuses the capture.

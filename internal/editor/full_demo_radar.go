@@ -100,7 +100,7 @@ type fullDemoRadarStep struct {
 }
 
 func fullDemoRadarOverlay(s fullDemoRadarStep) ([]string, string, error) {
-	if s.item.Role != "round" || !s.short.FullDemo.Effective.Options.Capture.ClipHubRadar {
+	if s.item.Role != "round" || s.item.IsHook() || !s.short.FullDemo.Effective.Options.Capture.ClipHubRadar {
 		return s.command, s.video, nil
 	}
 	if s.short.fullDemo == nil || s.short.fullDemo.radar == nil {
@@ -112,7 +112,7 @@ func fullDemoRadarOverlay(s fullDemoRadarStep) ([]string, string, error) {
 		return nil, "", fmt.Errorf("ClipHub radar has no track for %s", s.item.SourceRef)
 	}
 	segment := track.Segments[0]
-	level := fullDemoRadarLevel(s.item, track)
+	level := segment.POVLevel(track.Calibration)
 	box, err := fullDemoRadarBox(s.short)
 	if err != nil {
 		return nil, "", err

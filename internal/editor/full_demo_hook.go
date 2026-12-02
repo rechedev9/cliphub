@@ -1,14 +1,12 @@
 package editor
 
 import (
-	"path/filepath"
+	"fmt"
 
-	"github.com/rechedev9/cliphub/internal/demooverlay"
-	"github.com/rechedev9/cliphub/internal/radaroverlay"
 	"github.com/rechedev9/cliphub/internal/recapplan"
 )
 
-const fullDemoHookSource = "full-demo-hook"
+const fullDemoHookLetterboxHeight = 138
 
 func fullDemoLeadIn(item recapplan.TimelineItem) bool {
 	return item.Role == "bumper" || item.IsHook()
@@ -23,41 +21,10 @@ func fullDemoHookItem(d recapplan.Document) (recapplan.TimelineItem, bool) {
 	return recapplan.TimelineItem{}, false
 }
 
-func fullDemoHookOverlayEffects(manifest *Manifest, short ShortEdit) ([]Effect, error) {
-	item, ok := fullDemoHookItem(short.FullDemo.Effective)
-	if !ok {
-		return nil, nil
-	}
-	path := filepath.Join(manifest.OutputDir, fullDemoHookSource+".png")
-	if err := demooverlay.RenderHookPNG(demooverlay.DesignPalette(short.FullDemo.Effective.Options.Overlays), path); err != nil {
-		return nil, err
-	}
-	return []Effect{fullDemoHookEffect(path, item)}, nil
-}
-
-func fullDemoHookEffect(path string, item recapplan.TimelineItem) Effect {
-	start, last := fullDemoRoundItemSeconds(item)
-	window := fullDemoStoryWindow{start, last}
-	return Effect{
-		Type: EffectImage, Path: path, Source: fullDemoHookSource,
-		X: fullDemoStorySlide(window, -demooverlay.HookSlidePixels, 0), Y: "0",
-		Width: demooverlay.FrameWidth, Height: demooverlay.FrameHeight,
-		StartSeconds: window.start, EndSeconds: window.end,
-		FadeInSeconds: demooverlay.IntroOverlaySlideSeconds, FadeOutSeconds: demooverlay.IntroOverlaySlideOutSeconds,
-	}
-}
-
-func fullDemoRadarLevel(item recapplan.TimelineItem, track radaroverlay.Track) string {
-	segment := track.Segments[0]
+func fullDemoHookVideoFilter(item recapplan.TimelineItem) string {
 	if !item.IsHook() {
-		return segment.POVLevel(track.Calibration)
+		return ""
 	}
-	shown := segment
-	shown.Frames = nil
-	for _, frame := range segment.Frames {
-		if item.ShowsTick(frame.Tick, track.TickRate) {
-			shown.Frames = append(shown.Frames, frame)
-		}
-	}
-	return shown.POVLevel(track.Calibration)
+	return fmt.Sprintf(",hue=s=0,eq=contrast=1.18:brightness=-0.02:gamma=0.95,vignette=angle=PI/4,drawbox=x=0:y=0:w=iw:h=%d:color=black:t=fill,drawbox=x=0:y=ih-%d:w=iw:h=%d:color=black:t=fill",
+		fullDemoHookLetterboxHeight, fullDemoHookLetterboxHeight, fullDemoHookLetterboxHeight)
 }

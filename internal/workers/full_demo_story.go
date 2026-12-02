@@ -12,7 +12,7 @@ import (
 
 const (
 	fullDemoStoryOverlayPolicy = "story-overlays-v1"
-	fullDemoHookPolicy         = "hook-v1"
+	fullDemoHookPolicy         = "hook-v2"
 	fullDemoSecondCameraPolicy = "second-camera-v1"
 )
 

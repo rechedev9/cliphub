@@ -1,18 +1,22 @@
 package editor
 
 import (
+	"context"
 	"fmt"
+	"image/png"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/rechedev9/cliphub/internal/brandkit"
 	"github.com/rechedev9/cliphub/internal/demooverlay"
 	"github.com/rechedev9/cliphub/internal/killplan"
-	"github.com/rechedev9/cliphub/internal/radarmap"
-	"github.com/rechedev9/cliphub/internal/radaroverlay"
 	"github.com/rechedev9/cliphub/internal/recapplan"
 	"github.com/rechedev9/cliphub/internal/recording"
+	"github.com/rechedev9/cliphub/internal/subtitles"
 )
 
 const hookFixtureSeconds = 10
@@ -64,32 +68,20 @@ func TestIntroRosterOpensTheFirstRealRoundAfterTheHook(t *testing.T) {
 	}
 }
 
-func TestHookCarriesItsLabelAndNoOtherStoryOverlay(t *testing.T) {
+func TestHookStaysMinimalistWithoutStoryOrRoundOverlays(t *testing.T) {
 	dir := t.TempDir()
 	short := hookFixtureShort(dir, 5, 13, 0, storyFixtureMatch(24))
 	hook, ok := fullDemoHookItem(short.FullDemo.Effective)
 	if !ok || hook.StartFrame != 300 {
 		t.Fatalf("hook item = %+v %t", hook, ok)
 	}
-	label := fullDemoHookEffect(filepath.Join(dir, "hook.png"), hook)
-	if label.Type != EffectImage || label.Source != fullDemoHookSource || label.StartSeconds != 5 || label.EndSeconds != float64(hook.EndFrame-1)/recapplan.OutputFPS || label.Width != 1920 || label.Height != 1080 {
-		t.Fatalf("hook label = %+v", label)
-	}
-	if !strings.Contains(label.X, strconv.Itoa(-demooverlay.HookSlidePixels)) || label.Y != "0" {
-		t.Fatalf("the label must slide in from the left edge: %s", label.X)
-	}
-	short.Effects = append(short.Effects, label)
 	if !fullDemoItemOverlayEligible(short) {
-		t.Fatal("the hook label brought back the whole-program pass")
+		t.Fatal("the hook brought back the whole-program pass")
+	}
+	if !fullDemoItemOverlaysInactive(short, hook) {
+		t.Fatal("the hook must carry no global story or badge overlay")
 	}
 	timeline := short.FullDemo.Effective.Timeline
-	if fullDemoItemOverlaysInactive(short, hook) || !fullDemoItemOverlaysInactive(short, timeline[4]) {
-		t.Fatal("the label must be composed on the hook item only")
-	}
-	if first := float64(timeline[2].StartFrame) / recapplan.OutputFPS; label.EndSeconds >= first {
-		t.Fatalf("the label leaks into round 1: %.3f >= %.3f", label.EndSeconds, first)
-	}
-
 	window, ok := fullDemoHalftimeWindow(short, 13)
 	if !ok || window.start != 15+12*60 {
 		t.Fatalf("the halftime card must open the real round 13, not its hook: %+v %t", window, ok)
@@ -104,6 +96,41 @@ func TestHookCarriesItsLabelAndNoOtherStoryOverlay(t *testing.T) {
 	for _, window := range fullDemoSubscribeWindows(short, busy) {
 		if window.start < 15 {
 			t.Fatalf("the subscribe button landed on the hook: %+v", window)
+		}
+	}
+
+	short.FullDemo.Effective.Options.Overlays.HUDTheme = "focus"
+	short.FullDemo.Effective.Options.Overlays.HUDPortrait = &recapplan.AssetRef{ID: "portrait", SHA256: strings.Repeat("a", 64)}
+	short.FullDemo.Effective.Options.Capture.ClipHubRadar = true
+	short.FullDemo.Effective.Options.Overlays.Brand = recapplan.BrandOverlay{
+		Watermark: &brandkit.Watermark{Image: brandkit.ImageRef{ID: "wm", SHA256: strings.Repeat("b", 64)}, Corner: brandkit.CornerBottomRight, Opacity: 0.7},
+		Banner:    &brandkit.Banner{Image: brandkit.ImageRef{ID: "bn", SHA256: strings.Repeat("c", 64)}, StartSeconds: 0, EndSeconds: 30},
+	}
+	short.fullDemo = &fullDemoRenderContext{
+		execution: FullDemoExecution{Subtitles: &subtitles.Track{}},
+	}
+	if filter, err := fullDemoHUDFilter(short, hook, filepath.Join(dir, "hook.nut")); err != nil || filter != "" {
+		t.Fatalf("custom HUD must stay off the hook: %q %v", filter, err)
+	}
+	if cmd, video, err := fullDemoHUDPortrait(short, hook, []string{"ffmpeg"}, "v"); err != nil || len(cmd) != 1 || video != "v" {
+		t.Fatalf("HUD portrait must stay off the hook: %v %q %v", cmd, video, err)
+	}
+	if cmd, video, err := fullDemoRadarOverlay(fullDemoRadarStep{short: short, item: hook, command: []string{"ffmpeg"}, video: "v", output: filepath.Join(dir, "hook.nut")}); err != nil || len(cmd) != 1 || video != "v" {
+		t.Fatalf("ClipHub radar must stay off the hook: %v %q %v", cmd, video, err)
+	}
+	if filter, err := fullDemoSubtitlesFilter(short, hook, filepath.Join(dir, "hook.nut")); err != nil || filter != "" {
+		t.Fatalf("subtitles must stay off the hook: %q %v", filter, err)
+	}
+	if cmd, video, err := fullDemoBrandOverlays(short, hook, []string{"ffmpeg"}, "v"); err != nil || len(cmd) != 1 || video != "v" {
+		t.Fatalf("brand overlays must stay off the hook: %v %q %v", cmd, video, err)
+	}
+	if got := fullDemoHookVideoFilter(timeline[2]); got != "" {
+		t.Fatalf("a regular round must not get the hook filter: %q", got)
+	}
+	filter := fullDemoHookVideoFilter(hook)
+	for _, want := range []string{"hue=s=0", "eq=contrast=1.18:brightness=-0.02:gamma=0.95", "vignette=angle=PI/4", "drawbox=x=0:y=0:w=iw:h=138:color=black:t=fill", "drawbox=x=0:y=ih-138:w=iw:h=138:color=black:t=fill"} {
+		if !strings.Contains(filter, want) {
+			t.Fatalf("hook video filter missing %q: %s", want, filter)
 		}
 	}
 }
@@ -177,6 +204,14 @@ func TestHookItemReadsItsStretchOfTheRoundCapture(t *testing.T) {
 		if !strings.Contains(joined, "trim=start_frame=120:end_frame=600") || !strings.Contains(joined, "atrim=start_sample=96000:end_sample=480000") {
 			t.Fatalf("%s: the hook must keep 8 s of picture and game audio: %v", name, command)
 		}
+		cinematic := fullDemoHookVideoFilter(hook)
+		cinematicIdx := strings.Index(joined, cinematic)
+		if cinematicIdx < 0 {
+			t.Fatalf("%s: the hook must apply the black-and-white cinematic filter: %v", name, command)
+		}
+		if transitionIdx := strings.Index(joined, "zoompan="); transitionIdx >= 0 && cinematicIdx < transitionIdx {
+			t.Fatalf("%s: the cinematic filter must run after transitions so letterbox bars stay crisp and monochrome: %v", name, command)
+		}
 		voiceSeek := ""
 		for i, arg := range command {
 			if arg == "voice.wav" && i >= 3 && command[i-3] == "-ss" {
@@ -197,34 +232,61 @@ func TestHookItemReadsItsStretchOfTheRoundCapture(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if strings.Count(strings.Join(following, " "), "voice.wav") != 1 {
+		followingJoined := strings.Join(following, " ")
+		if strings.Count(followingJoined, "voice.wav") != 1 {
 			t.Fatalf("%s: the round after the hook mixed a voice tail: %v", name, following)
+		}
+		if strings.Contains(followingJoined, "hue=s=0") || strings.Contains(followingJoined, "vignette=") {
+			t.Fatalf("%s: the round after the hook must stay in full colour: %v", name, following)
 		}
 	}
 }
 
-func TestHookRadarLevelComesFromItsOwnStretch(t *testing.T) {
-	lowerMax := -100.0
-	track := radaroverlay.Track{TickRate: 64, Calibration: radarmap.Calibration{Map: "de_nuke", Scale: 7, Size: 1024, LowerAltitudeMax: &lowerMax}}
-	segment := radaroverlay.Segment{ID: "round-002", POV: 3}
-	for tick := 0; tick < 6400; tick += 64 {
-		z := 0.0
-		if tick >= 5120 {
-			z = -400
+func TestHookCinematicFilterProducesMonochromeLetterboxedFrame(t *testing.T) {
+	if testing.Short() {
+		t.Skip("real ffmpeg render skipped in -short")
+	}
+	ffmpeg := requireFFmpeg(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	out := filepath.Join(t.TempDir(), "hook.png")
+	hook := recapplan.TimelineItem{Role: "round", Reason: recapplan.HookReason}
+	vf := "format=yuv420p" + fullDemoHookVideoFilter(hook)
+	command := []string{ffmpeg, "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=0x22cc88:s=1920x1080:r=60:d=0.05", "-vf", vf, "-frames:v", "1", out}
+	if _, err := runFFmpegOutput(ctx, command, "hook cinematic frame"); err != nil {
+		t.Fatal(err)
+	}
+	file, err := os.Open(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	img, err := png.Decode(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rgb := func(x, y int) (int, int, int) {
+		r, g, b, _ := img.At(x, y).RGBA()
+		return int(r >> 8), int(g >> 8), int(b >> 8)
+	}
+	for _, pt := range [][2]int{{960, 0}, {960, fullDemoHookLetterboxHeight - 1}, {960, 1080 - fullDemoHookLetterboxHeight}, {960, 1079}} {
+		r, g, b := rgb(pt[0], pt[1])
+		if r > 2 || g > 2 || b > 2 {
+			t.Fatalf("letterbox bar pixel (%d,%d) = (%d,%d,%d), want black", pt[0], pt[1], r, g, b)
 		}
-		segment.Frames = append(segment.Frames, radaroverlay.Frame{Tick: tick, Players: []radaroverlay.Player{{Slot: 3, Side: "CT", Z: z}}})
 	}
-	track.Segments = []radaroverlay.Segment{segment}
-	round := recapplan.TimelineItem{Role: "round", SourceRef: "round-002", EndFrame: 6000}
-	if level := fullDemoRadarLevel(round, track); level != radarmap.LevelDefault {
-		t.Fatalf("the round is mostly upstairs: %s", level)
+	cr, cg, cb := rgb(960, 540)
+	if cr < 40 {
+		t.Fatalf("active center pixel too dark: (%d,%d,%d)", cr, cg, cb)
 	}
-	hook := recapplan.TimelineItem{Role: "round", Reason: recapplan.HookReason, SourceRef: "round-002", SourceOffsetFrames: 4800, EndFrame: 1200}
-	if level := fullDemoRadarLevel(hook, track); level != radarmap.LevelLower {
-		t.Fatalf("the hook plays downstairs, so it draws the lower overview: %s", level)
+	if absInt(cr-cg) > 2 || absInt(cg-cb) > 2 || absInt(cr-cb) > 2 {
+		t.Fatalf("active center pixel is not monochrome: (%d,%d,%d)", cr, cg, cb)
 	}
-	edge := recapplan.TimelineItem{Role: "round", Reason: recapplan.HookReason, SourceRef: "round-002", SourceOffsetFrames: 4680, EndFrame: 120}
-	if level := fullDemoRadarLevel(edge, track); level != radarmap.LevelDefault {
-		t.Fatalf("the sample at the excluded end frame must not count: %s", level)
+	er, eg, eb := rgb(20, fullDemoHookLetterboxHeight+20)
+	if absInt(er-eg) > 2 || absInt(eg-eb) > 2 || absInt(er-eb) > 2 {
+		t.Fatalf("active corner pixel is not monochrome: (%d,%d,%d)", er, eg, eb)
+	}
+	if er >= cr {
+		t.Fatalf("vignette did not darken the active frame edge: corner=%d center=%d", er, cr)
 	}
 }
