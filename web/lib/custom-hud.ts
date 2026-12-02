@@ -25,6 +25,16 @@ export function verticalHudTheme(id: string | undefined): CustomHudTheme {
   return customHudTheme(id) ?? catalog[0];
 }
 
+export function hudPortraitBox(theme: CustomHudTheme | undefined): { x: number; y: number; width: number; height: number } | null {
+  if (!theme || !('portrait' in theme) || !theme.portrait) return null;
+  if (theme.layout !== 'tournament') return { x: 654, y: 898, width: 116, height: 116 };
+  return { x: 564, y: 968, width: 84, height: 84 };
+}
+
+export function hudTakesPortrait(id: string | undefined): boolean {
+  return hudPortraitBox(customHudTheme(id)) !== null;
+}
+
 export function customHudLabel(id: string | undefined): string {
   return customHudTheme(id)?.name ?? 'Original de CS2';
 }

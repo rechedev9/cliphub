@@ -1,5 +1,5 @@
 import type { EditConfig } from './api/types.ts';
-import { CUSTOM_HUD_CAPTURE_PROFILE, CUSTOM_HUD_LEGACY_CAPTURE_PROFILE, CUSTOM_HUD_THEMES, NATIVE_HUD_CAPTURE_PROFILE, isCustomHudCaptureProfile, isCustomHudTheme } from './custom-hud.ts';
+import { CUSTOM_HUD_CAPTURE_PROFILE, CUSTOM_HUD_LEGACY_CAPTURE_PROFILE, CUSTOM_HUD_THEMES, NATIVE_HUD_CAPTURE_PROFILE, hudTakesPortrait, isCustomHudCaptureProfile, isCustomHudTheme } from './custom-hud.ts';
 import { fullDemoTransitionPreset } from './full-demo-transitions.ts';
 import { isHudOptions, isHudStyle, isHudTeamNames, type HudOptions, type HudTeamNames } from './hud-themes.ts';
 import { uploadForm, type UploadProgress } from './api/upload.ts';
@@ -204,7 +204,7 @@ export function currentFullDemoOptions(options: FullDemoOptions): FullDemoOption
       source: 'demo',
       mode: 'generated',
       ...(hudTheme ? { hud_theme: hudTheme } : {}),
-      ...(hudTheme === 'focus' && portrait ? { hud_portrait: portrait } : {}),
+      ...(hudTakesPortrait(hudTheme) && portrait ? { hud_portrait: portrait } : {}),
       ...(hudTheme ? hudLook(hudCustom, hudOptions, teamNames) : {}),
       ...brandOverlay(brand, subscribe === true),
       ...(halftime ? { halftime: true } : {}),
@@ -329,7 +329,7 @@ export function isFullDemoOptions(value: unknown): value is FullDemoOptions {
   const lowpass = value.transitions?.game_tail_lowpass_hz ?? 0;
   if (lowpass > 0 && lowpass < 200) return false;
   if (Boolean(value.overlays.hud_theme) !== isCustomHudCaptureProfile(capture.hud_profile)) return false;
-  if (value.overlays.hud_portrait && value.overlays.hud_theme !== 'focus') return false;
+  if (value.overlays.hud_portrait && !hudTakesPortrait(value.overlays.hud_theme)) return false;
   if (!value.overlays.hud_theme && (value.overlays.hud_custom || value.overlays.hud_options || value.overlays.team_names)) return false;
   if (editorial.max_freeze_seconds < editorial.freeze_seconds) return false;
   if (capture.crosshair.mode === 'observed' && capture.crosshair.code !== '') return false;

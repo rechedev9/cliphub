@@ -9,7 +9,13 @@ import (
 
 // Shared with the editor's portrait composition. Contain-fit preserves PNG
 // transparency and never crops the person's face or stretches their image.
-const PortraitX, PortraitY, PortraitWidth, PortraitHeight = 654, 898, 116, 116
+func (r *Renderer) PortraitBox() (x, y, w, h int) {
+	if r.Theme.Layout == "tournament" {
+		x, y, side := r.tournamentPortraitPlate()
+		return x + tourPortraitInset, y + tourPortraitInset, side - 2*tourPortraitInset, side - 2*tourPortraitInset
+	}
+	return 654, 898, 116, 116
+}
 
 // CS2 records reserve ammo as whole magazines, not rounds. Beyond this many,
 // a count reads better than a row of pips.

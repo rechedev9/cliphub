@@ -291,8 +291,8 @@ func (o Options) Validate() error {
 	if o.Capture.ClipHubRadar && o.Capture.HUDProfile != customhud.CaptureProfile {
 		return fmt.Errorf("ClipHub radar requires a custom HUD")
 	}
-	if o.Overlays.HUDPortrait != nil && o.Overlays.HUDTheme != "focus" {
-		return fmt.Errorf("HUD portrait requires the Focus theme")
+	if o.Overlays.HUDPortrait != nil && !customhud.SupportsPortrait(o.Overlays.HUDTheme) {
+		return fmt.Errorf("HUD portrait requires a design with a portrait")
 	}
 	if err := validateHUDLook(o.Overlays); err != nil {
 		return err

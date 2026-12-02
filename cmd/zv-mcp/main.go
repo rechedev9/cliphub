@@ -129,7 +129,7 @@ does not bring in another. It costs an extra capture pass in CS2 (about 11 s per
 missing_second_camera says what is recorded). A window CS2 cannot record is left out of the video and listed in
 omitted_second_camera. A match analysed before this option is read once more when the plan asks for it; if the demo
 cannot be read, the plan carries the second_camera_unavailable warning and the video has no window. It is never drawn over the intro, the halftime card, the final scoreboard or the hook. Off by default.
-plan_full_demo also takes pro_settings (list_pro_settings), a HUD portrait for the focus HUD and intro,
+plan_full_demo also takes pro_settings (list_pro_settings), a HUD portrait for a design that takes one, such as focus, and intro,
 sponsor and outro clips from local files. publish_copy gives upload copy, alternatives and best times.
 A series (best of 3 or 5): import and wait for every demo, then create_series_jobs with the demo
 ids in play order and the player's SteamID64, wait_for_job on each job, then list_series_moments

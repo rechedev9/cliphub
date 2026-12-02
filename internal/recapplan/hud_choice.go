@@ -15,7 +15,7 @@ func (o *Options) ChooseHUD(themeID string) error {
 	}
 	o.Capture.HUDProfile = customhud.CaptureProfile
 	o.Overlays.HUDTheme = themeID
-	if themeID != "focus" {
+	if !customhud.SupportsPortrait(themeID) {
 		o.Overlays.HUDPortrait = nil
 	}
 	return nil

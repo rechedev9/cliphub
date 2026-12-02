@@ -76,3 +76,98 @@ func TestTournamentPlatesDrawAboveTheirEdgeWhateverTheEventOrder(t *testing.T) {
 		}
 	}
 }
+
+func TestCaptionSitsUnderTheScoreboardAndGivesWayToTheDefusePanel(t *testing.T) {
+	banner := false
+	ids := func(theme string, state Snapshot) map[string]Node {
+		r, err := NewRenderer(theme)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Options.RoundWinBanner = banner
+		nodes := map[string]Node{}
+		for _, n := range r.Scene(state, ExampleTarget) {
+			nodes[n.ID] = n
+		}
+		return nodes
+	}
+	captions := 0
+	for _, theme := range Themes() {
+		if theme.Caption == "" {
+			continue
+		}
+		captions++
+		nodes := ids(theme.ID, Example())
+		label, ok := nodes["caption/label"]
+		if !ok || label.Text != theme.Caption || label.Y < tourScoreY+tourScoreHeight {
+			t.Fatalf("%s caption = %+v, drawn %t", theme.ID, label, ok)
+		}
+		accent := nodes["caption/accent"]
+		if theme.CaptionColor == "" || accent.Color != theme.CaptionColor {
+			t.Fatalf("%s caption accent color = %q, theme caption color %q", theme.ID, accent.Color, theme.CaptionColor)
+		}
+		if accent.X-1 < ctPlateX+plateWidth || accent.X+accent.W+1 > tPlateX {
+			t.Fatalf("%s caption %d..%d reaches the streak plates at %d and %d", theme.ID, accent.X, accent.X+accent.W, ctPlateX+plateWidth, tPlateX)
+		}
+	}
+	if captions == 0 {
+		t.Fatal("no catalog design carries a caption")
+	}
+	if _, ok := ids("tournament", Example())["caption/label"]; ok {
+		t.Fatal("Tournament drew a caption it does not have")
+	}
+	state := Example()
+	state.Phase, state.Defuse = "defusing", &Defuse{}
+	nodes := ids("huasopeek", state)
+	if _, ok := nodes["caption/label"]; ok {
+		t.Fatal("caption drawn under the defuse panel")
+	}
+	state = Example()
+	state.Phase, state.Winner = "ended", "CT"
+	if _, ok := ids("huasopeek", state)["caption/label"]; !ok {
+		t.Fatal("caption hidden at round end without a banner to give way to")
+	}
+	banner = true
+	if _, ok := ids("huasopeek", state)["caption/label"]; ok {
+		t.Fatal("caption drawn under the round-win banner")
+	}
+}
+
+func TestPortraitPlateSitsLeftOfTheObservedCardOnlyWithAPortrait(t *testing.T) {
+	r, err := NewRenderer("huasopeek")
+	if err != nil {
+		t.Fatal(err)
+	}
+	has := func() bool {
+		for _, n := range r.Scene(Example(), ExampleTarget) {
+			if n.ID == "focus/portrait/plate" {
+				return true
+			}
+		}
+		return false
+	}
+	if has() {
+		t.Fatal("portrait plate drawn without a portrait")
+	}
+	r.Portrait = true
+	if !has() {
+		t.Fatal("portrait plate missing")
+	}
+	for _, hide := range []bool{false, true} {
+		r.Options.HideLoadout = hide
+		x, y, w, h := r.PortraitBox()
+		if card := Width/2 - r.tournamentFocusWidth()/2; x+w > card || y < tourPOVY || y+h > tourPOVY+tourPOVHeight {
+			t.Fatalf("portrait %d,%d %dx%d leaves its plate beside the card at %d (hide loadout %t)", x, y, w, h, card, hide)
+		}
+	}
+	tournament, err := NewRenderer("tournament")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tournament.Portrait = true
+	for _, n := range tournament.Scene(Example(), ExampleTarget) {
+		if n.ID == "focus/portrait/plate" {
+			t.Fatal("Tournament drew a portrait plate it does not take")
+		}
+	}
+}

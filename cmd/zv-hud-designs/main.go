@@ -96,9 +96,9 @@ func run(out, demo, target string, rate int, telemetry, theme string, start int,
 		if err := preview(r, out); err != nil {
 			return err
 		}
-		if theme.ID == "focus" {
+		if theme.Portrait {
 			r.Portrait = true
-			r.Theme.ID = "focus-portrait"
+			r.Theme.ID = theme.ID + "-portrait"
 			if err := preview(r, out); err != nil {
 				return err
 			}
