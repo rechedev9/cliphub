@@ -95,6 +95,10 @@ func TestCaptionSitsUnderTheScoreboardAndGivesWayToTheDefusePanel(t *testing.T) 
 	if !ok || label.Text != "HuasopeekTV" || label.Y < tourScoreY+tourScoreHeight {
 		t.Fatalf("caption = %+v, drawn %t", label, ok)
 	}
+	theme, _ := Lookup("huasopeek")
+	if plate := ids("huasopeek", Example())["caption/accent"]; theme.CaptionColor == "" || plate.Color != theme.CaptionColor {
+		t.Fatalf("caption accent color = %q, theme caption color %q", plate.Color, theme.CaptionColor)
+	}
 	if _, ok := ids("tournament", Example())["caption/label"]; ok {
 		t.Fatal("Tournament drew a caption it does not have")
 	}

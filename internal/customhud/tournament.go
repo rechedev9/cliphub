@@ -23,8 +23,8 @@ const (
 	tourPOVY        = 964
 	tourMoney       = "B9E3A8"
 
-	tourCaptionWidth  = 160
-	tourCaptionHeight = 24
+	tourCaptionWidth  = 196
+	tourCaptionHeight = 30
 	tourPortraitInset = 4
 )
 
@@ -230,11 +230,29 @@ func (s *scene) tournamentCaption(state Snapshot) {
 	}
 	const w, h = tourCaptionWidth, tourCaptionHeight
 	x, y := Width/2-w/2, roundFactsY
-	s.path("caption/shadow", t.plate(x, y+3, w, h), "000000", 0)
+	color := t.CaptionColor
+	if color == "" {
+		color = t.glow()
+	}
+	shape := t.plate(x, y, w, h)
+	s.path("caption/shadow", t.plate(x, y+4, w, h), "000000", 0)
 	s.fade(.45)
-	s.blurred(4)
-	s.path("caption/plate", t.plate(x, y, w, h), t.glow(), 2)
-	s.typeText("caption/label", t.Caption, Width/2, y+h/2, 17, w-16, 800, t.Text, "center")
+	s.blurred(6)
+	s.path("caption/edge", t.plate(x-1, y-1, w+2, h+2), color, 1)
+	s.fade(.8)
+	s.path("caption/plate", shape, t.Background, 2)
+	for _, side := range []struct {
+		id string
+		x  int
+	}{{"left", x - 30}, {"right", x + w - 26}} {
+		s.rect("caption/glow-"+side.id, side.x, y-8, 56, h+16, color, 3)
+		s.fade(.75)
+		s.blurred(14)
+		s.clipped(shape)
+	}
+	s.rect("caption/accent", x, y+h-3, w, 3, color, 3)
+	s.clipped(shape)
+	s.typeText("caption/label", t.Caption, Width/2, y+h/2-1, 24, w-16, 700, t.Text, "center")
 }
 
 func (s *scene) tournamentRail(cards int, right bool) {

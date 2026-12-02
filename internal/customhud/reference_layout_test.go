@@ -85,7 +85,7 @@ func TestReferenceLayoutPaintsOnlyTheUpperStripAndLowerCorners(t *testing.T) {
 		case "tournament":
 			regions = []image.Rectangle{image.Rect(540, 0, 1380, 112), image.Rect(8, 626, 284, 1072), image.Rect(1636, 626, 1912, 1072), image.Rect(640, 948, 1280, 1072), image.Rect(780, 754, 1138, 910)}
 			if theme.Caption != "" {
-				regions[0].Max.Y = 128
+				regions[0].Max.Y = 136
 			}
 		}
 		r, err := NewRenderer(theme.ID)
