@@ -78,11 +78,13 @@ func TestTournamentPlatesDrawAboveTheirEdgeWhateverTheEventOrder(t *testing.T) {
 }
 
 func TestCaptionSitsUnderTheScoreboardAndGivesWayToTheDefusePanel(t *testing.T) {
+	banner := false
 	ids := func(theme string, state Snapshot) map[string]Node {
 		r, err := NewRenderer(theme)
 		if err != nil {
 			t.Fatal(err)
 		}
+		r.Options.RoundWinBanner = banner
 		nodes := map[string]Node{}
 		for _, n := range r.Scene(state, ExampleTarget) {
 			nodes[n.ID] = n
@@ -101,6 +103,15 @@ func TestCaptionSitsUnderTheScoreboardAndGivesWayToTheDefusePanel(t *testing.T) 
 	nodes := ids("huasopeek", state)
 	if _, ok := nodes["caption/label"]; ok {
 		t.Fatal("caption drawn under the defuse panel")
+	}
+	state = Example()
+	state.Phase, state.Winner = "ended", "CT"
+	if _, ok := ids("huasopeek", state)["caption/label"]; !ok {
+		t.Fatal("caption hidden at round end without a banner to give way to")
+	}
+	banner = true
+	if _, ok := ids("huasopeek", state)["caption/label"]; ok {
+		t.Fatal("caption drawn under the round-win banner")
 	}
 }
 
