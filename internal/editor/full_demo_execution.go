@@ -363,11 +363,6 @@ func attachFullDemoExecution(manifest *Manifest, result recording.RecordingResul
 		return err
 	}
 	short.Effects = generatedFullDemoOverlayEffects(*short)
-	hook, err := fullDemoHookOverlayEffects(manifest, *short)
-	if err != nil {
-		return err
-	}
-	short.Effects = append(short.Effects, hook...)
 	story, err := fullDemoStoryOverlayEffects(manifest, *short)
 	if err != nil {
 		return err
@@ -387,7 +382,7 @@ func attachFullDemoExecution(manifest *Manifest, result recording.RecordingResul
 		short.Caption += " Opens with a channel intro."
 	}
 	if _, ok := fullDemoHookItem(effective); ok {
-		short.Caption += " Starts with a teaser of the best play."
+		short.Caption += " Starts with a black-and-white cinematic teaser of the best play."
 	}
 	if _, ok := d.Options.SponsorBumper(); ok {
 		short.Caption += " Includes a sponsor video."

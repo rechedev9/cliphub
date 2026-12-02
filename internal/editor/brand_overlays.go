@@ -183,7 +183,7 @@ func generatedBrandEffects(short ShortEdit) []Effect {
 // window is on the program clock, so it is shifted to the item's local time.
 func fullDemoBrandOverlays(short ShortEdit, item recapplan.TimelineItem, command []string, video string) ([]string, string, error) {
 	brand := short.FullDemo.Effective.Options.Overlays.Brand
-	if item.Role == "bumper" || (brand.Watermark == nil && brand.Banner == nil) {
+	if item.Role == "bumper" || item.IsHook() || (brand.Watermark == nil && brand.Banner == nil) {
 		return command, video, nil
 	}
 	const frameW, frameH = 1920, 1080

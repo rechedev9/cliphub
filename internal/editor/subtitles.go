@@ -113,7 +113,7 @@ func writeSubtitles(short *ShortEdit) error {
 
 // fullDemoSubtitlesFilter draws the phrases said during one round of a Full Demo, on that item's clock.
 func fullDemoSubtitlesFilter(short ShortEdit, item recapplan.TimelineItem, output string) (string, error) {
-	if short.fullDemo == nil || short.fullDemo.execution.Subtitles == nil || item.Role != "round" {
+	if short.fullDemo == nil || short.fullDemo.execution.Subtitles == nil || item.Role != "round" || item.IsHook() {
 		return "", nil
 	}
 	rate := short.fullDemo.recording.Plan.Tickrate

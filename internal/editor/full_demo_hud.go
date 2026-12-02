@@ -24,7 +24,7 @@ func validateFullDemoHUD(evidence *FullDemoHUDEvidence, document recapplan.Docum
 }
 
 func fullDemoHUDFilter(short ShortEdit, item recapplan.TimelineItem, output string) (string, error) {
-	if short.FullDemo == nil || short.FullDemo.Effective.Options.Overlays.HUDTheme == "" || item.Role != "round" {
+	if short.FullDemo == nil || short.FullDemo.Effective.Options.Overlays.HUDTheme == "" || item.Role != "round" || item.IsHook() {
 		return "", nil
 	}
 	if short.fullDemo == nil || short.fullDemo.hud == nil {
@@ -53,7 +53,7 @@ func fullDemoHUDFilter(short ShortEdit, item recapplan.TimelineItem, output stri
 // by overlay's framesync; the main video alone determines the output length.
 func fullDemoHUDPortrait(short ShortEdit, item recapplan.TimelineItem, command []string, video string) ([]string, string, error) {
 	o := short.FullDemo.Effective.Options.Overlays
-	if item.Role != "round" || !customhud.SupportsPortrait(o.HUDTheme) || o.HUDPortrait == nil {
+	if item.Role != "round" || item.IsHook() || !customhud.SupportsPortrait(o.HUDTheme) || o.HUDPortrait == nil {
 		return command, video, nil
 	}
 	renderer, err := o.HUDRenderer()

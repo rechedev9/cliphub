@@ -465,7 +465,7 @@ func fullDemoItemStreamCommand(short ShortEdit, item recapplan.TimelineItem, out
 	}
 	var clauses []string
 	if withVideo {
-		video := fmt.Sprintf("[0:v]fps=60,%strim=start_frame=%d:end_frame=%d,setpts=PTS-STARTPTS,%s,setsar=1,format=yuv420p%s", fullDemoTailPadFilter(tailPad), trimStart, trimStart+frames, fullDemoFrameFilter(options.Capture), fullDemoTransitionVideo(short, item, edges))
+		video := fmt.Sprintf("[0:v]fps=60,%strim=start_frame=%d:end_frame=%d,setpts=PTS-STARTPTS,%s,setsar=1,format=yuv420p%s%s", fullDemoTailPadFilter(tailPad), trimStart, trimStart+frames, fullDemoFrameFilter(options.Capture), fullDemoTransitionVideo(short, item, edges), fullDemoHookVideoFilter(item))
 		hudFilter, err := fullDemoHUDFilter(short, item, output)
 		if err != nil {
 			return nil, err
