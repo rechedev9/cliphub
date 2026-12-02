@@ -217,7 +217,8 @@
     "opacity": 0.97,
     "loadout_x": 1058,
     "loadout_y": 971,
-    "loadout_width": 208
+    "loadout_width": 208,
+    "portrait": true
   },
   {
     "id": "mono",
@@ -263,5 +264,30 @@
     "loadout_y": 0,
     "loadout_width": 0,
     "glow": "8E1F28"
+  },
+  {
+    "id": "huasopeek",
+    "name": "Huasopeek",
+    "description": "Tournament en violeta y amarillo para el canal de HUASOPEEK: rótulo HuasopeekTV bajo el marcador y foto propia opcional junto al jugador observado.",
+    "ct": "5CC8FF",
+    "t": "FFC533",
+    "background": "0E0A16",
+    "surface": "241A38",
+    "text": "F6F3F0",
+    "muted": "9A8FB0",
+    "shape": "round",
+    "layout": "tournament",
+    "score_width": 800,
+    "focus_x": 660,
+    "focus_y": 964,
+    "focus_width": 600,
+    "accent": "line",
+    "opacity": 0.94,
+    "loadout_x": 0,
+    "loadout_y": 0,
+    "loadout_width": 0,
+    "glow": "7B2FF7",
+    "caption": "HuasopeekTV",
+    "portrait": true
   }
 ]

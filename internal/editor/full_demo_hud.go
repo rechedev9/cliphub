@@ -53,9 +53,14 @@ func fullDemoHUDFilter(short ShortEdit, item recapplan.TimelineItem, output stri
 // by overlay's framesync; the main video alone determines the output length.
 func fullDemoHUDPortrait(short ShortEdit, item recapplan.TimelineItem, command []string, video string) ([]string, string, error) {
 	o := short.FullDemo.Effective.Options.Overlays
-	if item.Role != "round" || o.HUDTheme != "focus" || o.HUDPortrait == nil {
+	if item.Role != "round" || !customhud.SupportsPortrait(o.HUDTheme) || o.HUDPortrait == nil {
 		return command, video, nil
 	}
+	renderer, err := o.HUDRenderer()
+	if err != nil {
+		return nil, "", err
+	}
+	x, y, w, h := renderer.PortraitBox()
 	path, err := short.fullDemo.execution.assetPath(*o.HUDPortrait)
 	if err != nil {
 		return nil, "", err
@@ -63,6 +68,6 @@ func fullDemoHUDPortrait(short ShortEdit, item recapplan.TimelineItem, command [
 	index := fullDemoInputCount(command)
 	command = append(command, "-i", path)
 	video += fmt.Sprintf("[hudbase];[%d:v]format=rgba,scale=%d:%d:force_original_aspect_ratio=decrease,pad=%d:%d:(ow-iw)/2:(oh-ih):color=black@0,setsar=1[hudportrait];[hudbase][hudportrait]overlay=x=%d:y=%d:eof_action=repeat:repeatlast=1:format=yuv420,format=yuv420p",
-		index, customhud.PortraitWidth, customhud.PortraitHeight, customhud.PortraitWidth, customhud.PortraitHeight, customhud.PortraitX, customhud.PortraitY)
+		index, w, h, w, h, x, y)
 	return command, video, nil
 }

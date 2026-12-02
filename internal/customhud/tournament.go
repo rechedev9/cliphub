@@ -22,10 +22,15 @@ const (
 	tourPOVHeight   = 92
 	tourPOVY        = 964
 	tourMoney       = "B9E3A8"
+
+	tourCaptionWidth  = 160
+	tourCaptionHeight = 24
+	tourPortraitInset = 4
 )
 
 func (s *scene) tournament(state Snapshot, ct, tr []Player, target string) {
 	s.tournamentScore(state, ct, tr)
+	s.tournamentCaption(state)
 	s.roundFacts(state, ct, tr)
 	ct, tr = ct[:min(5, len(ct))], tr[:min(5, len(tr))]
 	if !s.r.Options.CompactHeader {
@@ -218,6 +223,20 @@ func (s *scene) tournamentScore(state Snapshot, ct, tr []Player) {
 	s.typeText("score/round", phase, Width/2, y+63, 20, tourClockWidth-16, 600, t.Muted, "center")
 }
 
+func (s *scene) tournamentCaption(state Snapshot) {
+	t := s.r.Theme
+	if t.Caption == "" || (state.Phase == "defusing" && state.Defuse != nil) || (state.Phase == "ended" && state.Winner != "" && s.r.Options.RoundWinBanner) {
+		return
+	}
+	const w, h = tourCaptionWidth, tourCaptionHeight
+	x, y := Width/2-w/2, roundFactsY
+	s.path("caption/shadow", t.plate(x, y+3, w, h), "000000", 0)
+	s.fade(.45)
+	s.blurred(4)
+	s.path("caption/plate", t.plate(x, y, w, h), t.glow(), 2)
+	s.typeText("caption/label", t.Caption, Width/2, y+h/2, 17, w-16, 800, t.Text, "center")
+}
+
 func (s *scene) tournamentRail(cards int, right bool) {
 	if cards == 0 {
 		return
@@ -394,16 +413,28 @@ func (s *scene) tournamentBar(p Player, id string, x, y int, right bool, color s
 	}
 }
 
+func (r *Renderer) tournamentFocusWidth() int {
+	if r.Options.HideLoadout {
+		return 390
+	}
+	return tourPOVWidth
+}
+
+func (r *Renderer) tournamentPortraitPlate() (x, y, side int) {
+	return Width/2 - r.tournamentFocusWidth()/2 - tourPOVHeight - 8, tourPOVY, tourPOVHeight
+}
+
 func (s *scene) tournamentFocus(p Player) {
 	t := s.r.Theme
-	w, h := tourPOVWidth, tourPOVHeight
-	if s.r.Options.HideLoadout {
-		w = 390
-	}
+	w, h := s.r.tournamentFocusWidth(), tourPOVHeight
 	x, y := Width/2-w/2, tourPOVY
 	color := t.sideColor(p.Side)
 	if p.Known && !p.Alive {
 		color = t.Muted
+	}
+	if s.r.Portrait && t.Portrait {
+		px, py, side := s.r.tournamentPortraitPlate()
+		s.tourPlate("focus/portrait", px, py, side, side, t.Opacity, color, .55, 0, 0)
 	}
 	s.tourPlate("focus", x, y, w, h, t.Opacity, color, .55, 110, 0)
 	s.text("focus/name", p.Name, x+20, y+27, 34, 190, t.Text, "left")

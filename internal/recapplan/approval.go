@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/rechedev9/cliphub/internal/artifacts"
+	"github.com/rechedev9/cliphub/internal/customhud"
 	"github.com/rechedev9/cliphub/internal/mediaassets"
 	"github.com/rechedev9/cliphub/internal/overlayassets"
 	"github.com/rechedev9/cliphub/internal/storage"
@@ -133,7 +134,7 @@ type OverlayImageSlot struct {
 
 func (o OverlayOptions) ImageSlots() []OverlayImageSlot {
 	slots := []OverlayImageSlot{}
-	if o.HUDTheme == "focus" && o.HUDPortrait != nil {
+	if customhud.SupportsPortrait(o.HUDTheme) && o.HUDPortrait != nil {
 		slots = append(slots, OverlayImageSlot{"retrato del jugador", o.HUDPortrait})
 	}
 	if wm := o.Brand.Watermark; wm != nil {

@@ -44,8 +44,10 @@ type Theme struct {
 	Accent       string  `json:"accent"`
 	Opacity      float64 `json:"opacity"`
 	// Radius is the corner radius of a round shape; 0 keeps the design's own.
-	Radius int    `json:"radius,omitempty"`
-	Glow   string `json:"glow,omitempty"`
+	Radius   int    `json:"radius,omitempty"`
+	Glow     string `json:"glow,omitempty"`
+	Caption  string `json:"caption,omitempty"`
+	Portrait bool   `json:"portrait,omitempty"`
 }
 
 // Options are the composition switches of overlays.hud_options.
@@ -92,6 +94,11 @@ func Lookup(id string) (Theme, bool) {
 		}
 	}
 	return Theme{}, false
+}
+
+func SupportsPortrait(id string) bool {
+	theme, ok := Lookup(id)
+	return ok && theme.Portrait
 }
 
 func ValidateTheme(id string) error {

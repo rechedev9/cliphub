@@ -76,3 +76,69 @@ func TestTournamentPlatesDrawAboveTheirEdgeWhateverTheEventOrder(t *testing.T) {
 		}
 	}
 }
+
+func TestCaptionSitsUnderTheScoreboardAndGivesWayToTheDefusePanel(t *testing.T) {
+	ids := func(theme string, state Snapshot) map[string]Node {
+		r, err := NewRenderer(theme)
+		if err != nil {
+			t.Fatal(err)
+		}
+		nodes := map[string]Node{}
+		for _, n := range r.Scene(state, ExampleTarget) {
+			nodes[n.ID] = n
+		}
+		return nodes
+	}
+	label, ok := ids("huasopeek", Example())["caption/label"]
+	if !ok || label.Text != "HuasopeekTV" || label.Y < tourScoreY+tourScoreHeight {
+		t.Fatalf("caption = %+v, drawn %t", label, ok)
+	}
+	if _, ok := ids("tournament", Example())["caption/label"]; ok {
+		t.Fatal("Tournament drew a caption it does not have")
+	}
+	state := Example()
+	state.Phase, state.Defuse = "defusing", &Defuse{}
+	nodes := ids("huasopeek", state)
+	if _, ok := nodes["caption/label"]; ok {
+		t.Fatal("caption drawn under the defuse panel")
+	}
+}
+
+func TestPortraitPlateSitsLeftOfTheObservedCardOnlyWithAPortrait(t *testing.T) {
+	r, err := NewRenderer("huasopeek")
+	if err != nil {
+		t.Fatal(err)
+	}
+	has := func() bool {
+		for _, n := range r.Scene(Example(), ExampleTarget) {
+			if n.ID == "focus/portrait/plate" {
+				return true
+			}
+		}
+		return false
+	}
+	if has() {
+		t.Fatal("portrait plate drawn without a portrait")
+	}
+	r.Portrait = true
+	if !has() {
+		t.Fatal("portrait plate missing")
+	}
+	for _, hide := range []bool{false, true} {
+		r.Options.HideLoadout = hide
+		x, y, w, h := r.PortraitBox()
+		if card := Width/2 - r.tournamentFocusWidth()/2; x+w > card || y < tourPOVY || y+h > tourPOVY+tourPOVHeight {
+			t.Fatalf("portrait %d,%d %dx%d leaves its plate beside the card at %d (hide loadout %t)", x, y, w, h, card, hide)
+		}
+	}
+	tournament, err := NewRenderer("tournament")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tournament.Portrait = true
+	for _, n := range tournament.Scene(Example(), ExampleTarget) {
+		if n.ID == "focus/portrait/plate" {
+			t.Fatal("Tournament drew a portrait plate it does not take")
+		}
+	}
+}

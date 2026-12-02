@@ -14,6 +14,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/rechedev9/cliphub/internal/customhud"
 	"github.com/rechedev9/cliphub/internal/prosettings"
 	"github.com/rechedev9/cliphub/internal/recapplan"
 	"github.com/rechedev9/cliphub/internal/tuiclient"
@@ -22,7 +23,6 @@ import (
 const (
 	// noneChoice drops a portrait, a bumper or the pro settings from the plan.
 	noneChoice      = "none"
-	focusHUDID      = "focus"
 	maxPortraitSize = 10 << 20
 	// maxBumperSize leaves room for the multipart envelope under the 2 GiB upload cap, as the UI does.
 	maxBumperSize = 2<<30 - 2<<20
@@ -34,7 +34,7 @@ var portraitExtensions = []string{".png", ".jpg", ".jpeg"}
 // fullDemoExtrasIn are the plan_full_demo fields that need a file upload or the pro catalog.
 type fullDemoExtrasIn struct {
 	ProSettings   string `json:"pro_settings,omitempty" jsonschema:"record with a pro's resolution and viewmodel: an id from list_pro_settings, or none for the user's own 1920x1080; empty keeps Studio's choice, which picks the pro when the player is one"`
-	HUDPortrait   string `json:"hud_portrait,omitempty" jsonschema:"absolute path of a PNG or JPG up to 10 MB for the player card of the focus HUD, or none to drop it"`
+	HUDPortrait   string `json:"hud_portrait,omitempty" jsonschema:"absolute path of a PNG or JPG up to 10 MB for the player card of a HUD with a portrait (focus, huasopeek), or none to drop it"`
 	IntroBumper   string `json:"intro_bumper,omitempty" jsonschema:"absolute path of an MP4 played before the demo, or none"`
 	SponsorBumper string `json:"sponsor_bumper,omitempty" jsonschema:"absolute path of an MP4 played after round 2, or none"`
 	OutroBumper   string `json:"outro_bumper,omitempty" jsonschema:"absolute path of an MP4 played after the demo, or none"`
@@ -81,8 +81,8 @@ func checkFullDemoExtras(in planFullDemoIn, defaults recapplan.Options) error {
 		if in.HUD != "" {
 			hud = strings.ToLower(strings.TrimSpace(in.HUD))
 		}
-		if hud != focusHUDID {
-			return errors.New("hud_portrait is only for the focus HUD; pass hud focus")
+		if !customhud.SupportsPortrait(hud) {
+			return errors.New("hud_portrait is only for a HUD with a portrait; pass hud focus or huasopeek")
 		}
 		if err := checkUploadFile("hud_portrait", in.HUDPortrait, portraitExtensions, maxPortraitSize); err != nil {
 			return err
