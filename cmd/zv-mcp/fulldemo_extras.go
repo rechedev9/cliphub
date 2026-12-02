@@ -34,7 +34,7 @@ var portraitExtensions = []string{".png", ".jpg", ".jpeg"}
 // fullDemoExtrasIn are the plan_full_demo fields that need a file upload or the pro catalog.
 type fullDemoExtrasIn struct {
 	ProSettings   string `json:"pro_settings,omitempty" jsonschema:"record with a pro's resolution and viewmodel: an id from list_pro_settings, or none for the user's own 1920x1080; empty keeps Studio's choice, which picks the pro when the player is one"`
-	HUDPortrait   string `json:"hud_portrait,omitempty" jsonschema:"absolute path of a PNG or JPG up to 10 MB for the player card of a HUD with a portrait (focus, huasopeek, martinezsa), or none to drop it"`
+	HUDPortrait   string `json:"hud_portrait,omitempty" jsonschema:"absolute path of a PNG or JPG up to 10 MB for the player card of a design with a portrait, such as focus, or none to drop it"`
 	IntroBumper   string `json:"intro_bumper,omitempty" jsonschema:"absolute path of an MP4 played before the demo, or none"`
 	SponsorBumper string `json:"sponsor_bumper,omitempty" jsonschema:"absolute path of an MP4 played after round 2, or none"`
 	OutroBumper   string `json:"outro_bumper,omitempty" jsonschema:"absolute path of an MP4 played after the demo, or none"`
@@ -82,7 +82,13 @@ func checkFullDemoExtras(in planFullDemoIn, defaults recapplan.Options) error {
 			hud = strings.ToLower(strings.TrimSpace(in.HUD))
 		}
 		if !customhud.SupportsPortrait(hud) {
-			return errors.New("hud_portrait is only for a HUD with a portrait; pass hud focus, huasopeek or martinezsa")
+			var ids []string
+			for _, theme := range customhud.Themes() {
+				if theme.Portrait {
+					ids = append(ids, theme.ID)
+				}
+			}
+			return fmt.Errorf("hud_portrait is only for a design with a portrait; pass hud %s", strings.Join(ids, ", "))
 		}
 		if err := checkUploadFile("hud_portrait", in.HUDPortrait, portraitExtensions, maxPortraitSize); err != nil {
 			return err

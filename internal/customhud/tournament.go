@@ -23,7 +23,7 @@ const (
 	tourPOVY        = 964
 	tourMoney       = "B9E3A8"
 
-	tourCaptionWidth  = 196
+	tourCaptionWidth  = 164
 	tourCaptionHeight = 30
 	tourPortraitInset = 4
 )

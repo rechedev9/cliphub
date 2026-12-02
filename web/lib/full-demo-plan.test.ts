@@ -90,7 +90,7 @@ test('the demo origin owns the overlay format regardless of the custom HUD', () 
   }
 });
 
-test('all thirteen custom HUDs survive approval, persistence and the render request', () => {
+test('all fourteen custom HUDs survive approval, persistence and the render request', () => {
   assert.equal(CUSTOM_HUD_THEMES.length, 14);
   for (const theme of CUSTOM_HUD_THEMES) {
     const snapshot = fixture();

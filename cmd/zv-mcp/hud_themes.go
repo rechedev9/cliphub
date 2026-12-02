@@ -16,7 +16,7 @@ import (
 
 // hudLookIn are the plan_full_demo fields that only change how a custom HUD is drawn.
 type hudLookIn struct {
-	CompactHeader  *bool   `json:"compact_header,omitempty" jsonschema:"custom HUD only: hide the ten player cards (at the top, or at the sides in tournament, huasopeek and martinezsa) and keep the scoreboard; default off"`
+	CompactHeader  *bool   `json:"compact_header,omitempty" jsonschema:"custom HUD only: hide the ten player cards (at the top, or at the sides in tournament and the designs built on it) and keep the scoreboard; default off"`
 	HideInventory  *bool   `json:"hide_inventory,omitempty" jsonschema:"custom HUD only: hide the observed player's weapon and ammo; default off"`
 	RoundWinBanner *bool   `json:"round_win_banner,omitempty" jsonschema:"custom HUD only: show which team won as each round ends; default off"`
 	WinProbability *bool   `json:"win_probability,omitempty" jsonschema:"custom HUD only: after the plant, each team's round-win chance (ClipHub's wp1 model) while the bomb has 5 s or more left and each side has 2 or more alive; default off"`
@@ -26,7 +26,7 @@ type hudLookIn struct {
 
 // hudLookChoices mirrors the composition switches of the web HUD selector.
 var hudLookChoices = []string{
-	"compact_header: cabecera compacta, sin las fichas de los diez jugadores (arriba, o en los laterales en Tournament, Huasopeek y martinezSa)",
+	"compact_header: cabecera compacta, sin las fichas de los diez jugadores (arriba, o en los laterales en Tournament y los diseños basados en él)",
 	"hide_inventory: ocultar el arma y la munición del jugador",
 	"round_win_banner: mensaje del equipo que gana cada ronda",
 	"win_probability: probabilidad de victoria de cada equipo tras el plantado",

@@ -131,7 +131,7 @@ func TestHUDUsesSourceFramesAcrossTrimsAndSponsorSplits(t *testing.T) {
 
 func TestDistinctHUDsFitLongNamesAndKeepUnknownDataUnknown(t *testing.T) {
 	if len(Themes()) != 14 {
-		t.Fatal("catalog must contain thirteen designs")
+		t.Fatal("catalog must contain fourteen designs")
 	}
 	seen := map[string]bool{}
 	scenes := map[string]bool{}

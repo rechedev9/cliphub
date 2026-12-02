@@ -91,13 +91,27 @@ func TestCaptionSitsUnderTheScoreboardAndGivesWayToTheDefusePanel(t *testing.T) 
 		}
 		return nodes
 	}
-	label, ok := ids("huasopeek", Example())["caption/label"]
-	if !ok || label.Text != "HuasopeekTV" || label.Y < tourScoreY+tourScoreHeight {
-		t.Fatalf("caption = %+v, drawn %t", label, ok)
+	captions := 0
+	for _, theme := range Themes() {
+		if theme.Caption == "" {
+			continue
+		}
+		captions++
+		nodes := ids(theme.ID, Example())
+		label, ok := nodes["caption/label"]
+		if !ok || label.Text != theme.Caption || label.Y < tourScoreY+tourScoreHeight {
+			t.Fatalf("%s caption = %+v, drawn %t", theme.ID, label, ok)
+		}
+		accent := nodes["caption/accent"]
+		if theme.CaptionColor == "" || accent.Color != theme.CaptionColor {
+			t.Fatalf("%s caption accent color = %q, theme caption color %q", theme.ID, accent.Color, theme.CaptionColor)
+		}
+		if accent.X-1 < ctPlateX+plateWidth || accent.X+accent.W+1 > tPlateX {
+			t.Fatalf("%s caption %d..%d reaches the streak plates at %d and %d", theme.ID, accent.X, accent.X+accent.W, ctPlateX+plateWidth, tPlateX)
+		}
 	}
-	theme, _ := Lookup("huasopeek")
-	if plate := ids("huasopeek", Example())["caption/accent"]; theme.CaptionColor == "" || plate.Color != theme.CaptionColor {
-		t.Fatalf("caption accent color = %q, theme caption color %q", plate.Color, theme.CaptionColor)
+	if captions == 0 {
+		t.Fatal("no catalog design carries a caption")
 	}
 	if _, ok := ids("tournament", Example())["caption/label"]; ok {
 		t.Fatal("Tournament drew a caption it does not have")
