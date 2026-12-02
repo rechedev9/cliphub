@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
   approveFullDemo, bumperSummary, currentFullDemoOptions, fixedFullDemoFreeze, fullDemoApprovalKey, fullDemoOptionsKey, fullDemoOverlaySource, fullDemoPlanEdit, isFullDemoOptions, isFullDemoSnapshot,
-  loadFullDemoPlan, localFileProvenance, saveFullDemoPlan, uploadFullDemoAsset, uploadFullDemoBumper, withFullDemoCameraMax, withFullDemoCameraRemoved, withFullDemoHook, withFullDemoRounds, withFullDemoSecondCamera, withFullDemoStoryOverlay, type FullDemoOptions, type FullDemoSnapshot,
+  loadFullDemoPlan, localFileProvenance, saveFullDemoPlan, uploadFullDemoAsset, uploadFullDemoBumper, withFullDemoCameraAuto, withFullDemoCameraMax, withFullDemoCameraRemoved, withFullDemoCameraSelection, withFullDemoHook, withFullDemoRounds, withFullDemoSecondCamera, withFullDemoStoryOverlay, type FullDemoOptions, type FullDemoSnapshot,
 } from './full-demo-plan.ts';
 import { buildEditRequest, editConfigsEqual } from './api/edit-request.ts';
 import { coerceEditConfig, coerceIntents } from './api/reel-store.ts';
@@ -571,6 +571,11 @@ test('the second camera is optional, leaves the wire when off and keeps its cano
 
   const messy = currentFullDemoOptions({ ...defaults, second_camera: { enabled: true, max_windows: 0, removed: ['b', 'a', 'b'] } });
   assert.deepEqual(messy.second_camera, { enabled: true, max_windows: 5, removed: ['a', 'b'] });
+  const picked = withFullDemoCameraSelection(on, { selected: ['round-009-camera-9', 'round-002-camera-4', 'round-002-camera-4'], allIds: ['round-002-camera-4', 'round-009-camera-9'] });
+  assert.deepEqual(picked.second_camera, { enabled: true, max_windows: 2, selected: ['round-002-camera-4', 'round-009-camera-9'] });
+  assert.deepEqual(currentFullDemoOptions({ ...defaults, second_camera: { enabled: true, max_windows: 5, removed: ['x'], selected: ['round-009-camera-9', 'round-002-camera-4'] } }).second_camera, { enabled: true, max_windows: 2, selected: ['round-002-camera-4', 'round-009-camera-9'] });
+  assert.deepEqual(withFullDemoCameraSelection(picked, { selected: [], allIds: ['round-009-camera-9', 'round-002-camera-4'] }).second_camera, { enabled: true, max_windows: 5, removed: ['round-002-camera-4', 'round-009-camera-9'] });
+  assert.deepEqual(withFullDemoCameraAuto(picked, 5).second_camera, { enabled: true, max_windows: 5 });
   assert.equal(Object.hasOwn(currentFullDemoOptions({ ...defaults, second_camera: { enabled: false, max_windows: 5 } }), 'second_camera'), false);
   assert.equal(isFullDemoOptions({ ...defaults, second_camera: { enabled: true, max_windows: 11 } }), false);
   assert.equal(isFullDemoOptions({ ...defaults, second_camera: { enabled: true } }), false);

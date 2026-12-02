@@ -131,6 +131,7 @@ func registerSavedFullDemoTools(server *mcp.Server, s *studio) {
 			}
 			out := describeFullDemoPlan(in.JobID, *state.Document)
 			describeFullDemoCapture(&out, state.Capture)
+			out.SecondCameraCandidates = describeSecondCameraCandidates(state.SecondCameraCandidates)
 			return nil, out, nil
 		})
 }

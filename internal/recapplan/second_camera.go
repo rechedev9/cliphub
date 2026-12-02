@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/rechedev9/cliphub/internal/artifacts"
 	"github.com/rechedev9/cliphub/internal/killplan"
@@ -25,15 +26,20 @@ const (
 	WarnSecondCameraUnavailable = "second_camera_unavailable"
 	WarnSecondCameraOmitted     = "second_camera_omitted"
 
+	SecondCameraCandidatesReady       = "ready"
+	SecondCameraCandidatesNeedsScan   = "needs_scan"
+	SecondCameraCandidatesUnavailable = "unavailable"
+
 	firstIndividualSteamID64 = 76561197960265728
 )
 
-var cameraWindowIDPattern = regexp.MustCompile(`^round-[0-9]{3,4}-camera-[0-9]{1,9}$`)
+var cameraWindowIDPattern = regexp.MustCompile(`^(round-[0-9]{3,4})-camera-[0-9]{1,9}$`)
 
 type SecondCameraOptions struct {
 	Enabled    bool     `json:"enabled"`
 	MaxWindows int      `json:"max_windows"`
 	Removed    []string `json:"removed,omitempty"`
+	Selected   []string `json:"selected,omitempty"`
 }
 
 type SecondCamera struct {
@@ -53,6 +59,30 @@ type CameraWindow struct {
 	MoveUnits      float64 `json:"move_units"`
 }
 
+type CameraCandidates struct {
+	Status     string            `json:"status"`
+	Candidates []CameraCandidate `json:"candidates"`
+}
+
+type CameraCandidate struct {
+	ID             string   `json:"id"`
+	RoundID        string   `json:"round_id"`
+	Round          int      `json:"round"`
+	KillTick       int      `json:"kill_tick"`
+	StartTick      int      `json:"start_tick"`
+	EndTick        int      `json:"end_tick"`
+	RoundSeconds   int      `json:"round_seconds"`
+	EnemySteamID64 string   `json:"enemy_steamid64"`
+	EnemyName      string   `json:"enemy_name"`
+	Weapon         string   `json:"weapon,omitempty"`
+	Headshot       bool     `json:"headshot,omitempty"`
+	RoundKills     int      `json:"round_kills,omitempty"`
+	Highlights     []string `json:"highlights,omitempty"`
+	Score          float64  `json:"score"`
+	Rank           int      `json:"rank"`
+	MoveUnits      float64  `json:"move_units"`
+}
+
 func CameraWindowID(roundID string, killTick int) string {
 	return fmt.Sprintf("%s-camera-%d", roundID, killTick)
 }
@@ -67,6 +97,10 @@ func (o SecondCameraOptions) Cap() int {
 func canonicalSecondCamera(o *SecondCameraOptions) *SecondCameraOptions {
 	if o == nil || !o.Enabled {
 		return nil
+	}
+	if len(o.Selected) > 0 {
+		selected := slices.Compact(slices.Sorted(slices.Values(o.Selected)))
+		return &SecondCameraOptions{Enabled: true, MaxWindows: len(selected), Selected: selected}
 	}
 	canonical := &SecondCameraOptions{Enabled: true, MaxWindows: o.Cap()}
 	if len(o.Removed) > 0 {
@@ -91,11 +125,36 @@ func (o Options) validateSecondCameraOptions() error {
 			return fmt.Errorf("invalid second camera moment %q", id)
 		}
 	}
+	if len(c.Selected) > SecondCameraMaxWindows {
+		return fmt.Errorf("second_camera.selected holds at most %d moments", SecondCameraMaxWindows)
+	}
+	rounds := map[string]bool{}
+	for _, id := range c.Selected {
+		roundID, ok := cameraWindowRoundID(id)
+		if !ok {
+			return fmt.Errorf("invalid second camera moment %q", id)
+		}
+		if rounds[roundID] {
+			return fmt.Errorf("second_camera.selected holds at most one moment per round: %s", id)
+		}
+		rounds[roundID] = true
+	}
 	return nil
 }
 
 func validCameraWindowID(id string) bool {
 	return cameraWindowIDPattern.MatchString(id) && artifacts.ValidateArtifactToken("second camera moment", id) == nil
+}
+
+func cameraWindowRoundID(id string) (string, bool) {
+	if !validCameraWindowID(id) {
+		return "", false
+	}
+	parts := cameraWindowIDPattern.FindStringSubmatch(id)
+	if len(parts) < 2 {
+		return "", false
+	}
+	return parts[1], true
 }
 
 func humanSteamID(id string) bool {
@@ -110,6 +169,128 @@ func cameraWindowBounds(r Round, killTick, rate int) (int, int) {
 	return killTick - SecondCameraLeadSeconds*rate, min(killTick+SecondCameraTailSeconds*rate, r.RequestedEndTick)
 }
 
+func SecondCameraCandidates(f Facts, rounds []int) (CameraCandidates, error) {
+	if f.Holds == nil {
+		return CameraCandidates{Status: SecondCameraCandidatesNeedsScan, Candidates: []CameraCandidate{}}, nil
+	}
+	still, ok := f.Holds.byKill()
+	if !ok {
+		return CameraCandidates{Status: SecondCameraCandidatesUnavailable, Candidates: []CameraCandidate{}}, nil
+	}
+	opts := DefaultOptions()
+	opts.Audio.Voice.Enabled = false
+	opts.Rounds = slices.Clone(rounds)
+	doc, err := Plan(f, opts, VoiceEvidence{Availability: "not_requested"}, nil, "")
+	if err != nil {
+		return CameraCandidates{}, err
+	}
+	scores := playScores(doc.Rounds, doc.Clock.TickRate)
+	candidates := make([]CameraCandidate, 0, len(doc.Rounds))
+	for _, r := range doc.Rounds {
+		var pick CameraWindow
+		var pickedKill killplan.Kill
+		found := false
+		for _, k := range r.Kills {
+			w, ok := doc.cameraCandidate(r, k, still)
+			if !ok || !f.leavesTheMatchRunning(w, doc.Clock.TickRate) {
+				continue
+			}
+			w.Score = scores[playKill{r.ID, k.Tick, k.Victim.SteamID64}]
+			if !found || betterInRound(w, pick) {
+				pick, pickedKill, found = w, k, true
+			}
+		}
+		if !found {
+			continue
+		}
+		seconds := 0
+		if doc.Clock.TickRate > 0 {
+			seconds = max(0, int(math.Round(float64(pick.KillTick-r.LiveStartTick)/float64(doc.Clock.TickRate))))
+		}
+		candidates = append(candidates, CameraCandidate{
+			ID:             pick.ID,
+			RoundID:        pick.RoundID,
+			Round:          pick.Round,
+			KillTick:       pick.KillTick,
+			StartTick:      pick.StartTick,
+			EndTick:        pick.EndTick,
+			RoundSeconds:   seconds,
+			EnemySteamID64: pick.EnemySteamID64,
+			EnemyName:      pick.EnemyName,
+			Weapon:         strings.TrimSpace(pickedKill.Weapon),
+			Headshot:       pickedKill.Headshot,
+			RoundKills:     roundTargetKills(r, doc.Input.TargetSteamID64),
+			Highlights:     cameraKillHighlights(pickedKill),
+			Score:          pick.Score,
+			MoveUnits:      pick.MoveUnits,
+		})
+	}
+	ranked := make([]int, len(candidates))
+	for i := range ranked {
+		ranked[i] = i
+	}
+	slices.SortStableFunc(ranked, func(a, b int) int {
+		return cmp.Or(cmp.Compare(candidates[b].Score, candidates[a].Score), cmp.Compare(candidates[a].Round, candidates[b].Round))
+	})
+	for rank, idx := range ranked {
+		candidates[idx].Rank = rank + 1
+	}
+	slices.SortStableFunc(candidates, func(a, b CameraCandidate) int { return cmp.Compare(a.KillTick, b.KillTick) })
+	return CameraCandidates{Status: SecondCameraCandidatesReady, Candidates: candidates}, nil
+}
+
+func roundTargetKills(r Round, target string) int {
+	total := 0
+	for _, k := range r.Kills {
+		if k.Killer.SteamID64 == target && k.Victim.SteamID64 != target && k.Victim.TeamAtKill != k.Killer.TeamAtKill {
+			total++
+		}
+	}
+	return total
+}
+
+func cameraKillHighlights(k killplan.Kill) []string {
+	var out []string
+	if k.ClutchVs > 0 {
+		switch k.ClutchResult {
+		case killplan.ClutchWon:
+			out = append(out, fmt.Sprintf("clutch_won:1v%d", k.ClutchVs))
+		case killplan.ClutchLost:
+			out = append(out, fmt.Sprintf("clutch_lost:1v%d", k.ClutchVs))
+		default:
+			out = append(out, fmt.Sprintf("clutch:1v%d", k.ClutchVs))
+		}
+	}
+	if k.Entry {
+		out = append(out, "entry")
+	}
+	if k.Wallbang {
+		out = append(out, "wallbang")
+	}
+	if k.ThroughSmoke {
+		out = append(out, "through_smoke")
+	}
+	if k.NoScope {
+		out = append(out, "noscope")
+	}
+	if k.AttackerBlind {
+		out = append(out, "attacker_blind")
+	}
+	if k.Flick {
+		out = append(out, "flick")
+	}
+	if k.Retake {
+		out = append(out, "retake")
+	}
+	if k.PostPlant {
+		out = append(out, "post_plant")
+	}
+	if k.EcoWin {
+		out = append(out, "eco_win")
+	}
+	return out
+}
+
 func (d *Document) planSecondCamera(f Facts) {
 	d.SecondCamera = nil
 	o := d.Options.SecondCamera
@@ -122,6 +303,33 @@ func (d *Document) planSecondCamera(f Facts) {
 		return
 	}
 	scores := playScores(d.Rounds, d.Clock.TickRate)
+	if len(o.Selected) > 0 {
+		var picked []CameraWindow
+		for _, r := range d.Rounds {
+			var pick CameraWindow
+			found := false
+			for _, k := range r.Kills {
+				w, ok := d.cameraCandidate(r, k, still)
+				if !ok || !f.leavesTheMatchRunning(w, d.Clock.TickRate) || !slices.Contains(o.Selected, w.ID) {
+					continue
+				}
+				w.Score = scores[playKill{r.ID, k.Tick, k.Victim.SteamID64}]
+				if !found || betterInRound(w, pick) {
+					pick, found = w, true
+				}
+			}
+			if found {
+				picked = append(picked, pick)
+			}
+		}
+		if len(picked) == 0 {
+			d.Warnings = append(d.Warnings, Notice{Code: WarnSecondCameraSkipped, Message: "Ninguna baja del jugador cumple las condiciones de la segunda cámara, así que el vídeo sale sin ella."})
+			return
+		}
+		slices.SortStableFunc(picked, func(a, b CameraWindow) int { return cmp.Compare(a.KillTick, b.KillTick) })
+		d.SecondCamera = &SecondCamera{Windows: picked}
+		return
+	}
 	var candidates []CameraWindow
 	for _, r := range d.Rounds {
 		var pick CameraWindow
@@ -221,8 +429,12 @@ func (d Document) validateSecondCamera() error {
 	if o == nil || !o.Enabled {
 		return fmt.Errorf("second camera is not enabled in the options")
 	}
-	if len(c.Windows) == 0 || len(c.Windows) > o.Cap() {
-		return fmt.Errorf("second camera holds between 1 and %d moments", o.Cap())
+	limit := o.Cap()
+	if len(o.Selected) > 0 {
+		limit = min(len(o.Selected), SecondCameraMaxWindows)
+	}
+	if len(c.Windows) == 0 || len(c.Windows) > limit {
+		return fmt.Errorf("second camera holds between 1 and %d moments", limit)
 	}
 	rounds := map[string]Round{}
 	for _, r := range d.Rounds {
@@ -253,6 +465,9 @@ func (d Document) validateSecondCamera() error {
 		}
 		if slices.Contains(o.Removed, w.ID) {
 			return fmt.Errorf("second camera moment was removed: %s", w.ID)
+		}
+		if len(o.Selected) > 0 && !slices.Contains(o.Selected, w.ID) {
+			return fmt.Errorf("second camera moment was not selected: %s", w.ID)
 		}
 	}
 	return nil

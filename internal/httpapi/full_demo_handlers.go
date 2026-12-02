@@ -190,8 +190,15 @@ func (h *Handlers) GetFullDemoPlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defaults := h.fullDemoDefaultOptions(j)
-	defaults.Overlays.TeamNames = h.fullDemoTeamNames(r.Context(), j.ID)
+	teamNames, libraryMatchID := h.fullDemoLibraryContext(r.Context(), j.ID)
+	defaults.Overlays.TeamNames = teamNames
 	response := map[string]any{"document": d, "defaults": defaults, "pro_players": fullDemoProPlayers, "compatibility": "editorial-v1"}
+	if libraryMatchID != uuid.Nil {
+		response["library_match_id"] = libraryMatchID.String()
+	}
+	if candidates := h.fullDemoSecondCameraCandidates(r.Context(), j, r.URL.Query().Get("second_camera") == "1"); candidates != nil {
+		response["second_camera_candidates"] = candidates
+	}
 	if found {
 		// The capture hint is advisory; the plan opens without it.
 		if capture, err := h.fullDemoCaptureFor(j.ID, d); err != nil {

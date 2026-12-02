@@ -11,11 +11,12 @@ import { checkFullDemoCapture, fetchStorageSpace, listVideoVersions, projectCapt
 import { PRODUCE_FORMAT, RESULTS_HREF, STORAGE_HREF, seriesHref, type VideoEdit } from '@/lib/clips/routes';
 import type { FullDemoLoadFailure } from '@/lib/full-demo';
 import {
-  approveFullDemo, currentFullDemoOptions, fullDemoApprovalKey, fullDemoOptionsKey, fullDemoPlanEdit, isFullDemoOptions, loadFullDemoPlan, loadFullDemoPlanVersion, saveFullDemoPlan, withFullDemoRounds,
-  FULL_DEMO_CAPTURE_VARIANT, type FullDemoBumperOptions, type FullDemoDocument, type FullDemoOptions, type FullDemoProPlayer,
+  approveFullDemo, currentFullDemoOptions, fullDemoApprovalKey, fullDemoOptionsKey, fullDemoPlanEdit, isFullDemoOptions, loadFullDemoCameraCandidates, loadFullDemoPlan, loadFullDemoPlanVersion, saveFullDemoPlan, withFullDemoRounds,
+  FULL_DEMO_CAPTURE_VARIANT, type FullDemoBumperOptions, type FullDemoCameraCandidates, type FullDemoDocument, type FullDemoOptions, type FullDemoProPlayer,
 } from '@/lib/full-demo-plan';
 import { captureNote, editCtaLabel, pickVersion, recapSeconds, spaceWarning, versionDateLabel, type CaptureCheck, type SpaceCheck } from '@/lib/produce/edit-capture';
 import { FULL_DEMO_VOICE_LABEL, fullDemoBriefItems } from '@/lib/produce/full-demo-brief';
+import { effectiveCameraSelection, visibleCameraCandidates } from '@/lib/produce/full-demo-camera';
 import { FULL_DEMO_ERROR_CODES } from '@/lib/produce/full-demo-notices';
 import { humanErrorText } from '@/lib/human-error';
 import { fullDemoSubtitles, withFullDemoSubtitles } from '@/lib/produce/subtitles';
@@ -72,9 +73,14 @@ export function FullPovProducer({ active, matchId, match, rounds: recap, recBusy
   const [restored, setRestored] = useState(false);
   /** A create attempt hit a missing intro/sponsor/outro file: the footer now reports it as an error. */
   const [showMissing, setShowMissing] = useState(false);
-  const [busy, setBusy] = useState<'load' | 'create' | 'asset' | 'prepare' | null>('load');
+  const [busy, setBusy] = useState<'load' | 'create' | 'asset' | null>('load');
   const [error, setError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const [cameraCandidates, setCameraCandidates] = useState<FullDemoCameraCandidates | null>(null);
+  const [cameraLoading, setCameraLoading] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [cameraRetry, setCameraRetry] = useState(0);
+  const [libraryMatchId, setLibraryMatchId] = useState<string | null>(null);
   const createRequest = useRef<AbortController | null>(null);
   /** Which rounds a create would record, for the options whose key is `key`. */
   const [captureState, setCaptureState] = useState<{ key: string | null; check: CaptureCheck | null }>({ key: null, check: null });
@@ -89,7 +95,7 @@ export function FullPovProducer({ active, matchId, match, rounds: recap, recBusy
   useEffect(() => {
     const controller = new AbortController();
     setBusy('load'); setError(null); setDocument(null); setOptions(null); setBaseline(null); setRestored(false); setShowMissing(false);
-    setCaptureState({ key: null, check: null }); setEditedDate(null);
+    setCaptureState({ key: null, check: null }); setEditedDate(null); setCameraCandidates(null); setCameraLoading(false); setCameraError(null); setLibraryMatchId(null);
     const loadPlan = async (signal: AbortSignal) => {
       if (editVariant === null) return { loaded: await loadFullDemoPlan(matchId, signal), version: null };
       const version = pickVersion(await listVideoVersions({ jobId: matchId, variant: editVariant, signal }), editRevision);
@@ -125,6 +131,8 @@ export function FullPovProducer({ active, matchId, match, rounds: recap, recBusy
       const loadedCapture = projectCaptureCheck(loaded.capture);
       setCaptureState({ key: loadedCapture && loaded.document ? fullDemoOptionsKey(currentFullDemoOptions(loaded.document.options)) : null, check: loadedCapture });
       setEditedDate(version ? versionDateLabel(version.createdAt) : null);
+      setCameraCandidates(loaded.second_camera_candidates ?? null);
+      setLibraryMatchId(loaded.library_match_id ?? null);
       setDocument(loaded.document); setBaseline(base); setOptions(initial); setProPlayers(loaded.pro_players ?? []); setBusy(null);
     }).catch((failure: unknown) => {
       if (controller.signal.aborted) return;
@@ -157,6 +165,30 @@ export function FullPovProducer({ active, matchId, match, rounds: recap, recBusy
     }, CAPTURE_CHECK_DELAY_MS);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [newSeconds]);
+  const cameraEnabled = options?.second_camera?.enabled === true;
+  const cameraNeedsScan = cameraCandidates?.status === 'needs_scan';
+  useEffect(() => {
+    if (!cameraEnabled || !cameraNeedsScan) return;
+    const controller = new AbortController();
+    setCameraLoading(true);
+    setCameraError(null);
+    void loadFullDemoCameraCandidates(matchId, controller.signal)
+      .then((next) => {
+        if (controller.signal.aborted) return;
+        setCameraCandidates(next ?? { status: 'unavailable', candidates: [] });
+        setCameraLoading(false);
+      })
+      .catch((failure: unknown) => {
+        if (controller.signal.aborted) return;
+        setCameraError(humanErrorText({ error: failure, lead: 'No se pudieron buscar los momentos de la partida.', codes: FULL_DEMO_ERROR_CODES }));
+        setCameraLoading(false);
+      });
+    return () => {
+      controller.abort();
+      setCameraLoading(false);
+    };
+  }, [matchId, cameraEnabled, cameraNeedsScan, cameraRetry]);
+
   // The label keeps the last answer while a newer check runs; only a fresh one promises that CS2 stays closed.
   const capture = captureState.check;
   const freshCapture = checkedKey === optionsKey ? capture : null;
@@ -202,17 +234,6 @@ export function FullPovProducer({ active, matchId, match, rounds: recap, recBusy
     try { localStorage.setItem(draftKey, JSON.stringify(planned.options)); } catch { }
     return planned;
   }
-  async function prepareMoments(): Promise<void> {
-    if (!options || busy) return;
-    setBusy('prepare'); setError(null);
-    try {
-      await saveCurrentPlan();
-    } catch (failure) {
-      setError(humanErrorText({ error: failure, lead: 'No se pudieron elegir los momentos.', codes: FULL_DEMO_ERROR_CODES }));
-    } finally {
-      setBusy(null);
-    }
-  }
   async function create(): Promise<void> {
     if (!options || busy) return;
     if (hasMissingFullDemoFiles(options)) {
@@ -241,10 +262,23 @@ export function FullPovProducer({ active, matchId, match, rounds: recap, recBusy
 
   const chosenRounds = options?.rounds ?? [];
   const voiceAvailability = libraryVoices ?? document?.voice.availability ?? null;
+  const visibleCameraChoices = cameraCandidates?.status === 'ready' ? visibleCameraCandidates(cameraCandidates.candidates, options?.rounds) : [];
+  const selectedCameraCount = options ? effectiveCameraSelection(visibleCameraChoices, options.second_camera).size : 0;
   const briefItems = options ? [
     { label: 'Jugador', value: match.player ?? document?.input.target_steamid64 ?? 'Pendiente' },
     { label: 'Rondas', value: chosenRounds.length > 0 ? roundListLabel(chosenRounds) : 'Todas' },
-    ...fullDemoBriefItems({ options, voiceAvailability, hookSkipped: !dirty && document !== null && !document.hook, cameraSkipped: !dirty && document !== null && options.second_camera?.enabled === true && !document.second_camera }),
+    ...fullDemoBriefItems({
+      options,
+      voiceAvailability,
+      hookSkipped: !dirty && document !== null && !document.hook,
+      cameraSkipped: !dirty && document !== null && options.second_camera?.enabled === true && !document.second_camera,
+      cameraSummary: {
+        status: cameraCandidates?.status ?? null,
+        loading: cameraLoading,
+        total: visibleCameraChoices.length,
+        selectedCount: selectedCameraCount,
+      },
+    }),
   ] : [];
 
   const orderRounds = fullDemoOrderRounds({ chosen: chosenRounds, planned: document ? document.rounds.map((round) => round.source_round_number) : null, recap: recap.map((play) => play.round) });
@@ -320,7 +354,7 @@ export function FullPovProducer({ active, matchId, match, rounds: recap, recBusy
           <FullDemoOverlays options={options} map={match.map} onChange={change} onAssetBusy={assetBusy} />
         </FullDemoFold>
         <FullDemoTransitions options={options} onChange={change} />
-        <FullDemoSecondCamera options={options} document={document} omitted={capture?.omittedCameras ?? []} preparing={busy === 'prepare'} onChange={change} onPrepare={() => void prepareMoments()} />
+        <FullDemoSecondCamera options={options} document={document} candidates={cameraCandidates} loading={cameraLoading} loadError={cameraError} libraryMatchId={libraryMatchId} omitted={capture?.omittedCameras ?? []} onChange={change} onRetryLoad={() => setCameraRetry((count) => count + 1)} />
         <FullDemoProSettings options={options} players={proPlayers} onChange={change} />
       </fieldset> : <div className="min-w-0" />}
       <div className="flex min-w-0 flex-col gap-4 @[64rem]/content:sticky @[64rem]/content:top-[calc(var(--shell-strip-height)+0.5rem)] @[64rem]/content:max-h-[calc(100dvh-var(--shell-strip-height)-1rem)] @[64rem]/content:overflow-y-auto">

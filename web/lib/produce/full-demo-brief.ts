@@ -1,5 +1,5 @@
 import { customHudLabel } from '../custom-hud.ts';
-import { bumperSummary, type FullDemoOptions } from '../full-demo-plan.ts';
+import { bumperSummary, FULL_DEMO_CAMERA_DEFAULT, type FullDemoCameraCandidates, type FullDemoOptions } from '../full-demo-plan.ts';
 import { INTRO_DESIGN_LABEL, INTRO_DESIGNS } from '../overlay-design-gallery.ts';
 import type { CreativeBriefItem } from '../reel-brief.ts';
 import { FULL_DEMO_PRO_SETTINGS_LABEL, proSettingsSummary } from './full-demo-pro-settings.ts';
@@ -17,7 +17,7 @@ export const FULL_DEMO_RADAR_LABEL = 'Radar de ClipHub';
 export const FULL_DEMO_VOICE_LABEL = 'Incluir voces del equipo';
 export const FULL_DEMO_TRANSITIONS_LABEL = 'Activar efectos entre rondas';
 export const FULL_DEMO_HOOK_LABEL = 'Gancho inicial';
-export const FULL_DEMO_HOOK_NOTE = 'El vídeo abre con unos segundos de la mejor jugada de la partida, antes de la primera ronda.';
+export const FULL_DEMO_HOOK_NOTE = 'El vídeo abre con una cinemática en blanco y negro de la mejor jugada de la partida, antes de la primera ronda.';
 export const FULL_DEMO_CAMERA_LABEL = 'Segunda cámara';
 export const FULL_DEMO_CAMERA_NOTE = 'Una ventana pequeña sobre la partida con lo que veía un rival que aguantaba un ángulo, en los 5 segundos antes de que el jugador lo eliminara.';
 export const FULL_DEMO_HALFTIME_LABEL = 'Marcador del descanso';
@@ -82,11 +82,46 @@ function hookValue(enabled: boolean, skipped: boolean): string {
   return skipped ? 'Omitido' : 'Sí';
 }
 
-export type FullDemoBrief = { options: FullDemoOptions; voiceAvailability: string | null; hookSkipped?: boolean; cameraSkipped?: boolean };
+export type CameraSummaryInput = {
+  enabled: boolean;
+  max?: number;
+  status?: FullDemoCameraCandidates['status'] | null;
+  loading?: boolean;
+  total?: number;
+  selectedCount?: number;
+  skipped?: boolean;
+};
+
+export function cameraSummaryText({ enabled, max = FULL_DEMO_CAMERA_DEFAULT, status = null, loading = false, total = 0, selectedCount = 0, skipped = false }: CameraSummaryInput): string {
+  if (!enabled) return 'No';
+  if (loading) return 'Buscando…';
+  if (status === 'unavailable') return 'No disponible';
+  if (status === 'ready') {
+    if (total === 0) return 'Sin momentos válidos';
+    if (selectedCount === 0) return 'Ninguno';
+    return selectedCount === 1 ? '1 momento' : `${selectedCount} momentos`;
+  }
+  if (skipped) return 'Omitida';
+  return `Sí, hasta ${max || FULL_DEMO_CAMERA_DEFAULT}`;
+}
+
+export type FullDemoBrief = {
+  options: FullDemoOptions;
+  voiceAvailability: string | null;
+  hookSkipped?: boolean;
+  cameraSkipped?: boolean;
+  cameraSummary?: Omit<CameraSummaryInput, 'enabled' | 'max' | 'skipped'>;
+};
 
 /** The recap rows after player and rounds, labelled as the controls that set them. */
-export function fullDemoBriefItems({ options, voiceAvailability, hookSkipped = false, cameraSkipped = false }: FullDemoBrief): CreativeBriefItem[] {
+export function fullDemoBriefItems({ options, voiceAvailability, hookSkipped = false, cameraSkipped = false, cameraSummary }: FullDemoBrief): CreativeBriefItem[] {
   const hudName = options.overlays.hud_custom?.name ?? customHudLabel(options.overlays.hud_theme);
+  const cameraValue = cameraSummaryText({
+    enabled: options.second_camera?.enabled === true,
+    max: options.second_camera?.max_windows || FULL_DEMO_CAMERA_DEFAULT,
+    skipped: cameraSkipped,
+    ...cameraSummary,
+  });
   return [
     { label: 'HUD', value: hudName },
     { label: FULL_DEMO_TRUEVIEW_LABEL, value: options.capture.trueview ? 'Sí' : 'No' },
@@ -96,7 +131,7 @@ export function fullDemoBriefItems({ options, voiceAvailability, hookSkipped = f
     { label: 'Subtítulos', value: subtitlesValue(options, voiceAvailability) },
     { label: 'Efectos entre rondas', value: (options.transitions?.enabled ?? true) ? 'Activados' : 'Desactivados' },
     { label: FULL_DEMO_HOOK_LABEL, value: hookValue(options.hook?.enabled === true, hookSkipped) },
-    { label: FULL_DEMO_CAMERA_LABEL, value: hookValue(options.second_camera?.enabled === true, cameraSkipped) },
+    { label: FULL_DEMO_CAMERA_LABEL, value: cameraValue },
     { label: FULL_DEMO_BUMPERS_TITLE, value: hasBumpers(options) ? bumperSummary(options) : 'Ninguno' },
     { label: INTRO_DESIGN_LABEL, value: options.overlays.theme === 'hud' ? INTRO_DESIGNS.hud : INTRO_DESIGNS.neon },
     { label: FULL_DEMO_SOURCE_LABEL, value: sourceValue(options) },

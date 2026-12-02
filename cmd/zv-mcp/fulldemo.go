@@ -98,11 +98,12 @@ type fullDemoPlanOut struct {
 	SubscribeButton     bool                    `json:"subscribe_button"`
 	Hook                bool                    `json:"hook" jsonschema:"the opening hook was asked for"`
 	HookRound           int                     `json:"hook_round,omitempty" jsonschema:"the round of the best play the hook teases; absent when the hook is off or was skipped (see warnings)"`
-	SecondCamera        bool                    `json:"second_camera" jsonschema:"the second camera was asked for"`
-	SecondCameraMoments []secondCameraMomentOut `json:"second_camera_moments,omitempty" jsonschema:"the planned windows; absent when the option is off or no kill qualified (see warnings)"`
-	SecondCameraRemoved []string                `json:"second_camera_removed,omitempty" jsonschema:"moment ids left out of this plan"`
-	MissingSecondCamera []string                `json:"missing_second_camera,omitempty" jsonschema:"windows render_full_demo still records in CS2"`
-	OmittedSecondCamera []string                `json:"omitted_second_camera,omitempty" jsonschema:"windows recorded but unusable: the video leaves them out"`
+	SecondCamera           bool                       `json:"second_camera" jsonschema:"the second camera was asked for"`
+	SecondCameraMoments    []secondCameraMomentOut    `json:"second_camera_moments,omitempty" jsonschema:"the planned windows; absent when the option is off or no kill qualified (see warnings)"`
+	SecondCameraCandidates []secondCameraCandidateOut `json:"second_camera_candidates,omitempty" jsonschema:"all eligible kills in the match that qualify for the second camera, with weapon, headshot, round kills and highlights, so you can pick exact ids for second_camera_select"`
+	SecondCameraRemoved    []string                   `json:"second_camera_removed,omitempty" jsonschema:"moment ids left out of this plan"`
+	MissingSecondCamera    []string                   `json:"missing_second_camera,omitempty" jsonschema:"windows render_full_demo still records in CS2"`
+	OmittedSecondCamera    []string                   `json:"omitted_second_camera,omitempty" jsonschema:"windows recorded but unusable: the video leaves them out"`
 	TeamVoices          bool                    `json:"team_voices"`
 	VoiceStatus         string                  `json:"voice_status,omitempty" jsonschema:"what the demo holds for team voices, e.g. available or no_packets"`
 	VoiceLevel          int                     `json:"voice_level_percent"`
@@ -129,9 +130,10 @@ type renderFullDemoIn struct {
 // fullDemoState is what GET /full-demo/plan returns: the saved plan, if any,
 // the defaults a new plan starts from and what the saved plan must capture.
 type fullDemoState struct {
-	Document *recapplan.Document
-	Defaults recapplan.Options
-	Capture  *fullDemoCapture
+	Document               *recapplan.Document
+	Defaults               recapplan.Options
+	Capture                *fullDemoCapture
+	SecondCameraCandidates *recapplan.CameraCandidates
 }
 
 // fullDemoCapture is the server's answer to "does this plan open CS2?".
@@ -192,7 +194,7 @@ func registerFullDemoTools(server *mcp.Server, s *studio) {
 			"Choose the HUD with list_hud_themes first. Options left out keep Studio's defaults. " +
 			"halftime_scoreboard adds a score card at the side switch and subscribe_button a SUBSCRIBE button with a ringing bell twice over the rounds; both are off by default and only change the render. " +
 			"hook opens the video with an 8 to 20 s teaser of the player's best play before round 1; it is off by default, only changes the render and the reply's hook_round says which round it shows. " +
-			"second_camera adds a small window with the view of an enemy who stood almost still holding an angle in the 5 s before the player killed them (left side, enemy name under it, about 5 s before the kill to 1 s after, no audio), at most one per round and second_camera_max in total (default 5); a match analysed before this option is read once more for it; it costs an extra capture pass in CS2 (about 11 s per window, recorded rounds are reused) and changes only the render otherwise; the reply's second_camera_moments lists them and second_camera_remove takes their ids to drop some. " +
+			"second_camera adds a small window with the view of an enemy who stood almost still holding an angle in the 5 s before the player killed them (left side, enemy name under it, about 5 s before the kill to 1 s after, no audio), at most one per round and second_camera_max in total (default 5); a match analysed before this option is read once more for it; it costs an extra capture pass in CS2 (about 11 s per window, recorded rounds are reused) and changes only the render otherwise; the reply's second_camera_candidates lists every eligible kill with weapon and round context, second_camera_moments lists the chosen ones, second_camera_select picks exact candidate ids (1 to 10, one per round) and second_camera_remove drops ids from automatic selection. " +
 			"Show the user the summary, then call render_full_demo with the plan_hash if they agree."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in planFullDemoIn) (*mcp.CallToolResult, fullDemoPlanOut, error) {
 			if err := checkUUID("job_id", in.JobID); err != nil {
@@ -255,6 +257,9 @@ func registerFullDemoTools(server *mcp.Server, s *studio) {
 			out := describeFullDemoPlan(in.JobID, doc)
 			if saved, err := loadFullDemoState(ctx, c, in.JobID); err == nil && saved.Document != nil && saved.Document.PlanHash == doc.PlanHash {
 				describeFullDemoCapture(&out, saved.Capture)
+				if out.SecondCamera {
+					out.SecondCameraCandidates = describeSecondCameraCandidates(saved.SecondCameraCandidates)
+				}
 			}
 			return nil, out, nil
 		})
@@ -348,14 +353,15 @@ func loadFullDemoState(ctx context.Context, c *tuiclient.Client, jobID string) (
 
 func decodeFullDemoState(raw json.RawMessage) (fullDemoState, error) {
 	var wire struct {
-		Document json.RawMessage  `json:"document"`
-		Defaults json.RawMessage  `json:"defaults"`
-		Capture  *fullDemoCapture `json:"capture"`
+		Document               json.RawMessage             `json:"document"`
+		Defaults               json.RawMessage             `json:"defaults"`
+		Capture                *fullDemoCapture            `json:"capture"`
+		SecondCameraCandidates *recapplan.CameraCandidates `json:"second_camera_candidates"`
 	}
 	if err := json.Unmarshal(raw, &wire); err != nil {
 		return fullDemoState{}, fmt.Errorf("Studio returned an unreadable Full Demo state: %w", err)
 	}
-	state := fullDemoState{Capture: wire.Capture}
+	state := fullDemoState{Capture: wire.Capture, SecondCameraCandidates: wire.SecondCameraCandidates}
 	if err := json.Unmarshal(wire.Defaults, &state.Defaults); err != nil {
 		return fullDemoState{}, fmt.Errorf("%w (%v)", errOutdatedMCP, err)
 	}

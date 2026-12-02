@@ -68,3 +68,40 @@ func parseKillHolds(ctx context.Context, store storage.Storage, j job.Job) (*rec
 	}
 	return dual.Facts.Holds, nil
 }
+
+func (h *Handlers) fullDemoSecondCameraCandidates(ctx context.Context, j job.Job, backfill bool) *recapplan.CameraCandidates {
+	facts, found, err := recapplan.LoadFacts(h.storage, j.ID)
+	if err != nil || !found {
+		return nil
+	}
+	if facts.TargetSteamID64 != j.TargetSteamID {
+		return nil
+	}
+	if j.DemoSHA256 != "" && facts.DemoSHA256 != j.DemoSHA256 {
+		return nil
+	}
+	if facts.Holds == nil && backfill {
+		full, err := h.repo.Get(ctx, j.ID)
+		if err != nil {
+			log.Printf("httpapi: load job %s for second camera candidates: %v", j.ID, err)
+			return &recapplan.CameraCandidates{Status: recapplan.SecondCameraCandidatesUnavailable, Candidates: []recapplan.CameraCandidate{}}
+		}
+		if full.KillPlan != nil && facts.DemoSHA256 == full.KillPlan.Demo.SHA256 {
+			updated, err := h.ensureKillHolds(ctx, full, facts)
+			if err != nil {
+				log.Printf("httpapi: backfill enemy movement of job %s: %v", j.ID, err)
+				return &recapplan.CameraCandidates{Status: recapplan.SecondCameraCandidatesUnavailable, Candidates: []recapplan.CameraCandidate{}}
+			}
+			facts = updated
+		}
+		if facts.Holds == nil {
+			return &recapplan.CameraCandidates{Status: recapplan.SecondCameraCandidatesUnavailable, Candidates: []recapplan.CameraCandidate{}}
+		}
+	}
+	candidates, err := recapplan.SecondCameraCandidates(facts, nil)
+	if err != nil {
+		log.Printf("httpapi: list second camera candidates of job %s: %v", j.ID, err)
+		return nil
+	}
+	return &candidates
+}
