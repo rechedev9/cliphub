@@ -235,9 +235,9 @@ func (s *scene) tournamentCaption(state Snapshot) {
 		color = t.glow()
 	}
 	shape := t.plate(x, y, w, h)
-	s.path("caption/shadow", t.plate(x, y+4, w, h), "000000", 0)
+	s.path("caption/shadow", t.plate(x, y+3, w, h), "000000", 0)
 	s.fade(.45)
-	s.blurred(6)
+	s.blurred(4)
 	s.path("caption/edge", t.plate(x-1, y-1, w+2, h+2), color, 1)
 	s.fade(.8)
 	s.path("caption/plate", shape, t.Background, 2)
