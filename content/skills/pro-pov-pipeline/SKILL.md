@@ -24,9 +24,12 @@ map's states), `followed.md` (events, players and FACEIT players), `day-plan.md`
 plan) and `pov.md` (recording a POV).
 
 HLTV pages, FACEIT lookups and YouTube Studio go through the `browser` subagent (checking that the
-signed-in account is ClipHub's before editing YouTube Studio). Thumbnail backgrounds are generated
-natively with the `image-generator` subagent, and all thumbnails are composed and exported in
-PhotoCraft (`photocraft` MCP / `photocraft-cli`, see `cliphub-miniaturas`).
+signed-in account is ClipHub's before editing YouTube Studio). Thumbnail bases are generated
+natively with the `image-generator` subagent, all thumbnails are composed and exported in
+PhotoCraft (`photocraft` MCP / `photocraft-cli`, see `cliphub-miniaturas`), and creative video
+post-production (multi-demo compilations, color grading, keyframe zooms, custom titles and audio
+ducking beyond `short-cut.ts`) uses FilmCraft (`filmcraft` MCP / `filmcraft-cli`, while ClipHub
+Studio remains the capture and base render engine for CS2 POVs and Shorts).
 
 ## Rules
 
