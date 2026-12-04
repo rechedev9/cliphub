@@ -8,7 +8,8 @@
   },
   "scripts": {
     "postinstall": "node -e \"require('electron/install.js')\"",
-    "check": "pnpm run check:js && go run ./cmd/zv check",
-    "check:js": "pnpm -r --workspace-concurrency=1 --if-present run typecheck && pnpm -r --workspace-concurrency=1 --if-present run lint && pnpm -r --workspace-concurrency=1 --if-present run test:unit"
+    "check": "pnpm run check:js && pnpm run check:widepeek && go run ./cmd/zv check",
+    "check:js": "pnpm -r --workspace-concurrency=1 --if-present run typecheck && pnpm -r --workspace-concurrency=1 --if-present run lint && pnpm -r --workspace-concurrency=1 --if-present run test:unit",
+    "check:widepeek": "cd widepeek && pnpm run typecheck && pnpm run lint && pnpm run test:unit"
   }
 }

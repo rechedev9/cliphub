@@ -85,8 +85,9 @@ it. [ClipMind and the VPS](.claude/rules/clipmind.md).
   `tools/hltv-harvester`, `content`) with one `pnpm-lock.yaml` and a hoisted `node_modules`: install once with
   `pnpm install`, never inside a package. Shared dependency versions live in the `catalog:` of
   `pnpm-workspace.yaml`; overrides, `allowBuilds` and patches live there too.
-- `pnpm run check` is the local gate: every package's `typecheck`, `lint` and `test:unit`, then
-  `go run ./cmd/zv check`. It does not run the Go tests or the builds. The release workflow runs
+- `pnpm run check` is the local gate: every package's `typecheck`, `lint` and `test:unit`, the same three for
+  `widepeek` (its own lockfile, outside the workspace; install it with `pnpm --dir widepeek install`),
+  then `go run ./cmd/zv check`. It does not run the Go tests or the builds. The release workflow runs
   its own list of checks, which leaves out `content` and `tools/hltv-harvester`: this gate is the
   only one those two have. The `Makefile` targets (`make check`, `make test`) are aliases for the
   commands above; a Windows PC without `make` runs the commands.
