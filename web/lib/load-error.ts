@@ -1,5 +1,6 @@
 import { SERVICE_UNAVAILABLE_CODE } from './api/types.ts';
 import { currentEdition, type Edition } from './edition-routes.ts';
+import { PRODUCT_NAME } from './product-name.ts';
 
 export type LoadErrorKind = 'offline' | 'not_found' | 'error';
 
@@ -23,13 +24,13 @@ export function offlineTitle(edition: Edition = currentEdition()): string {
 }
 
 export function offlineHint(edition: Edition = currentEdition()): string {
-  return edition === 'web' ? 'Comprueba tu conexión y vuelve a intentarlo en un momento.' : 'Cierra ClipHub Studio y vuelve a abrirlo.';
+  return edition === 'web' ? 'Comprueba tu conexión y vuelve a intentarlo en un momento.' : `Cierra ${PRODUCT_NAME} y vuelve a abrirlo.`;
 }
 
 export function offlineMessage(edition: Edition = currentEdition()): string {
   return edition === 'web'
     ? 'No se puede conectar con ClipMind. Vuelve a intentarlo en un momento.'
-    : 'El servicio local se ha detenido: cierra ClipHub Studio y vuelve a abrirlo.';
+    : `El servicio local se ha detenido: cierra ${PRODUCT_NAME} y vuelve a abrirlo.`;
 }
 
 export const NOT_FOUND_HINT = 'Ya no está en la biblioteca. Puede que se haya borrado.';

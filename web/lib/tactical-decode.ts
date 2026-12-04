@@ -11,6 +11,7 @@ import {
 import type { TacticalFrame, TacticalRoundOffset, TacticalSample } from './api/tactical.ts';
 import { equipmentById } from './tactical-equipment.ts';
 import type { TacticalEquipment, TacticalInventoryItem } from './tactical-equipment.ts';
+import { BRAND_NAME } from './product-name.ts';
 
 /**
  * Pure decoder for the zvpos1 position blob produced by
@@ -94,7 +95,7 @@ export function tacticalDecodeErrorMessage(error: TacticalDecodeError): string {
     case 'truncated_data':
       return 'El archivo de posiciones está incompleto. Repite el análisis táctico.';
     case 'unsupported_format':
-      return 'El formato de posiciones no es compatible con esta versión de ClipHub.';
+      return `El formato de posiciones no es compatible con esta versión de ${BRAND_NAME}.`;
     case 'invalid_descriptor':
     case 'invalid_offset':
       return 'Los datos de posiciones no son válidos. Repite el análisis táctico.';

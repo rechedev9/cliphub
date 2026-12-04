@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Wordmark } from '@/components/brand/wordmark';
 import { AutomaticBootstrap } from '@/components/bootstrap/automatic-bootstrap';
+import { BRAND_NAME } from '@/lib/product-name';
 
 export const metadata: Metadata = { title: 'Autoriza este navegador' };
 
@@ -91,12 +92,12 @@ export default async function BootstrapPage({
         </div>
 
         <Button type="submit" size="lg">
-          Abrir ClipHub
+          Abrir {BRAND_NAME}
         </Button>
 
         <p className="flex items-start gap-2 text-body-sm text-fg-3">
           <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
-          ClipHub no tiene backend alojado: esta pantalla solo autoriza al navegador a hablar con el
+          {BRAND_NAME} no tiene backend alojado: esta pantalla solo autoriza al navegador a hablar con el
           orquestador que ya corre en este PC.
         </p>
       </form>

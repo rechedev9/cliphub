@@ -45,6 +45,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { SeriesTeamSelect, useLibraryTeams } from './new-series-dialog';
 import { seriesName } from './series-library';
+import { BRAND_NAME } from '@/lib/product-name';
 
 type Loaded = { series: LibrarySeries; matches: LibraryMatch[]; candidates: LibraryMatch[] };
 type LoadState = { kind: 'loading' } | { kind: 'ready'; data: Loaded } | { kind: 'missing' } | { kind: 'failed'; error: unknown };
@@ -123,7 +124,7 @@ function SeriesRecordView({ data, onChanged }: { data: Loaded; onChanged: () => 
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const name = seriesName(series);
   useRouteTitle(name);
-  useDocumentTitle(`${name} · Serie · ClipHub`);
+  useDocumentTitle(`${name} · Serie · ${BRAND_NAME}`);
 
   async function remove(): Promise<void> {
     setDeleteError(null);

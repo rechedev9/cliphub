@@ -73,7 +73,7 @@ type planFullDemoIn struct {
 	GameLevel           *int   `json:"game_level,omitempty" jsonschema:"game sound level in percent, 0 to 200; default 100"`
 	BetweenRoundEffects *bool  `json:"between_round_effects,omitempty" jsonschema:"dynamic transition effects between rounds; default on"`
 	TrueView            *bool  `json:"true_view,omitempty" jsonschema:"original 1:1 POV (CS2 TrueView) instead of the standard view; default off"`
-	ClipHubRadar        *bool  `json:"cliphub_radar,omitempty" jsonschema:"ClipHub's own radar in the top left corner in place of CS2's: the 2D Replay map art, every living player with where it looks, smokes, fires, flashes, deaths and the bomb, with no zone names; custom HUD only, changes the capture; default off"`
+	ClipHubRadar        *bool  `json:"cliphub_radar,omitempty" jsonschema:"SocialPro Studio's own radar in the top left corner in place of CS2's: the 2D Replay map art, every living player with where it looks, smokes, fires, flashes, deaths and the bomb, with no zone names; custom HUD only, changes the capture; default off"`
 	Rounds              []int  `json:"rounds,omitempty" jsonschema:"only these round numbers; empty means every round; one round ends without the final scoreboard"`
 	fullDemoExtrasIn
 	hudLookIn
@@ -379,7 +379,7 @@ func decodeFullDemoState(raw json.RawMessage) (fullDemoState, error) {
 // errOutdatedMCP: assistants keep zv-mcp running across Studio updates, so it can
 // be older than the orchestrator that wrote the plan.
 var errOutdatedMCP = errors.New("Studio sent Full Demo data this zv-mcp cannot read. " +
-	"If ClipHub Studio was updated, restart the assistant so it loads the zv-mcp that came with the update")
+	"If SocialPro Studio was updated, restart the assistant so it loads the zv-mcp that came with the update")
 
 // decodeFullDemoDocument reads plans as strictly as Studio stores them: a field
 // one side lacks would change the recomputed content hash and pass as a stale plan.
@@ -562,7 +562,7 @@ func describeFullDemoPlan(jobID string, doc recapplan.Document) fullDemoPlanOut 
 		out.Summary += " Con tu retrato en el HUD."
 	}
 	if out.ClipHubRadar {
-		out.Summary += " Con el radar de ClipHub en lugar del de CS2."
+		out.Summary += " Con el radar de SocialPro Studio en lugar del de CS2."
 	}
 	hookText := ""
 	out.Hook, out.HookRound, hookText = describeHook(doc)

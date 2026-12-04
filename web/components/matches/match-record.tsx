@@ -31,6 +31,7 @@ import { Button, FOCUS_RING } from '@/components/ui/button';
 import { LoadingText } from '@/components/ui/loading-text';
 import { Progress } from '@/components/ui/progress';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { BRAND_NAME } from '@/lib/product-name';
 
 const VIDEO_STATE: Record<OutputState, { label: string; tone: StatusTagTone }> = {
   [OUTPUT_STATE.queue]: { label: 'En cola', tone: 'neutral' },
@@ -94,7 +95,7 @@ export function MatchRecord({ matchId }: { matchId: string }): ReactNode {
 
   const map = match?.map ? prettyMapName(match.map) : '';
   useRouteTitle(map ? [map, match?.player].filter(Boolean).join(' · ') : undefined);
-  useDocumentTitle(map ? `${map} · Partida · ClipHub` : undefined);
+  useDocumentTitle(map ? `${map} · Partida · ${BRAND_NAME}` : undefined);
 
   return (
     <div className="flex flex-col gap-5">

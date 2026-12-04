@@ -81,7 +81,7 @@ Print this checklist for the owner, who does the clicks; the agent does not clic
 
 After steps 2 and 5, check the evidence yourself:
 
-- The installed version is N+1: `studio_status`, or `DisplayVersion` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall` for ClipHub Studio.
+- The installed version is N+1: `studio_status`, or `DisplayVersion` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall` for SocialPro Studio (its `DisplayName`; the install folder is still `ClipHub Studio`).
 - `studio.log` in the test account's `%APPDATA%\cliphub-studio` has `[update] local update feed active`, the download, the verify and the install, and for step 4 the refusal; no `[update] waiting` loop.
 - The http server log shows `/releases/latest`, `SHA256SUMS.txt` and the installer.
 

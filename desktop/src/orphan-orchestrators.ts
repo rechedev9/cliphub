@@ -1,5 +1,6 @@
 import { execFile, spawnSync } from 'node:child_process';
 import * as path from 'node:path';
+import { PRODUCT_NAME } from './product-name.ts';
 
 export interface RunningProcess {
   pid: number;
@@ -121,31 +122,31 @@ export function createOrphanBootActions(options: OrphanBootActionsOptions): Orph
       try {
         orphans = findOrphanOrchestrators(await listProcesses(), options);
       } catch (error) {
-        options.logLine(`[boot] could not look for an old ClipHub process: ${String(error)}\n`);
+        options.logLine(`[boot] could not look for an old ${PRODUCT_NAME} process: ${String(error)}\n`);
         return;
       }
       if (orphans.length === 0 || !options.idle()) return;
-      options.logLine(`[boot] an old ClipHub process holds the data: ${orphans.join(', ')}\n`);
+      options.logLine(`[boot] an old ${PRODUCT_NAME} process holds the data: ${orphans.join(', ')}\n`);
       options.recordError({ name: 'desktop.boot_orphan_found', class: 'orphan_orchestrator' });
       options.showError(err, {
-        title: title ?? 'Un ClipHub Studio anterior sigue abierto',
-        hint: 'Un proceso de ClipHub que no se cerró bien retiene tus datos. Ciérralo y vuelve a intentarlo.',
+        title: title ?? `Un ${PRODUCT_NAME} anterior sigue abierto`,
+        hint: `Un proceso de ${PRODUCT_NAME} que no se cerró bien retiene tus datos. Ciérralo y vuelve a intentarlo.`,
         offerCloseOrphans: true,
       });
     },
     async closeAndRetry() {
       if (!options.idle()) return;
-      options.showError('ClipHub Studio arrancará de nuevo en cuanto termine.', { title: 'Cerrando el proceso anterior…', hint: '', offerCloseOrphans: false });
+      options.showError(`${PRODUCT_NAME} arrancará de nuevo en cuanto termine.`, { title: 'Cerrando el proceso anterior…', hint: '', offerCloseOrphans: false });
       try {
         const result = await closeOrphanOrchestrators({ ...options, listProcesses });
-        options.logLine(`[boot] closed old ClipHub processes: ${result.closed.join(', ') || 'none'}\n`);
+        options.logLine(`[boot] closed old ${PRODUCT_NAME} processes: ${result.closed.join(', ') || 'none'}\n`);
         if (result.failed.length > 0) throw new Error(result.failed.map((f) => `PID ${f.pid}: ${f.error}`).join('; '));
       } catch (error) {
-        options.logLine(`[boot] could not close the old ClipHub process: ${String(error)}\n`);
+        options.logLine(`[boot] could not close the old ${PRODUCT_NAME} process: ${String(error)}\n`);
         options.recordError({ name: 'desktop.orphan_close_failed', class: 'orphan_close_failed', message: error });
-        options.showError(`No se pudo cerrar el proceso anterior de ClipHub: ${String(error)}`, {
+        options.showError(`No se pudo cerrar el proceso anterior de ${PRODUCT_NAME}: ${String(error)}`, {
           title: 'No se pudo cerrar el proceso anterior',
-          hint: 'Ciérralo en el Administrador de tareas (zv-orchestrator.exe) o reinicia Windows, y vuelve a abrir ClipHub Studio.',
+          hint: `Ciérralo en el Administrador de tareas (zv-orchestrator.exe) o reinicia Windows, y vuelve a abrir ${PRODUCT_NAME}.`,
           offerCloseOrphans: true,
         });
         return;

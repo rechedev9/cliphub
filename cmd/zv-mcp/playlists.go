@@ -118,7 +118,7 @@ type exportPlaylistsIn struct {
 }
 
 type importPlaylistsIn struct {
-	Path string `json:"path" jsonschema:"absolute path of a ClipHub playlist .json file on a local drive"`
+	Path string `json:"path" jsonschema:"absolute path of a SocialPro Studio playlist .json file on a local drive"`
 }
 
 type importPlaylistsOut struct {
@@ -444,7 +444,7 @@ func registerPlaylistTools(server *mcp.Server, s *studio) {
 		})
 
 	mcp.AddTool(server, &mcp.Tool{Name: "import_playlists", Annotations: &mcp.ToolAnnotations{},
-		Description: "Import a ClipHub playlist .json file, as Importar does in Replay > Playlists. Each playlist is stored on its own: ones already here count as duplicates. " +
+		Description: "Import a SocialPro Studio playlist .json file, as Importar does in Replay > Playlists. Each playlist is stored on its own: ones already here count as duplicates. " +
 			"Rounds whose demo this library lacks are kept and listed in missing_matches; they appear once that demo is imported."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in importPlaylistsIn) (*mcp.CallToolResult, importPlaylistsOut, error) {
 			if !strings.EqualFold(filepath.Ext(in.Path), ".json") {

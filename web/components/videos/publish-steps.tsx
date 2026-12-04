@@ -29,6 +29,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
+import { BRAND_NAME } from '@/lib/product-name';
 
 const YOUTUBE_TITLE_MAX_LENGTH = 100;
 const YOUTUBE_DESCRIPTION_MAX_LENGTH = 5000;
@@ -434,7 +435,7 @@ function ReadySteps({ video, file }: PublishStepsProps): ReactElement {
         title="Súbelo en YouTube Studio"
         detail={
           <>
-            Crear → Subir vídeos y elige el MP4. ClipHub no se conecta a tu canal.{' '}
+            Crear → Subir vídeos y elige el MP4. {BRAND_NAME} no se conecta a tu canal.{' '}
             <a href={YOUTUBE_UPLOAD_GUIDE_URL} target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
               Guía de YouTube
             </a>

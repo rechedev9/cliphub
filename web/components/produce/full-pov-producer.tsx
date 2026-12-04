@@ -43,6 +43,7 @@ import { FullDemoBrand } from './full-demo-brand';
 import { FullDemoActionBar, FullDemoSummary } from './full-demo-summary';
 import { useProduceBack } from './use-produce-back';
 import { roundListLabel } from '@/lib/library/analysis-video';
+import { BRAND_NAME } from '@/lib/product-name';
 
 /** The design picks how roster and scoreboard look; the demo origin picks their data. */
 const OVERLAYS_DETAIL = 'El diseño solo cambia el aspecto y no obliga a volver a grabar. El origen de la demo decide qué datos salen: con FACEIT, nivel y ELO.';
@@ -294,7 +295,7 @@ export function FullPovProducer({ active, matchId, match, rounds: recap, recBusy
   const readyStatus = recBusy && capture?.needed !== false ? 'CS2 ocupado: entrará en cola. Lo encontrarás en Mis vídeos.' : editNote ?? PRODUCE_READY_HINT;
   const shownSpace = editVariant === null ? newSpace : capture?.space;
   const lowSpace = editVariant === null && newSeconds === 0 ? null : spaceWarning(shownSpace);
-  const nextStep = canCreate ? readyStatus : 'Al crear, ClipHub comprueba las rondas y avisa si falta algo.';
+  const nextStep = canCreate ? readyStatus : `Al crear, ${BRAND_NAME} comprueba las rondas y avisa si falta algo.`;
   const status = busy === null ? nextStep : '';
   const cta = <Button size="lg" disabled={!ready} loading={busy === 'create'} loadingText="Preparando demo completa…" onClick={() => void create()}
     className={`w-full font-extrabold ${FORMAT_TONE.full.fill}`}>{editCtaLabel({ capture, editing: editVariant !== null, fallback: recBusy ? PRODUCE_FULL_QUEUE_CTA : PRODUCE_FULL_CTA })}</Button>;

@@ -14,6 +14,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
+import { PRODUCT_NAME } from '@/lib/product-name';
 
 export type SongPickerDialogProps = {
   open: boolean;
@@ -98,7 +99,7 @@ export function SongCatalog({ active, selectedSongId, onChoose }: SongCatalogPro
   } else if (songs.length === 0) {
     list = (
       <p className="px-2 py-8 text-center text-body-sm text-fg-2">
-        No se encontró el catálogo de música. Reinicia ClipHub Studio o continúa sin música.
+        No se encontró el catálogo de música. Reinicia {PRODUCT_NAME} o continúa sin música.
       </p>
     );
   } else {

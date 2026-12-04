@@ -1,4 +1,6 @@
 import { cn } from '@/lib/utils';
+import { currentEdition } from '@/lib/edition-routes';
+import { BRAND_NAME } from '@/lib/product-name';
 
 export type WordmarkProps = {
   className?: string;
@@ -19,11 +21,13 @@ export function BrandMark({ className }: { className?: string }) {
 }
 
 export function Wordmark({ className }: WordmarkProps) {
+  const compact = currentEdition() !== 'web';
+
   return (
-    <span className={cn('inline-flex items-center gap-2.5', className)}>
-      <BrandMark className="size-9" />
-      <span className="font-display text-title font-bold leading-none tracking-wider text-fg-1">
-        ClipHub
+    <span className={cn('inline-flex items-center', compact ? 'gap-2' : 'gap-2.5', className)}>
+      <BrandMark className={compact ? 'size-8' : 'size-9'} />
+      <span className={cn('font-display text-title font-bold leading-none text-fg-1', compact ? 'tracking-normal whitespace-nowrap' : 'tracking-wider')}>
+        {BRAND_NAME}
       </span>
     </span>
   );

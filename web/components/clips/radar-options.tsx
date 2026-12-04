@@ -18,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { FORMAT_TONE } from '@/components/studio/format-tone';
 import { cn } from '@/lib/utils';
+import { BRAND_NAME } from '@/lib/product-name';
 
 const AUTO = 'auto';
 
@@ -62,14 +63,14 @@ export function RadarOptions({ value, onChange, disabled, allowed }: RadarOption
         variant="outline"
         className="flex-wrap"
       >
-        <ToggleGroupItem value="radar" aria-label="Radar de ClipHub">
+        <ToggleGroupItem value="radar" aria-label={`Radar de ${BRAND_NAME}`}>
           <Radar className="size-4" />
-          Radar de ClipHub
+          Radar de {BRAND_NAME}
         </ToggleGroupItem>
       </ToggleGroup>
       {allowed ? null : (
         <p className="text-body-sm text-fg-3">
-          Este estilo ya graba el radar de CS2 en el vídeo. Elige otro estilo para usar el radar de ClipHub.
+          Este estilo ya graba el radar de CS2 en el vídeo. Elige otro estilo para usar el radar de {BRAND_NAME}.
         </p>
       )}
       {on ? (

@@ -199,7 +199,7 @@ type exportPlaysOut struct {
 }
 
 type importPlaysIn struct {
-	Path string `json:"path" jsonschema:"absolute path of a ClipHub stratbook .json file on a local drive"`
+	Path string `json:"path" jsonschema:"absolute path of a SocialPro Studio stratbook .json file on a local drive"`
 }
 
 type importPlaysOut struct {
@@ -458,7 +458,7 @@ func registerStratbookTools(server *mcp.Server, s *studio) {
 		})
 
 	mcp.AddTool(server, &mcp.Tool{Name: "import_plays", Annotations: &mcp.ToolAnnotations{},
-		Description: "Import a ClipHub Libreta (stratbook) .json file, as Importar does: its plays and, from a whole Libreta file, its lineups, " +
+		Description: "Import a SocialPro Studio Libreta (stratbook) .json file, as Importar does: its plays and, from a whole Libreta file, its lineups, " +
 			"role sheets, calls and callout names. Each record is stored on its own: ones already there count as duplicates, " +
 			"bad ones are rejected, and teams are found by name or created."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in importPlaysIn) (*mcp.CallToolResult, importPlaysOut, error) {

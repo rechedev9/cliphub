@@ -189,7 +189,7 @@ func registerStreamTools(server *mcp.Server, s *studio) {
 	mcp.AddTool(server, &mcp.Tool{Name: "list_stream_videos", Annotations: readOnly,
 		Description: "List the finished videos of a stream: each rendered moment per layout and the 16:9 summary, with a URL that plays each MP4, " +
 			"plus the extra files of each layout's render (cover, YouTube metadata, plan and manifest). " +
-			"The URL is served by the Studio UI, so it only works while ClipHub Studio is open on this PC."},
+			"The URL is served by the Studio UI, so it only works while SocialPro Studio is open on this PC."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in idIn) (*mcp.CallToolResult, streamVideosOut, error) {
 			if err := checkUUID("id", in.ID); err != nil {
 				return nil, streamVideosOut{}, err

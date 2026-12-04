@@ -1,9 +1,10 @@
 import { JOB_WAIT_TIMEOUT_CODE, SERVICE_UNAVAILABLE_CODE } from './api/types.ts';
 import { MUTATION_CAPABILITY_ERROR } from './api/local-request-guard.ts';
 import { POV_DEMO_MESSAGE, TRUNCATED_DEMO_MESSAGE } from './api/failure-reason.ts';
+import { BRAND_NAME } from './product-name.ts';
 
 export const DEMO_SERVICE_OFFLINE_HINT =
-  'ClipHub perdió la conexión interna. Cierra y vuelve a abrir la aplicación.';
+  `${BRAND_NAME} perdió la conexión interna. Cierra y vuelve a abrir la aplicación.`;
 export const DEMO_LIST_FAIL_HINT =
   'No se pudieron cargar tus demos. Recarga o suelta un archivo .dem.';
 export const DEMO_SCAN_FAIL_HINT = 'No se pudo escanear esa demo. Prueba con otro archivo .dem.';
@@ -18,20 +19,20 @@ function slowPcHint(work: string, retry: string): string {
 }
 
 export const DEMO_SCAN_HINTS = {
-  csgo: 'Esa demo es de CS:GO. ClipHub solo lee demos de CS2.',
+  csgo: `Esa demo es de CS:GO. ${BRAND_NAME} solo lee demos de CS2.`,
   notDemo:
     'Ese archivo no es una demo de CS2. Si lo renombraste a .dem o la descarga no terminó, vuelve a descargar la demo.',
   unreadable: 'No se pudo descomprimir la demo. Vuelve a descargarla y cárgala de nuevo.',
   truncated: TRUNCATED_DEMO_MESSAGE,
   povDemo: POV_DEMO_MESSAGE,
   incompatible:
-    'ClipHub no pudo leer esa demo: está dañada o viene de una actualización de CS2 que ClipHub aún no soporta. Vuelve a descargarla; si sigue fallando, escríbenos con tu código de soporte de Ajustes.',
+    `${BRAND_NAME} no pudo leer esa demo: está dañada o viene de una actualización de CS2 que ${BRAND_NAME} aún no soporta. Vuelve a descargarla; si sigue fallando, escríbenos con tu código de soporte de Ajustes.`,
   tooLarge: 'La demo supera el límite de 700 MB.',
   // The scan keeps running server-side; re-uploading would start a duplicate job.
   timeout: 'El escaneo está tardando más de lo normal. Espera un minuto y búscala en la lista de demos cargadas antes de volver a cargarla.',
   slowPc: slowPcHint('escaneo', 'vuelve a cargarla'),
   interrupted: 'Studio se cerró durante el escaneo; la demo está bien. Vuelve a cargarla.',
-  session: 'La sesión de ClipHub caducó. Recarga la ventana y vuelve a cargar la demo.',
+  session: `La sesión de ${BRAND_NAME} caducó. Recarga la ventana y vuelve a cargar la demo.`,
 } as const;
 
 /** Stable codes the orchestrator attaches to a rejected upload or a failed scan job. */

@@ -2,6 +2,7 @@ import type { EditConfig } from '../api/types.ts';
 import { PRODUCE_SUMMARY_CTA } from './copy.ts';
 import { shortEditNeedsCapture, shortSettingsFromVersion, versionDateLabel, type ShortCaptureChoice } from './edit-capture.ts';
 import type { ShortSettings } from './short-draft.ts';
+import { BRAND_NAME } from '../product-name.ts';
 
 /** Crear horizontal: the 16:9 summary of a Short's plays, as `GET .../renders/{variant}/horizontal` builds it. */
 export type HorizontalDraft = {
@@ -21,7 +22,7 @@ const DROPPED_LABEL: Readonly<Record<string, string>> = {
   vertical_hud: 'HUD vertical',
   centered_killfeed: 'kill feed centrada',
   stats_card: 'tarjeta de estadísticas',
-  radar: 'radar de ClipHub',
+  radar: `radar de ${BRAND_NAME}`,
   kill_counter: 'contador de kills',
   player_cards: 'cartas de jugador',
 };

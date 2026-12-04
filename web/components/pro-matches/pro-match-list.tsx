@@ -28,6 +28,7 @@ import { TableSkeleton } from '@/components/records/table-skeleton';
 import { Button } from '@/components/ui/button';
 import { ProMatchCard } from './pro-match-card';
 import { ProFilters } from './pro-match-filters';
+import { BRAND_NAME } from '@/lib/product-name';
 
 /** The address key of the second team of "VS."; the catalog filters one team, so this one narrows the page read. */
 const RIVAL_KEY = 'contra';
@@ -41,11 +42,11 @@ const PRO_REFRESH_GAP_MS = 60_000;
 type Load ={ kind: 'loading' } | { kind: 'offline' } | { kind: 'page'; page: ProMatchesPage };
 
 const IMPORT_ERROR: Record<string, string> = {
-  no_pro_map: 'El servidor de ClipHub ya no tiene el análisis de este mapa.',
-  pro_map_unreadable: 'El servidor de ClipHub envió un análisis de este mapa que Studio no puede leer. Prueba con otro mapa o vuelve a intentarlo cuando se actualice.',
+  no_pro_map: `El servidor de ${BRAND_NAME} ya no tiene el análisis de este mapa.`,
+  pro_map_unreadable: `El servidor de ${BRAND_NAME} envió un análisis de este mapa que Studio no puede leer. Prueba con otro mapa o vuelve a intentarlo cuando se actualice.`,
   pro_map_pending: 'La demo de este mapa ya está en tu biblioteca y se está analizando. Ábrela desde Partidas cuando termine.',
-  community_unavailable: 'El servidor de ClipHub no responde. Vuelve a intentarlo en un rato.',
-  community_disabled: 'Este Studio no se conecta al servidor de ClipHub.',
+  community_unavailable: `El servidor de ${BRAND_NAME} no responde. Vuelve a intentarlo en un rato.`,
+  community_disabled: `Este Studio no se conecta al servidor de ${BRAND_NAME}.`,
 };
 
 function importErrorText(error: unknown): string {
@@ -168,7 +169,7 @@ export function ProMatchList(): ReactNode {
       {error ? <p role="alert" className="text-body-sm text-destructive">{error}</p> : null}
       {matches.length === 0 ? (
         <EmptyState icon={Trophy} title="No hay partidas pro con estos filtros"
-          description="Prueba con un periodo más largo o quita algún filtro. El servidor de ClipHub añade las partidas de HLTV cada día." />
+          description={`Prueba con un periodo más largo o quita algún filtro. El servidor de ${BRAND_NAME} añade las partidas de HLTV cada día.`} />
       ) : (
         groupByDay(matches).map((group) => (
           <section key={group.day} className="flex flex-col gap-2">

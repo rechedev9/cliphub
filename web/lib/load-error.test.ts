@@ -23,8 +23,8 @@ test('a server error, a plain error and a non-error read as a generic error', ()
 
 test('offline copy follows the edition', () => {
   assert.match(offlineTitle('desktop'), /servicio local/);
-  assert.match(offlineHint('desktop'), /ClipHub Studio/);
-  assert.match(offlineMessage('desktop'), /ClipHub Studio/);
+  assert.match(offlineHint('desktop'), /SocialPro Studio/);
+  assert.match(offlineMessage('desktop'), /SocialPro Studio/);
   assert.match(offlineTitle('web'), /ClipMind/);
   assert.doesNotMatch(offlineHint('web'), /Studio/);
   assert.doesNotMatch(offlineMessage('web'), /Studio/);

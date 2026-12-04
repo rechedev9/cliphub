@@ -22,6 +22,7 @@ import { useTeamRounds } from '@/hooks/use-team-rounds';
 import { useTeamScopeControl } from '@/hooks/use-team-scope-control';
 import { preloadMapPlate } from './radar/map-art';
 import { LazyReplayWorkspace } from './lazy-replay-workspace';
+import { BRAND_NAME } from '@/lib/product-name';
 
 /** The team's 2D replay: loads the team, then hands over to `TeamReplayReady`. */
 export function TeamReplayStage({ teamId }: { teamId: string }): ReactNode {
@@ -73,7 +74,7 @@ function TeamReplayReady({ analysis, teams, onTeam }: { analysis: TeamAnalysis; 
     if (scope.map !== '') preloadMapPlate(scope.map);
   }, [scope.map]);
   const [currentKey, setCurrentKey] = useState<string | null>(null);
-  useDocumentTitle(`Replay 2D · ${team.name} · ClipHub`);
+  useDocumentTitle(`Replay 2D · ${team.name} · ${BRAND_NAME}`);
 
   const entries = useMemo(() => read.refs?.refs ?? [], [read.refs]);
   const index = indexOfKey(entries, currentKey);

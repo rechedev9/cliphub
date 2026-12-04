@@ -1,5 +1,6 @@
 import { BrowserWindow, ipcMain, shell, type IpcMainInvokeEvent, type WebContents } from 'electron';
 import { matchModeUrl, parseMatchModeRequest, STUDIO_MATCH_MODE_CHANNEL } from './match-mode';
+import { PRODUCT_NAME } from './product-name';
 
 /** No popups: a non-loopback http(s) link opens in the system browser. */
 export function denyPopups(contents: WebContents, isLoopbackOrigin: (url: string) => boolean): void {
@@ -27,7 +28,7 @@ function showMatchWindow(url: string, options: MatchModeOptions): void {
   }
   const win = new BrowserWindow({
     width: 460, height: 760, minWidth: 360, minHeight: 420,
-    alwaysOnTop: true, backgroundColor: options.backgroundColor, title: 'ClipHub Modo partida',
+    alwaysOnTop: true, backgroundColor: options.backgroundColor, title: `${PRODUCT_NAME} Modo partida`,
     webPreferences: { backgroundThrottling: true, contextIsolation: true, nodeIntegration: false, sandbox: true, devTools: false },
   });
   win.setAlwaysOnTop(true, 'screen-saver');

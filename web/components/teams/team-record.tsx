@@ -71,6 +71,7 @@ import { TeamVeto } from './team-veto';
 import { TeamTrend } from './team-trend';
 import { TeamSideStats } from './team-side-stats';
 import { TeamPlayerPerformance } from './team-player-performance';
+import { BRAND_NAME } from '@/lib/product-name';
 
 /** `lineups` and `profile` are null when they could not be read; the views then count every round. */
 type Loaded = { team: LibraryTeam; matches: LibraryMatch[]; lineups: TeamLineups | null; profile: TeamProfile | null; requests: TeamRequests };
@@ -228,7 +229,7 @@ function TeamRecordView({ data, onChanged }: { data: Loaded; onChanged: () => vo
     [pathname, router, search],
   );
   useRouteTitle(team.name);
-  useDocumentTitle(`${team.name} · Equipo · ClipHub`);
+  useDocumentTitle(`${team.name} · Equipo · ${BRAND_NAME}`);
 
   const outcomes = matches.map((match) => teamOutcome(match, team.id));
   const wins = outcomes.filter((outcome) => outcome === 'win').length;

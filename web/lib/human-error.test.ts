@@ -16,7 +16,7 @@ test('a known code reads as its own sentence', () => {
 });
 
 test('a lost connection says how to get it back in each edition', () => {
-  assert.match(humanErrorText({ error: new TypeError('Failed to fetch'), lead: LEAD, edition: 'desktop' }), /cierra ClipHub Studio/);
+  assert.match(humanErrorText({ error: new TypeError('Failed to fetch'), lead: LEAD, edition: 'desktop' }), /cierra SocialPro Studio/);
   assert.match(humanErrorText({ error: serverError('Bad gateway', { status: 502 }), lead: LEAD, edition: 'web' }), /ClipMind/);
 });
 

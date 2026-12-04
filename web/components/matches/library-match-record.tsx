@@ -23,6 +23,7 @@ import { MatchRounds } from '@/components/matches/match-rounds';
 import { MatchSummary } from '@/components/matches/match-summary';
 import { TacticalAnalysis } from '@/components/tactical/tactical-analysis';
 import { MatchTendencies } from '@/components/metrics/match-tendencies';
+import { BRAND_NAME } from '@/lib/product-name';
 
 const TABS = [MATCH_SUMMARY_TAB, 'rondas', MATCH_REPLAY_TAB, 'metricas', 'videos'] as const;
 type MatchTab = (typeof TABS)[number];
@@ -103,7 +104,7 @@ export function LibraryMatchRecord({ match: loadedMatch, demo: loadedDemo }: { m
 
   const map = prettyMapName(match.map);
   useRouteTitle(`${map} · ${matchTitle(match)}`);
-  useDocumentTitle(`${map} · Partida · ClipHub`);
+  useDocumentTitle(`${map} · Partida · ${BRAND_NAME}`);
   const openReplay = (): void => setTab(MATCH_REPLAY_TAB);
 
   return (

@@ -55,6 +55,7 @@ import { ScoutView } from './scout-view';
 import { ReportSpatial } from './report-spatial';
 import { ReportAttack } from './report-attack';
 import { ReportNotes } from './report-notes';
+import { BRAND_NAME } from '@/lib/product-name';
 
 /** Metrics are `null` when they could not be computed: the report still opens without them. */
 type Loaded = { report: LibraryReport; scout: ScoutReport; metrics: MetricsReport | null };
@@ -161,7 +162,7 @@ function ReportRecordView({ data, onChanged }: { data: Loaded; onChanged: () => 
   const { scope, setScope, resetScope } = useAnalysisScope({ kind: 'report', id: report.id });
   const onMapChange = useCallback((map: string) => setScope({ map }), [setScope]);
   useRouteTitle(report.title);
-  useDocumentTitle(`${report.title} · Informe · ClipHub`);
+  useDocumentTitle(`${report.title} · Informe · ${BRAND_NAME}`);
 
   async function deleteReport(): Promise<void> {
     setDeleteError(null);

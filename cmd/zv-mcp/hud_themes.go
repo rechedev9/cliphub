@@ -19,7 +19,7 @@ type hudLookIn struct {
 	CompactHeader  *bool   `json:"compact_header,omitempty" jsonschema:"custom HUD only: hide the ten player cards (at the top, or at the sides in tournament and the designs built on it) and keep the scoreboard; default off"`
 	HideInventory  *bool   `json:"hide_inventory,omitempty" jsonschema:"custom HUD only: hide the observed player's weapon and ammo; default off"`
 	RoundWinBanner *bool   `json:"round_win_banner,omitempty" jsonschema:"custom HUD only: show which team won as each round ends; default off"`
-	WinProbability *bool   `json:"win_probability,omitempty" jsonschema:"custom HUD only: after the plant, each team's round-win chance (ClipHub's wp1 model) while the bomb has 5 s or more left and each side has 2 or more alive; default off"`
+	WinProbability *bool   `json:"win_probability,omitempty" jsonschema:"custom HUD only: after the plant, each team's round-win chance (Studio's wp1 model) while the bomb has 5 s or more left and each side has 2 or more alive; default off"`
 	TeamCTStart    *string `json:"team_ct_start,omitempty" jsonschema:"custom HUD only: name on the scoreboard of the team that started on CT; empty clears it; left out keeps the name from the library match"`
 	TeamTStart     *string `json:"team_t_start,omitempty" jsonschema:"custom HUD only: name on the scoreboard of the team that started on T; empty clears it; left out keeps the name from the library match"`
 }

@@ -10,8 +10,9 @@ import { FACEIT_PLAYERS_HREF, LONG_VIDEOS_HREF, RESULTS_HREF, SHORTS_HREF } from
 import type { Edition } from './edition-routes.ts';
 import { SIDEBAR_GROUPS, sidebarFooterEntriesFor, sidebarGroupsFor, type SidebarGroup } from './nav-groups.ts';
 import { sectionForPath } from './nav.ts';
+import { BRAND_NAME, PRODUCT_NAME } from './product-name.ts';
 
-export const TOUR_TITLE = 'Guía de ClipHub Studio';
+export const TOUR_TITLE = `Guía de ${BRAND_NAME}`;
 
 export interface TourPoint {
   readonly term: string;
@@ -32,7 +33,7 @@ export interface TourChapter {
 }
 
 const WELCOME_LEAD =
-  'ClipHub Studio convierte una demo de CS2 en un Short vertical o en una demo completa grabada desde la vista real de un jugador.';
+  `${PRODUCT_NAME} convierte una demo de CS2 en un Short vertical o en una demo completa grabada desde la vista real de un jugador.`;
 
 function welcomeChapter(groups: readonly SidebarGroup[], extra: string): TourChapter {
   const rail = groups.map((group) => group.label).join(', ');
@@ -500,7 +501,7 @@ export const TOUR_CHAPTERS: readonly TourChapter[] = [
     label: 'Grabación y progreso',
     title: 'Mientras ClipHub graba',
     lead:
-      'Para grabar una demo necesitas CS2 instalado en este PC; ClipHub Studio trae su propia copia de HLAE. Puedes cargar demos y preparar vídeos antes de tenerlo todo listo.',
+      `Para grabar una demo necesitas CS2 instalado en este PC; ${PRODUCT_NAME} trae su propia copia de HLAE. Puedes cargar demos y preparar vídeos antes de tenerlo todo listo.`,
     points: [
       {
         term: 'Estado de grabación',

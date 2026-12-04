@@ -3,6 +3,8 @@
  * and what an import did, in the words the dialogs show.
  */
 
+import { BRAND_NAME } from '../product-name.ts';
+
 export const SHARE_PACKAGE_EXTENSION = '.cliphub';
 export const SHARE_FILE = /\.cliphub$/i;
 /** `sharepkg.MaxNotesRunes`. */
@@ -27,7 +29,7 @@ export const SHARE_IMPORT_KEYS = [
 const SHARE_ERROR_LABEL: Record<string, string> = {
   share_empty: 'Ninguna de sus partidas sigue en la biblioteca.',
   share_match_unavailable: 'Una de sus partidas no tiene el análisis guardado. Vuelve a analizarla y prueba otra vez.',
-  share_package_invalid: 'El archivo no es un paquete de ClipHub válido o está dañado.',
+  share_package_invalid: `El archivo no es un paquete de ${BRAND_NAME} válido o está dañado.`,
   share_demo_pending: 'Una de sus demos ya está en tu biblioteca y aún se está analizando. Espera a que termine y vuelve a importarlo.',
 };
 

@@ -12,6 +12,7 @@ import { MapThumb } from '@/components/analysis/map-thumb';
 import { EmptyState } from '@/components/records/empty-state';
 import { Button } from '@/components/ui/button';
 import { PrepBody } from './prep-body';
+import { BRAND_NAME } from '@/lib/product-name';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAP_RE = /^[a-z0-9_]{1,64}$/;
@@ -50,7 +51,7 @@ export function PrepRecord(): ReactNode {
   const [now] = useState(() => Date.now());
   const title = teamName === null ? 'Preparar rival' : `Preparar a ${teamName}`;
   useRouteTitle(title);
-  useDocumentTitle(`${title} · Equipos · ClipHub`);
+  useDocumentTitle(`${title} · Equipos · ${BRAND_NAME}`);
 
   if (!valid) {
     return (

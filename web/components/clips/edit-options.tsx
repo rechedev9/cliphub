@@ -27,6 +27,7 @@ import { BrandKitOptions } from './brand-kit-options';
 import { PlayerCardOptions } from './player-card-options';
 import { RadarOptions } from './radar-options';
 import { VerticalHudOptions } from './vertical-hud-options';
+import { BRAND_NAME } from '@/lib/product-name';
 
 /** Show the live character counter only once the input is getting close to the limit. */
 const COUNTER_THRESHOLD = BOOKEND_TEXT_MAX_LENGTH - 20;
@@ -424,7 +425,7 @@ export function EditOptions({
             <p className="text-body-sm text-fg-3">
               {hudFeed
                 ? 'El HUD vertical la incluye, debajo del marcador.'
-                : 'ClipHub dibuja tus kills en el centro, arriba del Short, en lugar de la kill feed de CS2.'}
+                : `${BRAND_NAME} dibuja tus kills en el centro, arriba del Short, en lugar de la kill feed de CS2.`}
             </p>
           </OptionBlock>
         ) : null}

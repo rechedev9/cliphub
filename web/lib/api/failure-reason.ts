@@ -1,3 +1,5 @@
+import { BRAND_NAME } from '../product-name.ts';
+
 /** Orchestrator prefix for a demo recorded on an older CS2 build. Retry cannot help. */
 export const DEMO_INCOMPATIBLE_PREFIX = 'demo_incompatible:' as const;
 
@@ -125,7 +127,7 @@ export const JOB_CAPTURE_FAILURE_MESSAGE =
 
 /** Job-level stale capture: the stored recording must be redone; nothing says the POV was lost. */
 export const JOB_RECAPTURE_FAILURE_MESSAGE =
-  'La captura guardada no se puede reutilizar con esta versión de ClipHub; la demo está bien. ' +
+  `La captura guardada no se puede reutilizar con esta versión de ${BRAND_NAME}; la demo está bien. ` +
   'Borra esta partida y vuelve a subir la demo para grabarla de nuevo; si se repite, comparte el diagnóstico desde Ajustes.';
 
 /** Job-level Steam failure: CS2 could not reach Steam, so nothing was recorded. */
@@ -136,7 +138,7 @@ export const JOB_STEAM_NOT_RUNNING_MESSAGE =
 
 /** Job-level stall: the watchdog stopped a CS2 that made no capture progress. */
 export const JOB_CAPTURE_STALLED_MESSAGE =
-  'CS2 dejó de avanzar durante la captura y ClipHub lo cerró; la demo está bien. ' +
+  `CS2 dejó de avanzar durante la captura y ${BRAND_NAME} lo cerró; la demo está bien. ` +
   'Comprueba que Steam está abierto, borra esta partida y vuelve a subir la demo para grabarla de nuevo; ' +
   'si se repite, comparte el diagnóstico desde Ajustes.';
 
@@ -185,12 +187,12 @@ const UNPLAYABLE_START_MESSAGE =
 
 // The watchdog fires before playback starts and on a capture that froze mid-way, and it already stopped CS2.
 const CAPTURE_STALLED_MESSAGE =
-  'CS2 dejó de avanzar (no empezó a reproducir la demo o se quedó congelado) y ClipHub lo cerró. ' +
+  `CS2 dejó de avanzar (no empezó a reproducir la demo o se quedó congelado) y ${BRAND_NAME} lo cerró. ` +
   'Comprueba que Steam está abierto y reintenta.';
 
 const STEAM_NOT_RUNNING_MESSAGE =
   'CS2 no pudo conectar con Steam. Abre Steam con tu sesión iniciada y reintenta; ' +
-  'si ya estaba abierto, ciérralo del todo, vuelve a abrirlo y no ejecutes Steam ni ClipHub como administrador.';
+  `si ya estaba abierto, ciérralo del todo, vuelve a abrirlo y no ejecutes Steam ni ${BRAND_NAME} como administrador.`;
 
 const CANCELLED_MESSAGE =
   'Cancelaste este trabajo porque no avanzaba. Reintenta; si vuelve a quedarse parado, comparte el diagnóstico desde Ajustes.';
@@ -212,11 +214,11 @@ export const SILENT_CAPTURE_MESSAGE =
   'borra esta partida y vuelve a subir la demo para grabarla de nuevo.';
 
 const RECORDING_NOT_REUSABLE_MESSAGE =
-  'La captura guardada no es reutilizable con esta versión de ClipHub. ' +
+  `La captura guardada no es reutilizable con esta versión de ${BRAND_NAME}. ` +
   'Reintenta: se volverá a grabar la POV con el contrato actual.';
 
 const POV_VERIFICATION_MESSAGE =
-  'ClipHub perdió el POV al terminar una ronda. La demo sigue intacta, pero este plan no es reutilizable: ' +
+  `${BRAND_NAME} perdió el POV al terminar una ronda. La demo sigue intacta, pero este plan no es reutilizable: ` +
   'vuelve a preparar la demo para generar sus rondas con el contrato actual.';
 
 const POV_ACQUISITION_MESSAGE =

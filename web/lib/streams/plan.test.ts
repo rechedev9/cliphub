@@ -91,7 +91,7 @@ test('the known error bodies from the stream handlers and the local guard are tr
   }
   assert.match(
     errorMessage(new Error('local API mutation capability required'), 'fallback'),
-    /^La sesión de ClipHub caducó.*Cierra y vuelve a abrir Studio/,
+    /^La sesión de SocialPro Studio caducó.*Cierra y vuelve a abrir Studio/,
   );
   assert.equal(
     errorMessage(new Error('stream edit plan cannot change while a render is running'), 'fallback'),

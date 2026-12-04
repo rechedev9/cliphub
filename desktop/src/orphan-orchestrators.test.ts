@@ -81,7 +81,7 @@ test('a boot failure with an old ClipHub process offers to close it', async () =
   const boot = bootActions();
   await boot.actions.offer(new Error('orchestrator terminó inesperadamente (código 1)'));
 
-  assert.deepEqual(boot.screens, [{ title: 'Un ClipHub Studio anterior sigue abierto', offerCloseOrphans: true }]);
+  assert.deepEqual(boot.screens, [{ title: 'Un SocialPro Studio anterior sigue abierto', offerCloseOrphans: true }]);
   assert.deepEqual(boot.errors, ['desktop.boot_orphan_found']);
 });
 

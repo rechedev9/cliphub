@@ -1,4 +1,5 @@
 import { jsonInit, request } from './library.ts';
+import { BRAND_NAME } from '../product-name.ts';
 
 // Browser-side contract of Partidas pro (`internal/httpapi/library_pro_matches.go`):
 // recent HLTV matches the ClipHub server analysed, imported map by map without the demo.
@@ -177,17 +178,17 @@ export function proCatalogNotice(status: ProCatalogStatus): { title: string; des
   switch (status) {
     case 'disabled':
       return {
-        title: 'El servidor de ClipHub está desactivado',
-        description: 'Este Studio está configurado para no conectarse al servidor de ClipHub, de donde vienen las partidas pro.',
+        title: `El servidor de ${BRAND_NAME} está desactivado`,
+        description: `Este Studio está configurado para no conectarse al servidor de ${BRAND_NAME}, de donde vienen las partidas pro.`,
       };
     case 'missing':
       return {
         title: 'Aún no hay partidas pro',
-        description: 'El servidor de ClipHub todavía no publica partidas pro. Aparecerán aquí en cuanto se actualice; no tienes que hacer nada.',
+        description: `El servidor de ${BRAND_NAME} todavía no publica partidas pro. Aparecerán aquí en cuanto se actualice; no tienes que hacer nada.`,
       };
     case 'unavailable':
       return {
-        title: 'El servidor de ClipHub no responde',
+        title: `El servidor de ${BRAND_NAME} no responde`,
         description: 'No se pudieron leer las partidas pro. Revisa tu conexión y vuelve a intentarlo en un rato.',
       };
     default:

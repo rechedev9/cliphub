@@ -1,5 +1,6 @@
 import type { StreamSourceKind } from '../api/streams.ts';
 import { isServiceUnavailable, nonVideoExtension, STREAM_INVALID_URL_MESSAGE, STREAM_OFFLINE_MESSAGE } from './plan.ts';
+import { PRODUCT_NAME } from '../product-name.ts';
 
 /** Stream import validation and error copy for the /streams source form. */
 
@@ -12,7 +13,7 @@ export const STREAM_IMPORT_URL_FAIL_MESSAGE =
 export const STREAM_IMPORT_FILE_FAIL_MESSAGE = 'No se pudo procesar ese archivo. Prueba con otro MP4.';
 
 export const STREAM_IMPORT_YTDLP_MISSING_MESSAGE =
-  'Este equipo no puede descargar vídeos desde un enlace. Usa «Subir un MP4» o reinstala ClipHub Studio.';
+  `Este equipo no puede descargar vídeos desde un enlace. Usa «Subir un MP4» o reinstala ${PRODUCT_NAME}.`;
 
 export const STREAM_VOD_LINK_AS_CLIP_MESSAGE =
   'Esa URL es de un VOD completo. Elige «VOD completo» o pega el enlace de un clip.';

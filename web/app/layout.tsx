@@ -12,6 +12,7 @@ import { DesktopErrors } from '@/components/shell/desktop-errors';
 import { WebMCPNavigation } from '@/components/shell/webmcp-navigation';
 import { DemoBanner } from '@/components/clipmind/demo-banner';
 import { currentEdition } from '@/lib/edition-routes';
+import { BRAND_NAME } from '@/lib/product-name';
 
 // Saira is the UI face (EDGE's wide technical sans); Plex Sans stays for figures.
 const saira = Saira({
@@ -33,8 +34,8 @@ const plexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  // Segments set their own `title` and land as "Partidas · ClipHub".
-  title: { default: 'ClipHub', template: '%s · ClipHub' },
+  // Segments set their own `title` and land as "Partidas · <brand name>".
+  title: { default: BRAND_NAME, template: `%s · ${BRAND_NAME}` },
   description: 'Crea vídeos y analiza tus demos de CS2 en tu propio equipo.',
 };
 

@@ -42,7 +42,7 @@ test('Crear horizontal opens the summary with the Short plays in their order, it
   const edit = settings.editConfig;
   assert.deepEqual([edit.format, edit.captureHud, edit.portraitSafeKillfeed, edit.preRollSeconds], ['landscape-16x9', 'deathnotices', true, 5]);
   assert.deepEqual([edit.killEffect, edit.transition, edit.intro, edit.introText, edit.playBadges], ['glitch', 'whip', true, 'ACE en Mirage', true]);
-  assert.deepEqual(dropped, ['HUD vertical', 'tarjeta de estadísticas', 'radar de ClipHub']);
+  assert.deepEqual(dropped, ['HUD vertical', 'tarjeta de estadísticas', 'radar de SocialPro Studio']);
 });
 
 test('the horizontal keeps the team comms of its Short and their level', () => {
@@ -89,5 +89,5 @@ test('the producer says whether the horizontal is only rendered or recorded too'
   assert.match(horizontalNotice({ draft: draftOf({ capture: { needed: true, missing_segment_ids: ['seg-001', 'seg-002', 'seg-004'] } }), needsCapture: true, playIds: ['seg-001', 'seg-002', 'seg-004'] }),
     /Las grabaciones del Short ya no están en este PC: se graban otra vez con CS2\.$/);
   assert.match(horizontalNotice({ draft, needsCapture: true, playIds: ['seg-003'] }), /Estos cambios necesitan grabar con CS2\.$/);
-  assert.match(horizontalNotice({ draft, needsCapture: true, playIds: ['seg-003'] }), /El horizontal no lleva estas opciones del vertical: HUD vertical, tarjeta de estadísticas y radar de ClipHub\./);
+  assert.match(horizontalNotice({ draft, needsCapture: true, playIds: ['seg-003'] }), /El horizontal no lleva estas opciones del vertical: HUD vertical, tarjeta de estadísticas y radar de SocialPro Studio\./);
 });

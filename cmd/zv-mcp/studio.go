@@ -39,8 +39,8 @@ const (
 )
 
 var (
-	errStudioClosed = errors.New("ClipHub Studio is not running. Ask the user to open ClipHub Studio and try again")
-	errAgentOff     = errors.New(`ClipHub Studio is open but assistant access is off. Ask the user to turn on "Permitir que un asistente use Studio" in Studio, Ajustes, Asistentes`)
+	errStudioClosed = errors.New("SocialPro Studio is not running. Ask the user to open SocialPro Studio and try again")
+	errAgentOff     = errors.New(`SocialPro Studio is open but assistant access is off. Ask the user to turn on "Permitir que un asistente use Studio" in Studio, Ajustes, Asistentes`)
 	tokenPattern    = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	loopbackPattern = regexp.MustCompile(`^http://127\.0\.0\.1:[0-9]{1,5}$`)
 )
@@ -154,7 +154,7 @@ func (s *studio) webOrigin() (string, error) {
 		return "", err
 	}
 	if sess.WebOrigin == "" {
-		return "", errors.New("this Studio version does not publish its UI address; ask the user to update ClipHub Studio")
+		return "", errors.New("this Studio version does not publish its UI address; ask the user to update SocialPro Studio")
 	}
 	return sess.WebOrigin, nil
 }
@@ -191,7 +191,7 @@ func parseAgentSession(raw []byte) (agentSession, error) {
 	}
 	if !loopbackPattern.MatchString(sess.OrchestratorURL) || !tokenPattern.MatchString(sess.Token) ||
 		(sess.WebOrigin != "" && !loopbackPattern.MatchString(sess.WebOrigin)) {
-		return agentSession{}, errors.New("the Studio session file is invalid; ask the user to restart ClipHub Studio")
+		return agentSession{}, errors.New("the Studio session file is invalid; ask the user to restart SocialPro Studio")
 	}
 	return sess, nil
 }
@@ -206,7 +206,7 @@ func toolError(err error) error {
 	if errors.As(err, &apiErr) {
 		switch apiErr.StatusCode {
 		case http.StatusUnauthorized:
-			return errors.New("ClipHub Studio refused the session, usually because it restarted; call the tool once more, and if it fails again ask the user to restart ClipHub Studio")
+			return errors.New("SocialPro Studio refused the session, usually because it restarted; call the tool once more, and if it fails again ask the user to restart SocialPro Studio")
 		case http.StatusNotFound:
 			return fmt.Errorf("not found: %s", cleanText(apiErr.Message, maxErrorRunes))
 		}

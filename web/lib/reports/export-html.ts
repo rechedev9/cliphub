@@ -14,6 +14,7 @@ import {
   type ReportSection,
   type ReportTable,
 } from './scout-sections.ts';
+import { PRODUCT_NAME } from '../product-name.ts';
 
 /**
  * The scouting report as one self-contained HTML file: inline styles, no
@@ -141,7 +142,7 @@ export function buildReportHtml(input: ReportExportInput): string {
   const linkNote =
     origin === ''
       ? 'Las rondas de ejemplo se citan por mapa y número de ronda.'
-      : 'Cada ronda de ejemplo enlaza a su partida, su ronda y su tick en ClipHub Studio, y abre mientras Studio está abierto en el PC que exportó el informe.';
+      : `Cada ronda de ejemplo enlaza a su partida, su ronda y su tick en ${PRODUCT_NAME}, y abre mientras Studio está abierto en el PC que exportó el informe.`;
   return `<!doctype html>
 <html lang="es">
 <head>
@@ -154,7 +155,7 @@ export function buildReportHtml(input: ReportExportInput): string {
 <header><p class="kind">Informe de scouting</p><h1>${escapeHtml(input.title)}</h1><p class="meta">${escapeHtml(meta)}.</p></header>
 ${notes}
 ${sections}
-<footer><p>${escapeHtml(thresholdsText(scout))}</p>${model}<p>${escapeHtml(linkNote)}</p><p>Generado con ClipHub Studio a partir de las demos de este PC.</p></footer>
+<footer><p>${escapeHtml(thresholdsText(scout))}</p>${model}<p>${escapeHtml(linkNote)}</p><p>Generado con ${PRODUCT_NAME} a partir de las demos de este PC.</p></footer>
 </body>
 </html>
 `;

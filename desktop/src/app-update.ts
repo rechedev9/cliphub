@@ -6,6 +6,7 @@ import { downloadFile, fetchText, type DownloadOptions } from './http-download.t
 import { closeWorkers, findStrayWorkers, type StrayWorker } from './studio-jobs.ts';
 import { readOrchestratorWork, runningWorkName, WORK_UNREADABLE, type OrchestratorTarget, type WorkReading } from './studio-work.ts';
 import { removeInstallMarker, takeInstallMarker, writeInstallMarker } from './update-install-marker.ts';
+import { PRODUCT_NAME } from './product-name.ts';
 
 const GITHUB_LATEST_RELEASE_URL =
   'https://api.github.com/repos/rechedev9/cliphub/releases/latest';
@@ -653,7 +654,7 @@ function updateErrorAdvice(text: string): string {
   if (text.includes('HTTP ') || text.includes('timed out') || text.includes('ENOTFOUND')) {
     return 'No se ha podido consultar GitHub Releases. Comprueba la red y reintenta.';
   }
-  return 'No se ha podido actualizar ClipHub Studio. Reintenta o descarga el instalador desde GitHub Releases.';
+  return `No se ha podido actualizar ${PRODUCT_NAME}. Reintenta o descarga el instalador desde GitHub Releases.`;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

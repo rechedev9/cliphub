@@ -10,6 +10,7 @@ import { Button, FOCUS_RING } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { ReplayVoice } from './use-replay-voice';
 import { VoicePluginMenu } from './voice-plugin-menu';
+import { PRODUCT_NAME } from '@/lib/product-name';
 
 const AUDIO_ACCEPT = 'audio/*,.wav,.ogg,.opus,.mp3,.m4a,.flac';
 
@@ -170,8 +171,8 @@ function WebVoiceRow({ saved }: { saved: MatchVoice }): ReactNode {
       <Mic className="size-3.5 shrink-0 text-fg-3" aria-hidden />
       <span className="truncate text-meta text-fg-3">
         {saved.present
-          ? 'La voz del equipo se escucha en ClipHub Studio. Aquí se marca quién habla en cada momento.'
-          : 'La voz del equipo se importa en ClipHub Studio y llega aquí al sincronizar.'}
+          ? `La voz del equipo se escucha en ${PRODUCT_NAME}. Aquí se marca quién habla en cada momento.`
+          : `La voz del equipo se importa en ${PRODUCT_NAME} y llega aquí al sincronizar.`}
       </span>
       {saved.present ? <div className="ml-auto"><SyncState saved={saved} /></div> : null}
     </div>

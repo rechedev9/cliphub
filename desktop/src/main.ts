@@ -82,8 +82,8 @@ import { PACKAGED_TELEMETRY_CONFIG } from './telemetry-release';
 import { parseTelemetryEventRequest, rendererErrorClass, STUDIO_TELEMETRY_EVENT_CHANNEL } from './telemetry-ipc';
 import { readPlaybackInfo, type PlaybackInfoCache } from './playback-diagnostics';
 import { isAllowedStudioPermission } from './studio-permission-policy';
+import { PRODUCT_NAME } from './product-name';
 
-// ClipHub never reads this; drop an inherited operator key before spawning children.
 delete process.env.XAI_API_KEY;
 
 // Probing hardware encoders loads AMD's amdihk64.dll, which kills the sandboxed GPU process
@@ -330,7 +330,7 @@ function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     ...bounds,
     backgroundColor: BOOT_SURFACE,
-    title: 'ClipHub Studio',
+    title: PRODUCT_NAME,
     webPreferences: {
       backgroundThrottling: true,
       contextIsolation: true,
@@ -408,7 +408,7 @@ function createWindow(): BrowserWindow {
     // Second crash in the window: reload did not help; stop looping.
     showErrorScreen(`La interfaz se ha bloqueado repetidamente (motivo: ${details.reason}).`, {
       title: 'La interfaz se ha bloqueado repetidamente',
-      hint: 'Cierra ClipHub Studio y vuelve a abrirlo. Si el problema persiste, revisa el registro.',
+      hint: `Cierra ${PRODUCT_NAME} y vuelve a abrirlo. Si el problema persiste, revisa el registro.`,
     });
   });
 
@@ -436,8 +436,8 @@ function showErrorScreen(err: unknown, screen: { title?: string; hint?: string; 
   const win = aliveWindow();
   if (win === null) return;
   const html = bootErrorScreenHtml({
-    title: screen.title || 'ClipHub Studio no pudo arrancar', message: err, logFile, logTail: logTail(), retryUrl: RETRY_URL, closeOrphansUrl: CLOSE_ORPHANS_URL,
-    offerCloseOrphans: screen.offerCloseOrphans ?? false, hint: screen.hint || 'Si un antivirus ha bloqueado o puesto en cuarentena archivos de ClipHub, restáuralos y vuelve a abrir la app.' });
+    title: screen.title || `${PRODUCT_NAME} no pudo arrancar`, message: err, logFile, logTail: logTail(), retryUrl: RETRY_URL, closeOrphansUrl: CLOSE_ORPHANS_URL,
+    offerCloseOrphans: screen.offerCloseOrphans ?? false, hint: screen.hint || `Si un antivirus ha bloqueado o puesto en cuarentena archivos de ${PRODUCT_NAME}, restáuralos y vuelve a abrir la app.` });
   const url = 'data:text/html;charset=utf-8,' + encodeURIComponent(html);
   // Only the error screen currently on display is a trusted navigation
   // target; drop whatever the previous error screen (if any) allowed.
@@ -650,7 +650,7 @@ async function runBootAttempt(attempt: BootAttempt): Promise<void> {
     attempt.processes.watchUnexpectedExit(child, (err: unknown) => {
       if (quitting || activeBootAttempt !== attempt) return;
       failBootAttempt(attempt, err, {
-        title: 'ClipHub Studio se ha detenido',
+        title: `${PRODUCT_NAME} se ha detenido`,
         hint: 'El backend se detuvo de forma inesperada. Cierra y vuelve a abrir la app.',
         logLabel: 'post-boot crash',
       });
