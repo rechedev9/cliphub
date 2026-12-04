@@ -63,7 +63,11 @@ function fakeOrchestrator(jobId: string, state: Orchestrator): { calls: Call[]; 
     if (url === renders && method === 'GET') {
       return state.render ? json(state.render) : json({ error: 'render variant not found' }, 404);
     }
-    if (url === `${base}/generate` && method === 'POST') return state.generate();
+    if (url === `${base}/generate` && method === 'POST') {
+      const answer = state.generate();
+      if (answer.status === 202) state.generateRun = { variant: state.variant ?? DEFAULT_VARIANT, active: true };
+      return answer;
+    }
     if (url === renders && method === 'POST') return state.renderPost();
     throw new Error(`unexpected fetch: ${method} ${url}`);
   }) as typeof globalThis.fetch;
