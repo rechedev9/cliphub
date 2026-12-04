@@ -29,16 +29,17 @@ function browserStorage(): Storage | null {
   }
 }
 
+const CHAPTERS = tourChaptersFor(currentEdition());
+const LAST = CHAPTERS.length - 1;
+
 /**
  * Studio tour: one layer over the shell that walks every section. Opens by
  * itself once on a fresh install, and again from the command strip's "Guía".
  */
 export function AppTour(): ReactElement {
   const state = useSyncExternalStore(subscribeToAppTour, appTourSnapshot, serverAppTourSnapshot);
-  const chapters = tourChaptersFor(currentEdition());
-  const last = chapters.length - 1;
-  const index = Math.min(Math.max(state.chapter, 0), last);
-  const chapter = chapters[index];
+  const index = Math.min(Math.max(state.chapter, 0), LAST);
+  const chapter = CHAPTERS[index];
 
   useEffect(() => {
     const autoOpen = shouldAutoOpenTour({
@@ -71,7 +72,7 @@ export function AppTour(): ReactElement {
               {TOUR_TITLE}
             </DialogTitle>
             <ol className="flex flex-col">
-              {chapters.map((entry, i) => (
+              {CHAPTERS.map((entry, i) => (
                 <li key={entry.id}>
                   <button
                     type="button"
@@ -96,7 +97,7 @@ export function AppTour(): ReactElement {
             </ol>
           </nav>
 
-          <ChapterPanel chapter={chapter} index={index} last={last} onClose={close} />
+          <ChapterPanel chapter={chapter} index={index} last={LAST} onClose={close} />
         </div>
       </DialogContent>
     </Dialog>
