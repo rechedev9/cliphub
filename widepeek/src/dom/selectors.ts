@@ -1,3 +1,5 @@
+import { isPartyAcceptLabel, isReadyUpLabel } from '../features/automation/accept-labels.ts';
+
 export interface FoundPlayerNode {
   nickname: string;
   anchor: HTMLElement;
@@ -21,8 +23,6 @@ export interface MatchroomHeaderAnchor {
   element: HTMLElement;
   position: 'prepend' | 'before';
 }
-
-import { isPartyAcceptLabel, isReadyUpLabel } from '../features/automation/accept-labels.ts';
 
 const WIDEPEEK_OWN_ATTR = 'data-widepeek-root';
 const MODAL_CONTAINER_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"]';
