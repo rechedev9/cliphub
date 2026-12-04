@@ -22,7 +22,10 @@ export interface MatchroomHeaderAnchor {
   position: 'prepend' | 'before';
 }
 
+import { isPartyAcceptLabel, isReadyUpLabel } from '../features/automation/accept-labels.ts';
+
 const WIDEPEEK_OWN_ATTR = 'data-widepeek-root';
+const MODAL_CONTAINER_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"]';
 
 function safeDecodeURIComponent(value: string): string {
   try {
@@ -327,7 +330,7 @@ export function findReadyUpButton(): HTMLButtonElement | null {
       return btn;
     }
     const dialog = btn.closest<HTMLElement>(
-      '[role="dialog"], [data-testid*="match-ready"], [data-testid*="queue"]',
+      `${MODAL_CONTAINER_SELECTOR}, [data-testid*="match-ready"], [data-testid*="queue"], [data-testid*="matchmaking"]`,
     );
     if (!dialog) {
       continue;
@@ -348,12 +351,12 @@ export function findReadyUpButton(): HTMLButtonElement | null {
     const hasMatchReadyContext =
       dialogTestId.includes('match-ready') ||
       dialogTestId.includes('queue') ||
-      /\b(match\s+found|match\s+ready|ready\s+up|accept\s+match|partida\s+encontrada|aceptar\s+partida|players?\s+ready)\b/i.test(
+      /\b(match\s+found|match\s+ready|match\s+is\s+ready|ready\s+to\s+play|ready\s+up|accept\s+match|partida\s+encontrada|aceptar\s+partida|players?\s+ready)\b/i.test(
         dialogText,
       );
     if (
       hasMatchReadyContext &&
-      (text === 'accept' || text === 'ready' || text === 'accept match' || text === 'aceptar')
+      isReadyUpLabel(text)
     ) {
       return btn;
     }
@@ -373,7 +376,7 @@ export function findPartyInviteAcceptButton(): HTMLButtonElement | null {
       return btn;
     }
     const container = btn.closest<HTMLElement>(
-      '[data-testid*="party-invite"], [data-testid*="invite"], [role="dialog"], [data-testid*="party"]',
+      `[data-testid*="party-invite"], [data-testid*="invite"], ${MODAL_CONTAINER_SELECTOR}, [data-testid*="party"]`,
     );
     if (!container) {
       continue;
@@ -388,7 +391,7 @@ export function findPartyInviteAcceptButton(): HTMLButtonElement | null {
       /\b(party\s+invite|invited\s+you\s+to\s+(?:join\s+)?(?:their\s+|a\s+)?party|join\s+party|invitación\s+(?:a|de)\s+grupo|te\s+invit[oó]\s+a\s+(?:unirse\s+a\s+)?(?:su\s+|un\s+)?grupo)\b/i.test(
         containerText,
       );
-    if (hasInviteSignal && (text === 'accept' || text === 'join' || text === 'aceptar' || text === 'unirse')) {
+    if (hasInviteSignal && isPartyAcceptLabel(text)) {
       return btn;
     }
   }

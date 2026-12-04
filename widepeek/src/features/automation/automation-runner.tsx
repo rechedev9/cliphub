@@ -12,7 +12,11 @@ import type { FaceitMatchDetails } from '../../faceit/types.ts';
 import type { WidepeekSettings } from '../../storage/settings.ts';
 import { mountShadowWidget, type MountedShadowWidget } from '../../ui/shadow-mount.tsx';
 import { WIDEPEEK_THEME } from '../../ui/theme.ts';
+import { DialogEpisodeTracker } from './accept-labels.ts';
 import { chooseVetoTarget, isCaptainForMatch } from './auto-veto-logic.ts';
+
+const TOAST_STACK_TOP_PX = 76;
+const COPY_FAILED_TOAST_MS = 8000;
 
 function copyToClipboardSafe(text: string): Promise<boolean> {
   if (navigator.clipboard?.writeText) {
@@ -80,12 +84,14 @@ function ToastBanner({
   actionLabel,
   actionTone = 'danger',
   onAction,
+  onDismiss,
 }: {
   title: string;
   detail: string;
   actionLabel?: string;
   actionTone?: 'danger' | 'accent';
   onAction?: () => void;
+  onDismiss: () => void;
 }): React.ReactElement {
   const isAccent = actionTone === 'accent';
   return (
@@ -101,6 +107,7 @@ function ToastBanner({
         gap: 12,
         minWidth: 260,
         maxWidth: 380,
+        pointerEvents: 'auto',
       }}
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1 }}>
@@ -127,6 +134,23 @@ function ToastBanner({
           {actionLabel}
         </button>
       )}
+      <button
+        type="button"
+        aria-label="Dismiss"
+        title="Dismiss"
+        onClick={onDismiss}
+        style={{
+          border: 'none',
+          background: 'transparent',
+          color: WIDEPEEK_THEME.textSecondary,
+          fontSize: 16,
+          lineHeight: 1,
+          padding: '2px 4px',
+          cursor: 'pointer',
+        }}
+      >
+        ×
+      </button>
     </div>
   );
 }
@@ -152,8 +176,8 @@ export class AutomationRunner {
   private readonly pendingByKind = new Map<PendingAction['kind'], PendingAction>();
   private readonly activeToasts = new Map<string, ToastEntry>();
   private readonly noticeTimers = new Map<string, number>();
-  private readonly seenContainers = new WeakMap<HTMLElement, string>();
-  private containerSeq = 0;
+  private readonly readyEpisodes = new DialogEpisodeTracker('ready');
+  private readonly partyEpisodes = new DialogEpisodeTracker('party');
   private toastWidget: MountedShadowWidget | null = null;
 
   private renderToastStack(): void {
@@ -167,13 +191,15 @@ export class AutomationRunner {
       <div
         style={{
           position: 'fixed',
-          bottom: 20,
-          right: 20,
+          top: TOAST_STACK_TOP_PX,
+          left: '50vw',
+          transform: 'translateX(-50%)',
           zIndex: 2147483001,
           display: 'flex',
           flexDirection: 'column',
           gap: 8,
-          alignItems: 'flex-end',
+          alignItems: 'center',
+          pointerEvents: 'none',
         }}
       >
         {entries.map(([toastKey, item]) => (
@@ -184,6 +210,7 @@ export class AutomationRunner {
             actionLabel={item.actionLabel}
             actionTone={item.actionTone}
             onAction={item.onAction}
+            onDismiss={() => this.dismissToast(toastKey)}
           />
         ))}
       </div>
@@ -213,11 +240,15 @@ export class AutomationRunner {
   }
 
   showToast(title: string, detail: string, durationMs = 3200, toastKey = 'notice'): void {
+    this.showTimedToast(toastKey, { title, detail }, durationMs);
+  }
+
+  private showTimedToast(toastKey: string, entry: ToastEntry, durationMs: number): void {
     const existingTimer = this.noticeTimers.get(toastKey);
     if (existingTimer !== undefined) {
       window.clearTimeout(existingTimer);
     }
-    this.activeToasts.set(toastKey, { title, detail });
+    this.activeToasts.set(toastKey, entry);
     this.renderToastStack();
     const timer = window.setTimeout(() => {
       this.noticeTimers.delete(toastKey);
@@ -225,21 +256,6 @@ export class AutomationRunner {
       this.renderToastStack();
     }, durationMs);
     this.noticeTimers.set(toastKey, timer);
-  }
-
-  private getDialogInstanceKey(prefix: 'ready' | 'party', btn: HTMLElement): string {
-    const container =
-      btn.closest<HTMLElement>(
-        '[role="dialog"], [data-testid*="match-ready"], [data-testid*="queue"], [data-testid*="party-invite"], [data-testid*="invite"], [data-testid*="party"]',
-      ) ?? btn;
-    const existing = this.seenContainers.get(container);
-    if (existing) {
-      return existing;
-    }
-    this.containerSeq += 1;
-    const key = `${prefix}:${this.containerSeq}`;
-    this.seenContainers.set(container, key);
-    return key;
   }
 
   private cancelPendingKind(kind: PendingAction['kind'], markCancelled = false): void {
@@ -295,9 +311,10 @@ export class AutomationRunner {
 
   runGlobalChecks(settings: WidepeekSettings): void {
     if (settings.features.autoReadyUp) {
-      const readyBtn = findReadyUpButton();
-      if (readyBtn) {
-        const key = this.getDialogInstanceKey('ready', readyBtn);
+      const key = this.readyEpisodes.observe(findReadyUpButton() !== null);
+      if (key === null) {
+        this.cancelPendingKind('ready', false);
+      } else {
         const delayMs = settings.autoReadyDelaySec * 1000;
         this.scheduleCancelable(
           'ready',
@@ -321,9 +338,10 @@ export class AutomationRunner {
     }
 
     if (settings.features.autoAcceptPartyInvites) {
-      const acceptBtn = findPartyInviteAcceptButton();
-      if (acceptBtn) {
-        const key = this.getDialogInstanceKey('party', acceptBtn);
+      const key = this.partyEpisodes.observe(findPartyInviteAcceptButton() !== null);
+      if (key === null) {
+        this.cancelPendingKind('party', false);
+      } else {
         const delayMs = settings.autoPartyDelaySec * 1000;
         this.scheduleCancelable(
           'party',
@@ -373,7 +391,7 @@ export class AutomationRunner {
             this.dismissToast('notice:copy-failed');
             this.showToast('Server IP Copied', cmd, 4500, 'notice:copy');
           } else {
-            this.activeToasts.set('notice:copy-failed', {
+            this.showTimedToast('notice:copy-failed', {
               title: 'Server Ready',
               detail: cmd,
               actionLabel: 'Copy IP',
@@ -388,8 +406,7 @@ export class AutomationRunner {
                   }
                 });
               },
-            });
-            this.renderToastStack();
+            }, COPY_FAILED_TOAST_MS);
           }
         });
       }

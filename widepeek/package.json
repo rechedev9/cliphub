@@ -1,7 +1,7 @@
 {
   "name": "widepeek",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "CS2 FACEIT browser extension: Elo tracking, matchroom scouting, encounters, and opt-in automations.",
   "packageManager": "pnpm@11.22.0",
   "type": "module",
