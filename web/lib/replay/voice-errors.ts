@@ -1,4 +1,5 @@
 import { currentEdition } from '@/lib/edition-routes';
+import { PRODUCT_NAME } from '../product-name.ts';
 
 /** What the Replay says for each team voice error code; the server's own text stays in studio.log. */
 const VOICE_ERRORS: Readonly<Record<string, string>> = {
@@ -17,7 +18,7 @@ const VOICE_ERRORS: Readonly<Record<string, string>> = {
   download_failed: 'No se pudo descargar la transcripción. Comprueba la conexión y vuelve a intentarlo.',
 };
 
-const WEB_VOICE_UNAVAILABLE = 'La voz del equipo se importa en ClipHub Studio y llega aquí al sincronizar.';
+const WEB_VOICE_UNAVAILABLE = `La voz del equipo se importa en ${PRODUCT_NAME} y llega aquí al sincronizar.`;
 
 export function voiceErrorText(code: string | undefined, fallback: string): string {
   if (code === 'voice_unavailable' && currentEdition() === 'web') return WEB_VOICE_UNAVAILABLE;

@@ -57,6 +57,7 @@ import {
 } from '@/lib/nav-groups';
 import { sidebarHref, type PageLocation } from '@/lib/nav-scope';
 import { cn } from '@/lib/utils';
+import { PRODUCT_NAME } from '@/lib/product-name';
 
 // The Crear formats tint a small dot with the colour their flow uses; the icon stays neutral.
 const ENTRY_META: Record<SidebarEntryId, { icon: LucideIcon; dot?: string }> = {
@@ -193,7 +194,7 @@ function StudioDownload(): ReactElement {
   return (
     <Link
       href="/descargar"
-      title="Descargar ClipHub Studio para Windows"
+      title={`Descargar ${PRODUCT_NAME} para Windows`}
       className="flex items-center gap-2.5 rounded-md border border-sidebar-border px-2 py-1.5 transition-colors duration-(--dur-instant) ease-standard hover:bg-sidebar-accent group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0"
     >
       <Download aria-hidden className="size-4 shrink-0 stroke-[1.5] text-fg-2" />

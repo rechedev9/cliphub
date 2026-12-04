@@ -2,7 +2,7 @@
   "name": "cliphub-studio",
   "version": "5.38.0",
   "private": true,
-  "description": "ClipHub Studio - desktop Local Studio: web UI + local HLAE/CS2 capture in one app",
+  "description": "SocialPro Studio - desktop Local Studio: web UI + local HLAE/CS2 capture in one app",
   "author": "ClipHub",
   "main": "dist/entry.js",
   "scripts": {
@@ -66,6 +66,8 @@
     "nsis": {
       "oneClick": false,
       "perMachine": false,
+      "shortcutName": "SocialPro Studio",
+      "uninstallDisplayName": "SocialPro Studio ${version}",
       "allowToChangeInstallationDirectory": true,
       "include": "build/installer.nsh"
     }

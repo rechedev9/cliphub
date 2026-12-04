@@ -11,6 +11,7 @@ import { useDocumentTitle } from '@/components/shell/route-title';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTeamAnalysis, useTeamList } from '@/hooks/use-team-analysis';
 import { TacticEditorReady } from './tactic-editor-ready';
+import { BRAND_NAME } from '@/lib/product-name';
 
 /** Editor de tácticas: a team (`?equipo=`) opens the builder; with none chosen the page asks for one. */
 export function TacticEditor(): ReactNode {
@@ -20,7 +21,7 @@ export function TacticEditor(): ReactNode {
   const teams = useTeamList();
   const query = search.toString();
   const teamId = search.get(TEAM_QUERY) ?? '';
-  useDocumentTitle('Editor de tácticas · ClipHub');
+  useDocumentTitle(`Editor de tácticas · ${BRAND_NAME}`);
   const pick = useCallback((id: string) => router.replace(withTeam({ pathname, search: query }, id), { scroll: false }), [pathname, query, router]);
 
   if (teamId === '') {

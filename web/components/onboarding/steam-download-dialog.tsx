@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { importShareCode, type SteamImportResult } from '@/lib/api/steam-import';
+import { BRAND_NAME } from '@/lib/product-name';
 
 export type SteamDownloadDialogProps = {
   open: boolean;
@@ -54,7 +55,7 @@ export function SteamDownloadDialog({
       return;
     }
     if (result.kind === 'offline') {
-      setError('El servicio local de ClipHub no está en marcha.');
+      setError(`El servicio local de ${BRAND_NAME} no está en marcha.`);
       return;
     }
     if (result.kind === 'needCredentials') {
@@ -70,7 +71,7 @@ export function SteamDownloadDialog({
         <DialogHeader>
           <DialogTitle>Descargar esta demo</DialogTitle>
           <DialogDescription>
-            Valve solo entrega la demo si ClipHub abre una sesión corta con la cuenta con la que
+            Valve solo entrega la demo si {BRAND_NAME} abre una sesión corta con la cuenta con la que
             juegas. Si estás en una partida de CS2, Steam te echará de ella.
           </DialogDescription>
         </DialogHeader>

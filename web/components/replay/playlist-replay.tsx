@@ -23,6 +23,7 @@ import { PlaylistRoundCard } from './playlist-round-card';
 import { TeamReplayHome } from './team-replay-home';
 import { useOpenPlaylist } from './use-saved-playlists';
 import { useUrlTramo } from '@/hooks/use-url-tramo';
+import { BRAND_NAME } from '@/lib/product-name';
 
 function matchLabel(match: LibraryMatch): string {
   return `${prettyMapName(match.map)} · ${matchTitle(match)}`;
@@ -81,7 +82,7 @@ function SavedPlaylistReplay({ id }: { id: string }): ReactNode {
   const entry = entries[index];
   const name = playlist?.name ?? 'Playlist';
   useRouteTitle(name);
-  useDocumentTitle(`${name} · ClipHub`);
+  useDocumentTitle(`${name} · ${BRAND_NAME}`);
   const groupLabel = useCallback(
     (matchId: string) => {
       const match = matches?.get(matchId);
@@ -157,7 +158,7 @@ function PassingPlaylistReplay(): ReactNode {
   // With no rounds the page is the team Replay, which names the tab itself.
   const tabTitle = refs.length === 0 ? undefined : (title ?? 'Replay');
   useRouteTitle(tabTitle);
-  useDocumentTitle(tabTitle === undefined ? undefined : `${tabTitle} · ClipHub`);
+  useDocumentTitle(tabTitle === undefined ? undefined : `${tabTitle} · ${BRAND_NAME}`);
 
   const matchIds = useMemo(() => [...new Set(refs.map((ref) => ref.matchId))], [refs]);
   const missing = useMemo(

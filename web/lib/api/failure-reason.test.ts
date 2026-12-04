@@ -96,13 +96,13 @@ test('a stalled capture, a missing Steam and a slow render each get their own re
     {
       reason: 'capture_stalled: cs2.exe kept running but made no capture progress for 5m0s',
       kind: 'capture-stalled',
-      message: /^CS2 dejó de avanzar \(no empezó a reproducir la demo o se quedó congelado\) y ClipHub lo cerró\. Comprueba que Steam está abierto y reintenta\.$/,
+      message: /^CS2 dejó de avanzar \(no empezó a reproducir la demo o se quedó congelado\) y SocialPro Studio lo cerró\. Comprueba que Steam está abierto y reintenta\.$/,
       fullDemo: true,
     },
     {
       reason: 'steam_not_running: CS2 could not reach the Steam client (Steam is not running or not signed in)',
       kind: 'steam-not-running',
-      message: /^CS2 no pudo conectar con Steam\. Abre Steam con tu sesión iniciada y reintenta; si ya estaba abierto, ciérralo del todo, vuelve a abrirlo y no ejecutes Steam ni ClipHub como administrador\.$/,
+      message: /^CS2 no pudo conectar con Steam\. Abre Steam con tu sesión iniciada y reintenta; si ya estaba abierto, ciérralo del todo, vuelve a abrirlo y no ejecutes Steam ni SocialPro Studio como administrador\.$/,
       fullDemo: false,
     },
     {

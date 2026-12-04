@@ -8,6 +8,7 @@ import { useDocumentTitle } from '@/components/shell/route-title';
 import { useTeamList } from '@/hooks/use-team-analysis';
 import { ReplayHome } from './replay-home';
 import { TeamReplayStage } from './team-replay-stage';
+import { BRAND_NAME } from '@/lib/product-name';
 
 /**
  * Replay 2D opened on its own: a team (`?equipo=`) opens its rounds with the filter stack over the map;
@@ -22,7 +23,7 @@ export function TeamReplayHome(): ReactNode {
   const query = search.toString();
   const pick = useCallback((id: string) => router.replace(withTeam({ pathname, search: query }, id), { scroll: false }), [pathname, query, router]);
 
-  useDocumentTitle(teamId === '' ? 'Replay 2D · ClipHub' : undefined);
+  useDocumentTitle(teamId === '' ? `Replay 2D · ${BRAND_NAME}` : undefined);
   if (teamId !== '') return <TeamReplayStage key={teamId} teamId={teamId} />;
   return (
     <div className="flex flex-col gap-6">

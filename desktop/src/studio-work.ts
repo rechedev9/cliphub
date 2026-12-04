@@ -1,3 +1,5 @@
+import { PRODUCT_NAME } from './product-name.ts';
+
 export type RunningWork = 'capture' | 'render' | 'download';
 
 export const WORK_UNREADABLE = 'unreadable';
@@ -90,7 +92,7 @@ export function closePrompt(work: RunningWork): {
 } {
   return {
     type: 'warning',
-    title: 'ClipHub Studio',
+    title: PRODUCT_NAME,
     message: `Hay ${WORK_NAMES[work]} en marcha. Si cierras, se cancela.`,
     buttons: ['Cancelar', 'Cerrar igualmente'],
     defaultId: 0,

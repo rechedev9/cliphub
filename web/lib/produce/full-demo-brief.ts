@@ -3,6 +3,7 @@ import { bumperSummary, FULL_DEMO_CAMERA_DEFAULT, type FullDemoCameraCandidates,
 import { INTRO_DESIGN_LABEL, INTRO_DESIGNS } from '../overlay-design-gallery.ts';
 import type { CreativeBriefItem } from '../reel-brief.ts';
 import { FULL_DEMO_PRO_SETTINGS_LABEL, proSettingsSummary } from './full-demo-pro-settings.ts';
+import { BRAND_NAME } from '../product-name.ts';
 
 type SourceKind = FullDemoOptions['source_kind'];
 
@@ -13,7 +14,7 @@ export const FULL_DEMO_SOURCES: readonly { value: SourceKind; label: string }[] 
 ];
 export const FULL_DEMO_BUMPERS_TITLE = 'Intro, sponsor y outro';
 export const FULL_DEMO_TRUEVIEW_LABEL = 'POV original 1:1';
-export const FULL_DEMO_RADAR_LABEL = 'Radar de ClipHub';
+export const FULL_DEMO_RADAR_LABEL = `Radar de ${BRAND_NAME}`;
 export const FULL_DEMO_VOICE_LABEL = 'Incluir voces del equipo';
 export const FULL_DEMO_TRANSITIONS_LABEL = 'Activar efectos entre rondas';
 export const FULL_DEMO_HOOK_LABEL = 'Gancho inicial';

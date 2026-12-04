@@ -1,4 +1,5 @@
 import type { TelemetryErrorInput } from './telemetry-client.ts';
+import { PRODUCT_NAME } from './product-name.ts';
 
 export interface BlockedRetryNotice {
   message: string;
@@ -24,7 +25,7 @@ export function reportBlockedRetry(processes: readonly string[], reporter: Block
   return {
     title: 'No se pudo reintentar el arranque',
     message: processes.length > 0
-      ? `Siguen abiertos procesos del intento anterior que ClipHub Studio no pudo cerrar${named}.`
+      ? `Siguen abiertos procesos del intento anterior que ${PRODUCT_NAME} no pudo cerrar${named}.`
       : 'Los procesos del intento anterior no se pudieron cerrar.',
     hint: 'Ciérralos en el Administrador de tareas (pestaña Detalles, Finalizar tarea) o reinicia el PC, y pulsa Reintentar.',
   };

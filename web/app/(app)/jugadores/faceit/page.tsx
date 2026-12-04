@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { DisclosureSummary } from '@/components/ui/disclosure-summary';
 import { offlineHint, offlineMessage, offlineTitle } from '@/lib/load-error';
+import { BRAND_NAME } from '@/lib/product-name';
 
 type LoadState = 'loading' | 'ready' | 'offline' | 'unconfigured';
 
@@ -245,7 +246,7 @@ export default function FaceitPlayersPage(): ReactNode {
       actions={<Button asChild><Link href="/shorts">Cargar una demo</Link></Button>}
       note={<details className="text-left normal-case tracking-normal">
         <DisclosureSummary className="min-h-10 py-2">Configuración avanzada de FACEIT</DisclosureSummary>
-        <p className="break-words text-body-sm">Configura FACEIT_API_KEY en el servicio local y reinicia ClipHub para consultar perfiles e historial.</p>
+        <p className="break-words text-body-sm">Configura FACEIT_API_KEY en el servicio local y reinicia {BRAND_NAME} para consultar perfiles e historial.</p>
       </details>} />;
   } else if (players.length === 0 && state === 'offline') {
     body = <EmptyState icon={Users} title={offlineTitle()}

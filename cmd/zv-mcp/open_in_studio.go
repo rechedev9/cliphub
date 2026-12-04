@@ -83,7 +83,7 @@ func isStudioPagePath(p string) bool {
 
 func registerOpenInStudioTools(server *mcp.Server, s *studio) {
 	mcp.AddTool(server, &mcp.Tool{Name: "open_in_studio",
-		Description: "Bring the ClipHub Studio window to the front on a page: a studio_path from another tool (Replay, Preparar, Estadísticas, " +
+		Description: "Bring the SocialPro Studio window to the front on a page: a studio_path from another tool (Replay, Preparar, Estadísticas, " +
 			"a report or one of its round lists) or a full Studio address; only app pages, never API routes or files. The window routes there " +
 			"in the app when Studio is open and the assistant may use it, and opened says whether it did. When it does not answer (loading, " +
 			"an older Studio, the page failed), opened is false with the full http://127.0.0.1:<port> address for the user to open, " +

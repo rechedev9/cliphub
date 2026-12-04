@@ -28,6 +28,7 @@ import { EditLineupDialog } from './edit-lineup-dialog';
 import { GrenadeName, TechniqueText } from './lineup-fields';
 import { LineupRadar } from './lineup-radar';
 import { StatusBadge } from './status-badge';
+import { BRAND_NAME } from '@/lib/product-name';
 
 const LINEUPS_HREF = libretaTabHref(LIBRETA_TABS.lineups);
 
@@ -92,7 +93,7 @@ function LineupRecordView({ lineup, onChanged }: { lineup: LibraryLineup; onChan
   const calloutLabel = useCalloutNames([lineup.map]);
   const command = setposCommand(lineup);
   useRouteTitle(lineup.title);
-  useDocumentTitle(`${lineup.title} · Lineup · ClipHub`);
+  useDocumentTitle(`${lineup.title} · Lineup · ${BRAND_NAME}`);
 
   function copySetpos(): void {
     navigator.clipboard

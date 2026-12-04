@@ -2,6 +2,7 @@
 
 import { useEffect, type CSSProperties, type ReactElement } from 'react';
 import { recordRendererError } from '@/lib/desktop-telemetry';
+import { PRODUCT_NAME } from '@/lib/product-name';
 
 /**
  * The last boundary: a crash in the root layout itself, where `app/(app)/
@@ -82,7 +83,7 @@ export default function GlobalError({
     <html lang="es">
       <body style={PAGE}>
         <main role="alert" style={PANEL}>
-          <p style={EYEBROW}>ClipHub Studio</p>
+          <p style={EYEBROW}>{PRODUCT_NAME}</p>
           <h1 style={TITLE}>Studio no ha podido arrancar</h1>
           <p style={BODY}>
             Ha fallado la aplicación entera, no solo una pantalla. Tus demos, capturas y renders están en el

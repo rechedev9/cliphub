@@ -10,6 +10,7 @@ import { LoadErrorState } from '@/components/records/load-error-state';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useProLineupMaps, type ProLoad } from './use-pro-lineups';
+import { BRAND_NAME } from '@/lib/product-name';
 
 /** The states every pro lineup screen shares before its data is there. */
 export function ProLoadProblem({ load, onRetry, map }: { load: ProLoad<unknown>; onRetry: () => void; map?: string }): ReactNode {
@@ -26,7 +27,7 @@ export function ProLoadProblem({ load, onRetry, map }: { load: ProLoad<unknown>;
         <EmptyState
           icon={CloudOff}
           title="No se pudo descargar la biblioteca de lineups"
-          description="Los lineups pro vienen del servidor de ClipHub y hace falta conexión la primera vez. Luego Studio guarda una copia."
+          description={`Los lineups pro vienen del servidor de ${BRAND_NAME} y hace falta conexión la primera vez. Luego Studio guarda una copia.`}
           actions={retry}
         />
       );
@@ -34,8 +35,8 @@ export function ProLoadProblem({ load, onRetry, map }: { load: ProLoad<unknown>;
       return (
         <EmptyState
           icon={CloudOff}
-          title="El servidor de ClipHub está desactivado"
-          description="Este Studio está configurado para no conectarse al servidor de ClipHub, de donde vienen los lineups pro."
+          title={`El servidor de ${BRAND_NAME} está desactivado`}
+          description={`Este Studio está configurado para no conectarse al servidor de ${BRAND_NAME}, de donde vienen los lineups pro.`}
         />
       );
     case 'missing':

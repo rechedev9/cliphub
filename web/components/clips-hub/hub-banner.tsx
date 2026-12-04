@@ -3,8 +3,9 @@ import { PlugZap, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { IconTile } from '@/components/studio/icon-tile';
 import { Button } from '@/components/ui/button';
+import { BRAND_NAME } from '@/lib/product-name';
 
-const OFFLINE_BANNER_TITLE = 'ClipHub perdió la conexión interna';
+const OFFLINE_BANNER_TITLE = `${BRAND_NAME} perdió la conexión interna`;
 const RETRY_NOW_LABEL = 'Reintentar ahora';
 
 export type HubBannerProps = {

@@ -23,7 +23,7 @@ type videoVersionOut struct {
 	CreatedAt  string   `json:"created_at"`
 	Current    bool     `json:"current" jsonschema:"the version Mis vídeos shows; it cannot be deleted on its own"`
 	Videos     []string `json:"videos"`
-	URLs       []string `json:"urls,omitempty" jsonschema:"play this version's MP4 while ClipHub Studio is open"`
+	URLs       []string `json:"urls,omitempty" jsonschema:"play this version's MP4 while SocialPro Studio is open"`
 	Plays      int      `json:"plays,omitempty" jsonschema:"how many plays a Short version has"`
 	SegmentIDs []string `json:"segment_ids,omitempty" jsonschema:"a Short version's plays: pass them to generate_short to edit it with the same plays"`
 	Format     string   `json:"format,omitempty"`
@@ -55,7 +55,7 @@ func registerVideoVersionTools(server *mcp.Server, s *studio) {
 
 	mcp.AddTool(server, &mcp.Tool{Name: "list_video_versions", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 		Description: "List every version of one video (Versiones in Mis vídeos), newest first: each edit, music change or retry renders a new version and Studio deletes none of them. " +
-			"Each has its date, options and MP4. The URLs only work while ClipHub Studio is open."},
+			"Each has its date, options and MP4. The URLs only work while SocialPro Studio is open."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in videoVersionsIn) (*mcp.CallToolResult, videoVersionsOut, error) {
 			c, err := versionClient(ctx, s, in)
 			if err != nil {

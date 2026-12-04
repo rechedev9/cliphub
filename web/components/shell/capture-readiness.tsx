@@ -22,6 +22,7 @@ import {
 } from '@/lib/shell-activity';
 import { cn } from '@/lib/utils';
 import { DisclosureSummary } from '@/components/ui/disclosure-summary';
+import { BRAND_NAME, PRODUCT_NAME } from '@/lib/product-name';
 
 /** `label` is the short aria name; `text` is the one-line pill copy. */
 const STATUS_META: Record<
@@ -68,9 +69,9 @@ const REC_TITLE_MAX = 18;
 
 /** The three record tools, with a friendly name and a typical Windows path. */
 const TOOL_GUIDE: Array<{ name: string; label: string; help: string; example: string }> = [
-  { name: 'ZV_RECORDER_PATH', label: 'Grabador ClipHub', help: 'Viene incluido en ClipHub Studio para Windows. Si falta, reinstala la aplicación.', example: 'C:\\...\\bin\\zv-recorder.exe' },
-  { name: 'ZV_HLAE_PATH', label: 'HLAE', help: 'Es la herramienta que permite a ClipHub grabar CS2. Viene incluida en ClipHub Studio y se prepara en el primer arranque. Si falta, reinstala la aplicación.', example: 'C:\\HLAE-<latest-version>\\HLAE.exe' },
-  { name: 'ZV_CS2_PATH', label: 'CS2', help: 'Instala Counter-Strike 2 desde Steam en este PC y vuelve a abrir ClipHub.', example: 'C:\\Program Files (x86)\\Steam\\steamapps\\common\\Counter-Strike Global Offensive\\game\\bin\\win64\\cs2.exe' },
+  { name: 'ZV_RECORDER_PATH', label: `Grabador ${BRAND_NAME}`, help: `Viene incluido en ${PRODUCT_NAME} para Windows. Si falta, reinstala la aplicación.`, example: 'C:\\...\\bin\\zv-recorder.exe' },
+  { name: 'ZV_HLAE_PATH', label: 'HLAE', help: `Es la herramienta que permite a ${BRAND_NAME} grabar CS2. Viene incluida en ${PRODUCT_NAME} y se prepara en el primer arranque. Si falta, reinstala la aplicación.`, example: 'C:\\HLAE-<latest-version>\\HLAE.exe' },
+  { name: 'ZV_CS2_PATH', label: 'CS2', help: `Instala Counter-Strike 2 desde Steam en este PC y vuelve a abrir ${BRAND_NAME}.`, example: 'C:\\Program Files (x86)\\Steam\\steamapps\\common\\Counter-Strike Global Offensive\\game\\bin\\win64\\cs2.exe' },
 ];
 
 /**
@@ -157,12 +158,12 @@ export function CaptureReadiness({ variant = 'sidebar' }: { variant?: 'sidebar' 
         <DialogHeader>
           <DialogTitle>Requisitos de grabación</DialogTitle>
           <DialogDescription>
-            Para grabar una demo necesitas ClipHub Studio en Windows y CS2 en el mismo PC; HLAE viene incluido con Studio. Puedes cargar demos y preparar el vídeo antes de tener todo listo.
+            Para grabar una demo necesitas {PRODUCT_NAME} en Windows y CS2 en el mismo PC; HLAE viene incluido con Studio. Puedes cargar demos y preparar el vídeo antes de tener todo listo.
           </DialogDescription>
         </DialogHeader>
 
         {status === 'offline' && data !== null ? (
-          <p role="status" className="text-body-sm text-warning">No se pudo comprobar este PC. Abre ClipHub Studio y pulsa «Volver a comprobar».</p>
+          <p role="status" className="text-body-sm text-warning">No se pudo comprobar este PC. Abre {PRODUCT_NAME} y pulsa «Volver a comprobar».</p>
         ) : null}
         <div className="flex flex-col gap-3">
           {TOOL_GUIDE.map((tool) => {

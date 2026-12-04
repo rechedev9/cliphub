@@ -14,9 +14,9 @@ test('a shared match explains that it came without its demo', () => {
   assert.equal(crearHandoffError(new LibraryApiError('shared', 409, 'shared_match')).description, SHARED_MATCH_REASON);
 });
 
-test('a dead service and a failed fetch both point at ClipHub being closed', () => {
-  assert.match(crearHandoffError(new LibraryApiError('offline', 503, 'service_unavailable')).description, /cierra ClipHub Studio/);
-  assert.match(crearHandoffError(new TypeError('Failed to fetch')).description, /cierra ClipHub Studio/);
+test('a dead service and a failed fetch both point at SocialPro Studio being closed', () => {
+  assert.match(crearHandoffError(new LibraryApiError('offline', 503, 'service_unavailable')).description, /cierra SocialPro Studio/);
+  assert.match(crearHandoffError(new TypeError('Failed to fetch')).description, /cierra SocialPro Studio/);
 });
 
 test('a demo gone from the library and any other failure keep a next step', () => {

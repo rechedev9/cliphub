@@ -87,7 +87,7 @@ func registerVideoTools(server *mcp.Server, s *studio) {
 
 	mcp.AddTool(server, &mcp.Tool{Name: "list_videos", Annotations: readOnly,
 		Description: "List the finished videos of a job across its variants, with a URL that plays each MP4. " +
-			"The URL is served by the Studio UI, so it only works while ClipHub Studio is open on this PC."},
+			"The URL is served by the Studio UI, so it only works while SocialPro Studio is open on this PC."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in listVideosIn) (*mcp.CallToolResult, listVideosOut, error) {
 			if err := checkUUID("job_id", in.JobID); err != nil {
 				return nil, listVideosOut{}, err

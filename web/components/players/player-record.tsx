@@ -65,6 +65,7 @@ import { useAnalysisScope } from '@/hooks/use-analysis-scope';
 import { useRecordTab } from '@/hooks/use-record-tab';
 import { useReferences } from '@/hooks/use-references';
 import { cn } from '@/lib/utils';
+import { BRAND_NAME } from '@/lib/product-name';
 
 /** How many of the player's most recent matches the record reads in full. */
 const MATCH_DETAIL_LIMIT = 100;
@@ -201,7 +202,7 @@ function PlayerRecordView({ data }: { data: Loaded }): ReactNode {
   if (role === null) roleValue = 'Sin dato';
   else if (role !== undefined) roleValue = ROLE_LABEL[role.role];
   useRouteTitle(name);
-  useDocumentTitle(`${name} · Jugador · ClipHub`);
+  useDocumentTitle(`${name} · Jugador · ${BRAND_NAME}`);
 
   useEffect(() => {
     let active = true;

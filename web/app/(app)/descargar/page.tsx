@@ -4,6 +4,7 @@ import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { DocumentPage } from '@/components/records/document-page';
+import { PRODUCT_NAME } from '@/lib/product-name';
 
 export const metadata: Metadata = { title: 'Descargar Studio' };
 
@@ -13,7 +14,7 @@ const DOWNLOAD_URL = 'https://github.com/rechedev9/cliphub/releases/latest';
 export default function DownloadPage(): ReactNode {
   return (
     <DocumentPage
-      title="Crea vídeos con ClipHub Studio"
+      title={`Crea vídeos con ${PRODUCT_NAME}`}
       description="La versión web es para analizar partidas y ver el replay 2D."
     >
       <Card>
@@ -24,7 +25,7 @@ export default function DownloadPage(): ReactNode {
           <Button asChild variant="default" size="lg">
             <a href={DOWNLOAD_URL}>
               <Download aria-hidden />
-              Descargar ClipHub Studio
+              Descargar {PRODUCT_NAME}
             </a>
           </Button>
         </CardContent>

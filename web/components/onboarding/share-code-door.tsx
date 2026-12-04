@@ -12,6 +12,7 @@ import { resolveShareCode, type ShareCodeResolution } from '@/lib/api/share-code
 import { importShareCode } from '@/lib/api/steam-import';
 import { flowHref, type ProduceFormat } from '@/lib/clips/routes';
 import { checkShareCode } from '@/lib/sharecode';
+import { BRAND_NAME } from '@/lib/product-name';
 
 const STEPS = [
   'Abre CS2 y ve a VER → Tus partidas.',
@@ -64,7 +65,7 @@ export function ShareCodeDoor({ format }: { format: ProduceFormat }): ReactEleme
       return;
     }
     if (result.kind === 'offline') {
-      setDownloadError('El servicio local de ClipHub no está en marcha.');
+      setDownloadError(`El servicio local de ${BRAND_NAME} no está en marcha.`);
       return;
     }
     setDownloadError(result.message);
@@ -83,7 +84,7 @@ export function ShareCodeDoor({ format }: { format: ProduceFormat }): ReactEleme
       <h2 className="text-body font-semibold text-fg-1">¿Ya tienes el código de una partida?</h2>
 
       <p className="text-body-sm text-fg-2">
-        Ese código identifica una partida concreta de CS2; ClipHub lo lee aquí.
+        Ese código identifica una partida concreta de CS2; {BRAND_NAME} lo lee aquí.
       </p>
 
       <ol className="flex flex-col gap-2">
@@ -179,7 +180,7 @@ function ResolutionOutcome({
               ? 'La demo está en los servidores de Valve. Después de descargarla podrás elegir al jugador y preparar el vídeo.'
               : (
                 <>
-                  ClipHub ya sabe qué partida es. Para bajarla, la primera vez te pedirá el login de
+                  {BRAND_NAME} ya sabe qué partida es. Para bajarla, la primera vez te pedirá el login de
                   Steam de la cuenta con la que juegas. El código de autenticación para listar el
                   historial está en{' '}
                   <Link href="/settings" className={`text-fg-1 underline decoration-fg-4 underline-offset-4 hover:decoration-fg-1 ${FOCUS_RING}`}>
@@ -200,7 +201,7 @@ function ResolutionOutcome({
         <>
           <StatusTag tone="warning" className="self-start">Servicio apagado</StatusTag>
           <p className="text-body-sm text-fg-2">
-            El servicio local de ClipHub no está en marcha, así que el código no se pudo comprobar.
+            El servicio local de {BRAND_NAME} no está en marcha, así que el código no se pudo comprobar.
             Ábrelo y vuelve a intentarlo.
           </p>
         </>

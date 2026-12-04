@@ -30,6 +30,7 @@ import { RankingFilters } from '@/components/ranking/ranking-filters';
 import { RankingTable } from '@/components/ranking/ranking-table';
 import { usePinnedPlayers } from '@/components/ranking/use-pinned-players';
 import { Skeleton } from '@/components/ui/skeleton';
+import { BRAND_NAME } from '@/lib/product-name';
 
 type Load = { key: string; board: Leaderboard } | { key: string; failed: 'offline' | 'error' } | null;
 
@@ -75,7 +76,7 @@ function RankingBody({
       <EmptyState
         icon={Trophy}
         title="Los datos pro aún no están disponibles"
-        description="El servidor de ClipHub todavía no tiene mapas profesionales para este filtro. Prueba más adelante o usa los datos de tu biblioteca."
+        description={`El servidor de ${BRAND_NAME} todavía no tiene mapas profesionales para este filtro. Prueba más adelante o usa los datos de tu biblioteca.`}
       />
     );
   }
@@ -84,7 +85,7 @@ function RankingBody({
       <EmptyState
         icon={Trophy}
         title="Los datos pro no están disponibles"
-        description="Sin el servidor de ClipHub, Studio solo trae una muestra de profesionales sin rating ni posiciones. Activa el servidor de la comunidad en los ajustes, o ordena por ADR, KAST, KPR, DPR o K/D."
+        description={`Sin el servidor de ${BRAND_NAME}, Studio solo trae una muestra de profesionales sin rating ni posiciones. Activa el servidor de la comunidad en los ajustes, o ordena por ADR, KAST, KPR, DPR o K/D.`}
       />
     );
   }
@@ -94,7 +95,7 @@ function RankingBody({
         icon={Trophy}
         title="Nadie llega al mínimo de rondas"
         description={`Baja las rondas mínimas, amplía el periodo o quita el rol y la posición${pro ? ', el evento o el nivel de los equipos' : ''}. ${
-          pro ? 'Los profesionales salen de los mapas profesionales que indexa el servidor de ClipHub.' : 'El ranking sale de las demos analizadas de tu biblioteca.'
+          pro ? `Los profesionales salen de los mapas profesionales que indexa el servidor de ${BRAND_NAME}.` : 'El ranking sale de las demos analizadas de tu biblioteca.'
         }`}
       />
     );

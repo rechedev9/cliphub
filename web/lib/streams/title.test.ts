@@ -8,5 +8,5 @@ test('stream titles retain Unicode and do not invent characters lost in older im
 });
 
 test('the editor tab is named after the project', () => {
-  assert.equal(streamDocumentTitle('Zacketizor level 2'), 'Zacketizor level 2 \u00B7 Clips de stream \u00B7 ClipHub');
+  assert.equal(streamDocumentTitle('Zacketizor level 2'), 'Zacketizor level 2 \u00B7 Clips de stream \u00B7 SocialPro Studio');
 });

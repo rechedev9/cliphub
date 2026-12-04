@@ -129,7 +129,7 @@ type proFollowsOut struct {
 
 func registerProMatchTools(server *mcp.Server, s *studio) {
 	mcp.AddTool(server, &mcp.Tool{Name: "list_pro_matches", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-		Description: "List recent HLTV pro matches the ClipHub community server analysed (Partidas pro), newest first, filtered by period, team, event and map. " +
+		Description: "List recent HLTV pro matches the community server analysed (Partidas pro), newest first, filtered by period, team, event and map. " +
 			"Each match has its event, its series (format and every map in play order with who picked it or the decider) and the HLTV veto when the server has it. " +
 			"Each map has an entry for import_pro_match and library_match_id once imported. The answer also lists the period's teams, events and maps and the followed teams."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in listProMatchesIn) (*mcp.CallToolResult, listProMatchesOut, error) {
@@ -263,11 +263,11 @@ func (in listProMatchesIn) query() (community.ProMatchQuery, error) {
 func proCatalogStatus(status string) error {
 	switch status {
 	case "disabled":
-		return errors.New("the ClipHub community server is turned off in this Studio, and pro matches come from it")
+		return errors.New("the community server is turned off in this Studio, and pro matches come from it")
 	case "missing":
-		return errors.New("the ClipHub community server has no pro match catalog yet; try again after it is updated")
+		return errors.New("the community server has no pro match catalog yet; try again after it is updated")
 	case "unavailable":
-		return errors.New("the ClipHub community server did not answer; try again later")
+		return errors.New("the community server did not answer; try again later")
 	}
 	return nil
 }

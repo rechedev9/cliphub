@@ -1,5 +1,5 @@
 // Command zv-mcp lets an assistant (Claude Desktop, Claude Code, ChatGPT
-// Desktop) drive the running ClipHub Studio over MCP on stdio. It is a thin
+// Desktop) drive the running SocialPro Studio over MCP on stdio. It is a thin
 // adapter over the orchestrator HTTP API; see docs/studio-mcp.md.
 package main
 
@@ -30,7 +30,7 @@ func main() {
 		return
 	}
 
-	server := mcp.NewServer(&mcp.Implementation{Name: "cliphub-studio", Title: "ClipHub Studio", Version: version}, &mcp.ServerOptions{
+	server := mcp.NewServer(studioImplementation(), &mcp.ServerOptions{
 		Instructions: serverInstructions,
 	})
 	server.AddReceivingMiddleware(recoverPanics, pinNegotiatedVersion)
@@ -46,7 +46,7 @@ func main() {
 	}
 }
 
-const serverInstructions = `ClipHub Studio turns CS2 demos and streams into edited videos. The usual Short flow:
+const serverInstructions = productName + ` turns CS2 demos and streams into edited videos. The usual Short flow:
 import_demo, wait_for_demo until ready, get_match to read the players, create_job for one player,
 wait_for_job until "parsed", list_moments, ask the user for the look with list_short_options (or
 choose_short_options for a picker), then generate_short with the chosen segment ids and options.
@@ -62,7 +62,7 @@ It also takes play_badges (a badge for each clutch, ace or multikill), stats_car
 player's K/D, ADR, HS% and ClipHub rating, never an HLTV rating, plus FACEIT level, win rate and best map when FACEIT
 has them) and victim_replay_speed (0.25, 0.5 or 1, with victim_replay).
 win_probability (generate_short) and plan_full_demo win_probability (custom HUD) show each team's round-win chance
-after the plant, from ClipHub's own wp1 model, only while the bomb has 5 s or more left and each side has 2 or more
+after the plant, from Studio's own wp1 model, only while the bomb has 5 s or more left and each side has 2 or more
 alive; in a Short it needs a job parsed with this version, and it hides whenever a fact is missing.
 generate_short player_labels draws over the gameplay the name and health of every teammate, and of an enemy while
 CS2 marks it spotted by the POV or the POV damages it; grenade_trails draws the path of the POV team's grenades.
@@ -73,7 +73,7 @@ generate_short vertical_hud (9:16 only) draws a HUD made for Shorts over a captu
 scoreboard at the top (team names, score, clock, round or bomb) and each side's alive count, read from the demo at
 render time, with the centered kill feed under it; vertical_hud_theme picks the design (list_short_options
 vertical_hud_themes). It is refused with native_hud or the full-hud-60 preset and is not for death reels.
-generate_short radar draws ClipHub's own radar in a corner: the map, every living player and where they look,
+generate_short radar draws SocialPro Studio's own radar in a corner: the map, every living player and where they look,
 smokes, molotov fires, flashes, HE grenades, the round's deaths and the bomb, read from the demo at render time;
 radar_position, radar_size and radar_opacity (percent) set it (list_short_options radar_positions, radar_sizes).
 It is refused with native_hud or the full-hud-60 preset, whose capture already shows CS2's radar, which is never
@@ -280,7 +280,7 @@ Informes and the exported report, with [text](studio_path) links to Studio pages
 opens its rounds in the Replay; every listed round must be of the report's match_ids, and update_report replaces them whole.
 Documentos (a tab of the Buscador de patrones): HTML documents attached to a team, such as an anti-strat report the coach opens in
 the app's viewer. list_team_documents lists them, add_team_document attaches one (a self-contained page up to 5 MiB, inline CSS
-and images; it runs sandboxed, away from the session and ClipHub's API, and cannot fetch data or send forms) and delete_team_document removes one; to change one, add the new version and
+and images; it runs sandboxed, away from the session and Studio's API, and cannot fetch data or send forms) and delete_team_document removes one; to change one, add the new version and
 delete the old. Libreta (the team's notebook; its Jugadas tab was the Stratbook): list_plays
 (archived plays only with include_archived), get_play, create_play (by hand), save_round_as_play (a
 round ref and the team's side key), detect_team_plays then save_detected_play with a play's ref,
@@ -304,7 +304,7 @@ follow_faceit_player, unfollow_faceit_player, link_player_faceit (a library play
 selector of Jugadores FACEIT: the top 100 of a country (ISO code), a region (EU, NA, SA, OCE, SEA) or a zone (cis, latam), by pages;
 rank is the place in that list, stale says FACEIT failed and the stored copy of fetched_at answered;
 faceit_ranking_countries lists the countries it offers. job_players faceit_room adds the room scoreboard of a FACEIT demo (faceit).
-Lineups pro are grenades pros repeat in pro matches, served by the ClipHub community server:
+Lineups pro are grenades pros repeat in pro matches, served by the community server:
 list_pro_lineup_maps, find_pro_lineups (kind, side, landing and throw callouts, insta, video for lineups with a recorded clip), get_pro_lineup
 (setpos, teams, partners, examples, and clip_url: the recorded throw with the thrower's keys, once one is
 recorded) and list_pro_combos (each with clip_url once a round of it is recorded); save_pro_lineup copies

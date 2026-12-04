@@ -1,4 +1,5 @@
 import { offlineMessage } from '../load-error.ts';
+import { BRAND_NAME } from '../product-name.ts';
 
 /** Produce-screen empty state when `getMatch` returns nothing (404 / gone from disk). */
 export const PRODUCE_MATCH_MISSING = {
@@ -13,7 +14,7 @@ export const PRODUCE_DOCUMENT_TITLE = { short: 'Nuevo Short', full: 'Nueva demo 
 export const FLOW_TITLE = { short: 'Short', full: 'Demo completa' } as const;
 export const FLOW_HOME_TITLE = { short: 'Tu mejor minuto, en vertical', full: 'La partida entera, con su vista' } as const;
 export const FLOW_HOME_DESCRIPTION = {
-  short: 'Elige una demo y un jugador. ClipHub encuentra sus jugadas y las monta en un Short de 9:16.',
+  short: `Elige una demo y un jugador. ${BRAND_NAME} encuentra sus jugadas y las monta en un Short de 9:16.`,
   full: 'La partida entera o un resumen con las kills de un jugador, o las mejores jugadas de varios del equipo, en 16:9.',
 } as const;
 export const FLOW_PRODUCE_CTA = {
@@ -42,7 +43,7 @@ export const PRODUCE_SUMMARY_NO_KILLS = {
 } as const;
 
 /** Footer line once a producer can create: where it records and where the result lands. */
-export const PRODUCE_READY_HINT = 'Todo preparado. Al crear, ClipHub grabará en este PC; encontrarás el vídeo en Mis vídeos.';
+export const PRODUCE_READY_HINT = `Todo preparado. Al crear, ${BRAND_NAME} grabará en este PC; encontrarás el vídeo en Mis vídeos.`;
 
 /** The long-form flow is "demo completa" everywhere the user reads it; "Full Demo" stays internal. */
 export const PRODUCE_FULL_TITLE = 'Prepara tu demo completa';

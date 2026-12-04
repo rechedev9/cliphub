@@ -10,6 +10,7 @@ import {
   type StreamTextOverlay,
 } from '../api/streams.ts';
 import { DEFAULT_OVERLAY_FONT_SIZE } from '../clip-edit.ts';
+import { BRAND_NAME } from '../product-name.ts';
 
 /** Deterministic stream-plan helpers: validation, fingerprint, timeline geometry. */
 
@@ -46,7 +47,7 @@ export const MUSIC_VOLUMES: readonly { value: number; label: string }[] = [
 export const STREAM_LIST_FAIL_MESSAGE =
   'No se pudo cargar la lista de streams. Reintenta o revisa el servicio local.';
 export const STREAM_OFFLINE_MESSAGE =
-  'ClipHub perdió la conexión interna. Cierra y vuelve a abrir la aplicación.';
+  `${BRAND_NAME} perdió la conexión interna. Cierra y vuelve a abrir la aplicación.`;
 export const STREAM_INVALID_URL_MESSAGE =
   'Esa URL no lleva a un clip o VOD que podamos abrir. Copia el enlace del vídeo desde Twitch, YouTube o Kick, tal como sale en la barra del navegador, y pégalo aquí.';
 
@@ -89,7 +90,7 @@ export const KNOWN_STREAM_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   'facecam crop requires explicit review before rendering':
     'Ajusta y confirma el encuadre de tu cámara en «Ajustar aspecto» antes de exportar.',
   [MUTATION_CAPABILITY_ERROR]:
-    'La sesión de ClipHub caducó y no se puede guardar ni exportar. Cierra y vuelve a abrir Studio; tu borrador local se conserva.',
+    `La sesión de ${BRAND_NAME} caducó y no se puede guardar ni exportar. Cierra y vuelve a abrir Studio; tu borrador local se conserva.`,
 };
 
 /** Server bodies with a variable part (job status, clip id), matched by shape. */

@@ -23,6 +23,7 @@ import {
 } from '@/lib/api/steam-account';
 import { importShareCode } from '@/lib/api/steam-import';
 import { SHORTS_HREF } from '@/lib/clips/routes';
+import { BRAND_NAME } from '@/lib/product-name';
 
 const STEAM_AUTH_CODE_URL = 'https://help.steampowered.com/en/wizard/HelpWithGameIssue/?appid=730&issueid=128';
 const STEAM_API_KEY_URL = 'https://steamcommunity.com/dev/apikey';
@@ -317,7 +318,7 @@ export function SteamAccount(): ReactNode {
 
       <p className="border border-dashed border-border-strong bg-surface-1 px-4 py-3 text-body-sm text-fg-2">
         {account?.gcConfigured
-          ? 'La sesión de descarga ya está lista en este PC. ClipHub solo la abre cuando pulsas Descargar.'
+          ? `La sesión de descarga ya está lista en este PC. ${BRAND_NAME} solo la abre cuando pulsas Descargar.`
           : 'La primera descarga te pedirá usuario, contraseña y Steam Guard. No se escriben a disco.'}{' '}
         Si estás jugando, Steam te echará de la partida. Tras pulsar Descargar, Studio te lleva a{' '}
         <Link href={SHORTS_HREF} className={`text-fg-1 underline decoration-fg-4 underline-offset-4 hover:decoration-fg-1 ${FOCUS_RING}`}>

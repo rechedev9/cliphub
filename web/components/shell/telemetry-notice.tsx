@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { BRAND_NAME } from '@/lib/product-name';
 
 /** One-time informed choice shown before any remote diagnostic can be sent. */
 export function TelemetryNotice(): ReactElement | null {
@@ -62,9 +63,9 @@ export function TelemetryNotice(): ReactElement | null {
             </span>
             <span className="text-meta font-medium">Diagnóstico local-first</span>
           </div>
-          <DialogTitle>Ayuda a detectar fallos de ClipHub</DialogTitle>
+          <DialogTitle>Ayuda a detectar fallos de {BRAND_NAME}</DialogTitle>
           <DialogDescription id="telemetry-notice-description">
-            ClipHub puede enviar automáticamente logs técnicos filtrados, errores con su contexto y el recorrido de cada intento de trabajo.
+            {BRAND_NAME} puede enviar automáticamente logs técnicos filtrados, errores con su contexto y el recorrido de cada intento de trabajo.
             También incluye una muestra del 10 % de los tiempos generales de ejecución. Los usamos para diagnosticar fallos y se eliminan a los 30 días.
           </DialogDescription>
         </DialogHeader>

@@ -176,7 +176,7 @@ func registerProLineupTools(server *mcp.Server, s *studio) {
 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true}
 
 	mcp.AddTool(server, &mcp.Tool{Name: "list_pro_lineup_maps", Annotations: readOnly,
-		Description: "List the maps of Lineups pro (grenades pros repeat in pro matches, from the ClipHub community server) with how many lineups and combos each has."},
+		Description: "List the maps of Lineups pro (grenades pros repeat in pro matches, from the community server) with how many lineups and combos each has."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, _ empty) (*mcp.CallToolResult, proMapsOut, error) {
 			c, err := s.client(ctx)
 			if err != nil {
@@ -278,9 +278,9 @@ func registerProLineupTools(server *mcp.Server, s *studio) {
 func proLineupsError(err error) error {
 	switch tuiclient.ErrorCode(err) {
 	case "community_disabled":
-		return errors.New("the ClipHub community server is turned off in this Studio, and Lineups pro come from it")
+		return errors.New("the community server is turned off in this Studio, and Lineups pro come from it")
 	case "community_unavailable":
-		return errors.New("the ClipHub community server did not answer and Studio has no copy of Lineups pro yet; try again later")
+		return errors.New("the community server did not answer and Studio has no copy of Lineups pro yet; try again later")
 	case "no_pro_lineups":
 		return errors.New("there are no pro lineups for this map or id; list_pro_lineup_maps lists the maps and find_pro_lineups the ids")
 	}

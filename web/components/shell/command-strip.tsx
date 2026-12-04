@@ -17,6 +17,7 @@ import { editionSectionForPath } from '@/lib/edition';
 import { currentEdition } from '@/lib/edition-routes';
 import { prettyMapName } from '@/lib/format';
 import { isToolPage, type NavSection } from '@/lib/nav';
+import { BRAND_NAME } from '@/lib/product-name';
 
 const TRAIL = {
   newShort: 'Nuevo Short',
@@ -55,7 +56,7 @@ export function CommandStrip(): ReactElement {
               <span aria-hidden className="text-slash">
                 /
               </span>
-              ClipHub
+              {BRAND_NAME}
             </span>
           ) : (
             <Link
@@ -90,8 +91,8 @@ export function CommandStrip(): ReactElement {
           variant="ghost"
           size="sm"
           data-testid="app-tour-trigger"
-          aria-label="Abrir la guía de ClipHub"
-          title="Guía de ClipHub"
+          aria-label={`Abrir la guía de ${BRAND_NAME}`}
+          title={`Guía de ${BRAND_NAME}`}
           className="text-fg-2 hover:text-fg-1 max-sm:w-8 max-sm:px-0"
           onClick={() => openAppTour(0)}
         >

@@ -1,5 +1,6 @@
 import { SERVICE_UNAVAILABLE_CODE } from './types.ts';
 import { apiFetch } from './edition-fetch.ts';
+import { BRAND_NAME } from '../product-name.ts';
 
 export const STEAM_ACCOUNT_ENDPOINT = '/api/steam/account';
 const STEAM_SYNC_ENDPOINT = '/api/steam/matches/sync';
@@ -213,7 +214,7 @@ export function steamAccountFailure(
 ): { field?: SteamAccountField; message: string } {
   const { message, code } = failure;
   if (code === STEAM_NETWORK_ERROR_CODE) {
-    return { message: 'No se pudo contactar con el servicio local. Comprueba que ClipHub está abierto y vuelve a intentarlo.' };
+    return { message: `No se pudo contactar con el servicio local. Comprueba que ${BRAND_NAME} está abierto y vuelve a intentarlo.` };
   }
   if (code === 'steam_account_invalid') {
     if (/steam id/i.test(message)) return { field: 'steamId', message: STEAM_FIELD_ERROR.steamIdInvalid };
@@ -224,7 +225,7 @@ export function steamAccountFailure(
   if (code === 'history_not_configured') {
     return action === 'sync'
       ? { message: 'Guarda primero tu SteamID64, el código de autenticación y la clave de la Web API.' }
-      : { message: 'El historial de Steam no está disponible en este PC. Reinicia ClipHub y vuelve a intentarlo.' };
+      : { message: `El historial de Steam no está disponible en este PC. Reinicia ${BRAND_NAME} y vuelve a intentarlo.` };
   }
   if (code === 'need_known_code') {
     return { field: 'knownCode', message: 'Pega primero un código de partida conocido para arrancar el historial.' };

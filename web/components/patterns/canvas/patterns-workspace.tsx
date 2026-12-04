@@ -17,6 +17,7 @@ import { useDocumentTitle } from '@/components/shell/route-title';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PatternsCanvas } from './patterns-canvas';
+import { BRAND_NAME } from '@/lib/product-name';
 
 /** The Buscador de patrones without a team: one sentence and the team select. */
 type OpeningState = 'loading' | 'offline' | 'unreadable';
@@ -33,7 +34,7 @@ export function PatternsIndex(): ReactNode {
   const publicTeams = usePublicTeams();
   const offered = useMemo(() => publicOnlyTeams(teams ?? [], publicTeams ?? []), [teams, publicTeams]);
   const [opening, setOpening] = useState<{ name: string; state: OpeningState } | null>(null);
-  useDocumentTitle('Buscador de patrones · ClipHub');
+  useDocumentTitle(`Buscador de patrones · ${BRAND_NAME}`);
   const openPublic = (team: ProTeamCount): void => {
     setOpening({ name: team.name, state: 'loading' });
     syncPublicTeam({ hltvId: team.id, call: importProTeam, onBatch: (progress) => progress.teamId === null })
@@ -76,7 +77,7 @@ export function PatternsWorkspace({ teamId }: { teamId: string }): ReactNode {
   const router = useRouter();
   const { state, reload } = useTeamAnalysis(teamId);
   const publicSync = usePublicTeamSync(teamId, reload);
-  useDocumentTitle(state.kind === 'ready' ? `${state.data.team.name} · Buscador de patrones · ClipHub` : 'Buscador de patrones · ClipHub');
+  useDocumentTitle(state.kind === 'ready' ? `${state.data.team.name} · Buscador de patrones · ${BRAND_NAME}` : `Buscador de patrones · ${BRAND_NAME}`);
   if (state.kind === 'loading') {
     return (
       <div role="status" aria-label="Cargando el equipo" className="grid gap-2 lg:grid-cols-[18rem_minmax(0,1fr)_20rem]">

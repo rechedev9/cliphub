@@ -39,6 +39,7 @@ import { PlayPatterns } from './play-patterns';
 import { PlayRadar } from './play-radar';
 import { PlayRoles } from './play-roles';
 import { PlayGrenadeTable, PlayPositionTable } from './play-tables';
+import { BRAND_NAME } from '@/lib/product-name';
 
 type LoadState = { kind: 'loading' } | { kind: 'ready'; play: LibraryPlayDetail } | { kind: 'missing' } | { kind: 'offline' };
 
@@ -112,7 +113,7 @@ function PlayRecordView({ play, onChanged }: { play: LibraryPlayDetail; onChange
   const [matches, setMatches] = useState<ReadonlyMap<string, LibraryMatch>>(new Map());
   const [message, setMessage] = useState<string | null>(null);
   useRouteTitle(play.title);
-  useDocumentTitle(`${play.title} · Jugada · ClipHub`);
+  useDocumentTitle(`${play.title} · Jugada · ${BRAND_NAME}`);
 
   useEffect(() => {
     let active = true;
