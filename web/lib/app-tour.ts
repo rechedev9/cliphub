@@ -7,6 +7,9 @@
  * leave the tour describing an app that no longer exists.
  */
 import { FACEIT_PLAYERS_HREF, LONG_VIDEOS_HREF, RESULTS_HREF, SHORTS_HREF } from './clips/routes.ts';
+import type { Edition } from './edition-routes.ts';
+import { SIDEBAR_GROUPS, sidebarFooterEntriesFor, sidebarGroupsFor, type SidebarGroup } from './nav-groups.ts';
+import { sectionForPath } from './nav.ts';
 
 export const TOUR_TITLE = 'Guía de ClipHub Studio';
 
@@ -28,14 +31,17 @@ export interface TourChapter {
   readonly link?: { readonly href: string; readonly label: string };
 }
 
-export const TOUR_CHAPTERS: readonly TourChapter[] = [
-  {
+const WELCOME_LEAD =
+  'ClipHub Studio convierte una demo de CS2 en un Short vertical o en una demo completa grabada desde la vista real de un jugador.';
+
+function welcomeChapter(groups: readonly SidebarGroup[], extra: string): TourChapter {
+  const rail = groups.map((group) => group.label).join(', ');
+  return {
     id: 'welcome',
     kicker: 'ClipHub',
     label: 'Qué es ClipHub',
     title: 'De tus partidas de CS2 a vídeos listos para subir',
-    lead:
-      'ClipHub Studio convierte una demo de CS2 en un Short vertical o en una demo completa grabada desde la vista real de un jugador. También recorta tus streams en Shorts y analiza demos como un analista de equipo.',
+    lead: `${WELCOME_LEAD} ${extra}`,
     points: [
       {
         term: 'Todo en tu PC',
@@ -47,10 +53,14 @@ export const TOUR_CHAPTERS: readonly TourChapter[] = [
       },
       {
         term: 'Esta guía',
-        text: 'Recorre la barra lateral en su orden: Crear, Partidas, Estadísticas, Preparación y, al pie, Almacenamiento y Ajustes. Vuelve a abrirla con el botón «Guía» de la barra superior.',
+        text: `Recorre la barra lateral en su orden: ${rail} y, al pie, Almacenamiento y Ajustes. Vuelve a abrirla con el botón «Guía» de la barra superior.`,
       },
     ],
-  },
+  };
+}
+
+export const TOUR_CHAPTERS: readonly TourChapter[] = [
+  welcomeChapter(SIDEBAR_GROUPS, 'También recorta tus streams en Shorts y analiza demos como un analista de equipo.'),
   {
     id: 'load',
     kicker: 'Crear',
@@ -512,3 +522,17 @@ export const TOUR_CHAPTERS: readonly TourChapter[] = [
     link: { href: '/settings#capture', label: 'Revisar requisitos de grabación' },
   },
 ];
+
+export function tourChaptersFor(edition: Edition): readonly TourChapter[] {
+  if (edition !== 'desktop') return TOUR_CHAPTERS;
+  const groups = sidebarGroupsFor(edition);
+  const railed = new Set<string>(
+    [...groups.flatMap((group) => group.entries), ...sidebarFooterEntriesFor(edition)].map((entry) => entry.href),
+  );
+  const shown = TOUR_CHAPTERS.slice(1).filter((chapter) => {
+    if (chapter.link === undefined) return true;
+    const section = sectionForPath(chapter.link.href.split(/[?#]/)[0] ?? chapter.link.href);
+    return section !== null && railed.has(section.href);
+  });
+  return [welcomeChapter(groups, 'También recorta tus streams en Shorts.'), ...shown];
+}

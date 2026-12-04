@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useSyncExternalStore, type ReactElement } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Check } from 'lucide-react';
-import { TOUR_CHAPTERS, TOUR_TITLE, type TourChapter } from '@/lib/app-tour';
+import { TOUR_TITLE, tourChaptersFor, type TourChapter } from '@/lib/app-tour';
 import {
   appTourSnapshot,
   closeAppTour,
@@ -16,6 +16,7 @@ import {
   tourWasSeen,
 } from '@/lib/app-tour-state';
 import { getDesktopSettingsBridge } from '@/lib/desktop-settings';
+import { currentEdition } from '@/lib/edition-routes';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -28,15 +29,17 @@ function browserStorage(): Storage | null {
   }
 }
 
+const CHAPTERS = tourChaptersFor(currentEdition());
+const LAST = CHAPTERS.length - 1;
+
 /**
  * Studio tour: one layer over the shell that walks every section. Opens by
  * itself once on a fresh install, and again from the command strip's "Guía".
  */
 export function AppTour(): ReactElement {
   const state = useSyncExternalStore(subscribeToAppTour, appTourSnapshot, serverAppTourSnapshot);
-  const last = TOUR_CHAPTERS.length - 1;
-  const index = Math.min(Math.max(state.chapter, 0), last);
-  const chapter = TOUR_CHAPTERS[index];
+  const index = Math.min(Math.max(state.chapter, 0), LAST);
+  const chapter = CHAPTERS[index];
 
   useEffect(() => {
     const autoOpen = shouldAutoOpenTour({
@@ -69,7 +72,7 @@ export function AppTour(): ReactElement {
               {TOUR_TITLE}
             </DialogTitle>
             <ol className="flex flex-col">
-              {TOUR_CHAPTERS.map((entry, i) => (
+              {CHAPTERS.map((entry, i) => (
                 <li key={entry.id}>
                   <button
                     type="button"
@@ -94,7 +97,7 @@ export function AppTour(): ReactElement {
             </ol>
           </nav>
 
-          <ChapterPanel chapter={chapter} index={index} last={last} onClose={close} />
+          <ChapterPanel chapter={chapter} index={index} last={LAST} onClose={close} />
         </div>
       </DialogContent>
     </Dialog>
