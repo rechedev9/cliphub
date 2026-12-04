@@ -14,7 +14,6 @@ const OLD_NAME = /ClipHub\s+Studio/g;
 
 const ALLOWED: Readonly<Record<string, readonly RegExp[]>> = {
   'lib/api/mock.ts': [/AppData\/Roaming\/ClipHub Studio\/data/g],
-  'lib/app-tour.ts': [/Guía de ClipHub Studio/g, /ClipHub Studio convierte una demo/g, /ClipHub Studio trae su propia copia de HLAE/g],
 };
 
 function sourceFiles(directory: string): string[] {
