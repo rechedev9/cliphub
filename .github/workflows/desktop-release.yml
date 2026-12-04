@@ -246,7 +246,7 @@ jobs:
           # A new release stays a draft until every asset is uploaded, so a partial run is never public.
           $release = gh release view $tag --json assets 2>$null | ConvertFrom-Json
           if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --draft --title "ClipHub Studio $version" --notes $notes --target $env:GITHUB_SHA
+            gh release create $tag --draft --title "SocialPro Studio $version" --notes $notes --target $env:GITHUB_SHA
             if ($LASTEXITCODE -ne 0) { throw "gh release create failed with exit $LASTEXITCODE" }
             $release = @{ assets = @() }
           }
@@ -264,5 +264,5 @@ jobs:
             gh release upload $tag @missing
             if ($LASTEXITCODE -ne 0) { throw "gh release upload failed with exit $LASTEXITCODE" }
           }
-          gh release edit $tag --title "ClipHub Studio $version" --notes $notes --latest --draft=false --prerelease=false
+          gh release edit $tag --title "SocialPro Studio $version" --notes $notes --latest --draft=false --prerelease=false
           if ($LASTEXITCODE -ne 0) { throw "gh release edit failed with exit $LASTEXITCODE" }

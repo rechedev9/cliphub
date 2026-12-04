@@ -1,8 +1,10 @@
 import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { APP_NAME } from "@/lib/site";
 
-export const alt = "Jugada de CS2 en primera persona grabada con el HUD de ClipHub y el titular de ClipHub Studio";
+export const alt = `Jugada de CS2 en primera persona grabada con el HUD y el titular de ${APP_NAME}`;
+const [BRAND, PRODUCT] = APP_NAME.toUpperCase().split(" ");
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 export const dynamic = "force-static";
@@ -23,9 +25,9 @@ export default async function OpengraphImage() {
         }}
       />
       <div style={{ position: "absolute", left: 64, top: 52, display: "flex", alignItems: "center", gap: 14 }}>
-        <div style={{ display: "flex", fontSize: 30, fontWeight: 800, letterSpacing: 6, color: "#fff" }}>CLIPHUB</div>
+        <div style={{ display: "flex", fontSize: 30, fontWeight: 800, letterSpacing: 6, color: "#fff" }}>{BRAND}</div>
         <div style={{ display: "flex", fontSize: 18, fontWeight: 700, letterSpacing: 4, color: "#000", backgroundColor: "#22e07c", padding: "4px 10px" }}>
-          STUDIO
+          {PRODUCT}
         </div>
       </div>
       <div style={{ position: "absolute", left: 64, right: 64, bottom: 56, display: "flex", flexDirection: "column" }}>

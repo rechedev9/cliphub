@@ -1,3 +1,5 @@
+import { APP_NAME } from "@/lib/site";
+
 export interface Film {
   src: string;
   label: string;
@@ -10,12 +12,12 @@ export interface Feature {
 
 export const POV_FILM: Film = {
   src: "/film/pro",
-  label: "Ronda de un partido pro en Mirage grabada en primera persona con el HUD de ClipHub",
+  label: `Ronda de un partido pro en Mirage grabada en primera persona con el HUD de ${APP_NAME}`,
 };
 
 export const HERO = {
   title: "Tu demo, hecha vídeo.",
-  lead: "Studio graba tus jugadas dentro de CS2 y monta el Short o el partido entero por ti, con kill feed, música, radar y tu marca. Sin abrir un editor.",
+  lead: `${APP_NAME} graba tus jugadas dentro de CS2 y monta el Short o el partido entero por ti, con kill feed, música, radar y tu marca. Sin abrir un editor.`,
   primary: "Descargar gratis",
   assurances: ["Empieza gratis", "Todo se queda en tu PC", "Demos de FACEIT, Matchmaking y pro"],
 } as const;
@@ -23,7 +25,7 @@ export const HERO = {
 export const PATHS = {
   tool: {
     title: "Hazlo tú",
-    text: "Descarga Studio y saca tus clips cuando quieras. Empieza gratis.",
+    text: `Descarga ${APP_NAME} y saca tus clips cuando quieras. Empieza gratis.`,
     cta: "Descargar gratis",
   },
   service: {
@@ -65,10 +67,10 @@ export const STEPS: readonly Feature[] = [
   },
   {
     title: "Elige las jugadas",
-    text: "Studio puntúa cada jugada por bajas, clutch y multikills. Eliges tú, o Auto-Shorts saca la mejor de cada ronda.",
+    text: `${APP_NAME} puntúa cada jugada por bajas, clutch y multikills. Eliges tú, o Auto-Shorts saca la mejor de cada ronda.`,
   },
   {
-    title: "Studio graba y monta",
+    title: `${APP_NAME} graba y monta`,
     text: "Abre CS2, graba con HLAE y monta el vídeo con música, efectos y tu marca. Tú solo lo publicas.",
   },
 ];
@@ -77,7 +79,7 @@ export const SHORT_FEATURES: readonly Feature[] = [
   { title: "Badges de jugada", text: "Clutch, ace y multikills marcados en pantalla en el momento justo." },
   { title: "Kill feed centrado", text: "Las bajas en grande y en el centro, legibles en un móvil." },
   { title: "HUD vertical", text: "Marcador compacto, reloj, bomba y vivos de cada equipo, hecho para 9:16." },
-  { title: "Radar de ClipHub", text: "El mapa, cada jugador, humos, molotovs y la bomba, leídos de la demo." },
+  { title: `Radar de ${APP_NAME}`, text: "El mapa, cada jugador, humos, molotovs y la bomba, leídos de la demo." },
   { title: "Replay de la víctima", text: "La baja repetida desde los ojos del rival, a cámara lenta si quieres." },
   { title: "Tarjeta de stats", text: "Cierra el Short con el K/D, el ADR, el HS % y el rating del jugador." },
   { title: "Nombres y granadas", text: "La vida de cada compañero y de los rivales vistos, y la trayectoria de vuestras granadas." },
@@ -90,16 +92,16 @@ export const FULL_DEMO = {
   points: [
     { title: "HUD de retransmisión", text: "Un HUD propio con el marcador y los equipos en lugar del de CS2." },
     { title: "Probabilidad de ganar", text: "Tras la planta, la opción de cada equipo de llevarse la ronda." },
-    { title: "Radar en la esquina", text: "El radar de ClipHub en cada ronda, con humos, fuegos y la bomba." },
+    { title: "Radar en la esquina", text: `El radar de ${APP_NAME} en cada ronda, con humos, fuegos y la bomba.` },
     { title: "Tu canal en pantalla", text: "Tu logo como marca de agua y el banner de tu sponsor cuando tú digas." },
   ],
 } as const satisfies { title: string; lead: string; points: readonly Feature[] };
 
 export const STREAMS = {
   title: "Tu stream, en clips.",
-  lead: "Pega el enlace de un VOD de Twitch, Kick o YouTube, o sube un .mp4. Studio encuentra las jugadas y te las da en vertical, con la facecam encuadrada.",
+  lead: `Pega el enlace de un VOD de Twitch, Kick o YouTube, o sube un .mp4. ${APP_NAME} encuentra las jugadas y te las da en vertical, con la facecam encuadrada.`,
   points: [
-    { title: "Jugadas encontradas", text: "Studio recorre el VOD y te lista las jugadas para que elijas." },
+    { title: "Jugadas encontradas", text: `${APP_NAME} recorre el VOD y te lista las jugadas para que elijas.` },
     { title: "Vertical con facecam", text: "El gameplay y tu cámara en 9:16, sin recortar a mano." },
     { title: "Resumen horizontal", text: "Las mejores jugadas del stream en un solo vídeo 16:9." },
     { title: "Subtítulos", text: "Transcribe lo que dices y lo corriges antes de renderizar." },
@@ -108,7 +110,7 @@ export const STREAMS = {
 
 export const SERVICE = {
   title: "Lo hacemos por ti.",
-  lead: "Si no tienes tiempo para editar, lo hacemos nosotros con Studio. Cada canal es distinto, así que el servicio se ajusta a ti: qué vídeos, cuántos y cada cuánto.",
+  lead: `Si no tienes tiempo para editar, lo hacemos nosotros con ${APP_NAME}. Cada canal es distinto, así que el servicio se ajusta a ti: qué vídeos, cuántos y cada cuánto.`,
   steps: [
     { title: "Cuéntanos tu canal", text: "Qué publicas, dónde y qué tipo de vídeos quieres." },
     { title: "Mándanos el material", text: "Tus demos, el enlace de tu VOD o tus partidas de FACEIT." },
@@ -120,7 +122,7 @@ export const SERVICE = {
 export const PLANS = [
   {
     id: "studio",
-    name: "Studio",
+    name: APP_NAME,
     price: "Gratis para empezar",
     points: ["Shorts, demo completa y clips de stream", "Todo en tu PC, sin subir nada", "Plan Pro con más funciones, muy pronto"],
     cta: "Descargar gratis",
@@ -129,7 +131,7 @@ export const PLANS = [
     id: "servicio",
     name: "Servicio",
     price: "A tu medida",
-    points: ["Nosotros editamos con Studio", "Shorts y vídeos largos con tu marca", "Volumen y ritmo según tu canal"],
+    points: [`Nosotros editamos con ${APP_NAME}`, "Shorts y vídeos largos con tu marca", "Volumen y ritmo según tu canal"],
     cta: "Habla con nosotros",
   },
 ] as const;
@@ -137,7 +139,7 @@ export const PLANS = [
 export const FAQ = [
   {
     q: "¿Es gratis?",
-    a: "Studio tiene un plan gratis para empezar, sin tarjeta y sin cuenta. Más adelante llegará un plan Pro con más funciones.",
+    a: `${APP_NAME} tiene un plan gratis para empezar, sin tarjeta y sin cuenta. Más adelante llegará un plan Pro con más funciones.`,
   },
   {
     q: "¿Cuánto cuesta el servicio?",
@@ -145,7 +147,7 @@ export const FAQ = [
   },
   {
     q: "¿Necesito tener CS2?",
-    a: "Para grabar desde una demo, sí. Studio abre CS2 y graba las jugadas con HLAE, que instala solo. Los clips de stream no lo necesitan.",
+    a: `Para grabar desde una demo, sí. ${APP_NAME} abre CS2 y graba las jugadas con HLAE, que instala solo. Los clips de stream no lo necesitan.`,
   },
   {
     q: "¿Qué demos puedo usar?",
@@ -168,7 +170,7 @@ export const FAQ = [
 export const REQUIREMENTS = [
   "Windows 10 u 11 de 64 bits",
   "Counter-Strike 2 con Steam, para grabar vídeo",
-  "HLAE oficial: Studio lo instala solo",
+  `HLAE oficial: ${APP_NAME} lo instala solo`,
   "Gráfica dedicada para la mejor calidad",
   "Alrededor de 1 GB libre",
 ] as const;

@@ -20,7 +20,7 @@ import {
   TICKER,
   type Feature,
 } from "@/lib/content";
-import { DOWNLOAD_URL, INSTALLER_SIZE, RELEASE_VERSION, REPO_URL, SERVICE_CONTACT_URL } from "@/lib/site";
+import { APP_NAME, DOWNLOAD_URL, INSTALLER_SIZE, RELEASE_VERSION, REPO_URL, SERVICE_CONTACT_URL } from "@/lib/site";
 
 const wrap = "mx-auto w-full max-w-7xl px-5 sm:px-10";
 const giant = "font-display font-black uppercase italic leading-[0.86] tracking-[-0.01em]";
@@ -93,7 +93,7 @@ const STRUCTURED_DATA = [
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
-    name: "ClipHub Studio",
+    name: APP_NAME,
     applicationCategory: "MultimediaApplication",
     operatingSystem: "Windows",
     description: HERO.lead,
@@ -167,7 +167,7 @@ export default function Home() {
 
         <Ticker items={TICKER} />
 
-        <section aria-label="ClipHub Studio en cifras" className="py-14">
+        <section aria-label={`${APP_NAME} en cifras`} className="py-14">
           <ul className={`${wrap} grid gap-3 sm:grid-cols-2 lg:grid-cols-4`}>
             {STATS.map((s) => (
               <li key={s.label} className="hud-cut flex items-stretch bg-surface">

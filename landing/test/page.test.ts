@@ -56,6 +56,12 @@ test("the page names no competitor and no old brand", () => {
   }
 });
 
+test("the page calls the app SocialPro Studio", () => {
+  assert.equal(constant("APP_NAME"), "SocialPro Studio");
+  const text = html.replace(/https:\/\/[^"'\s<\\]+|\/brand\/cliphub-mark\.svg/g, "");
+  assert.doesNotMatch(text, /clip ?hub/i);
+});
+
 test("every image has an alt", () => {
   const images = html.match(/<img\b[^>]*>/g) ?? [];
   for (const tag of images) {
@@ -66,9 +72,9 @@ test("every image has an alt", () => {
 
 test("the metadata is in Spanish and filled in", () => {
   assert.match(html, /<html lang="es"/);
-  assert.match(html, /<title>Clips y Shorts de CS2[^<]*ClipHub Studio<\/title>/);
+  assert.match(html, new RegExp(`<title>Clips y Shorts de CS2[^<]*${constant("APP_NAME")}</title>`));
   assert.match(html, /<meta name="description" content="[^"]{60,}"/);
-  assert.match(html, /<meta property="og:title" content="[^"]*ClipHub Studio"/);
+  assert.match(html, new RegExp(`<meta property="og:title" content="[^"]*${constant("APP_NAME")}"`));
   assert.match(html, /<meta property="og:image" content="[^"]+opengraph-image[^"]*"/);
 });
 

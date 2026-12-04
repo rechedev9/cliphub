@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Wordmark from "@/components/wordmark";
+import { APP_NAME } from "@/lib/site";
 
 interface SiteHeaderProps {
   nav: readonly { href: string; label: string }[];
@@ -41,7 +42,7 @@ export default function SiteHeader({ nav, downloadUrl, ctaLabel }: SiteHeaderPro
         }`}
       >
         <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-6 px-5 sm:h-20 sm:px-10">
-          <a href="#" aria-label="ClipHub Studio, inicio">
+          <a href="#" aria-label={`${APP_NAME}, inicio`}>
             <Wordmark />
           </a>
           <nav aria-label="Secciones" className="hidden items-center gap-8 lg:flex">
