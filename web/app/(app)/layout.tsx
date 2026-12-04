@@ -5,6 +5,7 @@ import { ShellSidebarProvider } from '@/components/shell/shell-sidebar-provider'
 import { AppTour } from '@/components/onboarding/app-tour';
 import { AppSidebar } from '@/components/shell/app-sidebar';
 import { CommandStrip } from '@/components/shell/command-strip';
+import { ReleaseNotesDialog } from '@/components/shell/release-notes-dialog';
 import { RouteFrame } from '@/components/shell/route-frame';
 import { RouteTitleProvider } from '@/components/shell/route-title';
 import { ShellActivityMonitor } from '@/components/shell/shell-activity-monitor';
@@ -34,6 +35,7 @@ export default async function AppLayout({ children }: { children: ReactNode }): 
       <DesktopNavigation />
       <TelemetryNotice />
       <AppTour />
+      <ReleaseNotesDialog />
       <AppSidebar />
       <SidebarInset>
         <RouteTitleProvider>

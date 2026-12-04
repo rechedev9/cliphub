@@ -3,10 +3,11 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactElement } from 'react';
-import { CircleHelp } from 'lucide-react';
+import { CircleHelp, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { openAppTour } from '@/lib/app-tour-state';
+import { openReleaseNotes } from '@/lib/release-notes-state';
 import { AppUpdateControl } from '@/components/shell/app-update-control';
 import { GlobalSearch } from '@/components/shell/global-search';
 import { JobTransport } from '@/components/shell/job-transport';
@@ -85,6 +86,19 @@ export function CommandStrip(): ReactElement {
       <div className="ml-auto flex shrink-0 items-center gap-2">
         <GlobalSearch />
         <JobTransport />
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          data-testid="release-notes-trigger"
+          aria-label="Abrir novedades de ClipHub"
+          title="Novedades"
+          className="text-fg-2 hover:text-fg-1 max-sm:w-8 max-sm:px-0"
+          onClick={() => openReleaseNotes()}
+        >
+          <Sparkles aria-hidden />
+          <span className="max-sm:sr-only">Novedades</span>
+        </Button>
         <Button
           type="button"
           variant="ghost"
