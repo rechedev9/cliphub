@@ -7,6 +7,7 @@ import {
   activeEntryId,
   sidebarFooterEntriesFor,
   sidebarGroupsFor,
+  sidebarShowsGroupLabels,
   type SidebarEntry,
 } from './nav-groups.ts';
 import type { Edition } from './edition-routes.ts';
@@ -68,10 +69,11 @@ function rail(edition: Edition): [string, string[]][] {
   return sidebarGroupsFor(edition).map((group) => [group.label, group.entries.map((railed) => railed.label)]);
 }
 
-test('desktop rail: only content creation and the FACEIT players, with the footer as it was', () => {
-  assert.deepEqual(rail('desktop'), [
-    ['Crear', ['Demo completa', 'Short', 'Clips de stream', 'Mis vídeos', 'Consejos']],
-    ['Jugadores', ['Jugadores FACEIT']],
+test('desktop rail: one unlabelled list of content creation and the FACEIT players, with the footer as it was', () => {
+  assert.equal(sidebarShowsGroupLabels('desktop'), false);
+  assert.deepEqual(rail('desktop').map(([, labels]) => labels), [
+    ['Demo completa', 'Short', 'Clips de stream', 'Mis vídeos', 'Consejos'],
+    ['Jugadores FACEIT'],
   ]);
   assert.deepEqual(sidebarFooterEntriesFor('desktop').map((railed) => railed.label), ['Almacenamiento', 'Ajustes']);
 });
@@ -87,7 +89,8 @@ test('desktop rail: a hidden page lights no visible entry', () => {
   assert.equal(activeEntryId({ pathname: '/jugadores/faceit' }), 'jugadores-faceit');
 });
 
-test('web rail: ClipHub Strats keeps its analysis groups', () => {
+test('web rail: ClipHub Strats keeps its labelled analysis groups', () => {
+  assert.equal(sidebarShowsGroupLabels('web'), true);
   assert.deepEqual(rail('web'), [
     ['Partidas', ['Partidas', 'Replay 2D', 'Buscador de patrones']],
     ['Estadísticas', ['Equipos', 'Jugadores', 'Ranking']],

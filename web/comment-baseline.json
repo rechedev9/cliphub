@@ -465,7 +465,7 @@
   "components/settings/teamspeak-settings.tsx": 1,
   "components/settings/telemetry-settings.tsx": 1,
   "components/share/share-package-button.tsx": 2,
-  "components/shell/app-sidebar.tsx": 10,
+  "components/shell/app-sidebar.tsx": 9,
   "components/shell/capture-readiness.tsx": 9,
   "components/shell/command-strip.tsx": 8,
   "components/shell/density.ts": 2,
