@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  DIALOG_ABSENCE_GRACE_MS,
   DialogEpisodeTracker,
   isPartyAcceptLabel,
   isReadyUpLabel,
@@ -35,16 +36,29 @@ test('normalizeButtonLabel drops digits, timers and punctuation', () => {
 
 test('DialogEpisodeTracker keeps one key while the dialog stays visible', () => {
   const tracker = new DialogEpisodeTracker('ready');
-  const first = tracker.observe(true);
-  assert.equal(tracker.observe(true), first);
-  assert.equal(tracker.observe(true), first);
+  const first = tracker.observe(true, 0);
+  assert.equal(tracker.observe(true, 400), first);
+  assert.equal(tracker.observe(true, 900), first);
 });
 
-test('DialogEpisodeTracker starts a new key after the dialog disappears', () => {
+test('DialogEpisodeTracker keeps the key when the button vanishes for a moment', () => {
   const tracker = new DialogEpisodeTracker('ready');
-  const first = tracker.observe(true);
-  assert.equal(tracker.observe(false), null);
-  const second = tracker.observe(true);
+  const first = tracker.observe(true, 0);
+  assert.equal(tracker.observe(false, 100), null);
+  assert.equal(tracker.observe(true, 100 + DIALOG_ABSENCE_GRACE_MS - 1), first);
+});
+
+test('DialogEpisodeTracker starts a new key after the dialog is gone past the grace', () => {
+  const tracker = new DialogEpisodeTracker('ready');
+  const first = tracker.observe(true, 0);
+  assert.equal(tracker.observe(false, 100), null);
+  const second = tracker.observe(true, 100 + DIALOG_ABSENCE_GRACE_MS);
   assert.notEqual(second, first);
-  assert.equal(tracker.observe(true), second);
+});
+
+test('DialogEpisodeTracker starts a new key right after end()', () => {
+  const tracker = new DialogEpisodeTracker('party');
+  const first = tracker.observe(true, 0);
+  tracker.end();
+  assert.notEqual(tracker.observe(true, 10), first);
 });

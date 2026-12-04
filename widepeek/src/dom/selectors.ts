@@ -1,4 +1,4 @@
-import { isPartyAcceptLabel, isReadyUpLabel } from '../features/automation/accept-labels.ts';
+import { isPartyAcceptLabel, isReadyUpLabel } from './accept-labels.ts';
 
 export interface FoundPlayerNode {
   nickname: string;
@@ -330,7 +330,7 @@ export function findReadyUpButton(): HTMLButtonElement | null {
       return btn;
     }
     const dialog = btn.closest<HTMLElement>(
-      `${MODAL_CONTAINER_SELECTOR}, [data-testid*="match-ready"], [data-testid*="queue"], [data-testid*="matchmaking"]`,
+      `${MODAL_CONTAINER_SELECTOR}, [data-testid*="match-ready"], [data-testid*="queue"]`,
     );
     if (!dialog) {
       continue;
@@ -351,7 +351,7 @@ export function findReadyUpButton(): HTMLButtonElement | null {
     const hasMatchReadyContext =
       dialogTestId.includes('match-ready') ||
       dialogTestId.includes('queue') ||
-      /\b(match\s+found|match\s+ready|match\s+is\s+ready|ready\s+to\s+play|ready\s+up|accept\s+match|partida\s+encontrada|aceptar\s+partida|players?\s+ready)\b/i.test(
+      /\b(match\s+found|match\s+ready|match\s+is\s+ready|ready\s+up|accept\s+match|partida\s+encontrada|aceptar\s+partida|players?\s+ready)\b/i.test(
         dialogText,
       );
     if (

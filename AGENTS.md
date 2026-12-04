@@ -22,7 +22,7 @@ thumbnails) and **CS2 analysis with AI over MCP**. Three products serve them:
   TypeScript start, `content/`, is frozen ([docs/content/README.md](docs/content/README.md)).
 - **Widepeek** (`widepeek/`), a standalone MV3 browser extension (Chrome and Firefox) strictly for
   CS2 on `faceit.com`. Its UI is in English, it is 100% client-side with zero telemetry, and it
-  ships independently from Studio and ClipMind (`pnpm --dir widepeek run zip:chrome` / `zip:firefox`).
+  ships independently from Studio and ClipMind (`cd widepeek && pnpm run zip:chrome` / `zip:firefox`).
 
 Studio and ClipMind ship together from the same commit: every Studio release also deploys
 ClipMind, or their sync contracts drift. Design and verify each change in every edition that shows
@@ -86,7 +86,8 @@ it. [ClipMind and the VPS](.claude/rules/clipmind.md).
   `pnpm install`, never inside a package. Shared dependency versions live in the `catalog:` of
   `pnpm-workspace.yaml`; overrides, `allowBuilds` and patches live there too.
 - `pnpm run check` is the local gate: every package's `typecheck`, `lint` and `test:unit`, the same three for
-  `widepeek` (its own lockfile, outside the workspace; install it with `pnpm --dir widepeek install`),
+  `widepeek` (its own lockfile and pnpm pin, outside the workspace; install it with `cd widepeek && pnpm install`,
+  since `pnpm --dir widepeek` runs the root pnpm and fails the pin),
   then `go run ./cmd/zv check`. It does not run the Go tests or the builds. The release workflow runs
   its own list of checks, which leaves out `content` and `tools/hltv-harvester`: this gate is the
   only one those two have. The `Makefile` targets (`make check`, `make test`) are aliases for the

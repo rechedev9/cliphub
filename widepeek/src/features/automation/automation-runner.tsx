@@ -12,7 +12,7 @@ import type { FaceitMatchDetails } from '../../faceit/types.ts';
 import type { WidepeekSettings } from '../../storage/settings.ts';
 import { mountShadowWidget, type MountedShadowWidget } from '../../ui/shadow-mount.tsx';
 import { WIDEPEEK_THEME } from '../../ui/theme.ts';
-import { DialogEpisodeTracker } from './accept-labels.ts';
+import { DialogEpisodeTracker } from '../../dom/accept-labels.ts';
 import { chooseVetoTarget, isCaptainForMatch } from './auto-veto-logic.ts';
 
 const TOAST_STACK_TOP_PX = 76;
@@ -91,7 +91,7 @@ function ToastBanner({
   actionLabel?: string;
   actionTone?: 'danger' | 'accent';
   onAction?: () => void;
-  onDismiss: () => void;
+  onDismiss?: () => void;
 }): React.ReactElement {
   const isAccent = actionTone === 'accent';
   return (
@@ -134,23 +134,25 @@ function ToastBanner({
           {actionLabel}
         </button>
       )}
-      <button
-        type="button"
-        aria-label="Dismiss"
-        title="Dismiss"
-        onClick={onDismiss}
-        style={{
-          border: 'none',
-          background: 'transparent',
-          color: WIDEPEEK_THEME.textSecondary,
-          fontSize: 16,
-          lineHeight: 1,
-          padding: '2px 4px',
-          cursor: 'pointer',
-        }}
-      >
-        ×
-      </button>
+      {onDismiss && (
+        <button
+          type="button"
+          aria-label="Dismiss"
+          title="Dismiss"
+          onClick={onDismiss}
+          style={{
+            border: 'none',
+            background: 'transparent',
+            color: WIDEPEEK_THEME.textSecondary,
+            fontSize: 16,
+            lineHeight: 1,
+            padding: '2px 4px',
+            cursor: 'pointer',
+          }}
+        >
+          ×
+        </button>
+      )}
     </div>
   );
 }
@@ -210,7 +212,7 @@ export class AutomationRunner {
             actionLabel={item.actionLabel}
             actionTone={item.actionTone}
             onAction={item.onAction}
-            onDismiss={() => this.dismissToast(toastKey)}
+            onDismiss={toastKey.startsWith('pending:') ? undefined : () => this.dismissToast(toastKey)}
           />
         ))}
       </div>
@@ -311,10 +313,8 @@ export class AutomationRunner {
 
   runGlobalChecks(settings: WidepeekSettings): void {
     if (settings.features.autoReadyUp) {
-      const key = this.readyEpisodes.observe(findReadyUpButton() !== null);
-      if (key === null) {
-        this.cancelPendingKind('ready', false);
-      } else {
+      const key = this.readyEpisodes.observe(findReadyUpButton() !== null, Date.now());
+      if (key !== null) {
         const delayMs = settings.autoReadyDelaySec * 1000;
         this.scheduleCancelable(
           'ready',
@@ -334,14 +334,13 @@ export class AutomationRunner {
         );
       }
     } else {
+      this.readyEpisodes.end();
       this.cancelPendingKind('ready', false);
     }
 
     if (settings.features.autoAcceptPartyInvites) {
-      const key = this.partyEpisodes.observe(findPartyInviteAcceptButton() !== null);
-      if (key === null) {
-        this.cancelPendingKind('party', false);
-      } else {
+      const key = this.partyEpisodes.observe(findPartyInviteAcceptButton() !== null, Date.now());
+      if (key !== null) {
         const delayMs = settings.autoPartyDelaySec * 1000;
         this.scheduleCancelable(
           'party',
@@ -354,6 +353,7 @@ export class AutomationRunner {
             if (liveBtn && document.contains(liveBtn) && isElementInteractive(liveBtn)) {
               liveBtn.click();
               this.showToast('Auto-Accept Party', 'Party invite accepted', 3200, 'notice:party');
+              this.partyEpisodes.end();
               return true;
             }
             return false;
@@ -361,6 +361,7 @@ export class AutomationRunner {
         );
       }
     } else {
+      this.partyEpisodes.end();
       this.cancelPendingKind('party', false);
     }
   }
@@ -539,6 +540,8 @@ export class AutomationRunner {
   }
 
   destroy(): void {
+    this.readyEpisodes.end();
+    this.partyEpisodes.end();
     for (const kind of [...this.pendingByKind.keys()]) {
       this.cancelPendingKind(kind, false);
     }

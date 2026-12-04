@@ -51,25 +51,36 @@ export function isPartyAcceptLabel(raw: string): boolean {
   return PARTY_ACCEPT_LABELS.has(normalizeButtonLabel(raw));
 }
 
+export const DIALOG_ABSENCE_GRACE_MS = 1500;
+
 export class DialogEpisodeTracker {
   private seq = 0;
-  private present = false;
-
+  private active = false;
+  private absentSince: number | null = null;
   private readonly prefix: string;
 
   constructor(prefix: string) {
     this.prefix = prefix;
   }
 
-  observe(isPresent: boolean): string | null {
+  observe(isPresent: boolean, nowMs: number): string | null {
     if (!isPresent) {
-      this.present = false;
+      if (this.active && this.absentSince === null) {
+        this.absentSince = nowMs;
+      }
       return null;
     }
-    if (!this.present) {
-      this.present = true;
+    const goneLongEnough = this.absentSince !== null && nowMs - this.absentSince >= DIALOG_ABSENCE_GRACE_MS;
+    if (!this.active || goneLongEnough) {
+      this.active = true;
       this.seq += 1;
     }
+    this.absentSince = null;
     return `${this.prefix}:${this.seq}`;
+  }
+
+  end(): void {
+    this.active = false;
+    this.absentSince = null;
   }
 }
