@@ -319,12 +319,24 @@ func (s *scene) tournamentCard(p Player, slot, y int, right, observed bool) {
 	}
 	const statSize = 19
 	statWidth := func(v string) int { return measureText(v, statSize, textFace(v, 700)) }
-	stats := s.tournamentStat(id+"/deaths", deaths, outer, y+17, statWidth(deaths), right, statColor, func(ix int) {
-		s.icon(id+"/skull-icon", "status/icon_skull_default", ix, y+10, 14, 14, t.Muted, false)
-	})
-	stats += s.tournamentStat(id+"/kills", kills, step(outer, stats+8, right), y+17, statWidth(kills), right, statColor, func(ix int) {
-		s.crosshair(id+"/kills-icon", ix+7, y+17, 14, t.Muted)
-	}) + 8
+	drawDeaths := func(edge int) int {
+		return s.tournamentStat(id+"/deaths", deaths, edge, y+17, statWidth(deaths), right, statColor, func(ix int) {
+			s.icon(id+"/skull-icon", "status/icon_skull_default", ix, y+10, 14, 14, t.Muted, false)
+		})
+	}
+	drawKills := func(edge int) int {
+		return s.tournamentStat(id+"/kills", kills, edge, y+17, statWidth(kills), right, statColor, func(ix int) {
+			s.crosshair(id+"/kills-icon", ix+7, y+17, 14, t.Muted)
+		})
+	}
+	var stats int
+	if right {
+		stats = drawKills(outer)
+		stats += drawDeaths(step(outer, stats+8, right)) + 8
+	} else {
+		stats = drawDeaths(outer)
+		stats += drawKills(step(outer, stats+8, right)) + 8
+	}
 	s.typeText(id+"/name", p.Name, inner, y+18, 26, w-24-stats-6, 700, nameColor, near)
 	money, moneyColor := "$—", tourMoney
 	if p.Known {

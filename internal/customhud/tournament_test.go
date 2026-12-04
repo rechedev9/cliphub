@@ -171,3 +171,28 @@ func TestPortraitPlateSitsLeftOfTheObservedCardOnlyWithAPortrait(t *testing.T) {
 		}
 	}
 }
+
+func TestTournamentRosterDrawsKillsLeftOfDeathsOnBothSides(t *testing.T) {
+	for _, theme := range []string{"tournament", "huasopeek", "martinezsa"} {
+		r, err := NewRenderer(theme)
+		if err != nil {
+			t.Fatal(err)
+		}
+		state := Example()
+		nodes := map[string]Node{}
+		for _, n := range r.Scene(state, ExampleTarget) {
+			nodes[n.ID] = n
+		}
+		for _, p := range state.Players {
+			prefix := "player/" + p.SteamID
+			kills, okK := nodes[prefix+"/kills"]
+			deaths, okD := nodes[prefix+"/deaths"]
+			if !okK || !okD {
+				t.Fatalf("%s missing stats for %s (%s)", theme, p.Name, p.Side)
+			}
+			if kills.X >= deaths.X {
+				t.Fatalf("%s %s (%s) drew kills at x=%d to the right of deaths at x=%d", theme, p.Name, p.Side, kills.X, deaths.X)
+			}
+		}
+	}
+}
