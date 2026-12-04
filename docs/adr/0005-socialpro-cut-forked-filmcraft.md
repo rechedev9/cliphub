@@ -1,8 +1,10 @@
 ---
-status: accepted
+status: rejected on 2026-12-04, never built
 ---
 
 # Studio prepares, SocialPro Cut finishes: a fork of FilmCraft ships inside the installer
+
+**Rejected on 2026-12-04.** The owner prefers the editing Studio already does: capture with HLAE and CS2, then cut the Shorts and the Demo completa in Studio itself, with no separate editor. Nothing of this decision was built: the fork is not bundled, `zv-mcp` has no Cut tools, and the slice plan is deleted. PhotoCraft stays a local thumbnail tool on the owner's PC, outside Studio and its installer. What follows is the decision as it was proposed.
 
 The owner wants Studio to edit like Premiere or DaVinci Resolve, specific to CS2. Instead of building a non-linear editor, we fork FilmCraft (MIT or Apache 2.0, pure Rust, every action a command reachable over MCP), maintain the fork ourselves under the name SocialPro Cut, and ship it inside the Studio installer. Studio keeps what only it can do (read the demo, find the plays, capture through HLAE, draw the HUD, the radar and the kill feed) and hands SocialPro Cut a montaje to finish; the one-click render stays for users who do not want to edit.
 

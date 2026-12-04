@@ -1,4 +1,4 @@
-﻿---
+---
 name: cliphub-miniaturas
 description: Make a ClipHub YouTube thumbnail using image-generator and PhotoCraft (photocraft MCP / photocraft-cli). Long-form 16:9 POVs use a hybrid EDCS-info + cinematic 3D style with live editable PSD type layers and Photoshop layer styles; 9:16 Shorts use a clean bysTaXx cinematic style with a real CS2 killfeed in perspective. Use whenever a ClipHub video needs its thumbnail ("miniatura", "portada"), or a player's reference photo is missing.
 ---
