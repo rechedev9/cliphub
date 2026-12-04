@@ -3,7 +3,6 @@ import {
   findActiveVetoOptions,
   findPartyInviteAcceptButton,
   findPartyInviteInviter,
-  findReadyUpButton,
   findServerConnectCommand,
   isElementInteractive,
   isInsideWidepeek,
@@ -159,7 +158,7 @@ function ToastBanner({
 }
 
 interface PendingAction {
-  kind: 'ready' | 'party' | 'veto' | 'connect';
+  kind: 'party' | 'veto' | 'connect';
   key: string;
   timer: number;
 }
@@ -179,8 +178,8 @@ export class AutomationRunner {
   private readonly pendingByKind = new Map<PendingAction['kind'], PendingAction>();
   private readonly activeToasts = new Map<string, ToastEntry>();
   private readonly noticeTimers = new Map<string, number>();
-  private readonly readyEpisodes = new DialogEpisodeTracker('ready');
   private readonly partyEpisodes = new DialogEpisodeTracker('party');
+  private partyInvite: { episode: string; inviter: string; key: string } | null = null;
   private toastWidget: MountedShadowWidget | null = null;
 
   private renderToastStack(): void {
@@ -277,9 +276,7 @@ export class AutomationRunner {
 
   private cancelByUser(kind: PendingAction['kind']): void {
     this.cancelPendingKind(kind, true);
-    if (kind === 'ready') {
-      this.readyEpisodes.hold(Date.now() + CANCEL_HOLD_MS);
-    } else if (kind === 'party') {
+    if (kind === 'party') {
       this.partyEpisodes.hold(Date.now() + CANCEL_HOLD_MS);
     }
   }
@@ -321,38 +318,25 @@ export class AutomationRunner {
     this.pendingByKind.set(kind, { kind, key, timer });
   }
 
-  runGlobalChecks(settings: WidepeekSettings): void {
-    if (settings.features.autoReadyUp) {
-      const key = this.readyEpisodes.observe(findReadyUpButton() !== null, Date.now());
-      if (key !== null) {
-        const delayMs = settings.autoReadyDelaySec * 1000;
-        this.scheduleCancelable(
-          'ready',
-          key,
-          delayMs,
-          `Auto Ready-Up (${settings.autoReadyDelaySec}s)`,
-          'Accepting match found dialog...',
-          () => {
-            const liveBtn = findReadyUpButton();
-            if (liveBtn && document.contains(liveBtn) && isElementInteractive(liveBtn)) {
-              liveBtn.click();
-              this.showToast('Auto Ready-Up', 'Match accepted', 3200, 'notice:ready');
-              return true;
-            }
-            return false;
-          },
-        );
+  private partyInviteKey(episode: string, inviter: string): string {
+    const prev = this.partyInvite;
+    if (prev && prev.episode === episode && (inviter === '' || prev.inviter === '' || prev.inviter === inviter)) {
+      if (prev.inviter === '' && inviter !== '') {
+        this.partyInvite = { ...prev, inviter };
       }
-    } else {
-      this.readyEpisodes.end();
-      this.cancelPendingKind('ready', false);
+      return prev.key;
     }
+    const key = `${episode}:${inviter}`;
+    this.partyInvite = { episode, inviter, key };
+    return key;
+  }
 
+  runGlobalChecks(settings: WidepeekSettings): void {
     if (settings.features.autoAcceptPartyInvites) {
       const inviteBtn = findPartyInviteAcceptButton();
       const episode = this.partyEpisodes.observe(inviteBtn !== null, Date.now());
       if (episode !== null && inviteBtn !== null) {
-        const key = `${episode}:${findPartyInviteInviter(inviteBtn)}`;
+        const key = this.partyInviteKey(episode, findPartyInviteInviter(inviteBtn));
         const delayMs = settings.autoPartyDelaySec * 1000;
         this.scheduleCancelable(
           'party',
@@ -553,7 +537,6 @@ export class AutomationRunner {
   }
 
   destroy(): void {
-    this.readyEpisodes.end();
     this.partyEpisodes.end();
     for (const kind of [...this.pendingByKind.keys()]) {
       this.cancelPendingKind(kind, false);

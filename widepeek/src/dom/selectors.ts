@@ -1,8 +1,6 @@
 import {
-  hasMatchReadyContext,
   hasPartyInviteSignal,
   isPartyAcceptLabel,
-  isReadyUpLabel,
 } from './accept-labels.ts';
 
 export interface FoundPlayerNode {
@@ -321,50 +319,6 @@ export function findPartyInviteCandidates(): Array<{ nickname: string; container
     }
   }
   return results;
-}
-
-export function findReadyUpButton(): HTMLButtonElement | null {
-  const buttons = document.querySelectorAll<HTMLButtonElement>('button');
-  for (const btn of buttons) {
-    if (isInsideWidepeek(btn) || !isElementInteractive(btn)) {
-      continue;
-    }
-    const text = (btn.textContent ?? '').trim().toLowerCase();
-    const testId = (btn.getAttribute('data-testid') ?? '').toLowerCase();
-    if (testId.includes('accept-match') || testId.includes('ready-up')) {
-      return btn;
-    }
-    const dialog = btn.closest<HTMLElement>(
-      `${MODAL_CONTAINER_SELECTOR}, [data-testid*="match-ready"], [data-testid*="queue"]`,
-    );
-    if (!dialog) {
-      continue;
-    }
-    const dialogTestId = (dialog.getAttribute('data-testid') ?? '').toLowerCase();
-    const dialogText = (dialog.textContent ?? '').toLowerCase();
-    const isExcludedDialog =
-      dialogTestId.includes('party') ||
-      dialogTestId.includes('invite') ||
-      dialogTestId.includes('cookie') ||
-      dialogTestId.includes('consent') ||
-      /\b(cookie|cookies|gdpr|privacy|terms|policy|party\s+invite|invited\s+you\s+to\s+(?:their\s+|a\s+)?party|invitación\s+de?\s+grupo)\b/i.test(
-        dialogText,
-      );
-    if (isExcludedDialog) {
-      continue;
-    }
-    const isMatchReadyDialog =
-      dialogTestId.includes('match-ready') ||
-      dialogTestId.includes('queue') ||
-      hasMatchReadyContext(dialogText, text);
-    if (
-      isMatchReadyDialog &&
-      isReadyUpLabel(text)
-    ) {
-      return btn;
-    }
-  }
-  return null;
 }
 
 export function findPartyInviteInviter(btn: HTMLElement): string {

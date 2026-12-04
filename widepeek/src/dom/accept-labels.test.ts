@@ -4,7 +4,6 @@ import { test } from 'node:test';
 import {
   DIALOG_ABSENCE_GRACE_MS,
   DialogEpisodeTracker,
-  hasMatchReadyContext,
   hasPartyInviteSignal,
   isPartyAcceptLabel,
   isReadyUpLabel,
@@ -69,12 +68,6 @@ test('hasPartyInviteSignal ignores the text of the button itself', () => {
   assert.equal(hasPartyInviteSignal('jaime_cs join party', 'Join party'), false);
   assert.equal(hasPartyInviteSignal('jaime_cs invited you to their party join', 'Join'), true);
   assert.equal(hasPartyInviteSignal('jaime_cs te invitó a su grupo unirse', 'Unirse'), true);
-});
-
-test('hasMatchReadyContext ignores the text of the button itself', () => {
-  assert.equal(hasMatchReadyContext('aceptar partida', 'Aceptar partida'), false);
-  assert.equal(hasMatchReadyContext('match found 0:09 accept', 'Accept'), true);
-  assert.equal(hasMatchReadyContext('accept match? accept', 'Accept'), true);
 });
 
 test('isReadyUpLabel reads question marks, ellipses and spelled-out seconds', () => {
