@@ -47,5 +47,5 @@ export function getExtensionApi(): ExtensionApiLike | null {
 }
 
 export function getExtensionVersion(): string {
-  return getExtensionApi()?.runtime?.getManifest?.().version ?? '0.1.0';
+  return getExtensionApi()?.runtime?.getManifest?.().version ?? '0.1.1';
 }

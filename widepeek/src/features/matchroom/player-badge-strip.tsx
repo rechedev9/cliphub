@@ -31,10 +31,10 @@ const STRIP_CSS = `
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 19px;
-  height: 19px;
-  border-radius: 4px;
-  color: ${WIDEPEEK_THEME.textMuted};
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  color: ${WIDEPEEK_THEME.textSecondary};
   text-decoration: none;
   background: transparent;
   border: 1px solid transparent;
@@ -42,17 +42,18 @@ const STRIP_CSS = `
 }
 .wp-steam-link:hover {
   color: ${WIDEPEEK_THEME.textPrimary};
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
 }
 .wp-enc-btn {
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
   color: ${WIDEPEEK_THEME.textSecondary};
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 600;
-  padding: 1px 6px;
-  border-radius: 3px;
+  line-height: 1.2;
+  padding: 2px 7px;
+  border-radius: 4px;
   cursor: pointer;
   white-space: nowrap;
   transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
@@ -107,7 +108,7 @@ function metricValueColor(kind: 'kd' | 'kr' | 'adr' | 'hs' | 'wr', value: number
 
 function SteamIcon(): React.ReactElement {
   return (
-    <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <path d="M11.979 0C5.678 0 .511 4.86.022 11.037l6.432 2.658a3.387 3.387 0 0 1 1.912-.59c.064 0 .127.003.19.008l2.861-4.142V8.91a4.528 4.528 0 0 1 4.524-4.524c2.494 0 4.524 2.031 4.524 4.527s-2.03 4.525-4.524 4.525h-.105l-4.076 2.911c0 .052.004.105.004.159 0 1.875-1.515 3.396-3.39 3.396-1.635 0-3.016-1.173-3.331-2.727L.436 15.27C1.862 20.307 6.486 24 11.979 24c6.627 0 11.999-5.373 11.999-12S18.605 0 11.979 0zM7.54 18.21l-1.473-.61c.262.543.714.999 1.314 1.25 1.297.539 2.793-.076 3.332-1.375.263-.63.264-1.319.005-1.949s-.75-1.121-1.377-1.383c-.624-.26-1.29-.249-1.878-.03l1.523.63c.956.4 1.409 1.5 1.009 2.455-.397.957-1.497 1.41-2.454 1.012H7.54zm11.415-9.303a3.015 3.015 0 0 0-3.015-3.015 3.015 3.015 0 0 0-3.015 3.015 3.015 3.015 0 0 0 3.015 3.015 3.015 3.015 0 0 0 3.015-3.015zm-5.273-.005a2.262 2.262 0 1 1 4.524 0 2.262 2.262 0 0 1-4.524 0z" />
     </svg>
   );
@@ -249,14 +250,14 @@ export function PlayerBadgeStrip({
           ? {
               marginTop: 0,
               background: 'transparent',
-              borderTop: '1px solid rgba(255, 255, 255, 0.06)',
+              borderTop: '1px solid rgba(255, 255, 255, 0.08)',
               overflow: 'visible',
               position: 'relative',
             }
           : {
               marginTop: 6,
               background: 'transparent',
-              borderTop: '1px solid rgba(255, 255, 255, 0.06)',
+              borderTop: '1px solid rgba(255, 255, 255, 0.08)',
               marginLeft: -12,
               marginRight: -12,
               marginBottom: -8,
@@ -273,9 +274,10 @@ export function PlayerBadgeStrip({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: 6,
-            padding: columns.length > 0 ? '4px 12px 1px' : '5px 12px',
-            fontSize: 10,
+            gap: 8,
+            padding: columns.length > 0 ? '6px 12px 3px' : '6px 12px',
+            fontSize: 11,
+            lineHeight: 1.25,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flexWrap: 'wrap' }}>
@@ -285,14 +287,14 @@ export function PlayerBadgeStrip({
               <span
                 title="High recent performance on a low-match account"
                 style={{
-                  fontSize: 9.5,
+                  fontSize: 10,
                   fontWeight: 700,
                   letterSpacing: '0.02em',
-                  padding: '0 5px',
-                  borderRadius: 3,
+                  padding: '1px 6px',
+                  borderRadius: 4,
                   color: WIDEPEEK_THEME.warning,
-                  background: 'rgba(251, 191, 36, 0.1)',
-                  border: '1px solid rgba(251, 191, 36, 0.22)',
+                  background: WIDEPEEK_THEME.warningSoft,
+                  border: '1px solid rgba(251, 191, 36, 0.28)',
                   whiteSpace: 'nowrap',
                 }}
               >
@@ -303,8 +305,13 @@ export function PlayerBadgeStrip({
             {hasStack && stack && (
               <span
                 style={{
-                  color: WIDEPEEK_THEME.textMuted,
-                  fontWeight: 500,
+                  fontSize: 11,
+                  fontWeight: 600,
+                  color: WIDEPEEK_THEME.textSecondary,
+                  background: 'rgba(255, 255, 255, 0.06)',
+                  border: '1px solid rgba(255, 255, 255, 0.09)',
+                  padding: '1px 6px',
+                  borderRadius: 4,
                   whiteSpace: 'nowrap',
                 }}
               >
@@ -315,9 +322,13 @@ export function PlayerBadgeStrip({
             {hasStreak && summary && summary.streakType && (
               <span
                 style={{
+                  fontSize: 11,
                   fontWeight: 700,
+                  padding: '1px 6px',
+                  borderRadius: 4,
                   whiteSpace: 'nowrap',
                   fontVariantNumeric: 'tabular-nums',
+                  background: summary.streakType === 'W' ? WIDEPEEK_THEME.positiveSoft : WIDEPEEK_THEME.negativeSoft,
                   color: summary.streakType === 'W' ? WIDEPEEK_THEME.positive : WIDEPEEK_THEME.negative,
                 }}
               >
@@ -384,7 +395,7 @@ export function PlayerBadgeStrip({
                         gap: 7,
                       }}
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
                         <strong style={{ color: WIDEPEEK_THEME.textPrimary }}>
                           Encounters ({encounter.total})
                         </strong>
@@ -392,7 +403,7 @@ export function PlayerBadgeStrip({
                           Ally {encounter.winsWith}/{encounter.asTeammate} · Vs {encounter.winsAgainst}/{encounter.asOpponent}
                         </span>
                       </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 3, maxHeight: 156, overflowY: 'auto' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 164, overflowY: 'auto' }}>
                         {encounter.matches.slice(0, 6).map((m) => (
                           <div
                             key={m.matchId}
@@ -400,8 +411,8 @@ export function PlayerBadgeStrip({
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'space-between',
-                              fontSize: 10.5,
-                              padding: '4px 7px',
+                              fontSize: 11,
+                              padding: '5px 8px',
                               borderRadius: 5,
                               background: WIDEPEEK_THEME.surfacePrimary,
                             }}
@@ -433,13 +444,13 @@ export function PlayerBadgeStrip({
             {activeMapStat && (
               <span
                 style={{
-                  fontSize: 10,
-                  color: WIDEPEEK_THEME.textMuted,
+                  fontSize: 11,
+                  color: WIDEPEEK_THEME.textSecondary,
                   whiteSpace: 'nowrap',
                   fontVariantNumeric: 'tabular-nums',
                 }}
               >
-                <strong style={{ color: WIDEPEEK_THEME.textSecondary, fontWeight: 600 }}>
+                <strong style={{ color: WIDEPEEK_THEME.textPrimary, fontWeight: 600 }}>
                   {formatMapLabel(activeMapStat.map)}
                 </strong>{' '}
                 {activeMapStat.matches}g · {activeMapStat.winRate.toFixed(0)}%
@@ -468,11 +479,11 @@ export function PlayerBadgeStrip({
           style={{
             display: 'grid',
             gridTemplateColumns: columns
-              .map((col) => (col.label === 'K/D/A' ? 'minmax(0, 1.25fr)' : 'minmax(0, 1fr)'))
+              .map((col) => (col.label === 'K/D/A' ? 'minmax(0, 1.35fr)' : 'minmax(0, 1fr)'))
               .join(' '),
             alignItems: 'center',
-            padding: hasMetaRow ? '3px 8px 6px' : '6px 8px 6px',
-            gap: 2,
+            padding: hasMetaRow ? '4px 10px 8px' : '7px 10px 8px',
+            gap: 4,
           }}
         >
           {columns.map((col) => (
@@ -483,16 +494,17 @@ export function PlayerBadgeStrip({
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
-                gap: 1,
+                gap: 2,
                 minWidth: 0,
               }}
             >
               <span
                 style={{
-                  fontSize: 11,
-                  fontWeight: 600,
-                  fontFamily: WIDEPEEK_THEME.monoFamily,
+                  fontSize: 12,
+                  fontWeight: 700,
+                  fontFamily: WIDEPEEK_THEME.numericFamily,
                   fontVariantNumeric: 'tabular-nums',
+                  letterSpacing: '-0.01em',
                   color: col.color,
                   lineHeight: 1.25,
                   whiteSpace: 'nowrap',
@@ -502,10 +514,11 @@ export function PlayerBadgeStrip({
               </span>
               <span
                 style={{
-                  fontSize: 9.5,
-                  fontWeight: 500,
+                  fontSize: 10,
+                  fontWeight: 600,
+                  letterSpacing: '0.02em',
                   color: WIDEPEEK_THEME.textMuted,
-                  lineHeight: 1.15,
+                  lineHeight: 1.2,
                 }}
               >
                 {col.label}

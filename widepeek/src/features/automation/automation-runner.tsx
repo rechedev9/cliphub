@@ -2,7 +2,7 @@ import React from 'react';
 import {
   findActiveVetoOptions,
   findPartyInviteAcceptButton,
-  findReadyUpButton,
+  findPartyInviteInviter,
   findServerConnectCommand,
   isElementInteractive,
   isInsideWidepeek,
@@ -12,7 +12,11 @@ import type { FaceitMatchDetails } from '../../faceit/types.ts';
 import type { WidepeekSettings } from '../../storage/settings.ts';
 import { mountShadowWidget, type MountedShadowWidget } from '../../ui/shadow-mount.tsx';
 import { WIDEPEEK_THEME } from '../../ui/theme.ts';
+import { DialogEpisodeTracker } from '../../dom/accept-labels.ts';
 import { chooseVetoTarget, isCaptainForMatch } from './auto-veto-logic.ts';
+
+const TOAST_STACK_TOP_PX = 76;
+const CANCEL_HOLD_MS = 30_000;
 
 function copyToClipboardSafe(text: string): Promise<boolean> {
   if (navigator.clipboard?.writeText) {
@@ -80,12 +84,14 @@ function ToastBanner({
   actionLabel,
   actionTone = 'danger',
   onAction,
+  onDismiss,
 }: {
   title: string;
   detail: string;
   actionLabel?: string;
   actionTone?: 'danger' | 'accent';
   onAction?: () => void;
+  onDismiss?: () => void;
 }): React.ReactElement {
   const isAccent = actionTone === 'accent';
   return (
@@ -101,11 +107,19 @@ function ToastBanner({
         gap: 12,
         minWidth: 260,
         maxWidth: 380,
+        pointerEvents: 'auto',
       }}
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1 }}>
-        <span style={{ fontSize: 12, fontWeight: 700, color: WIDEPEEK_THEME.textPrimary }}>{title}</span>
-        <span style={{ fontSize: 11, color: WIDEPEEK_THEME.textSecondary, fontFamily: WIDEPEEK_THEME.monoFamily }}>
+        <span style={{ fontSize: 13, fontWeight: 700, color: WIDEPEEK_THEME.textPrimary }}>{title}</span>
+        <span
+          style={{
+            fontSize: 12,
+            color: WIDEPEEK_THEME.textSecondary,
+            fontFamily: WIDEPEEK_THEME.numericFamily,
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
           {detail}
         </span>
       </div>
@@ -127,12 +141,31 @@ function ToastBanner({
           {actionLabel}
         </button>
       )}
+      {onDismiss && (
+        <button
+          type="button"
+          aria-label="Dismiss"
+          title="Dismiss"
+          onClick={onDismiss}
+          style={{
+            border: 'none',
+            background: 'transparent',
+            color: WIDEPEEK_THEME.textSecondary,
+            fontSize: 16,
+            lineHeight: 1,
+            padding: '2px 4px',
+            cursor: 'pointer',
+          }}
+        >
+          ×
+        </button>
+      )}
     </div>
   );
 }
 
 interface PendingAction {
-  kind: 'ready' | 'party' | 'veto' | 'connect';
+  kind: 'party' | 'veto' | 'connect';
   key: string;
   timer: number;
 }
@@ -152,8 +185,8 @@ export class AutomationRunner {
   private readonly pendingByKind = new Map<PendingAction['kind'], PendingAction>();
   private readonly activeToasts = new Map<string, ToastEntry>();
   private readonly noticeTimers = new Map<string, number>();
-  private readonly seenContainers = new WeakMap<HTMLElement, string>();
-  private containerSeq = 0;
+  private readonly partyEpisodes = new DialogEpisodeTracker('party');
+  private partyInvite: { episode: string; inviter: string; key: string } | null = null;
   private toastWidget: MountedShadowWidget | null = null;
 
   private renderToastStack(): void {
@@ -167,13 +200,15 @@ export class AutomationRunner {
       <div
         style={{
           position: 'fixed',
-          bottom: 20,
-          right: 20,
+          top: TOAST_STACK_TOP_PX,
+          left: 0,
+          right: 0,
           zIndex: 2147483001,
           display: 'flex',
           flexDirection: 'column',
           gap: 8,
-          alignItems: 'flex-end',
+          alignItems: 'center',
+          pointerEvents: 'none',
         }}
       >
         {entries.map(([toastKey, item]) => (
@@ -184,6 +219,7 @@ export class AutomationRunner {
             actionLabel={item.actionLabel}
             actionTone={item.actionTone}
             onAction={item.onAction}
+            onDismiss={toastKey.startsWith('pending:') ? undefined : () => this.dismissToast(toastKey)}
           />
         ))}
       </div>
@@ -213,11 +249,15 @@ export class AutomationRunner {
   }
 
   showToast(title: string, detail: string, durationMs = 3200, toastKey = 'notice'): void {
+    this.showTimedToast(toastKey, { title, detail }, durationMs);
+  }
+
+  private showTimedToast(toastKey: string, entry: ToastEntry, durationMs: number): void {
     const existingTimer = this.noticeTimers.get(toastKey);
     if (existingTimer !== undefined) {
       window.clearTimeout(existingTimer);
     }
-    this.activeToasts.set(toastKey, { title, detail });
+    this.activeToasts.set(toastKey, entry);
     this.renderToastStack();
     const timer = window.setTimeout(() => {
       this.noticeTimers.delete(toastKey);
@@ -225,21 +265,6 @@ export class AutomationRunner {
       this.renderToastStack();
     }, durationMs);
     this.noticeTimers.set(toastKey, timer);
-  }
-
-  private getDialogInstanceKey(prefix: 'ready' | 'party', btn: HTMLElement): string {
-    const container =
-      btn.closest<HTMLElement>(
-        '[role="dialog"], [data-testid*="match-ready"], [data-testid*="queue"], [data-testid*="party-invite"], [data-testid*="invite"], [data-testid*="party"]',
-      ) ?? btn;
-    const existing = this.seenContainers.get(container);
-    if (existing) {
-      return existing;
-    }
-    this.containerSeq += 1;
-    const key = `${prefix}:${this.containerSeq}`;
-    this.seenContainers.set(container, key);
-    return key;
   }
 
   private cancelPendingKind(kind: PendingAction['kind'], markCancelled = false): void {
@@ -254,6 +279,13 @@ export class AutomationRunner {
     this.pendingByKind.delete(kind);
     this.activeToasts.delete(`pending:${kind}`);
     this.renderToastStack();
+  }
+
+  private cancelByUser(kind: PendingAction['kind']): void {
+    this.cancelPendingKind(kind, true);
+    if (kind === 'party') {
+      this.partyEpisodes.hold(Date.now() + CANCEL_HOLD_MS);
+    }
   }
 
   private scheduleCancelable(
@@ -277,7 +309,7 @@ export class AutomationRunner {
       detail,
       actionLabel: 'Cancel',
       actionTone: 'danger',
-      onAction: () => this.cancelPendingKind(kind, true),
+      onAction: () => this.cancelByUser(kind),
     });
     this.renderToastStack();
 
@@ -293,37 +325,25 @@ export class AutomationRunner {
     this.pendingByKind.set(kind, { kind, key, timer });
   }
 
-  runGlobalChecks(settings: WidepeekSettings): void {
-    if (settings.features.autoReadyUp) {
-      const readyBtn = findReadyUpButton();
-      if (readyBtn) {
-        const key = this.getDialogInstanceKey('ready', readyBtn);
-        const delayMs = settings.autoReadyDelaySec * 1000;
-        this.scheduleCancelable(
-          'ready',
-          key,
-          delayMs,
-          `Auto Ready-Up (${settings.autoReadyDelaySec}s)`,
-          'Accepting match found dialog...',
-          () => {
-            const liveBtn = findReadyUpButton();
-            if (liveBtn && document.contains(liveBtn) && isElementInteractive(liveBtn)) {
-              liveBtn.click();
-              this.showToast('Auto Ready-Up', 'Match accepted', 3200, 'notice:ready');
-              return true;
-            }
-            return false;
-          },
-        );
+  private partyInviteKey(episode: string, inviter: string): string {
+    const prev = this.partyInvite;
+    if (prev && prev.episode === episode && (inviter === '' || prev.inviter === '' || prev.inviter === inviter)) {
+      if (prev.inviter === '' && inviter !== '') {
+        this.partyInvite = { ...prev, inviter };
       }
-    } else {
-      this.cancelPendingKind('ready', false);
+      return prev.key;
     }
+    const key = `${episode}:${inviter}`;
+    this.partyInvite = { episode, inviter, key };
+    return key;
+  }
 
+  runGlobalChecks(settings: WidepeekSettings): void {
     if (settings.features.autoAcceptPartyInvites) {
-      const acceptBtn = findPartyInviteAcceptButton();
-      if (acceptBtn) {
-        const key = this.getDialogInstanceKey('party', acceptBtn);
+      const inviteBtn = findPartyInviteAcceptButton();
+      const episode = this.partyEpisodes.observe(inviteBtn !== null, Date.now());
+      if (episode !== null && inviteBtn !== null) {
+        const key = this.partyInviteKey(episode, findPartyInviteInviter(inviteBtn));
         const delayMs = settings.autoPartyDelaySec * 1000;
         this.scheduleCancelable(
           'party',
@@ -343,6 +363,7 @@ export class AutomationRunner {
         );
       }
     } else {
+      this.partyEpisodes.end();
       this.cancelPendingKind('party', false);
     }
   }
@@ -519,9 +540,11 @@ export class AutomationRunner {
   cancelMatchroomTimers(): void {
     this.cancelPendingKind('veto', false);
     this.cancelPendingKind('connect', false);
+    this.dismissToast('notice:copy-failed');
   }
 
   destroy(): void {
+    this.partyEpisodes.end();
     for (const kind of [...this.pendingByKind.keys()]) {
       this.cancelPendingKind(kind, false);
     }

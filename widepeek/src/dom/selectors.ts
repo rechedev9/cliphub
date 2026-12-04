@@ -1,3 +1,8 @@
+import {
+  hasPartyInviteSignal,
+  isPartyAcceptLabel,
+} from './accept-labels.ts';
+
 export interface FoundPlayerNode {
   nickname: string;
   anchor: HTMLElement;
@@ -23,6 +28,7 @@ export interface MatchroomHeaderAnchor {
 }
 
 const WIDEPEEK_OWN_ATTR = 'data-widepeek-root';
+const MODAL_CONTAINER_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"]';
 
 function safeDecodeURIComponent(value: string): string {
   try {
@@ -315,50 +321,11 @@ export function findPartyInviteCandidates(): Array<{ nickname: string; container
   return results;
 }
 
-export function findReadyUpButton(): HTMLButtonElement | null {
-  const buttons = document.querySelectorAll<HTMLButtonElement>('button');
-  for (const btn of buttons) {
-    if (isInsideWidepeek(btn) || !isElementInteractive(btn)) {
-      continue;
-    }
-    const text = (btn.textContent ?? '').trim().toLowerCase();
-    const testId = (btn.getAttribute('data-testid') ?? '').toLowerCase();
-    if (testId.includes('accept-match') || testId.includes('ready-up')) {
-      return btn;
-    }
-    const dialog = btn.closest<HTMLElement>(
-      '[role="dialog"], [data-testid*="match-ready"], [data-testid*="queue"]',
-    );
-    if (!dialog) {
-      continue;
-    }
-    const dialogTestId = (dialog.getAttribute('data-testid') ?? '').toLowerCase();
-    const dialogText = (dialog.textContent ?? '').toLowerCase();
-    const isExcludedDialog =
-      dialogTestId.includes('party') ||
-      dialogTestId.includes('invite') ||
-      dialogTestId.includes('cookie') ||
-      dialogTestId.includes('consent') ||
-      /\b(cookie|cookies|gdpr|privacy|terms|policy|party\s+invite|invited\s+you\s+to\s+(?:their\s+|a\s+)?party|invitación\s+de?\s+grupo)\b/i.test(
-        dialogText,
-      );
-    if (isExcludedDialog) {
-      continue;
-    }
-    const hasMatchReadyContext =
-      dialogTestId.includes('match-ready') ||
-      dialogTestId.includes('queue') ||
-      /\b(match\s+found|match\s+ready|ready\s+up|accept\s+match|partida\s+encontrada|aceptar\s+partida|players?\s+ready)\b/i.test(
-        dialogText,
-      );
-    if (
-      hasMatchReadyContext &&
-      (text === 'accept' || text === 'ready' || text === 'accept match' || text === 'aceptar')
-    ) {
-      return btn;
-    }
-  }
-  return null;
+export function findPartyInviteInviter(btn: HTMLElement): string {
+  const container = btn.closest<HTMLElement>('[data-testid*="party-invite"], [data-testid*="invite"]');
+  const link = container?.querySelector<HTMLAnchorElement>('a[href*="/players/"], a[href*="/players-modal/"]');
+  const match = link ? /\/players(?:-modal)?\/([^/?#]+)/i.exec(link.getAttribute('href') ?? '') : null;
+  return match ? safeDecodeURIComponent(match[1]).toLowerCase() : '';
 }
 
 export function findPartyInviteAcceptButton(): HTMLButtonElement | null {
@@ -373,7 +340,7 @@ export function findPartyInviteAcceptButton(): HTMLButtonElement | null {
       return btn;
     }
     const container = btn.closest<HTMLElement>(
-      '[data-testid*="party-invite"], [data-testid*="invite"], [role="dialog"], [data-testid*="party"]',
+      `[data-testid*="party-invite"], [data-testid*="invite"], ${MODAL_CONTAINER_SELECTOR}, [data-testid*="party"]`,
     );
     if (!container) {
       continue;
@@ -385,10 +352,8 @@ export function findPartyInviteAcceptButton(): HTMLButtonElement | null {
     }
     const hasInviteSignal =
       containerTestId.includes('party-invite') ||
-      /\b(party\s+invite|invited\s+you\s+to\s+(?:join\s+)?(?:their\s+|a\s+)?party|join\s+party|invitación\s+(?:a|de)\s+grupo|te\s+invit[oó]\s+a\s+(?:unirse\s+a\s+)?(?:su\s+|un\s+)?grupo)\b/i.test(
-        containerText,
-      );
-    if (hasInviteSignal && (text === 'accept' || text === 'join' || text === 'aceptar' || text === 'unirse')) {
+      hasPartyInviteSignal(containerText, text);
+    if (hasInviteSignal && isPartyAcceptLabel(text)) {
       return btn;
     }
   }

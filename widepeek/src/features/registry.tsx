@@ -120,6 +120,12 @@ export class FeatureCoordinator {
     this.resetMatchState();
   }
 
+  runGlobalAutomation(settings: WidepeekSettings): void {
+    if (settings.enabled) {
+      this.automation.runGlobalChecks(settings);
+    }
+  }
+
   private async ensureCurrentUser(): Promise<FaceitUserProfile | null> {
     if (this.currentUser) {
       return this.currentUser;

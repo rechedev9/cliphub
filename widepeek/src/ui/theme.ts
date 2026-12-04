@@ -1,25 +1,26 @@
 export const WIDEPEEK_THEME = {
-  surfacePrimary: '#141416',
-  surfaceElevated: '#1A1B1F',
-  surfaceHover: '#222328',
-  borderSubtle: 'rgba(255, 255, 255, 0.07)',
-  borderStrong: 'rgba(255, 255, 255, 0.14)',
-  textPrimary: '#F4F4F5',
-  textSecondary: '#A1A1AA',
-  textMuted: '#71717A',
+  surfacePrimary: '#141518',
+  surfaceElevated: '#1C1D22',
+  surfaceHover: '#25262C',
+  borderSubtle: 'rgba(255, 255, 255, 0.09)',
+  borderStrong: 'rgba(255, 255, 255, 0.16)',
+  textPrimary: '#FAFAFA',
+  textSecondary: '#C4C4CC',
+  textMuted: '#94949E',
   accent: '#FF5500',
   accentHover: '#FF6A1F',
-  accentSoft: 'rgba(255, 85, 0, 0.12)',
-  accentBorder: 'rgba(255, 85, 0, 0.34)',
+  accentSoft: 'rgba(255, 85, 0, 0.14)',
+  accentBorder: 'rgba(255, 85, 0, 0.38)',
   positive: '#4ADE80',
-  positiveSoft: 'rgba(74, 222, 128, 0.12)',
+  positiveSoft: 'rgba(74, 222, 128, 0.14)',
   negative: '#F87171',
-  negativeSoft: 'rgba(248, 113, 113, 0.12)',
+  negativeSoft: 'rgba(248, 113, 113, 0.14)',
   warning: '#FBBF24',
-  warningSoft: 'rgba(251, 191, 36, 0.12)',
+  warningSoft: 'rgba(251, 191, 36, 0.14)',
   faceitOrange: '#FF5500',
   stackColors: ['#D4D4D8', '#A1A1AA', '#F59E0B', '#94A3B8', '#E4E4E7'],
-  fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+  fontFamily: 'Inter, "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, system-ui, sans-serif',
+  numericFamily: 'Inter, "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, system-ui, sans-serif',
   monoFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
 } as const;
 
@@ -29,7 +30,7 @@ export const WIDEPEEK_SHADOW_BASE_CSS = `
   font-family: ${WIDEPEEK_THEME.fontFamily};
   color: ${WIDEPEEK_THEME.textPrimary};
   box-sizing: border-box;
-  -webkit-font-smoothing: antialiased;
+  line-height: 1.35;
 }
 *, *::before, *::after {
   box-sizing: border-box;

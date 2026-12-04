@@ -46,7 +46,7 @@ function FocusPill({ onDisable }: { onDisable: () => void }): React.ReactElement
         background: WIDEPEEK_THEME.surfaceElevated,
         border: `1px solid ${WIDEPEEK_THEME.borderStrong}`,
         boxShadow: '0 10px 28px rgba(0, 0, 0, 0.6)',
-        fontSize: 11.5,
+        fontSize: 12,
         color: WIDEPEEK_THEME.textSecondary,
       }}
     >
@@ -66,7 +66,7 @@ function FocusPill({ onDisable }: { onDisable: () => void }): React.ReactElement
           border: `1px solid ${WIDEPEEK_THEME.borderStrong}`,
           background: 'rgba(255, 255, 255, 0.05)',
           color: WIDEPEEK_THEME.textSecondary,
-          fontSize: 10.5,
+          fontSize: 11,
           fontWeight: 600,
           padding: '2px 8px',
           borderRadius: 999,
