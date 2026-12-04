@@ -1,4 +1,4 @@
----
+﻿---
 name: pro-pov-pipeline
 description: The @ClipHubRSN production run. It turns pro CS2 maps from the followed event on HLTV, and pros' FACEIT matches, into full-map POVs and linked Shorts recorded in ClipHub Studio, and publishes them on the YouTube cadence. Use for scheduled runs, or when the user asks for a pro's or an event's POVs or Shorts, FACEIT games, or a Short to do again.
 ---
@@ -25,8 +25,8 @@ plan) and `pov.md` (recording a POV).
 
 HLTV pages, FACEIT lookups and YouTube Studio go through the `browser` subagent (checking that the
 signed-in account is ClipHub's before editing YouTube Studio). Thumbnail backgrounds are generated
-natively with the `image-generator` subagent, and all thumbnails are composed and exported in GIMP
-via the `gimp` MCP (see `cliphub-miniaturas`).
+natively with the `image-generator` subagent, and all thumbnails are composed and exported in
+PhotoCraft (`photocraft` MCP / `photocraft-cli`, see `cliphub-miniaturas`).
 
 ## Rules
 
@@ -63,13 +63,13 @@ quota, and no video is held back for a quota. The slot of each upload is `yt.ts`
 ## A run
 
 When run on a recurring schedule (e.g. every 30 minutes via `/schedule`) with nobody to answer:
-decide and publish — thumbnails, copy and plays need no approval, and the user corrects afterwards.
+decide and publish â€” thumbnails, copy and plays need no approval, and the user corrects afterwards.
 A missing permission, sign-in or check leaves that step pending, with its reason in the report,
 while the independent work goes on.
 
 0. **Lock.** `%USERPROFILE%\Documents\Traspaso-OpenBot-Claude-2026-11-26\Roles\cliphub\metrics\pro-pov.lock`
    holds the start time (ISO). If it exists and is under 150 minutes old, another run is working:
-   end with the single line «Sin novedades». Otherwise write it now, and delete it at the end, also
+   end with the single line Â«Sin novedadesÂ». Otherwise write it now, and delete it at the end, also
    when the run ends on a block. A chat session that records or uploads in this flow takes the same
    lock.
 1. **Studio first.** `studio_status`. When it answers that Studio is not running, open it yourself
@@ -82,8 +82,8 @@ while the independent work goes on.
    run ends. When Studio is still closed after that, cannot capture or lacks
    `auto_approve_starts=true`, this run records, renders and cleans nothing in Studio, and does
    everything else: Watch, demos, Publish and its retries. If the exact same Studio block was
-   already reported in the previous run and nothing else changes in this run, end with «Sin
-   novedades». A new or changed block opens the report in one line, with what the user has to do
+   already reported in the previous run and nothing else changes in this run, end with Â«Sin
+   novedadesÂ». A new or changed block opens the report in one line, with what the user has to do
    (open or update Studio, or turn on its automatic approval).
 2. **Watch** the followed event for new maps.
 3. **Publish** every ready video (`youtube-channel`, Publish from a run).
@@ -93,7 +93,7 @@ while the independent work goes on.
    the user is playing CS2.
 6. **Report** in Spanish, briefly and without dashes: the videos published with their links, the
    day's plan when you wrote or changed it, the queue and the blocks, keeping lookup, download and
-   recording apart. With no work and no new block, the report is the single line «Sin novedades».
+   recording apart. With no work and no new block, the report is the single line Â«Sin novedadesÂ».
    Delete the lock.
 
 Major matches start between 05:00 and 13:00 Madrid and end by about 16:00, and each demo is on HLTV
