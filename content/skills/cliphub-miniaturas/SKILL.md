@@ -28,13 +28,15 @@ Long POV viewers decide in 0.3 seconds on mobile whether to invest 30+ minutes. 
   4. **Map name (`Text_Map`):** bold uppercase white (`CACHE`, `MIRAGE`, etc.) + outside stroke + subtle red `outerGlow` + `dropShadow`.
 - **Optional top-left badge:** `+VOICE`, `+INPUTS`, or `+INPUTS & COMMS` only when the video actually carries them (never `+INPUTS` on Tournament HUD).
 
-### 2. Shorts (9:16, `1080x1920`) â€” Pure bysTaXx Cinematic + Real CS2 Killfeed
-Shorts viewers scroll visually; avoid cluttered text blocks and let the scene + real killfeed carry the CTR:
+### 2. Shorts (9:16, `1080x1920`) â€” bysTaXx Cinematic + Top Hook + Real CS2 Killfeed
+Give Shorts viewers instant context on the channel Shorts grid and search shelf without cluttering the frame:
 
-- **Center / upper-middle:** sharp portrait of the real player in their current team jersey over the blurred CS2 map with dual cyan + golden-orange rim lighting.
-- **Lower foreground:** the player holding/aiming their pro weapon skin firing with muzzle flash, sparks, smoke and brass shells.
-- **Lower-right (inside safe band `y = 200..1720`):** real CS2 killfeed in 3D perspective (dark translucent rows, `#FF2626` border and red outer glow) showing the exact verified kills of the Short: authentic weapon silhouette, smoke/wallbang/headshot icons, and real victim names with accurate CS2 side colors (CT blue `#6CC4FF`, T gold `#FFD15C`).
-- **Zero cluttered text** on top.
+- **Top safe zone above the player's head (`y â‰ˆ 125..365`, zero overlap with hair/face):**
+  1. **Player name (`Text_Player`):** bold uppercase white (`Saira`, outside dark stroke `#0B0D12`, drop shadow).
+  2. **2-word play hook (`Text_Hook`, oversized):** vivid red `gradientOverlay` (`#FF6450 â†’ #CC0E18`) + thick outside stroke `#0B0D12` + red `outerGlow` (`#FF2424`) + `dropShadow` (e.g. `SMOKE 2K`, `1V2 CLUTCH`, `FAST AK 4K`).
+  3. **Compact map/event line (`Text_Meta`):** gold `gradientOverlay` (`#FFF2A6 â†’ #FF8C00`) + outside stroke + subtle glow + `dropShadow` (e.g. `CACHE  â€¢  PGL MAJOR` or `MIRAGE  â€¢  FACEIT`).
+- **Center / lower foreground:** sharp portrait of the real player in their current team jersey holding/aiming their pro weapon skin firing with muzzle flash, sparks, smoke and brass shells over the blurred CS2 map with dual cyan + golden-orange rim lighting.
+- **Lower-right (inside safe band `y = 200..1720`, placed via `doc_place` Smart Object):** real CS2 killfeed in 3D perspective (dark translucent rows, `#FF2626` border and red outer glow) showing the exact verified kills of the Short: authentic weapon silhouette, smoke/wallbang/headshot icons, and real victim names with accurate CS2 side colors (CT blue `#6CC4FF`, T gold `#FFD15C`).
 
 ## 1. Player reference photo & weapon skin
 
