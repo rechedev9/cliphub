@@ -72,7 +72,7 @@ function rail(edition: Edition): [string, string[]][] {
 test('desktop rail: one unlabelled list of content creation and the FACEIT players, with the footer as it was', () => {
   assert.equal(sidebarShowsGroupLabels('desktop'), false);
   assert.deepEqual(rail('desktop').map(([, labels]) => labels), [
-    ['Demo completa', 'Short', 'Clips de stream', 'Mis vídeos', 'Consejos'],
+    ['Inicio', 'Demo completa', 'Short', 'Clips de stream', 'Mis vídeos', 'Consejos'],
     ['Jugadores FACEIT'],
   ]);
   assert.deepEqual(sidebarFooterEntriesFor('desktop').map((railed) => railed.label), ['Almacenamiento', 'Ajustes']);

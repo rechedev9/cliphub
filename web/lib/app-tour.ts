@@ -62,6 +62,24 @@ function welcomeChapter(rail: string, extra: string): TourChapter {
 export const TOUR_CHAPTERS: readonly TourChapter[] = [
   welcomeChapter(SIDEBAR_GROUPS.map((group) => group.label).join(', '), 'También recorta tus streams en Shorts y analiza demos como un analista de equipo.'),
   {
+    id: 'home',
+    kicker: 'Inicio',
+    label: 'Inicio',
+    title: 'Elige qué quieres crear',
+    lead: 'Inicio es lo primero que ves al abrir la aplicación: un acceso directo a cada formato.',
+    points: [
+      {
+        term: 'Un formato por tarjeta',
+        text: 'Demo completa, Short o Clips de stream. Pulsa una tarjeta y entras en su flujo, paso a paso.',
+      },
+      {
+        term: 'Vuelve cuando quieras',
+        text: 'Inicio está arriba en la barra lateral y en el logo.',
+      },
+    ],
+    link: { href: '/inicio', label: 'Ir a Inicio' },
+  },
+  {
     id: 'load',
     kicker: 'Crear',
     label: 'Cargar una demo',

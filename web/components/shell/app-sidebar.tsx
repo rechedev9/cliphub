@@ -9,6 +9,7 @@ import {
   Clapperboard,
   Crosshair,
   Download,
+  House,
   FileText,
   Film,
   HardDrive,
@@ -61,6 +62,7 @@ import { cn } from '@/lib/utils';
 import { PRODUCT_NAME } from '@/lib/product-name';
 
 const ENTRY_META: Record<SidebarEntryId, { icon: LucideIcon }> = {
+  inicio: { icon: House },
   'demo-completa': { icon: MonitorPlay },
   short: { icon: Smartphone },
   'clips-de-stream': { icon: Clapperboard },
@@ -231,7 +233,7 @@ function NavRow({ entry, href, active, tall }: NavRowProps): ReactElement {
         tooltip={entry.label}
         className={cn(
           'shell-nav-key gap-2.5 rounded-md px-2 font-medium text-fg-2',
-          tall ? 'h-8' : 'h-7',
+          tall ? 'h-10 [font-size:var(--text-body)] [&>svg]:size-5' : 'h-7',
           'transition-colors duration-(--dur-instant) ease-standard',
           'hover:bg-sidebar-accent hover:text-fg-1',
           'data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-fg-1',
@@ -239,7 +241,7 @@ function NavRow({ entry, href, active, tall }: NavRowProps): ReactElement {
         )}
       >
         <Link href={href} aria-current={active ? 'page' : undefined}>
-          <Icon className={cn('size-4 shrink-0 stroke-[1.5]', active ? 'text-fg-1' : 'text-fg-3')} aria-hidden />
+          <Icon className={cn('shrink-0 stroke-[1.5]', !tall && 'size-4', active ? 'text-fg-1' : 'text-fg-3')} aria-hidden />
           {/* sr-only, not hidden: the icon rail keeps the link's name for screen readers. */}
           <span className="min-w-0 flex-1 truncate group-data-[collapsible=icon]:sr-only">{entry.label}</span>
           <NavPending />

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RESULTS_HREF, streamSummaryHref } from './clips/routes.ts';
+import { streamSummaryHref } from './clips/routes.ts';
 import { homePathFor, navSectionsFor } from './edition.ts';
 import { currentEdition, isPathAvailable } from './edition-routes.ts';
 import { NAV_SECTIONS } from './nav.ts';
@@ -20,7 +20,7 @@ function withEdition(value: string | undefined, run: () => void): void {
 test('edition: desktop is the default and keeps its home', () => {
   withEdition(undefined, () => {
     assert.equal(currentEdition(), 'desktop');
-    assert.equal(homePathFor('desktop'), RESULTS_HREF);
+    assert.equal(homePathFor('desktop'), '/inicio');
   });
   withEdition('desktop', () => assert.equal(currentEdition(), 'desktop'));
   withEdition('WEB', () => assert.equal(currentEdition(), 'desktop'));

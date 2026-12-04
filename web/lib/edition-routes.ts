@@ -3,6 +3,7 @@ import { RETIRED_ROUTES } from './nav.ts';
 export type Edition = 'desktop' | 'web';
 
 const DESKTOP_PAGE_ROUTES = [
+  '/inicio',
   '/videos-largos',
   '/shorts',
   '/streams',

@@ -2,6 +2,7 @@ import { isPathAvailable, type Edition } from './edition-routes.ts';
 import { navSection, sectionForPath, type NavHref } from './nav.ts';
 
 export type SidebarEntryId =
+  | 'inicio'
   | 'demo-completa'
   | 'short'
   | 'clips-de-stream'
@@ -45,6 +46,7 @@ export const SIDEBAR_GROUPS: readonly SidebarGroup[] = [
     id: 'crear',
     label: 'Crear',
     entries: [
+      railEntry('inicio', '/inicio'),
       railEntry('demo-completa', '/videos-largos'),
       railEntry('short', '/shorts'),
       railEntry('clips-de-stream', '/streams'),
@@ -90,6 +92,7 @@ export const SIDEBAR_FOOTER_ENTRIES: readonly SidebarEntry[] = [
 ];
 
 const DESKTOP_VISIBLE_ENTRY_IDS: readonly SidebarEntryId[] = [
+  'inicio',
   'demo-completa',
   'short',
   'clips-de-stream',
