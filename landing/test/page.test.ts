@@ -14,6 +14,10 @@ function constant(name: string): string {
   return match[1] ?? "";
 }
 
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 function attr(tag: string, name: string): string | undefined {
   return new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
 }
@@ -72,9 +76,9 @@ test("every image has an alt", () => {
 
 test("the metadata is in Spanish and filled in", () => {
   assert.match(html, /<html lang="es"/);
-  assert.match(html, new RegExp(`<title>Clips y Shorts de CS2[^<]*${constant("APP_NAME")}</title>`));
+  assert.match(html, new RegExp(`<title>Clips y Shorts de CS2[^<]*${escapeRegExp(constant("APP_NAME"))}</title>`));
   assert.match(html, /<meta name="description" content="[^"]{60,}"/);
-  assert.match(html, new RegExp(`<meta property="og:title" content="[^"]*${constant("APP_NAME")}"`));
+  assert.match(html, new RegExp(`<meta property="og:title" content="[^"]*${escapeRegExp(constant("APP_NAME"))}"`));
   assert.match(html, /<meta property="og:image" content="[^"]+opengraph-image[^"]*"/);
 });
 
