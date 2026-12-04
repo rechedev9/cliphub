@@ -2,6 +2,7 @@ import { isPathAvailable, type Edition } from './edition-routes.ts';
 import { navSection, sectionForPath, type NavHref } from './nav.ts';
 
 export type SidebarEntryId =
+  | 'inicio'
   | 'demo-completa'
   | 'short'
   | 'clips-de-stream'
@@ -32,7 +33,7 @@ export type SidebarEntry = {
   carry?: ScopeCarry;
 };
 
-export type SidebarGroup = { id: string; label: string; desktopLabel?: string; entries: readonly SidebarEntry[] };
+export type SidebarGroup = { id: string; label: string; entries: readonly SidebarEntry[] };
 
 function railEntry(id: SidebarEntryId, href: NavHref, carry?: ScopeCarry): SidebarEntry {
   const { label } = navSection(href);
@@ -45,6 +46,7 @@ export const SIDEBAR_GROUPS: readonly SidebarGroup[] = [
     id: 'crear',
     label: 'Crear',
     entries: [
+      railEntry('inicio', '/inicio'),
       railEntry('demo-completa', '/videos-largos'),
       railEntry('short', '/shorts'),
       railEntry('clips-de-stream', '/streams'),
@@ -64,7 +66,6 @@ export const SIDEBAR_GROUPS: readonly SidebarGroup[] = [
   {
     id: 'equipos-y-jugadores',
     label: 'Estadísticas',
-    desktopLabel: 'Jugadores',
     entries: [
       railEntry('equipos', '/equipos', 'team-stats'),
       railEntry('jugadores', '/jugadores'),
@@ -91,6 +92,7 @@ export const SIDEBAR_FOOTER_ENTRIES: readonly SidebarEntry[] = [
 ];
 
 const DESKTOP_VISIBLE_ENTRY_IDS: readonly SidebarEntryId[] = [
+  'inicio',
   'demo-completa',
   'short',
   'clips-de-stream',
@@ -103,12 +105,15 @@ function entryPath(href: string): string {
   return href.split('?')[0];
 }
 
+export function sidebarShowsGroupLabels(edition: Edition): boolean {
+  return edition !== 'desktop';
+}
+
 export function sidebarGroupsFor(edition: Edition): readonly SidebarGroup[] {
   const desktop = edition === 'desktop';
   return SIDEBAR_GROUPS
     .map((group) => ({
       ...group,
-      label: desktop ? (group.desktopLabel ?? group.label) : group.label,
       entries: group.entries.filter(
         (entry) => isPathAvailable(entryPath(entry.href), edition) && (!desktop || DESKTOP_VISIBLE_ENTRY_IDS.includes(entry.id)),
       ),

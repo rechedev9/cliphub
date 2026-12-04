@@ -57,15 +57,15 @@ test('app tour: the chapters walk the rail in its order and the welcome names ev
   for (const group of SIDEBAR_GROUPS) assert.ok(welcome.includes(group.label), group.label);
 });
 
-test('desktop tour: it explains the visible sections only and names only the visible groups', () => {
+test('desktop tour: it explains the visible sections only and names the rail entries in order', () => {
   const chapters = tourChaptersFor('desktop');
   assert.deepEqual(chapters.map((chapter) => chapter.id), [
-    'welcome', 'load', 'full', 'short', 'streams', 'deliver', 'ideas', 'faceit-players', 'storage', 'settings', 'capture',
+    'welcome', 'home', 'load', 'full', 'short', 'streams', 'deliver', 'ideas', 'faceit-players', 'storage', 'settings', 'capture',
   ]);
   const welcome = chapters[0];
   assert.ok(welcome);
   const copy = [welcome.lead, ...welcome.points.map((point) => point.text)].join(' ');
-  assert.ok(copy.includes('Crear, Jugadores y, al pie'), copy);
+  assert.ok(copy.includes('Inicio, Demo completa, Short, Clips de stream, Mis vídeos, Consejos, Jugadores FACEIT y, al pie'), copy);
   assert.doesNotMatch(copy, /Partidas|Estadísticas|Preparación|analista/);
 });
 

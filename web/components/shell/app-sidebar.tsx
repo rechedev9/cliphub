@@ -9,6 +9,7 @@ import {
   Clapperboard,
   Crosshair,
   Download,
+  House,
   FileText,
   Film,
   HardDrive,
@@ -52,6 +53,7 @@ import {
   activeEntryId,
   sidebarFooterEntriesFor,
   sidebarGroupsFor,
+  sidebarShowsGroupLabels,
   type SidebarEntry,
   type SidebarEntryId,
 } from '@/lib/nav-groups';
@@ -59,11 +61,11 @@ import { sidebarHref, type PageLocation } from '@/lib/nav-scope';
 import { cn } from '@/lib/utils';
 import { PRODUCT_NAME } from '@/lib/product-name';
 
-// The Crear formats tint a small dot with the colour their flow uses; the icon stays neutral.
-const ENTRY_META: Record<SidebarEntryId, { icon: LucideIcon; dot?: string }> = {
-  'demo-completa': { icon: MonitorPlay, dot: 'bg-format-full' },
-  short: { icon: Smartphone, dot: 'bg-format-short' },
-  'clips-de-stream': { icon: Clapperboard, dot: 'bg-format-stream' },
+const ENTRY_META: Record<SidebarEntryId, { icon: LucideIcon }> = {
+  inicio: { icon: House },
+  'demo-completa': { icon: MonitorPlay },
+  short: { icon: Smartphone },
+  'clips-de-stream': { icon: Clapperboard },
   'mis-videos': { icon: Film },
   ideas: { icon: Lightbulb },
   partidas: { icon: Swords },
@@ -87,6 +89,8 @@ export function AppSidebar(): ReactElement {
   const params = useSearchParams();
   const edition = currentEdition();
   const groups = sidebarGroupsFor(edition);
+  const labelled = sidebarShowsGroupLabels(edition);
+  const tall = edition === 'desktop';
   const footerEntries = sidebarFooterEntriesFor(edition);
   const activeId = activeEntryId({ pathname });
   const where: PageLocation = { pathname, search: params.toString() };
@@ -106,20 +110,29 @@ export function AppSidebar(): ReactElement {
       </SidebarHeader>
 
       <SidebarContent className="gap-0 pt-2">
-        {groups.map((group) => (
-          <SidebarGroup key={group.id} className="gap-0.5 px-2 pt-1 pb-3">
+        {groups.map((group, index) => (
+          <SidebarGroup
+            key={group.id}
+            className={cn(
+              'gap-0.5 px-2',
+              labelled ? 'pt-1 pb-3' : 'py-1',
+              !labelled && index > 0 && 'mt-1 border-t border-sidebar-border pt-2',
+            )}
+          >
             {/* [font-size:…] rather than `text-meta`: tailwind-merge files an unknown `text-*` under text colour. */}
-            <SidebarGroupLabel className="h-6 gap-1.5 px-2 [font-size:var(--text-meta)] font-semibold tracking-widest text-fg-3 uppercase">
-              <span aria-hidden className="text-slash">
-                /
-              </span>
-              <span className="truncate whitespace-nowrap">{group.label}</span>
-              <span aria-hidden className="ml-1 h-px min-w-0 flex-1 bg-border" />
-              <span aria-hidden className="h-px w-1.5 bg-fg-4" />
-            </SidebarGroupLabel>
+            {labelled ? (
+              <SidebarGroupLabel className="h-6 gap-1.5 px-2 [font-size:var(--text-meta)] font-semibold tracking-widest text-fg-3 uppercase">
+                <span aria-hidden className="text-slash">
+                  /
+                </span>
+                <span className="truncate whitespace-nowrap">{group.label}</span>
+                <span aria-hidden className="ml-1 h-px min-w-0 flex-1 bg-border" />
+                <span aria-hidden className="h-px w-1.5 bg-fg-4" />
+              </SidebarGroupLabel>
+            ) : null}
             <SidebarMenu className="gap-px">
               {group.entries.map((entry) => (
-                <NavRow key={entry.id} entry={entry} href={sidebarHref(entry, where)} active={entry.id === activeId} />
+                <NavRow key={entry.id} entry={entry} href={sidebarHref(entry, where)} active={entry.id === activeId} tall={tall} />
               ))}
             </SidebarMenu>
           </SidebarGroup>
@@ -146,7 +159,7 @@ export function AppSidebar(): ReactElement {
         )}
         <SidebarMenu className="gap-px">
           {footerEntries.map((entry) => (
-            <NavRow key={entry.id} entry={entry} href={sidebarHref(entry, where)} active={entry.id === activeId} />
+            <NavRow key={entry.id} entry={entry} href={sidebarHref(entry, where)} active={entry.id === activeId} tall={tall} />
           ))}
         </SidebarMenu>
         {/* The web has no PC that records: it offers Studio instead of a capture status. */}
@@ -206,7 +219,9 @@ function StudioDownload(): ReactElement {
   );
 }
 
-function NavRow({ entry, href, active }: { entry: SidebarEntry; href: string; active: boolean }): ReactElement {
+type NavRowProps = { entry: SidebarEntry; href: string; active: boolean; tall: boolean };
+
+function NavRow({ entry, href, active, tall }: NavRowProps): ReactElement {
   const meta = ENTRY_META[entry.id];
   const Icon = meta.icon;
 
@@ -217,7 +232,8 @@ function NavRow({ entry, href, active }: { entry: SidebarEntry; href: string; ac
         isActive={active}
         tooltip={entry.label}
         className={cn(
-          'shell-nav-key h-7 gap-2.5 rounded-md px-2 font-medium text-fg-2',
+          'shell-nav-key gap-2.5 rounded-md px-2 font-medium text-fg-2',
+          tall ? 'h-10 [font-size:var(--text-body)] [&>svg]:size-5' : 'h-7',
           'transition-colors duration-(--dur-instant) ease-standard',
           'hover:bg-sidebar-accent hover:text-fg-1',
           'data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-fg-1',
@@ -225,13 +241,9 @@ function NavRow({ entry, href, active }: { entry: SidebarEntry; href: string; ac
         )}
       >
         <Link href={href} aria-current={active ? 'page' : undefined}>
-          <Icon className={cn('size-4 shrink-0 stroke-[1.5]', active ? 'text-fg-1' : 'text-fg-3')} aria-hidden />
+          <Icon className={cn('shrink-0 stroke-[1.5]', !tall && 'size-4', active ? 'text-fg-1' : 'text-fg-3')} aria-hidden />
           {/* sr-only, not hidden: the icon rail keeps the link's name for screen readers. */}
           <span className="min-w-0 flex-1 truncate group-data-[collapsible=icon]:sr-only">{entry.label}</span>
-          {meta.dot === undefined ? null : (
-            <span aria-hidden title={`Color de ${entry.label}: lo llevan sus botones, pasos y vídeos`}
-              className={cn('size-1.5 shrink-0 rounded-full group-data-[collapsible=icon]:hidden', meta.dot)} />
-          )}
           <NavPending />
         </Link>
       </SidebarMenuButton>

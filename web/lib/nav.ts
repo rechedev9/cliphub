@@ -8,6 +8,7 @@ export const NAV_AREA_LABEL = {
 
 /** Studio nav in rail order: the one source of the section names the rail, the breadcrumb and the guide show. */
 export const NAV_SECTIONS = [
+  { label: 'Inicio', href: '/inicio', area: 'create' },
   { label: 'Demo completa', href: '/videos-largos', area: 'create' },
   { label: 'Short', href: '/shorts', area: 'create' },
   { label: 'Clips de stream', href: '/streams', area: 'create' },

@@ -473,7 +473,7 @@ async function loadStudio(webPort: number, proxyMutationCapability: string): Pro
     webOrigin,
     proxyMutationCapability,
   );
-  const requestedURL = `${webOrigin}/mis-videos`;
+  const requestedURL = `${webOrigin}/inicio`;
   let observedReplacement: SuccessfulNavigationEvidence | null = null;
   let resolveReplacement: ((evidence: SuccessfulNavigationEvidence) => void) | undefined;
   const replacementCompleted = new Promise<SuccessfulNavigationEvidence>((resolve) => {

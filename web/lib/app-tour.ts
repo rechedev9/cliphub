@@ -8,7 +8,7 @@
  */
 import { FACEIT_PLAYERS_HREF, LONG_VIDEOS_HREF, RESULTS_HREF, SHORTS_HREF } from './clips/routes.ts';
 import type { Edition } from './edition-routes.ts';
-import { SIDEBAR_GROUPS, sidebarFooterEntriesFor, sidebarGroupsFor, type SidebarGroup } from './nav-groups.ts';
+import { SIDEBAR_GROUPS, sidebarFooterEntriesFor, sidebarGroupsFor } from './nav-groups.ts';
 import { sectionForPath } from './nav.ts';
 import { BRAND_NAME, PRODUCT_NAME } from './product-name.ts';
 
@@ -35,8 +35,7 @@ export interface TourChapter {
 const WELCOME_LEAD =
   `${PRODUCT_NAME} convierte una demo de CS2 en un Short vertical o en una demo completa grabada desde la vista real de un jugador.`;
 
-function welcomeChapter(groups: readonly SidebarGroup[], extra: string): TourChapter {
-  const rail = groups.map((group) => group.label).join(', ');
+function welcomeChapter(rail: string, extra: string): TourChapter {
   return {
     id: 'welcome',
     kicker: 'ClipHub',
@@ -61,7 +60,25 @@ function welcomeChapter(groups: readonly SidebarGroup[], extra: string): TourCha
 }
 
 export const TOUR_CHAPTERS: readonly TourChapter[] = [
-  welcomeChapter(SIDEBAR_GROUPS, 'También recorta tus streams en Shorts y analiza demos como un analista de equipo.'),
+  welcomeChapter(SIDEBAR_GROUPS.map((group) => group.label).join(', '), 'También recorta tus streams en Shorts y analiza demos como un analista de equipo.'),
+  {
+    id: 'home',
+    kicker: 'Inicio',
+    label: 'Inicio',
+    title: 'Elige qué quieres crear',
+    lead: 'Inicio es lo primero que ves al abrir la aplicación: un acceso directo a cada formato.',
+    points: [
+      {
+        term: 'Un formato por tarjeta',
+        text: 'Demo completa, Short o Clips de stream. Pulsa una tarjeta y entras en su flujo, paso a paso.',
+      },
+      {
+        term: 'Vuelve cuando quieras',
+        text: 'Inicio está arriba en la barra lateral y en el logo.',
+      },
+    ],
+    link: { href: '/inicio', label: 'Ir a Inicio' },
+  },
   {
     id: 'load',
     kicker: 'Crear',
@@ -535,5 +552,6 @@ export function tourChaptersFor(edition: Edition): readonly TourChapter[] {
     const section = sectionForPath(chapter.link.href.split(/[?#]/)[0] ?? chapter.link.href);
     return section !== null && railed.has(section.href);
   });
-  return [welcomeChapter(groups, 'También recorta tus streams en Shorts.'), ...shown];
+  const rail = groups.flatMap((group) => group.entries).map((entry) => entry.label).join(', ');
+  return [welcomeChapter(rail, 'También recorta tus streams en Shorts.'), ...shown];
 }
