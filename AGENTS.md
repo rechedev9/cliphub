@@ -89,8 +89,8 @@ it. [ClipMind and the VPS](.claude/rules/clipmind.md).
   `widepeek` (its own lockfile and pnpm pin, outside the workspace; install it with `cd widepeek && pnpm install`,
   since `pnpm --dir widepeek` runs the root pnpm and fails the pin),
   then `go run ./cmd/zv check`. It does not run the Go tests or the builds. The release workflow runs
-  its own list of checks, which leaves out `content` and `tools/hltv-harvester`: this gate is the
-  only one those two have. The `Makefile` targets (`make check`, `make test`) are aliases for the
+  its own list of checks, which leaves out `content`, `tools/hltv-harvester` and `widepeek`: this
+  gate is the only one those three have. The `Makefile` targets (`make check`, `make test`) are aliases for the
   commands above; a Windows PC without `make` runs the commands.
 - One package: `pnpm --dir <pkg> run typecheck`, `lint`, `test:unit`; `run build` for `web` and
   `landing`. One test: `pnpm --dir <pkg> exec node --test <path>.test.ts`. `landing`'s `test:unit`

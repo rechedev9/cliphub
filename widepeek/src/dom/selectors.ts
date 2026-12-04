@@ -1,4 +1,9 @@
-import { isPartyAcceptLabel, isReadyUpLabel } from './accept-labels.ts';
+import {
+  hasMatchReadyContext,
+  hasPartyInviteSignal,
+  isPartyAcceptLabel,
+  isReadyUpLabel,
+} from './accept-labels.ts';
 
 export interface FoundPlayerNode {
   nickname: string;
@@ -348,20 +353,25 @@ export function findReadyUpButton(): HTMLButtonElement | null {
     if (isExcludedDialog) {
       continue;
     }
-    const hasMatchReadyContext =
+    const isMatchReadyDialog =
       dialogTestId.includes('match-ready') ||
       dialogTestId.includes('queue') ||
-      /\b(match\s+found|match\s+ready|match\s+is\s+ready|ready\s+up|accept\s+match|partida\s+encontrada|aceptar\s+partida|players?\s+ready)\b/i.test(
-        dialogText,
-      );
+      hasMatchReadyContext(dialogText, text);
     if (
-      hasMatchReadyContext &&
+      isMatchReadyDialog &&
       isReadyUpLabel(text)
     ) {
       return btn;
     }
   }
   return null;
+}
+
+export function findPartyInviteInviter(btn: HTMLElement): string {
+  const container = btn.closest<HTMLElement>('[data-testid*="party-invite"], [data-testid*="invite"]');
+  const link = container?.querySelector<HTMLAnchorElement>('a[href*="/players/"], a[href*="/players-modal/"]');
+  const match = link ? /\/players(?:-modal)?\/([^/?#]+)/i.exec(link.getAttribute('href') ?? '') : null;
+  return match ? safeDecodeURIComponent(match[1]).toLowerCase() : '';
 }
 
 export function findPartyInviteAcceptButton(): HTMLButtonElement | null {
@@ -388,9 +398,7 @@ export function findPartyInviteAcceptButton(): HTMLButtonElement | null {
     }
     const hasInviteSignal =
       containerTestId.includes('party-invite') ||
-      /\b(party\s+invite|invited\s+you\s+to\s+(?:join\s+)?(?:their\s+|a\s+)?party|join\s+party|invitación\s+(?:a|de)\s+grupo|te\s+invit[oó]\s+a\s+(?:unirse\s+a\s+)?(?:su\s+|un\s+)?grupo)\b/i.test(
-        containerText,
-      );
+      hasPartyInviteSignal(containerText, text);
     if (hasInviteSignal && isPartyAcceptLabel(text)) {
       return btn;
     }

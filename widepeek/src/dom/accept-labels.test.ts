@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import {
   DIALOG_ABSENCE_GRACE_MS,
   DialogEpisodeTracker,
+  hasMatchReadyContext,
+  hasPartyInviteSignal,
   isPartyAcceptLabel,
   isReadyUpLabel,
   normalizeButtonLabel,
@@ -61,4 +63,44 @@ test('DialogEpisodeTracker starts a new key right after end()', () => {
   const first = tracker.observe(true, 0);
   tracker.end();
   assert.notEqual(tracker.observe(true, 10), first);
+});
+
+test('hasPartyInviteSignal ignores the text of the button itself', () => {
+  assert.equal(hasPartyInviteSignal('jaime_cs join party', 'Join party'), false);
+  assert.equal(hasPartyInviteSignal('jaime_cs invited you to their party join', 'Join'), true);
+  assert.equal(hasPartyInviteSignal('jaime_cs te invitó a su grupo unirse', 'Unirse'), true);
+});
+
+test('hasMatchReadyContext ignores the text of the button itself', () => {
+  assert.equal(hasMatchReadyContext('aceptar partida', 'Aceptar partida'), false);
+  assert.equal(hasMatchReadyContext('match found 0:09 accept', 'Accept'), true);
+  assert.equal(hasMatchReadyContext('accept match? accept', 'Accept'), true);
+});
+
+test('isReadyUpLabel reads question marks, ellipses and spelled-out seconds', () => {
+  assert.equal(isReadyUpLabel('Ready?'), true);
+  assert.equal(isReadyUpLabel('Accept…'), true);
+  assert.equal(isReadyUpLabel('Accept 5 sec'), true);
+  assert.equal(isReadyUpLabel('Accept (10 seconds)'), true);
+});
+
+test('DialogEpisodeTracker holds off after a cancel even if the dialog is remounted', () => {
+  const tracker = new DialogEpisodeTracker('ready');
+  const first = tracker.observe(true, 0);
+  tracker.hold(30_000);
+  assert.equal(tracker.observe(true, 100), null);
+  assert.equal(tracker.observe(false, 1_000), null);
+  assert.equal(tracker.observe(true, 2_600), null);
+  assert.equal(tracker.observe(true, 29_999), null);
+  assert.equal(tracker.observe(true, 30_000), first);
+});
+
+test('DialogEpisodeTracker starts a new key after a hold once the dialog was gone past the grace', () => {
+  const tracker = new DialogEpisodeTracker('party');
+  const first = tracker.observe(true, 0);
+  tracker.hold(30_000);
+  assert.equal(tracker.observe(false, 10_000), null);
+  const next = tracker.observe(true, 31_000);
+  assert.notEqual(next, null);
+  assert.notEqual(next, first);
 });

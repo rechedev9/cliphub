@@ -2,6 +2,7 @@ import React from 'react';
 import {
   findActiveVetoOptions,
   findPartyInviteAcceptButton,
+  findPartyInviteInviter,
   findReadyUpButton,
   findServerConnectCommand,
   isElementInteractive,
@@ -16,7 +17,7 @@ import { DialogEpisodeTracker } from '../../dom/accept-labels.ts';
 import { chooseVetoTarget, isCaptainForMatch } from './auto-veto-logic.ts';
 
 const TOAST_STACK_TOP_PX = 76;
-const COPY_FAILED_TOAST_MS = 8000;
+const CANCEL_HOLD_MS = 30_000;
 
 function copyToClipboardSafe(text: string): Promise<boolean> {
   if (navigator.clipboard?.writeText) {
@@ -194,8 +195,8 @@ export class AutomationRunner {
         style={{
           position: 'fixed',
           top: TOAST_STACK_TOP_PX,
-          left: '50vw',
-          transform: 'translateX(-50%)',
+          left: 0,
+          right: 0,
           zIndex: 2147483001,
           display: 'flex',
           flexDirection: 'column',
@@ -274,6 +275,15 @@ export class AutomationRunner {
     this.renderToastStack();
   }
 
+  private cancelByUser(kind: PendingAction['kind']): void {
+    this.cancelPendingKind(kind, true);
+    if (kind === 'ready') {
+      this.readyEpisodes.hold(Date.now() + CANCEL_HOLD_MS);
+    } else if (kind === 'party') {
+      this.partyEpisodes.hold(Date.now() + CANCEL_HOLD_MS);
+    }
+  }
+
   private scheduleCancelable(
     kind: PendingAction['kind'],
     key: string,
@@ -295,7 +305,7 @@ export class AutomationRunner {
       detail,
       actionLabel: 'Cancel',
       actionTone: 'danger',
-      onAction: () => this.cancelPendingKind(kind, true),
+      onAction: () => this.cancelByUser(kind),
     });
     this.renderToastStack();
 
@@ -339,8 +349,10 @@ export class AutomationRunner {
     }
 
     if (settings.features.autoAcceptPartyInvites) {
-      const key = this.partyEpisodes.observe(findPartyInviteAcceptButton() !== null, Date.now());
-      if (key !== null) {
+      const inviteBtn = findPartyInviteAcceptButton();
+      const episode = this.partyEpisodes.observe(inviteBtn !== null, Date.now());
+      if (episode !== null && inviteBtn !== null) {
+        const key = `${episode}:${findPartyInviteInviter(inviteBtn)}`;
         const delayMs = settings.autoPartyDelaySec * 1000;
         this.scheduleCancelable(
           'party',
@@ -353,7 +365,6 @@ export class AutomationRunner {
             if (liveBtn && document.contains(liveBtn) && isElementInteractive(liveBtn)) {
               liveBtn.click();
               this.showToast('Auto-Accept Party', 'Party invite accepted', 3200, 'notice:party');
-              this.partyEpisodes.end();
               return true;
             }
             return false;
@@ -392,7 +403,7 @@ export class AutomationRunner {
             this.dismissToast('notice:copy-failed');
             this.showToast('Server IP Copied', cmd, 4500, 'notice:copy');
           } else {
-            this.showTimedToast('notice:copy-failed', {
+            this.activeToasts.set('notice:copy-failed', {
               title: 'Server Ready',
               detail: cmd,
               actionLabel: 'Copy IP',
@@ -407,7 +418,8 @@ export class AutomationRunner {
                   }
                 });
               },
-            }, COPY_FAILED_TOAST_MS);
+            });
+            this.renderToastStack();
           }
         });
       }
@@ -537,6 +549,7 @@ export class AutomationRunner {
   cancelMatchroomTimers(): void {
     this.cancelPendingKind('veto', false);
     this.cancelPendingKind('connect', false);
+    this.dismissToast('notice:copy-failed');
   }
 
   destroy(): void {
