@@ -6,7 +6,7 @@ const MINE = { id: '0b6e2f4a-1c3d-4e5f-8a9b-0c1d2e3f4a5b', base: 'prism', name: 
 
 test('the Full Demo gallery shows the catalog in its order, then the own themes, each with its picture', () => {
   const { items } = fullDemoHudGallery({ base: 'arena', themes: [MINE] });
-  assert.deepEqual(items.map((item) => item.label), ['Arena', 'Apex', 'Prism', 'Carbon', 'Pulse', 'Royale', 'Glacier', 'Ember', 'Circuit', 'Focus', 'Mono', 'Tournament', 'Huasopeek', 'martinezSa', 'Mío']);
+  assert.deepEqual(items.map((item) => item.label), ['Arena', 'Apex', 'Prism', 'Carbon', 'Pulse', 'Royale', 'Glacier', 'Ember', 'Circuit', 'Focus', 'Mono', 'Tournament', 'Huasopeek', 'MartinezSa', 'Mío']);
   assert.deepEqual(items[0], { id: 'arena', label: 'Arena', image: '/hud/arena.webp', selected: true });
   assert.deepEqual(items.at(-1), {
     id: 'user:0b6e2f4a-1c3d-4e5f-8a9b-0c1d2e3f4a5b', label: 'Mío', note: 'Tema propio', selected: false,

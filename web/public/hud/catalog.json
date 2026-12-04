@@ -293,8 +293,8 @@
   },
   {
     "id": "martinezsa",
-    "name": "martinezSa",
-    "description": "Tournament en negro y carmesí de HEROIC para el canal de martinezSa: rótulo martinezSa bajo el marcador y foto propia opcional junto al jugador observado.",
+    "name": "MartinezSa",
+    "description": "Tournament en negro y carmesí de HEROIC para el canal de MartinezSa: rótulo MartinezSa bajo el marcador y foto propia opcional junto al jugador observado.",
     "ct": "5CC8FF",
     "t": "FFB02E",
     "background": "0B0B0C",
@@ -313,7 +313,7 @@
     "accent": "line",
     "opacity": 0.94,
     "glow": "B21832",
-    "caption": "martinezSa",
+    "caption": "MartinezSa",
     "caption_color": "FF294D",
     "portrait": true
   }
