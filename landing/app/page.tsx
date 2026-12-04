@@ -1,5 +1,6 @@
 import FilmBackdrop from "@/components/film";
-import { PhoneFan, Ticker, Timeline } from "@/components/hud";
+import HeroShowcase from "@/components/hero-showcase";
+import { Ticker } from "@/components/hud";
 import SiteHeader from "@/components/site-header";
 import Wordmark from "@/components/wordmark";
 import {
@@ -159,8 +160,7 @@ export default function Home() {
               </ul>
             </div>
             <div>
-              <PhoneFan film={POV_FILM} phones={PHONES} />
-              <Timeline />
+              <HeroShowcase film={POV_FILM} phones={PHONES} />
             </div>
           </div>
         </section>
