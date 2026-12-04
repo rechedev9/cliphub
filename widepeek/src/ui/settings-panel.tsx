@@ -216,10 +216,10 @@ const SCOPED_CSS = `
   border-radius: 999px;
 }
 .wp-section-title {
-  padding: 7px 16px 5px;
-  font-size: 10px;
+  padding: 8px 16px 6px;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: ${WIDEPEEK_THEME.textMuted};
   background: rgba(255, 255, 255, 0.02);
@@ -349,15 +349,15 @@ function ToggleRow({
     <div className="wp-row">
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          <span style={{ fontWeight: 600, fontSize: 12.5, color: WIDEPEEK_THEME.textPrimary }}>
+          <span style={{ fontWeight: 600, fontSize: 13, color: WIDEPEEK_THEME.textPrimary }}>
             {item.label}
           </span>
           {item.badge === 'safe' ? (
             <span
               style={{
-                fontSize: 10,
+                fontSize: 11,
                 fontWeight: 600,
-                padding: '1px 5px',
+                padding: '1px 6px',
                 borderRadius: 4,
                 background: WIDEPEEK_THEME.positiveSoft,
                 color: WIDEPEEK_THEME.positive,
@@ -369,19 +369,19 @@ function ToggleRow({
           {item.badge === 'opt-in' ? (
             <span
               style={{
-                fontSize: 10,
+                fontSize: 11,
                 fontWeight: 600,
-                padding: '1px 5px',
+                padding: '1px 6px',
                 borderRadius: 4,
-                background: 'rgba(255,255,255,0.06)',
-                color: WIDEPEEK_THEME.textMuted,
+                background: 'rgba(255,255,255,0.07)',
+                color: WIDEPEEK_THEME.textSecondary,
               }}
             >
               Opt-in
             </span>
           ) : null}
         </div>
-        <div style={{ marginTop: 2, fontSize: 11, color: WIDEPEEK_THEME.textMuted, lineHeight: 1.35 }}>
+        <div style={{ marginTop: 2, fontSize: 12, color: WIDEPEEK_THEME.textMuted, lineHeight: 1.4 }}>
           {item.description}
         </div>
       </div>
@@ -406,9 +406,16 @@ function DelaySliderRow({
 }) {
   return (
     <div style={{ padding: '8px 16px', borderBottom: `1px solid ${WIDEPEEK_THEME.borderSubtle}` }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, marginBottom: 4 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 4 }}>
         <span style={{ color: WIDEPEEK_THEME.textSecondary }}>{label}</span>
-        <span style={{ fontFamily: WIDEPEEK_THEME.monoFamily, color: WIDEPEEK_THEME.textPrimary, fontWeight: 600 }}>
+        <span
+          style={{
+            fontFamily: WIDEPEEK_THEME.numericFamily,
+            fontVariantNumeric: 'tabular-nums',
+            color: WIDEPEEK_THEME.textPrimary,
+            fontWeight: 700,
+          }}
+        >
           {valueSec}s
         </span>
       </div>
@@ -440,8 +447,8 @@ function PriorityList({
   return (
     <div style={{ padding: '12px 16px', borderBottom: `1px solid ${WIDEPEEK_THEME.borderSubtle}` }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 3 }}>
-        <span style={{ fontWeight: 600, fontSize: 12.5, color: WIDEPEEK_THEME.textPrimary }}>{title}</span>
-        <span style={{ fontSize: 10.5, color: WIDEPEEK_THEME.textMuted }}>Bans start from bottom</span>
+        <span style={{ fontWeight: 600, fontSize: 13, color: WIDEPEEK_THEME.textPrimary }}>{title}</span>
+        <span style={{ fontSize: 11, color: WIDEPEEK_THEME.textMuted }}>Bans start from bottom</span>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginTop: 8 }}>
         {items.map((item, idx) => (
@@ -460,15 +467,16 @@ function PriorityList({
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span
                 style={{
-                  fontSize: 10.5,
-                  fontFamily: WIDEPEEK_THEME.monoFamily,
+                  fontSize: 11,
+                  fontFamily: WIDEPEEK_THEME.numericFamily,
+                  fontVariantNumeric: 'tabular-nums',
                   color: WIDEPEEK_THEME.textMuted,
                   width: 20,
                 }}
               >
                 {idx + 1}.
               </span>
-              <span style={{ fontSize: 12, fontWeight: 500, color: WIDEPEEK_THEME.textPrimary }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: WIDEPEEK_THEME.textPrimary }}>
                 {formatLabel(item)}
               </span>
             </div>
@@ -582,8 +590,8 @@ export function SettingsPanel({
         <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
           <WidepeekLogo size={22} />
           <div>
-            <div style={{ fontSize: 13.5, fontWeight: 700, letterSpacing: '-0.01em' }}>Widepeek</div>
-            <div style={{ fontSize: 10.5, color: WIDEPEEK_THEME.textMuted }}>
+            <div style={{ fontSize: 14, fontWeight: 700, letterSpacing: '-0.01em' }}>Widepeek</div>
+            <div style={{ fontSize: 11, color: WIDEPEEK_THEME.textMuted }}>
               {settings.enabled ? 'CS2 FACEIT Companion' : 'Paused'}
             </div>
           </div>
@@ -686,22 +694,29 @@ export function SettingsPanel({
             <div style={{ padding: '12px 16px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                 <div>
-                  <div style={{ fontSize: 12.5, fontWeight: 600 }}>Encounters History Index</div>
-                  <div style={{ fontSize: 11, color: WIDEPEEK_THEME.textMuted }}>{syncText}</div>
+                  <div style={{ fontSize: 13, fontWeight: 600 }}>Encounters History Index</div>
+                  <div style={{ fontSize: 12, color: WIDEPEEK_THEME.textMuted }}>{syncText}</div>
                 </div>
                 <button
                   type="button"
                   className="wp-btn"
                   disabled={isSyncing}
                   onClick={onResyncEncounters}
-                  style={{ padding: '4px 10px', fontSize: 11, fontWeight: 600 }}
+                  style={{ padding: '4px 10px', fontSize: 12, fontWeight: 600 }}
                 >
                   {isSyncing ? 'Syncing...' : 'Re-index'}
                 </button>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: WIDEPEEK_THEME.textSecondary, marginBottom: 4 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: WIDEPEEK_THEME.textSecondary, marginBottom: 4 }}>
                 <span>Indexed CS2 matches</span>
-                <span style={{ fontFamily: WIDEPEEK_THEME.monoFamily, color: WIDEPEEK_THEME.textPrimary }}>
+                <span
+                  style={{
+                    fontFamily: WIDEPEEK_THEME.numericFamily,
+                    fontVariantNumeric: 'tabular-nums',
+                    fontWeight: 700,
+                    color: WIDEPEEK_THEME.textPrimary,
+                  }}
+                >
                   {settings.encountersMatchLimit}
                 </span>
               </div>

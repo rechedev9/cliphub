@@ -75,8 +75,8 @@ export function ProfileOverviewCard({
   return (
     <div
       style={{
-        background: '#161618',
-        border: '1px solid rgba(255, 255, 255, 0.07)',
+        background: '#16171B',
+        border: `1px solid ${WIDEPEEK_THEME.borderSubtle}`,
         borderRadius: 8,
         margin: '0 0 12px',
         overflow: 'hidden',
@@ -85,11 +85,11 @@ export function ProfileOverviewCard({
       {showLevelProgress && (
         <div
           style={{
-            padding: '11px 16px',
+            padding: '12px 16px',
             display: 'flex',
             flexDirection: 'column',
             gap: 8,
-            borderBottom: hasStats ? '1px solid rgba(255, 255, 255, 0.06)' : 'none',
+            borderBottom: hasStats ? '1px solid rgba(255, 255, 255, 0.08)' : 'none',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
@@ -101,7 +101,7 @@ export function ProfileOverviewCard({
                   borderRadius: '50%',
                   border: `2px solid ${badgeColor}`,
                   color: badgeColor,
-                  fontSize: 11.5,
+                  fontSize: 12,
                   fontWeight: 800,
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -114,8 +114,9 @@ export function ProfileOverviewCard({
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
                 <span
                   style={{
-                    fontSize: 15.5,
+                    fontSize: 16,
                     fontWeight: 700,
+                    fontFamily: WIDEPEEK_THEME.numericFamily,
                     color: WIDEPEEK_THEME.textPrimary,
                     fontVariantNumeric: 'tabular-nums',
                   }}
@@ -125,9 +126,9 @@ export function ProfileOverviewCard({
                 {lastMatchDelta !== null && (
                   <span
                     style={{
-                      fontSize: 11,
-                      fontWeight: 600,
-                      fontFamily: WIDEPEEK_THEME.monoFamily,
+                      fontSize: 12,
+                      fontWeight: 700,
+                      fontFamily: WIDEPEEK_THEME.numericFamily,
                       fontVariantNumeric: 'tabular-nums',
                       color: deltaPositive ? WIDEPEEK_THEME.positive : WIDEPEEK_THEME.negative,
                     }}
@@ -137,12 +138,12 @@ export function ProfileOverviewCard({
                 )}
               </div>
             </div>
-            <span style={{ fontSize: 11, color: WIDEPEEK_THEME.textMuted, fontVariantNumeric: 'tabular-nums' }}>
+            <span style={{ fontSize: 12, color: WIDEPEEK_THEME.textMuted, fontVariantNumeric: 'tabular-nums' }}>
               Min L{info.level}: <strong style={{ color: WIDEPEEK_THEME.textSecondary }}>{info.currentMinElo.toLocaleString()}</strong>
             </span>
           </div>
 
-          <div style={{ height: 4, width: '100%', background: '#24252A', borderRadius: 999, overflow: 'hidden' }}>
+          <div style={{ height: 5, width: '100%', background: '#24252A', borderRadius: 999, overflow: 'hidden' }}>
             <div
               style={{
                 height: '100%',
@@ -158,7 +159,7 @@ export function ProfileOverviewCard({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              fontSize: 11,
+              fontSize: 12,
               color: WIDEPEEK_THEME.textSecondary,
             }}
           >
@@ -166,7 +167,7 @@ export function ProfileOverviewCard({
             {info.nextLevelElo !== null && (
               <span
                 style={{
-                  fontFamily: WIDEPEEK_THEME.monoFamily,
+                  fontFamily: WIDEPEEK_THEME.numericFamily,
                   fontVariantNumeric: 'tabular-nums',
                   color: WIDEPEEK_THEME.textMuted,
                 }}
@@ -186,11 +187,11 @@ export function ProfileOverviewCard({
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: 8,
-              padding: '9px 16px 6px',
+              padding: '10px 16px 6px',
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span style={{ fontSize: 11, fontWeight: 600, color: WIDEPEEK_THEME.textSecondary }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: WIDEPEEK_THEME.textSecondary }}>
                 Last {summary.matchesCount} CS2 matches
               </span>
               {summary.streakType && summary.streakCount >= 2 && (
@@ -198,6 +199,9 @@ export function ProfileOverviewCard({
                   style={{
                     fontSize: 11,
                     fontWeight: 700,
+                    padding: '1px 6px',
+                    borderRadius: 4,
+                    background: summary.streakType === 'W' ? WIDEPEEK_THEME.positiveSoft : WIDEPEEK_THEME.negativeSoft,
                     color: summary.streakType === 'W' ? WIDEPEEK_THEME.positive : WIDEPEEK_THEME.negative,
                   }}
                 >
@@ -241,10 +245,11 @@ export function ProfileOverviewCard({
                 >
                   <span
                     style={{
-                      fontSize: 15.5,
+                      fontSize: 16,
                       fontWeight: 700,
-                      fontFamily: WIDEPEEK_THEME.monoFamily,
+                      fontFamily: WIDEPEEK_THEME.numericFamily,
                       fontVariantNumeric: 'tabular-nums',
+                      letterSpacing: '-0.01em',
                       color: valColor,
                       lineHeight: 1.25,
                     }}
@@ -253,8 +258,8 @@ export function ProfileOverviewCard({
                   </span>
                   <span
                     style={{
-                      fontSize: 10,
-                      fontWeight: 500,
+                      fontSize: 11,
+                      fontWeight: 600,
                       color: WIDEPEEK_THEME.textMuted,
                     }}
                   >
@@ -272,16 +277,16 @@ export function ProfileOverviewCard({
                 alignItems: 'center',
                 gap: 14,
                 flexWrap: 'wrap',
-                padding: '7px 16px',
-                borderTop: '1px solid rgba(255, 255, 255, 0.05)',
-                fontSize: 11,
-                color: WIDEPEEK_THEME.textMuted,
+                padding: '8px 16px',
+                borderTop: '1px solid rgba(255, 255, 255, 0.07)',
+                fontSize: 12,
+                color: WIDEPEEK_THEME.textSecondary,
               }}
             >
-              <span>Top maps</span>
+              <span style={{ color: WIDEPEEK_THEME.textMuted }}>Top maps</span>
               {topMaps.map((m) => (
                 <span key={m.map} style={{ fontVariantNumeric: 'tabular-nums' }}>
-                  <strong style={{ color: WIDEPEEK_THEME.textSecondary, fontWeight: 600 }}>
+                  <strong style={{ color: WIDEPEEK_THEME.textPrimary, fontWeight: 600 }}>
                     {formatMapLabel(m.map)}
                   </strong>{' '}
                   {m.matches}g · {m.winRate.toFixed(0)}% · {m.kdRatio.toFixed(2)} KD

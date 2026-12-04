@@ -125,6 +125,7 @@ export default defineContentScript({
         return;
       }
       if (!circuitBreaker.recordAndAllow()) {
+        coordinator.runGlobalAutomation(settings);
         return;
       }
       void coordinator.syncForRoute(route, settings, disableFocusMode);

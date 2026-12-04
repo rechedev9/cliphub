@@ -74,7 +74,7 @@ export function LevelProgressWidget({
               borderRadius: '50%',
               border: `2px solid ${badgeColor}`,
               color: badgeColor,
-              fontSize: 11.5,
+              fontSize: 12,
               fontWeight: 800,
               display: 'inline-flex',
               alignItems: 'center',
@@ -88,8 +88,9 @@ export function LevelProgressWidget({
           <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: 8, minWidth: 0 }}>
             <span
               style={{
-                fontSize: compact ? 14.5 : 16,
+                fontSize: compact ? 15 : 16,
                 fontWeight: 700,
+                fontFamily: WIDEPEEK_THEME.numericFamily,
                 color: WIDEPEEK_THEME.textPrimary,
                 fontVariantNumeric: 'tabular-nums',
                 whiteSpace: 'nowrap',
@@ -100,9 +101,9 @@ export function LevelProgressWidget({
             {lastMatchDelta !== null && (
               <span
                 style={{
-                  fontSize: 11,
-                  fontWeight: 600,
-                  fontFamily: WIDEPEEK_THEME.monoFamily,
+                  fontSize: 12,
+                  fontWeight: 700,
+                  fontFamily: WIDEPEEK_THEME.numericFamily,
                   fontVariantNumeric: 'tabular-nums',
                   whiteSpace: 'nowrap',
                   color: deltaPositive ? WIDEPEEK_THEME.positive : WIDEPEEK_THEME.negative,
@@ -115,7 +116,7 @@ export function LevelProgressWidget({
         </div>
         <span
           style={{
-            fontSize: 11,
+            fontSize: 12,
             color: WIDEPEEK_THEME.textMuted,
             fontVariantNumeric: 'tabular-nums',
             whiteSpace: 'nowrap',
@@ -127,7 +128,7 @@ export function LevelProgressWidget({
 
       <div
         style={{
-          height: 4,
+          height: 5,
           width: '100%',
           background: '#24252A',
           borderRadius: 999,
@@ -152,7 +153,7 @@ export function LevelProgressWidget({
           justifyContent: 'space-between',
           flexWrap: 'wrap',
           gap: 6,
-          fontSize: 11,
+          fontSize: 12,
           color: WIDEPEEK_THEME.textSecondary,
         }}
       >
@@ -160,7 +161,7 @@ export function LevelProgressWidget({
         {info.nextLevelElo !== null && (
           <span
             style={{
-              fontFamily: WIDEPEEK_THEME.monoFamily,
+              fontFamily: WIDEPEEK_THEME.numericFamily,
               fontVariantNumeric: 'tabular-nums',
               color: WIDEPEEK_THEME.textMuted,
               whiteSpace: 'nowrap',

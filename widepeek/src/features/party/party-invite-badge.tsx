@@ -21,11 +21,11 @@ export function PartyInviteBadge({ profile }: PartyInviteBadgeProps): React.Reac
         gap: 6,
         maxWidth: '100%',
         marginTop: 4,
-        padding: '2px 7px',
+        padding: '3px 8px',
         borderRadius: 5,
         background: WIDEPEEK_THEME.surfaceElevated,
         border: `1px solid ${WIDEPEEK_THEME.borderSubtle}`,
-        fontSize: 11,
+        fontSize: 12,
         lineHeight: 1.25,
         color: WIDEPEEK_THEME.textSecondary,
       }}
@@ -34,8 +34,9 @@ export function PartyInviteBadge({ profile }: PartyInviteBadgeProps): React.Reac
       <span
         style={{
           color: WIDEPEEK_THEME.textPrimary,
-          fontWeight: 600,
-          fontFamily: WIDEPEEK_THEME.monoFamily,
+          fontWeight: 700,
+          fontFamily: WIDEPEEK_THEME.numericFamily,
+          fontVariantNumeric: 'tabular-nums',
           whiteSpace: 'nowrap',
         }}
       >
