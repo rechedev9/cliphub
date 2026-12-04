@@ -23,7 +23,7 @@ refuses the next with a 409.
 
 Then read the plan's summary:
 
-- It ends with «Con el radar de ClipHub en lugar del de CS2.». Without that line, plan again; a
+- It ends with «Con el radar de SocialPro Studio en lugar del de CS2.». Without that line, plan again; a
   summary that still lacks it goes to the user.
 - **The player's own settings**: when the player is in `list_pro_settings` (donk, s1mple, m0NESY,
   w0nderful, EliGE, ropz, ZywOo and others), the summary says «Graba con la configuración de

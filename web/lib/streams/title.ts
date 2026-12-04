@@ -9,7 +9,7 @@ export function streamTitle(job: Pick<StreamJob, 'title' | 'source_url' | 'edit_
   return clipTitle || 'Stream sin título';
 }
 
-/** Browser tab title for one stream project; follows the root `%s · ClipHub` template. */
+/** Browser tab title for one stream project; follows the root `%s · <brand name>` template. */
 export function streamDocumentTitle(projectTitle: string): string {
   return `${projectTitle} · Clips de stream · ${BRAND_NAME}`;
 }

@@ -34,7 +34,7 @@ const plexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  // Segments set their own `title` and land as "Partidas · ClipHub".
+  // Segments set their own `title` and land as "Partidas · <brand name>".
   title: { default: BRAND_NAME, template: `%s · ${BRAND_NAME}` },
   description: 'Crea vídeos y analiza tus demos de CS2 en tu propio equipo.',
 };

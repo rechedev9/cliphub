@@ -15,7 +15,6 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { useBrandKit } from '@/components/clips/brand-kit-editor';
 import { PresetScene, presetHudMode } from './preset-preview';
-import { BRAND_NAME } from '@/lib/product-name';
 
 type Size = { w: number; h: number };
 const RADAR_SHARE: Record<RadarSize, number> = { small: 0.26, medium: 0.32, large: 0.4 };
@@ -309,7 +308,7 @@ function Texts({ edit, frame, size, player, map }: { edit: EditConfig; frame: Pr
   const title = text.title;
   const titleSize = fitFontSize(title, { base: portrait ? 72 : 58, safeWidth: w - 120 });
   const intro = edit.introText?.trim() || title;
-  const outro = edit.outroText?.trim() || BRAND_NAME;
+  const outro = edit.outroText?.trim() || 'ClipHub';
   return (
     <>
       {frame.hook > 0 ? <Label text={title} x={w / 2} y={150} size={titleSize} opacity={frame.hook} /> : null}

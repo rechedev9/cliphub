@@ -12,7 +12,7 @@ const OLD_NAME = /ClipHub\s+Studio/;
 
 const manifest = JSON.parse(fs.readFileSync(path.join(DESKTOP_ROOT, 'package.json'), 'utf8'));
 
-const PINNED = 'it is an internal identifier: changing it empties the profile of current users and breaks auto-update (ADR-001: SocialPro Studio changes the visible brand only)';
+const PINNED = 'it is an internal identifier: changing it empties the profile of current users and breaks auto-update (ADR-001 in docs/shaping/socialpro-studio.md: SocialPro Studio changes the visible brand only)';
 
 test('the identifiers that hold user profiles and updates are pinned', () => {
   assert.equal(manifest.name, 'cliphub-studio', `package name names the %APPDATA% profile folder; ${PINNED}`);
