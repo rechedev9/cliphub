@@ -1,6 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SIDEBAR_FOOTER_ENTRIES, SIDEBAR_GROUPS, VOICE_HREF, activeEntryId, type SidebarEntry } from './nav-groups.ts';
+import {
+  SIDEBAR_FOOTER_ENTRIES,
+  SIDEBAR_GROUPS,
+  VOICE_HREF,
+  activeEntryId,
+  sidebarFooterEntriesFor,
+  sidebarGroupsFor,
+  type SidebarEntry,
+} from './nav-groups.ts';
+import type { Edition } from './edition-routes.ts';
 import { NAV_SECTIONS } from './nav.ts';
 import { hubTeamHref, scopeTeamId, sidebarHref, withTeam } from './nav-scope.ts';
 
@@ -53,6 +62,37 @@ test('rail: each page lights exactly one entry', () => {
   assert.equal(at('/series/abc'), 'short');
   assert.equal(at('/settings'), 'ajustes');
   assert.equal(at('/nope'), null);
+});
+
+function rail(edition: Edition): [string, string[]][] {
+  return sidebarGroupsFor(edition).map((group) => [group.label, group.entries.map((railed) => railed.label)]);
+}
+
+test('desktop rail: only content creation and the FACEIT players, with the footer as it was', () => {
+  assert.deepEqual(rail('desktop'), [
+    ['Crear', ['Demo completa', 'Short', 'Clips de stream', 'Mis vídeos', 'Consejos']],
+    ['Jugadores', ['Jugadores FACEIT']],
+  ]);
+  assert.deepEqual(sidebarFooterEntriesFor('desktop').map((railed) => railed.label), ['Almacenamiento', 'Ajustes']);
+});
+
+test('desktop rail: a hidden page lights no visible entry', () => {
+  const visible = new Set(
+    [...sidebarGroupsFor('desktop').flatMap((group) => group.entries), ...sidebarFooterEntriesFor('desktop')].map((railed) => railed.id),
+  );
+  for (const pathname of ['/partidas', '/replay', '/replay/playlists', '/jugadores', '/equipos', '/libreta', '/informes']) {
+    const active = activeEntryId({ pathname });
+    assert.ok(active === null || !visible.has(active), pathname);
+  }
+  assert.equal(activeEntryId({ pathname: '/jugadores/faceit' }), 'jugadores-faceit');
+});
+
+test('web rail: ClipHub Strats keeps its analysis groups', () => {
+  assert.deepEqual(rail('web'), [
+    ['Partidas', ['Partidas', 'Replay 2D', 'Buscador de patrones']],
+    ['Estadísticas', ['Equipos', 'Jugadores', 'Ranking']],
+    ['Preparación', ['Libreta', 'Editor de tácticas', 'Lineups pro', 'Informes']],
+  ]);
 });
 
 test('voice button: opens the Voz del equipo section of Ajustes', () => {
