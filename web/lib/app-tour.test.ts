@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TOUR_CHAPTERS } from './app-tour.ts';
+import { TOUR_CHAPTERS, tourChaptersFor } from './app-tour.ts';
 import { NAV_SECTIONS, RETIRED_ROUTES, sectionForPath } from './nav.ts';
 import { SIDEBAR_FOOTER_ENTRIES, SIDEBAR_GROUPS } from './nav-groups.ts';
 
@@ -55,4 +55,24 @@ test('app tour: the chapters walk the rail in its order and the welcome names ev
   assert.deepEqual(TOUR_CHAPTERS.map((chapter) => chapter.kicker).filter((kicker) => railed.has(kicker)), rail);
   const welcome = TOUR_CHAPTERS[0]?.points.map((point) => point.text).join(' ') ?? '';
   for (const group of SIDEBAR_GROUPS) assert.ok(welcome.includes(group.label), group.label);
+});
+
+test('desktop tour: it explains the visible sections only and names only the visible groups', () => {
+  const chapters = tourChaptersFor('desktop');
+  assert.deepEqual(chapters.map((chapter) => chapter.id), [
+    'welcome', 'load', 'full', 'short', 'streams', 'deliver', 'ideas', 'faceit-players', 'storage', 'settings', 'capture',
+  ]);
+  const welcome = chapters[0];
+  assert.ok(welcome);
+  const copy = [welcome.lead, ...welcome.points.map((point) => point.text)].join(' ');
+  assert.ok(copy.includes('Crear, Jugadores y, al pie'), copy);
+  assert.doesNotMatch(copy, /Partidas|Estadísticas|Preparación|analista/);
+});
+
+test('web tour: ClipHub Strats keeps every chapter and its welcome copy', () => {
+  const chapters = tourChaptersFor('web');
+  assert.deepEqual(chapters, TOUR_CHAPTERS);
+  const welcome = chapters[0];
+  assert.ok(welcome?.lead.endsWith('analiza demos como un analista de equipo.'));
+  assert.ok(welcome.points.some((point) => point.text.includes('Crear, Partidas, Estadísticas, Preparación y, al pie')));
 });

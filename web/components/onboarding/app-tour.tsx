@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useSyncExternalStore, type ReactElement } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Check } from 'lucide-react';
-import { TOUR_CHAPTERS, TOUR_TITLE, type TourChapter } from '@/lib/app-tour';
+import { TOUR_TITLE, tourChaptersFor, type TourChapter } from '@/lib/app-tour';
 import {
   appTourSnapshot,
   closeAppTour,
@@ -16,6 +16,7 @@ import {
   tourWasSeen,
 } from '@/lib/app-tour-state';
 import { getDesktopSettingsBridge } from '@/lib/desktop-settings';
+import { currentEdition } from '@/lib/edition-routes';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -34,9 +35,10 @@ function browserStorage(): Storage | null {
  */
 export function AppTour(): ReactElement {
   const state = useSyncExternalStore(subscribeToAppTour, appTourSnapshot, serverAppTourSnapshot);
-  const last = TOUR_CHAPTERS.length - 1;
+  const chapters = tourChaptersFor(currentEdition());
+  const last = chapters.length - 1;
   const index = Math.min(Math.max(state.chapter, 0), last);
-  const chapter = TOUR_CHAPTERS[index];
+  const chapter = chapters[index];
 
   useEffect(() => {
     const autoOpen = shouldAutoOpenTour({
@@ -69,7 +71,7 @@ export function AppTour(): ReactElement {
               {TOUR_TITLE}
             </DialogTitle>
             <ol className="flex flex-col">
-              {TOUR_CHAPTERS.map((entry, i) => (
+              {chapters.map((entry, i) => (
                 <li key={entry.id}>
                   <button
                     type="button"
