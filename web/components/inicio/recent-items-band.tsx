@@ -6,7 +6,7 @@ import { ArrowRight, Clapperboard, Film, Sparkles } from 'lucide-react';
 import type { Match, Video } from '@/lib/api/types';
 import type { StreamJob } from '@/lib/api/streams';
 import { videoDisplayTitle, videoKind, type VideoKind } from '@/lib/clips/results';
-import { FACEIT_PLAYERS_HREF, RESULTS_HREF, SHORTS_HREF, visorHref } from '@/lib/clips/routes';
+import { FACEIT_PLAYERS_HREF, RESULTS_HREF, SHORTS_HREF, demoVisorEntryId, visorHref } from '@/lib/clips/routes';
 import { prettyMapName, timeAgo } from '@/lib/format';
 import { streamTitle } from '@/lib/streams/title';
 import type { DraftKind, StudioDraftEntry } from '@/lib/studio-query/drafts';
@@ -74,7 +74,7 @@ function buildVideoCard(video: Video): RecentCardItem {
     sortAt: video.createdAt,
     title,
     subtitle: subtitleParts.join(' · ') || 'Vídeo terminado',
-    href: isShort ? visorHref(video.id) : RESULTS_HREF,
+    href: isShort ? visorHref(demoVisorEntryId(video.id)) : RESULTS_HREF,
     posterUrl: video.thumbnailUrl,
     map: hasKnownMap(video.map) ? video.map : undefined,
     kindLabel: VIDEO_KIND_LABEL[kind],

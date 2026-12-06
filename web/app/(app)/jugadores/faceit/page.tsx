@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { Suspense, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { RefreshCw, Users } from 'lucide-react';
 import {
   FACEIT_CODES,
@@ -65,7 +66,33 @@ function savedRankingChoice(): RankingChoice | null {
   }
 }
 
+function FaceitPlayersSkeleton(): ReactNode {
+  return (
+    <HubLayout
+      title="Jugadores FACEIT"
+      description="Sigue jugadores, explora el ranking por país o región y abre sus partidas para descargar demos."
+    >
+      <div role="status" aria-label="Cargando jugadores" className="grid min-w-0 items-start gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
+        <div className="h-96 animate-pulse rounded-[var(--sp-radius-card)] border border-(--sp-hairline) bg-(--sp-surface-card)" />
+        <div className="space-y-4">
+          <div className="h-36 animate-pulse rounded-[var(--sp-radius-card)] border border-(--sp-hairline) bg-(--sp-surface-card)" />
+          <div className="h-80 animate-pulse rounded-[var(--sp-radius-card)] border border-(--sp-hairline) bg-(--sp-surface-card)" />
+        </div>
+      </div>
+    </HubLayout>
+  );
+}
+
 export default function FaceitPlayersPage(): ReactNode {
+  return (
+    <Suspense fallback={<FaceitPlayersSkeleton />}>
+      <FaceitPlayersView />
+    </Suspense>
+  );
+}
+
+function FaceitPlayersView(): ReactNode {
+  const requestedPlayerId = useSearchParams().get('jugador');
   const followedQuery = useFollowedFaceitPlayers();
   const countriesQuery = useFaceitCountries();
   const appInfoQuery = useDesktopAppInfo();
@@ -86,6 +113,12 @@ export default function FaceitPlayersPage(): ReactNode {
   useEffect(() => {
     setSavedChoice(savedRankingChoice());
   }, []);
+
+  useEffect(() => {
+    if (!requestedPlayerId) return;
+    setSelectedID(requestedPlayerId);
+    setChosenTab('seguidos');
+  }, [requestedPlayerId]);
 
   const players = useMemo(() => followedQuery.data?.players ?? [], [followedQuery.data?.players]);
   const rosterRefreshing = followedQuery.data?.refreshing ?? false;

@@ -17,6 +17,7 @@ import { streamsApi, type StreamJob } from '@/lib/api/streams';
 import type { CaptureReadiness, CaptureStatus, Match, Video } from '@/lib/api/types';
 import { currentEdition } from '@/lib/edition-routes';
 import { progressSince as computeProgressSince } from '@/lib/job-stall';
+import { sortStreamJobs } from '@/lib/streams/list';
 import {
   CAPTURE_ACTIVE_ATTRIBUTE,
   collectShellJobs,
@@ -26,10 +27,12 @@ import {
 } from '@/lib/shell-activity';
 import { browserWindowActivity } from '@/lib/window-activity';
 import {
+  INITIAL_DOM_ACTIVITY_STATE,
   applyActivityInvalidations,
   computeActivityCounts,
   deriveStudioSystemReadiness,
   diffActivityTransitions,
+  isStudioActivityQueryEnabled,
   resolveActivityPollInterval,
   type ActivitySnapshot,
   type StudioActivityCounts,
@@ -169,14 +172,20 @@ export function StudioActivityProvider({ children }: { readonly children: ReactN
   const queryClient = useQueryClient();
   const previousSnapshotRef = useRef<ActivitySnapshot | null>(null);
   const fastUntilRef = useRef(0);
+  const [hydrated, setHydrated] = useState(false);
   const [mutationFastActive, setMutationFastActive] = useState(false);
-  const [domState, setDomState] = useState<DomActivityState>(() => readDomActivityState());
-  const wasActiveRef = useRef(domState.windowActive && !domState.isDocumentHidden);
+  const [domState, setDomState] = useState<DomActivityState>(INITIAL_DOM_ACTIVITY_STATE);
+  const wasActiveRef = useRef(INITIAL_DOM_ACTIVITY_STATE.windowActive && !INITIAL_DOM_ACTIVITY_STATE.isDocumentHidden);
   const lastProgressSinceRef = useRef<ReadonlyMap<string, number>>(EMPTY_PROGRESS_SINCE);
+  const queriesEnabled = isStudioActivityQueryEnabled({ isDesktop, hydrated });
+
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
 
   const activityQuery = useQuery<ActivityQueryState, StudioApiError>({
     queryKey: studioQueryKeys.activity,
-    enabled: isDesktop,
+    enabled: queriesEnabled,
     staleTime: 0,
     refetchOnWindowFocus: false,
     queryFn: async (): Promise<ActivityQueryState> => {
@@ -214,7 +223,7 @@ export function StudioActivityProvider({ children }: { readonly children: ReactN
         queryClient.setQueryData(studioQueryKeys.videos.list(), videos);
       }
       if (streamsResult.status === 'fulfilled') {
-        queryClient.setQueryData(studioQueryKeys.streams.list, streams);
+        queryClient.setQueryData(studioQueryKeys.streams.list, sortStreamJobs(streams));
       }
 
       const transitionPlan = diffActivityTransitions(prev, nextSnapshot);
@@ -249,7 +258,7 @@ export function StudioActivityProvider({ children }: { readonly children: ReactN
       };
     },
     refetchInterval: (query) => {
-      if (!isDesktop) return false;
+      if (!queriesEnabled) return false;
       const state = readDomActivityState();
       const data = query.state.data;
       const hasActiveJobs = (data?.jobs.length ?? 0) > 0 || Date.now() < fastUntilRef.current;
@@ -264,18 +273,18 @@ export function StudioActivityProvider({ children }: { readonly children: ReactN
 
   const readinessQuery = useQuery<CaptureReadiness, StudioApiError>({
     queryKey: studioQueryKeys.status.captureReadiness,
-    enabled: isDesktop,
+    enabled: queriesEnabled,
     staleTime: 30_000,
     queryFn: () => api.getCaptureReadiness(),
   });
 
   const refresh = useCallback(async (): Promise<void> => {
-    if (!isDesktop) return;
+    if (!queriesEnabled) return;
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: studioQueryKeys.activity }),
       queryClient.invalidateQueries({ queryKey: studioQueryKeys.status.captureReadiness }),
     ]);
-  }, [isDesktop, queryClient]);
+  }, [queriesEnabled, queryClient]);
 
   useEffect(() => {
     if (!isDesktop || typeof document === 'undefined') return undefined;

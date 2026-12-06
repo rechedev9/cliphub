@@ -13,6 +13,7 @@ import {
   type StreamVoiceSettings,
 } from '../api/streams.ts';
 import { currentEdition } from '../edition-routes.ts';
+import { sortStreamJobs } from '../streams/list.ts';
 import { studioQueryKeys } from './query-keys.ts';
 
 function isDesktop(): boolean {
@@ -23,6 +24,7 @@ export function useStreamJobs(options?: { readonly enabled?: boolean }) {
   return useQuery<StreamJob[]>({
     queryKey: studioQueryKeys.streams.list,
     queryFn: () => streamsApi.listJobs(),
+    select: sortStreamJobs,
     enabled: isDesktop() && (options?.enabled ?? true),
     staleTime: 15_000,
   });

@@ -2,10 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { api } from '@/lib/api';
-import { listFollowedFaceitPlayers } from '@/lib/api/faceit';
-import { streamsApi } from '@/lib/api/streams';
+import { listFollowedFaceitPlayers, type FaceitFollowedList } from '@/lib/api/faceit';
+import { streamsApi, type StreamJob } from '@/lib/api/streams';
+import type { Match, Video } from '@/lib/api/types';
+import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import {
   DESKTOP_PALETTE_GROUP_LABEL,
   desktopPaletteEntityRows,
@@ -71,19 +74,50 @@ export function DesktopCommandPalette(): ReactElement {
 
 function PaletteDialog({ onClose }: { onClose: () => void }): ReactElement {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
-  const [sources, setSources] = useState<DesktopPaletteSources>(EMPTY_SOURCES);
-  const [loading, setLoading] = useState(true);
+  const [sources, setSources] = useState<DesktopPaletteSources>(() => ({
+    videos: queryClient.getQueryData<Video[]>(studioQueryKeys.videos.list()) ?? EMPTY_SOURCES.videos,
+    matches: queryClient.getQueryData<Match[]>(studioQueryKeys.demos.list) ?? EMPTY_SOURCES.matches,
+    streams: queryClient.getQueryData<StreamJob[]>(studioQueryKeys.streams.list) ?? EMPTY_SOURCES.streams,
+    faceitPlayers:
+      queryClient.getQueryData<FaceitFollowedList>(studioQueryKeys.faceit.followed)?.players ??
+      EMPTY_SOURCES.faceitPlayers,
+  }));
+  const [loading, setLoading] = useState(() => {
+    return (
+      queryClient.getQueryData(studioQueryKeys.videos.list()) === undefined &&
+      queryClient.getQueryData(studioQueryKeys.demos.list) === undefined &&
+      queryClient.getQueryData(studioQueryKeys.streams.list) === undefined &&
+      queryClient.getQueryData(studioQueryKeys.faceit.followed) === undefined
+    );
+  });
   const listRef = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
     let cancelled = false;
     void Promise.allSettled([
-      api.listVideos(),
-      api.listMatches(),
-      streamsApi.listJobs(),
-      listFollowedFaceitPlayers(),
+      queryClient.ensureQueryData({
+        queryKey: studioQueryKeys.videos.list(),
+        queryFn: () => api.listVideos(),
+        staleTime: 15_000,
+      }),
+      queryClient.ensureQueryData({
+        queryKey: studioQueryKeys.demos.list,
+        queryFn: () => api.listMatches(),
+        staleTime: 15_000,
+      }),
+      queryClient.ensureQueryData({
+        queryKey: studioQueryKeys.streams.list,
+        queryFn: () => streamsApi.listJobs(),
+        staleTime: 15_000,
+      }),
+      queryClient.ensureQueryData({
+        queryKey: studioQueryKeys.faceit.followed,
+        queryFn: () => listFollowedFaceitPlayers(),
+        staleTime: 30_000,
+      }),
     ]).then(([videos, matches, streams, faceit]) => {
       if (cancelled) return;
       setSources({
@@ -97,7 +131,7 @@ function PaletteDialog({ onClose }: { onClose: () => void }): ReactElement {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [queryClient]);
 
   const rows = useMemo<DesktopPaletteRow[]>(() => {
     const local = desktopPaletteLocalRows(query);

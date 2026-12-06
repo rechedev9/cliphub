@@ -38,6 +38,7 @@ import {
   type StreamFailureKind,
 } from '@/lib/streams/plan';
 import { affiliateFamilyLabel, isAffiliateStyle, stylesForFamily } from '@/lib/api/types';
+import { STUDIO_POLL_INTERVALS } from '@/lib/studio-query/activity';
 import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import { useSaveStreamEditPlanMutation, useStartStreamRenderMutation } from '@/lib/studio-query/use-streams';
 import { CREATE_FLOW } from '@/lib/produce/create-flow';
@@ -158,8 +159,10 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
   const jobQuery = useQuery<StreamJob | null>({
     queryKey: studioQueryKeys.streams.detail(id),
     queryFn: () => streamsApi.getJob(id),
-    refetchInterval: (query) =>
-      windowActive && !captureActive && query.state.data?.status === 'acquiring' ? 1200 : false,
+    refetchInterval: (query) => {
+      if (!windowActive || query.state.data?.status !== 'acquiring') return false;
+      return captureActive ? STUDIO_POLL_INTERVALS.captureActiveMs : 1200;
+    },
   });
 
   useEffect(() => {
@@ -230,10 +233,10 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
       ),
     enabled: Boolean(renderPollTarget),
     refetchInterval: (query) => {
-      if (!renderPollTarget || !windowActive || captureActive) return false;
+      if (!renderPollTarget || !windowActive) return false;
       const status = query.state.data?.status;
       if (status === 'rendered' || status === 'failed') return false;
-      return 1500;
+      return captureActive ? STUDIO_POLL_INTERVALS.captureActiveMs : 1500;
     },
   });
 

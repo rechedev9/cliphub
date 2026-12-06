@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { getDesktopSettingsBridge, type StudioAppInfo } from '@/lib/desktop-settings';
+import { PRODUCT_NAME } from '@/lib/product-name';
 import { useDesktopAppInfo } from '@/lib/studio-query/use-settings';
 import { Surface } from '@/components/ds/surface';
 import { PlaybackDiagnostics } from './playback-diagnostics';
@@ -53,7 +54,7 @@ export function StudioInfo(): ReactNode {
     <SettingsSection
       id="studio"
       title="Actualizaciones e información"
-      description="Versión instalada de SocialPro Studio y diagnóstico del motor de vídeo."
+      description={`Versión instalada de ${PRODUCT_NAME} y diagnóstico del motor de vídeo.`}
     >
       {body}
       <UpdateCheck />

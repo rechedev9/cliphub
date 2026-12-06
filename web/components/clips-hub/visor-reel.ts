@@ -37,6 +37,20 @@ export function visorSlotTransform(offset: VisorReelOffset): string {
   return `translate3d(${xShift}, 0px, calc(${SIDE_Z_PX}px * var(--shell-depth, 1))) rotateY(calc(${yaw}deg * var(--shell-depth, 1))) scale(${SIDE_SCALE})`;
 }
 
+export function resolveCenterSlotTransform(input: {
+  readonly spatialTransform: string;
+  readonly flat: boolean;
+  readonly dragOffset: number | null;
+}): string | undefined {
+  if (input.dragOffset !== null) {
+    return input.flat
+      ? `translateX(${input.dragOffset}px)`
+      : `${input.spatialTransform} translateX(${input.dragOffset}px)`;
+  }
+  if (input.flat) return undefined;
+  return input.spatialTransform;
+}
+
 export function computeVisorReelSlots(entries: readonly VisorEntry[], activeIndex: number): VisorReelSlot[] {
   if (entries.length === 0) return [];
   const clamped = Math.min(entries.length - 1, Math.max(0, activeIndex));

@@ -12,6 +12,7 @@ import {
   type StreamRenderState,
 } from '@/lib/api/streams';
 import { isKeyDropBannerStyle } from '@/lib/api/types';
+import { streamPlaybackItem } from '@/lib/api/playback';
 import { keyDropPreviewSourceSeconds } from '@/lib/stream-preview';
 import {
   formatStreamClock,
@@ -130,6 +131,14 @@ export function StreamEditor({
   );
   const resultClip = resultVideos[resultIndex];
   const resultTitle = resultClip?.title || `Short ${resultIndex + 1}`;
+  const resultOutput =
+    renderedPlan && resultClip
+      ? job.rendered_outputs?.find(
+          (output) => output.variant === renderedPlan.variant && output.clip_id === resultClip.clip_id,
+        )
+      : undefined;
+  const resultPosterUrl = resultOutput ? streamPlaybackItem(job, resultOutput)?.posterUrl : undefined;
+  const [resultPreviewOpen, setResultPreviewOpen] = useState(false);
   const hasRenderedVideos = hasRender && resultVideos.length > 0;
   const [playbackMode, setPlaybackMode] = useState<StreamPlaybackMode>(STREAM_PLAYBACK_MODE.source);
   const [previewSeconds, setPreviewSeconds] = useState(0);
@@ -198,6 +207,7 @@ export function StreamEditor({
     navigateStep('review');
   };
   function navigateStep(step: StreamStep) {
+    setResultPreviewOpen(false);
     setPreviewPlaying(false);
     setPreviewPlay(null);
     setActiveStep(step);
@@ -543,6 +553,7 @@ export function StreamEditor({
         variantLabel={variantMeta.label}
         selectedClipId={resultClip?.clip_id}
         onSelect={setSelectedClipId}
+        onPreviewOpenChange={setResultPreviewOpen}
       />
     );
   }
@@ -598,7 +609,14 @@ export function StreamEditor({
           stage={
             <div className="flex min-w-0 flex-col gap-3">
               {activeStep === 'results' && hasRender && resultClip && renderedPlan ? (
-                <StreamResultVideo job={job} renderedPlan={renderedPlan} video={resultClip} title={resultTitle} />
+                <StreamResultVideo
+                  job={job}
+                  renderedPlan={renderedPlan}
+                  video={resultClip}
+                  title={resultTitle}
+                  posterUrl={resultPosterUrl}
+                  previewDialogOpen={resultPreviewOpen}
+                />
               ) : (
                 <>
                   {monitor}

@@ -4,10 +4,12 @@ import type { StreamJob } from '../../lib/api/streams.ts';
 import type { CaptureReadiness, Match, Video } from '../../lib/api/types.ts';
 import type { ShellJob } from '../../lib/shell-activity.ts';
 import {
+  INITIAL_DOM_ACTIVITY_STATE,
   applyActivityInvalidations,
   computeActivityCounts,
   deriveStudioSystemReadiness,
   diffActivityTransitions,
+  isStudioActivityQueryEnabled,
   resolveActivityPollInterval,
   STUDIO_POLL_INTERVALS,
   type ActivitySnapshot,
@@ -238,4 +240,16 @@ test('computeActivityCounts and deriveStudioSystemReadiness summarize jobs and C
   assert.equal(derived.cs2Ready, true);
   assert.equal(derived.hlaeReady, false);
   assert.equal(derived.recorderReady, true);
+});
+
+test('StudioActivityProvider hydration gate keeps queries disabled until post-hydration on desktop', () => {
+  assert.equal(isStudioActivityQueryEnabled({ isDesktop: true, hydrated: false }), false);
+  assert.equal(isStudioActivityQueryEnabled({ isDesktop: false, hydrated: false }), false);
+  assert.equal(isStudioActivityQueryEnabled({ isDesktop: false, hydrated: true }), false);
+  assert.equal(isStudioActivityQueryEnabled({ isDesktop: true, hydrated: true }), true);
+  assert.deepEqual(INITIAL_DOM_ACTIVITY_STATE, {
+    isDocumentHidden: false,
+    windowActive: true,
+    captureActiveAttr: false,
+  });
 });

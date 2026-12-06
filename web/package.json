@@ -10,7 +10,7 @@
     "start": "node scripts/start-standalone.mjs",
     "lint": "oxlint app components hooks lib scripts types proxy.ts next.config.mjs postcss.config.mjs",
     "typecheck": "tsc --noEmit",
-    "test:unit": "node --test --test-reporter=dot \"lib/**/*.test.ts\" \"app/**/*.test.ts\""
+    "test:unit": "node --test --test-reporter=dot \"lib/**/*.test.ts\" \"app/**/*.test.ts\" \"components/**/*.test.ts\""
   },
   "dependencies": {
     "@tanstack/react-query": "catalog:",

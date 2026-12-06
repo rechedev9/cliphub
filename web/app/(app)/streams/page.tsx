@@ -2,22 +2,19 @@
 
 import { useCallback, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, ArrowRight, Film } from 'lucide-react';
-import { streamsApi, type StreamJob, type StreamSourceKind } from '@/lib/api/streams';
+import type { StreamJob, StreamSourceKind } from '@/lib/api/streams';
 import { uploadProgress, type UploadProgress } from '@/lib/api/upload';
-import { sortStreamJobs, streamListCadence } from '@/lib/streams/list';
 import { isStreamURLValidationError } from '@/lib/streams/plan';
 import { loadErrorMessage } from '@/lib/load-error';
 import { streamImportErrorMessage, streamSourceUrlError } from '@/lib/streams/import';
 import { CREATE_FLOW } from '@/lib/produce/create-flow';
-import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import {
   useCreateStreamFromFileMutation,
   useCreateStreamFromUrlMutation,
   useDeleteStreamJobMutation,
+  useStreamJobs,
 } from '@/lib/studio-query/use-streams';
-import { useStudioActivity } from '@/components/providers/studio-activity-provider';
 import { Badge } from '@/components/ds/badge';
 import { Button } from '@/components/ds/button';
 import { EmptyState } from '@/components/ds/empty-state';
@@ -29,12 +26,8 @@ import { WorkspaceStepper } from '@/components/produce/workspace-stepper';
 import { StreamProjectCard } from '@/components/streams/stream-project-card';
 import { STREAM_IMPORT_FORM_ID, StreamSourcePanel, type StreamImportError } from '@/components/streams/stream-source-panel';
 
-const POLL_FAST_MS = 1500;
-const POLL_IDLE_MS = 10000;
-
 export default function StreamsPage(): ReactNode {
   const router = useRouter();
-  const { windowActive, captureActive } = useStudioActivity();
   const createFromUrl = useCreateStreamFromUrlMutation();
   const createFromFile = useCreateStreamFromFileMutation();
   const deleteStreamJob = useDeleteStreamJobMutation();
@@ -45,15 +38,7 @@ export default function StreamsPage(): ReactNode {
   const [upload, setUpload] = useState<UploadProgress | null>(null);
   const [error, setError] = useState<StreamImportError | null>(null);
 
-  const jobsQuery = useQuery<StreamJob[]>({
-    queryKey: studioQueryKeys.streams.list,
-    queryFn: async () => sortStreamJobs(await streamsApi.listJobs()),
-    refetchInterval: (query) => {
-      if (!windowActive || captureActive) return false;
-      const list = query.state.data ?? [];
-      return streamListCadence(list) === 'fast' ? POLL_FAST_MS : POLL_IDLE_MS;
-    },
-  });
+  const jobsQuery = useStreamJobs();
 
   const jobs = jobsQuery.data ?? null;
   const submitting = createFromUrl.isPending || createFromFile.isPending;

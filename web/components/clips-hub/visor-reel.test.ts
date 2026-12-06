@@ -1,7 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { VisorEntry } from '../../lib/clips/visor-queue.ts';
-import { computeVisorReelSlots, resolveVisorGlowColor, visorCutHandoffMetadata, visorSlotTransform } from './visor-reel.ts';
+import {
+  computeVisorReelSlots,
+  resolveCenterSlotTransform,
+  resolveVisorGlowColor,
+  visorCutHandoffMetadata,
+  visorSlotTransform,
+} from './visor-reel.ts';
 
 function makeEntry(id: string, map = 'de_mirage'): VisorEntry {
   return {
@@ -118,4 +124,15 @@ test('visorCutHandoffMetadata exposes ADR 0005 readiness metadata cleanly', () =
 
   const renderingEntry: VisorEntry = { ...makeEntry('b'), rendering: true };
   assert.equal(visorCutHandoffMetadata(renderingEntry).readyForCut, false);
+});
+
+test('resolveCenterSlotTransform omits inline translate3d when flat and not dragging', () => {
+  const spatial = visorSlotTransform(0);
+  assert.equal(resolveCenterSlotTransform({ spatialTransform: spatial, flat: true, dragOffset: null }), undefined);
+  assert.equal(resolveCenterSlotTransform({ spatialTransform: spatial, flat: true, dragOffset: 42 }), 'translateX(42px)');
+  assert.equal(resolveCenterSlotTransform({ spatialTransform: spatial, flat: false, dragOffset: null }), spatial);
+  assert.equal(
+    resolveCenterSlotTransform({ spatialTransform: spatial, flat: false, dragOffset: 42 }),
+    `${spatial} translateX(42px)`,
+  );
 });

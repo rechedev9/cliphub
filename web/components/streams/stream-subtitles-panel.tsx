@@ -21,6 +21,7 @@ import {
   type StreamTranscript,
   type Stretch,
 } from '@/lib/streams/subtitles';
+import { STUDIO_POLL_INTERVALS } from '@/lib/studio-query/activity';
 import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import { useStudioActivity } from '@/components/providers/studio-activity-provider';
 import { PhraseRow, SubtitleToggle, TranscriberStatus } from '@/components/produce/subtitle-parts';
@@ -72,8 +73,10 @@ export function StreamSubtitlesPanel({
   const transcriptQuery = useQuery<StreamTranscript>({
     queryKey: [...studioQueryKeys.streams.detail(jobId), 'subtitles', kind, renderKey] as const,
     queryFn: () => fetchStreamTranscript(jobId),
-    refetchInterval: (query) =>
-      windowActive && !captureActive && isTranscriptWaiting(query.state.data) ? POLL_MS : false,
+    refetchInterval: (query) => {
+      if (!windowActive || !isTranscriptWaiting(query.state.data)) return false;
+      return captureActive ? STUDIO_POLL_INTERVALS.captureActiveMs : POLL_MS;
+    },
   });
 
   const transcript = transcriptQuery.data ?? null;
@@ -92,13 +95,15 @@ export function StreamSubtitlesPanel({
   const stretchesRef = useRef(stretches);
   stretchesRef.current = stretches;
 
+  const { refetch } = transcriptQuery;
+
   useEffect(() => {
     if (!enabled || !usable || key === '' || asked.current === key) return;
     const timer = window.setTimeout(() => {
       asked.current = key;
       transcribeStream(jobId, stretchesRef.current).then(
         () => {
-          void transcriptQuery.refetch();
+          void refetch();
         },
         () => {
           asked.current = '';
@@ -106,7 +111,7 @@ export function StreamSubtitlesPanel({
       );
     }, TRANSCRIBE_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [enabled, usable, jobId, key, transcriptQuery]);
+  }, [enabled, usable, jobId, key, refetch]);
 
   const run = async (work: () => Promise<unknown>, fallback: string): Promise<void> => {
     setBusy(true);

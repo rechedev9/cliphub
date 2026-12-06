@@ -10,6 +10,19 @@ export const STUDIO_POLL_INTERVALS = {
   idleMs: 15000,
 } as const;
 
+export const INITIAL_DOM_ACTIVITY_STATE = {
+  isDocumentHidden: false,
+  windowActive: true,
+  captureActiveAttr: false,
+} as const;
+
+export function isStudioActivityQueryEnabled(input: {
+  readonly isDesktop: boolean;
+  readonly hydrated: boolean;
+}): boolean {
+  return input.isDesktop && input.hydrated;
+}
+
 export type ActivityPollInput = {
   readonly isDocumentHidden: boolean;
   readonly windowActivity: string | null | undefined;

@@ -71,6 +71,7 @@ export function CaptureStorage(): ReactNode {
     <Surface level="z2" radius="card" className="flex flex-col gap-4 p-5" aria-labelledby="capture-storage-title">
       <SectionHeader
         title="Capturas de demos completas"
+        titleId="capture-storage-title"
         description={captureRetentionNote(retention)}
         actions={
           <Badge tone="neutral" mono>

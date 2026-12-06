@@ -19,9 +19,14 @@ import { claimMediaPlayback } from '@/lib/media-playback-owner';
 import { cn } from '@/lib/utils';
 import { MapCover } from '@/components/brand/map-cover';
 import { ReelCover } from '@/components/brand/reel-cover';
+import { useStudioActivity } from '@/components/providers/studio-activity-provider';
 import { VisorActions } from '@/components/clips-hub/visor-actions';
 import { PlatformLayerPicker, PlatformLayerShapes, usePlatformLayer } from '@/components/clips-hub/visor-platform-layer';
-import { computeVisorReelSlots, resolveVisorGlowColor } from '@/components/clips-hub/visor-reel';
+import {
+  computeVisorReelSlots,
+  resolveCenterSlotTransform,
+  resolveVisorGlowColor,
+} from '@/components/clips-hub/visor-reel';
 import { Badge } from '@/components/ds/badge';
 import { Button, DS_FOCUS_RING } from '@/components/ds/button';
 
@@ -78,6 +83,19 @@ export function Visor({ entries: queued, currentId, onMove, onClose, onChange }:
   const setPaused = useCallback((next: boolean): void => setPausedId(next ? shownId : null), [shownId]);
   const togglePaused = (): void => setPausedId((was) => (was === shownId ? null : shownId));
   const [layer, setLayer] = usePlatformLayer();
+  const { captureActive, windowActive } = useStudioActivity();
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = (): void => setReducedMotion(media.matches);
+    sync();
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
+  }, []);
+
+  const flat = captureActive || !windowActive || reducedMotion;
 
   const step = useCallback(
     (delta: 1 | -1): void => {
@@ -231,16 +249,16 @@ export function Visor({ entries: queued, currentId, onMove, onClose, onChange }:
               >
                 <div
                   className="sp-spatial-stage relative aspect-[9/16] h-full"
-                  style={{ transformStyle: 'preserve-3d' }}
+                  style={flat ? undefined : { transformStyle: 'preserve-3d' }}
                 >
                   {slots.map((slot) => {
                     const isCenter = slot.offset === 0;
-                    const transform =
-                      dragOffset !== null && isCenter
-                        ? `${slot.spatialTransform} translateX(${dragOffset}px)`
-                        : slot.spatialTransform;
-
                     if (isCenter) {
+                      const centerTransform = resolveCenterSlotTransform({
+                        spatialTransform: slot.spatialTransform,
+                        flat,
+                        dragOffset,
+                      });
                       return (
                         <div
                           key={slot.entry.id}
@@ -253,7 +271,7 @@ export function Visor({ entries: queued, currentId, onMove, onClose, onChange }:
                           onPointerMove={onPointerMove}
                           onPointerUp={onPointerUp}
                           onPointerCancel={onPointerCancel}
-                          style={{ transform }}
+                          style={centerTransform ? { transform: centerTransform } : undefined}
                           className={cn(
                             'sp-spatial-layer relative z-20 size-full touch-none overflow-hidden rounded-[var(--sp-radius-modal)] border border-(--sp-hairline-strong) bg-(--sp-canvas) shadow-(--sp-rim-light) outline-none select-none',
                             DS_FOCUS_RING,
@@ -282,7 +300,7 @@ export function Visor({ entries: queued, currentId, onMove, onClose, onChange }:
                         type="button"
                         aria-label={`Ver ${slot.entry.title}`}
                         onClick={() => onMove(slot.entry.id)}
-                        style={{ transform }}
+                        style={flat ? undefined : { transform: slot.spatialTransform }}
                         className={cn(
                           'sp-spatial-layer absolute inset-0 z-10 overflow-hidden rounded-[var(--sp-radius-card)] border border-(--sp-hairline) bg-(--sp-surface-shell) opacity-60 transition-opacity duration-200 hover:border-(--sp-hairline-strong) hover:opacity-90 max-md:hidden',
                           DS_FOCUS_RING,

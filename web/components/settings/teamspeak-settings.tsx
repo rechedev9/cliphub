@@ -196,15 +196,17 @@ function FailedTracks({ recording }: { recording: VoiceRecording }): ReactNode {
 function PendingRecording({ recording, matches }: { recording: VoiceRecording; matches: LibraryMatch[] }): ReactNode {
   const choices = recordingMatchChoices(recording, matches);
   const [matchId, setMatchId] = useState(choices[0]?.id ?? '');
+  const effectiveMatchId = choices.some((m) => m.id === matchId) ? matchId : (choices[0]?.id ?? '');
   const [error, setError] = useState<string | null>(null);
   const attachMutation = useAttachVoiceRecordingMutation();
   const deleteMutation = useDeleteVoiceRecordingMutation();
   const busy = attachMutation.isPending || deleteMutation.isPending;
 
   const attach = async (): Promise<void> => {
+    if (effectiveMatchId === '') return;
     setError(null);
     try {
-      await attachMutation.mutateAsync({ id: recording.id, matchId });
+      await attachMutation.mutateAsync({ id: recording.id, matchId: effectiveMatchId });
     } catch (cause) {
       setError(cause instanceof LibraryApiError && cause.code === 'voice_present' ? 'Esa partida ya tiene voz del equipo.' : 'No se pudo asociar la grabación.');
     }
@@ -231,7 +233,7 @@ function PendingRecording({ recording, matches }: { recording: VoiceRecording; m
             <div className="min-w-0 flex-1">
               <Select
                 aria-label="Partida de la grabación"
-                value={matchId}
+                value={effectiveMatchId}
                 onChange={(event) => setMatchId(event.target.value)}
               >
                 {choices.map((match) => (
@@ -241,7 +243,7 @@ function PendingRecording({ recording, matches }: { recording: VoiceRecording; m
                 ))}
               </Select>
             </div>
-            <Button type="button" variant="secondary" size="sm" disabled={busy || matchId === ''} onClick={() => void attach()}>
+            <Button type="button" variant="secondary" size="sm" disabled={busy || effectiveMatchId === ''} onClick={() => void attach()}>
               Asociar
             </Button>
           </>

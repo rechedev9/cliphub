@@ -18,6 +18,7 @@ import { createSlotPool } from '@/lib/streams/slot-pool';
 import { playNumbers } from '@/lib/streams/timeline';
 import { isVoiceOnly, orderPlays, playMoment, rankPlays, type PlayOrder } from '@/lib/streams/plays';
 import { MOMENTS_KEY } from '@/lib/streams/moments-keys';
+import { STUDIO_POLL_INTERVALS } from '@/lib/studio-query/activity';
 import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import { useStartStreamPlayScanMutation } from '@/lib/studio-query/use-streams';
 import { useStudioActivity } from '@/components/providers/studio-activity-provider';
@@ -303,8 +304,10 @@ export function StreamDetectedPlays({
   const playsQuery = useQuery<StreamPlayScan>({
     queryKey: studioQueryKeys.streams.plays(jobId),
     queryFn: () => streamsApi.getPlays(jobId),
-    refetchInterval: (query) =>
-      windowActive && !captureActive && query.state.data?.status === 'running' ? POLL_MS : false,
+    refetchInterval: (query) => {
+      if (!windowActive || query.state.data?.status !== 'running') return false;
+      return captureActive ? STUDIO_POLL_INTERVALS.captureActiveMs : POLL_MS;
+    },
   });
 
   const scan = playsQuery.data ?? null;
@@ -323,16 +326,22 @@ export function StreamDetectedPlays({
     }
   }, [scan]);
 
-  const start = async () => {
+  const start = () => {
     voiceSynced.current = true;
-    const started = await startScanMutation.mutateAsync({ jobId, voice });
-    queryClient.setQueryData(studioQueryKeys.streams.plays(jobId), started);
+    startScanMutation.mutate(
+      { jobId, voice },
+      {
+        onSuccess: (started) => {
+          queryClient.setQueryData(studioQueryKeys.streams.plays(jobId), started);
+        },
+      },
+    );
   };
 
   useEffect(() => {
     if (!vod || disabled || scan?.status !== 'idle' || autoStarted.current) return;
     autoStarted.current = true;
-    void start();
+    start();
   });
 
   const shownPlays = scan?.status === 'done' ? scan.plays : NO_PLAYS;
@@ -385,7 +394,7 @@ export function StreamDetectedPlays({
             Busca tus kills en la kill feed de CS2 y las veces que subes la voz. Luego eliges qué jugadas añadir a tus momentos.
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" size="sm" disabled={disabled || startScanMutation.isPending} onClick={() => void start()}>
+            <Button variant="secondary" size="sm" disabled={disabled || startScanMutation.isPending} onClick={start}>
               Buscar jugadas
             </Button>
             {settingsButton}
@@ -431,7 +440,7 @@ export function StreamDetectedPlays({
       {scan?.status === 'done' && settingsOpen ? (
         <DetectionSettings value={voice} note={note} disabled={disabled} onChange={setVoice}>
           {voiceChanged ? (
-            <Button variant="secondary" size="sm" disabled={disabled || startScanMutation.isPending} onClick={() => void start()}>
+            <Button variant="secondary" size="sm" disabled={disabled || startScanMutation.isPending} onClick={start}>
               Volver a buscar
             </Button>
           ) : null}
@@ -463,7 +472,7 @@ export function StreamDetectedPlays({
           <p role="alert" className="text-xs text-(--sp-danger)">
             {requestError ?? scan?.error ?? 'No pudimos buscar jugadas.'}
           </p>
-          <Button variant="secondary" size="sm" disabled={disabled || startScanMutation.isPending} onClick={() => void start()}>
+          <Button variant="secondary" size="sm" disabled={disabled || startScanMutation.isPending} onClick={start}>
             Volver a buscar
           </Button>
         </div>

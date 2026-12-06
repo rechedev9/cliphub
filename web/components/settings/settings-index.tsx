@@ -151,7 +151,7 @@ export function DesktopSettings(): ReactNode {
   return (
     <SettingsLayout
       title="Ajustes"
-      description="Configura la captura local, integraciones y diagnósticos de SocialPro Studio."
+      description={`Configura la captura local, integraciones y diagnósticos de ${PRODUCT_NAME}.`}
       nav={nav}
       activeId={activeId}
       onSelect={selectSection}

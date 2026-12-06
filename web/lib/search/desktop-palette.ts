@@ -8,6 +8,7 @@ import {
   SHORTS_HREF,
   STORAGE_HREF,
   STREAMS_HREF,
+  demoVisorEntryId,
   flowHref,
   produceHref,
   streamEditorHref,
@@ -167,7 +168,7 @@ export function desktopPaletteEntityRows(query: string, sources: DesktopPaletteS
       group: 'video',
       title: video.title,
       subtitle: parts.join(' · '),
-      href: video.status === 'ready' && video.editConfig?.format !== 'landscape-16x9' ? visorHref(video.id) : RESULTS_HREF,
+      href: video.status === 'ready' && video.editConfig?.format !== 'landscape-16x9' ? visorHref(demoVisorEntryId(video.id)) : RESULTS_HREF,
     });
     if (videoRows.length >= MAX_ITEMS_PER_GROUP) break;
   }

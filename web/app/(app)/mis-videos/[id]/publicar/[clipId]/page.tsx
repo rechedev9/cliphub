@@ -24,6 +24,7 @@ import {
   PRODUCE_FORMAT,
   PUBLISH_SHORT_QUERY,
   RESULTS_HREF,
+  demoVisorEntryId,
   visorHref,
 } from '@/lib/clips/routes';
 import { renderVideoFile } from '@/lib/clips/video-file';
@@ -156,7 +157,7 @@ export default function PublishPage({ params, searchParams }: PublishPageProps):
 
   const visorTarget =
     ready && isShort
-      ? visorHref(short ? `${video.id}/${short}` : `demo:${video.id}`)
+      ? visorHref(demoVisorEntryId(video.id, short))
       : null;
 
   return (

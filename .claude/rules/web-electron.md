@@ -16,6 +16,11 @@ In the desktop edition `web/app/api/*` proxies to the orchestrator. `web/proxy.t
 
 Do not loosen the guard or the cookie to make a test or the browser pane work. Drive state changes through `bin\zv-mcp.exe`, as in [Verify in Studio](../skills/verify-in-studio/SKILL.md). Tests: `web/lib/api/local-request-guard.test.ts`, `desktop/src/boot-security.test.ts`.
 
+## Desktop state and DS guardrail
+
+- `StudioActivityProvider` (`web/components/providers/studio-activity-provider.tsx`) and `web/lib/studio-query/` act as the single adaptive scheduler and query cache in the desktop edition: initial activity and readiness queries stay gated until post-hydration, and active polling slows during capture (`STUDIO_POLL_INTERVALS.captureActiveMs`) and stops when the window is inactive or hidden (`resolveActivityPollInterval`).
+- `web/.oxlintrc.json` enforces `no-restricted-imports` so Spatial Dark Studio primitives (`web/components/ds/**`, `web/components/shell-desktop/**`) and migrated desktop routes never import legacy `components/records`, `components/studio`, or `components/ui`.
+
 ## Landing
 
 `landing/` is a public site, separate from the installed app. Baseline Widely available features need no fallback. A newer feature needs feature detection and a fallback of at most 20 lines, with no new dependency.

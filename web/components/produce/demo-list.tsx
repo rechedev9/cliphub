@@ -183,6 +183,7 @@ export function DemoList({ format, onCount, addTile }: DemoListProps): ReactNode
     <section aria-labelledby="demo-list-title" className="flex flex-col gap-3.5">
       <SectionHeader
         title="Demos en este PC"
+        titleId="demo-list-title"
         description={LIST_HINT[format]}
         count={total}
         actions={

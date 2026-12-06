@@ -11,6 +11,7 @@ import { scanVoiceSettings } from '@/lib/streams/detection';
 import { streamHasSource } from '@/lib/streams/list';
 import { errorMessage } from '@/lib/streams/plan';
 import { streamDocumentTitle, streamTitle } from '@/lib/streams/title';
+import { STUDIO_POLL_INTERVALS } from '@/lib/studio-query/activity';
 import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import { useStartStreamPlayScanMutation } from '@/lib/studio-query/use-streams';
 import { useStudioActivity } from '@/components/providers/studio-activity-provider';
@@ -36,8 +37,10 @@ function SummaryPlays({ jobId, title }: { jobId: string; title?: string }): Reac
   const playsQuery = useQuery<StreamPlayScan>({
     queryKey: studioQueryKeys.streams.plays(jobId),
     queryFn: () => streamsApi.getPlays(jobId),
-    refetchInterval: (query) =>
-      windowActive && !captureActive && query.state.data?.status === 'running' ? POLL_MS : false,
+    refetchInterval: (query) => {
+      if (!windowActive || query.state.data?.status !== 'running') return false;
+      return captureActive ? STUDIO_POLL_INTERVALS.captureActiveMs : POLL_MS;
+    },
   });
 
   const scan = playsQuery.data ?? null;
@@ -45,18 +48,24 @@ function SummaryPlays({ jobId, title }: { jobId: string; title?: string }): Reac
   if (playsQuery.error) requestError = errorMessage(playsQuery.error, SCAN_FAIL_MESSAGE);
   else if (startScanMutation.error) requestError = errorMessage(startScanMutation.error, SCAN_FAIL_MESSAGE);
 
-  const start = async () => {
-    const started = await startScanMutation.mutateAsync({
-      jobId,
-      voice: scanVoiceSettings(scan?.voice),
-    });
-    queryClient.setQueryData(studioQueryKeys.streams.plays(jobId), started);
+  const start = () => {
+    startScanMutation.mutate(
+      {
+        jobId,
+        voice: scanVoiceSettings(scan?.voice),
+      },
+      {
+        onSuccess: (started) => {
+          queryClient.setQueryData(studioQueryKeys.streams.plays(jobId), started);
+        },
+      },
+    );
   };
 
   useEffect(() => {
     if (scan?.status !== 'idle' || autoStarted.current) return;
     autoStarted.current = true;
-    void start();
+    start();
   });
 
   if (scan?.status === 'done' && scan.plays.length > 0) {
@@ -88,7 +97,7 @@ function SummaryPlays({ jobId, title }: { jobId: string; title?: string }): Reac
           variant="primary"
           size="sm"
           loading={startScanMutation.isPending}
-          onClick={() => void start()}
+          onClick={start}
         >
           Volver a buscar
         </Button>

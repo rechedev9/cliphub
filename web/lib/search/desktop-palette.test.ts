@@ -79,7 +79,7 @@ test('desktop palette: matches actions, sections, videos, demos, streams, and FA
     entities.map((row) => row.group),
     ['video', 'demo', 'stream', 'faceit'],
   );
-  assert.equal(entities[0]?.href, '/mis-videos?visor=vid-1');
+  assert.equal(entities[0]?.href, '/mis-videos?visor=demo%3Avid-1');
   assert.equal(entities[1]?.href, '/shorts?job=job-1');
   assert.equal(entities[2]?.href, '/streams/str-1');
   assert.equal(entities[3]?.href, '/jugadores/faceit?jugador=p-1');

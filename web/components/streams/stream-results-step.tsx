@@ -5,8 +5,10 @@ import { streamsApi, type StreamEditPlan, type StreamJob, type StreamRenderState
 import type { StreamShort } from '@/lib/streams/groups';
 import { formatStreamClock } from '@/lib/streams/plan';
 import { StageMonitor } from '@/components/ds/stage-monitor';
+import { FormatStageArtwork } from '@/components/produce/format-stage-artwork';
 import { StreamRenderResults } from '@/components/streams/render-results';
 import { StreamRenderStage } from '@/components/streams/render-stage';
+import { VideoPoster } from '@/components/videos/video-poster';
 
 export function StreamResultsStep({
   job,
@@ -19,6 +21,7 @@ export function StreamResultsStep({
   variantLabel,
   selectedClipId,
   onSelect,
+  onPreviewOpenChange,
 }: {
   job: StreamJob;
   stage: 'editing' | 'rendering' | 'rendered';
@@ -30,6 +33,7 @@ export function StreamResultsStep({
   variantLabel: string;
   selectedClipId: string | undefined;
   onSelect: (clipId: string) => void;
+  onPreviewOpenChange?: (open: boolean) => void;
 }): ReactNode {
   if (stage === 'rendering') {
     return <StreamRenderStage shorts={shorts} renderState={renderState} variantLabel={variantLabel} />;
@@ -43,6 +47,7 @@ export function StreamResultsStep({
         stale={stale}
         selectedClipId={selectedClipId}
         onSelect={onSelect}
+        onPreviewOpenChange={onPreviewOpenChange}
       />
     );
   }
@@ -54,11 +59,15 @@ export function StreamResultVideo({
   renderedPlan,
   video,
   title,
+  posterUrl,
+  previewDialogOpen = false,
 }: {
   job: StreamJob;
   renderedPlan: StreamEditPlan;
   video: StreamRenderState['videos'][number];
   title: string;
+  posterUrl?: string;
+  previewDialogOpen?: boolean;
 }): ReactNode {
   return (
     <StageMonitor
@@ -68,15 +77,19 @@ export function StreamResultVideo({
       subtitle={`${formatStreamClock(video.duration_seconds ?? 0)} · 1080 × 1920`}
       className="mx-auto w-full max-w-sm"
     >
-      <video
-        key={`${video.clip_id}:${renderedPlan.updated_at}`}
-        aria-label="Vídeo final"
-        controls
-        playsInline
-        preload="metadata"
-        src={streamsApi.videoUrl(job.id, renderedPlan.variant, video.clip_id, renderedPlan.updated_at)}
-        className="size-full bg-black object-contain"
-      />
+      {previewDialogOpen ? (
+        <VideoPoster posterUrl={posterUrl} loading="eager" fallback={<FormatStageArtwork format="stream" />} />
+      ) : (
+        <video
+          key={`${video.clip_id}:${renderedPlan.updated_at}`}
+          aria-label="Vídeo final"
+          controls
+          playsInline
+          preload="metadata"
+          src={streamsApi.videoUrl(job.id, renderedPlan.variant, video.clip_id, renderedPlan.updated_at)}
+          className="size-full bg-black object-contain"
+        />
+      )}
     </StageMonitor>
   );
 }

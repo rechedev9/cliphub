@@ -12,6 +12,7 @@ import { isVoiceOnly, orderPlays, sameIds, summaryPlayIds } from '@/lib/streams/
 import { playTimeLabel } from '@/lib/streams/moments';
 import { SUMMARY_VIDEO } from '@/lib/streams/subtitles';
 import { summaryBulkChoice, summaryChoiceText, summaryDefaultIds } from '@/lib/streams/summary';
+import { STUDIO_POLL_INTERVALS } from '@/lib/studio-query/activity';
 import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import { useStartStreamSummaryMutation } from '@/lib/studio-query/use-streams';
 import { useStudioActivity } from '@/components/providers/studio-activity-provider';
@@ -75,8 +76,10 @@ export function StreamSummaryCard({
   const summaryQuery = useQuery<StreamSummary>({
     queryKey: studioQueryKeys.streams.summary(jobId),
     queryFn: () => streamsApi.getSummary(jobId),
-    refetchInterval: (query) =>
-      windowActive && !captureActive && query.state.data?.status === 'running' ? POLL_MS : false,
+    refetchInterval: (query) => {
+      if (!windowActive || query.state.data?.status !== 'running') return false;
+      return captureActive ? STUDIO_POLL_INTERVALS.captureActiveMs : POLL_MS;
+    },
   });
 
   const summary = summaryQuery.data ?? null;
@@ -99,12 +102,18 @@ export function StreamSummaryCard({
     setChosen(next);
   };
 
-  const start = async () => {
-    const next = await startSummaryMutation.mutateAsync({
-      jobId,
-      playIds: selectedPlays.map((play) => play.id),
-    });
-    queryClient.setQueryData(studioQueryKeys.streams.summary(jobId), next);
+  const start = () => {
+    startSummaryMutation.mutate(
+      {
+        jobId,
+        playIds: selectedPlays.map((play) => play.id),
+      },
+      {
+        onSuccess: (next) => {
+          queryClient.setQueryData(studioQueryKeys.streams.summary(jobId), next);
+        },
+      },
+    );
   };
 
   const done = summary?.status === 'done';
@@ -275,7 +284,7 @@ export function StreamSummaryCard({
               variant="primary"
               disabled={!canStart}
               loading={startSummaryMutation.isPending}
-              onClick={() => void start()}
+              onClick={start}
               className="w-full"
             >
               {startLabel(summary.status, stale)}

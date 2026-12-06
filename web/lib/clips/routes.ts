@@ -17,6 +17,9 @@ export function streamSummaryHref(jobId: string): string {
 export const LONG_VIDEOS_HREF = '/videos-largos' as const;
 export const RESULTS_HREF = '/mis-videos' as const;
 export const VISOR_QUERY = 'visor' as const;
+export function demoVisorEntryId(videoId: string, shortId?: string | null): string {
+  return shortId ? `demo:${videoId}/${shortId}` : `demo:${videoId}`;
+}
 export function visorHref(entryId: string): string {
   return `${RESULTS_HREF}?${new URLSearchParams({ [VISOR_QUERY]: entryId }).toString()}`;
 }
