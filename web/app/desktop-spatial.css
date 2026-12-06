@@ -1,0 +1,193 @@
+html[data-edition="desktop"],
+html[data-edition="desktop"].dark {
+  color-scheme: dark;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+  --font-num: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --sp-canvas: #07080a;
+  --sp-surface-shell: #0d0e11;
+  --sp-surface-card: #131419;
+  --sp-surface-elevated: #1b1d24;
+
+  --sp-rim-light: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  --sp-rim-light-subtle: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --sp-hairline: rgba(255, 255, 255, 0.08);
+  --sp-hairline-strong: rgba(255, 255, 255, 0.16);
+
+  --sp-ink-1: #f4f4f6;
+  --sp-ink-2: #a1a1aa;
+  --sp-ink-3: #71717a;
+
+  --sp-cta-bg: #ffffff;
+  --sp-cta-fg: #07080a;
+  --sp-brand-pulse: #ff5a1f;
+
+  --sp-success: #34d399;
+  --sp-warning: #fbbf24;
+  --sp-danger: #f87171;
+
+  --sp-radius-control: 6px;
+  --sp-radius-card: 10px;
+  --sp-radius-modal: 14px;
+
+  --radius: 0.625rem;
+  --shell-depth: 1;
+  --shell-strip-height: 2.5rem;
+  --shell-gutter: clamp(1rem, 2vw, 1.75rem);
+
+  --surface-0: var(--sp-surface-shell);
+  --surface-1: var(--sp-canvas);
+  --surface-2: var(--sp-surface-card);
+  --surface-3: var(--sp-surface-elevated);
+  --surface-4: var(--sp-surface-elevated);
+  --surface-5: #232630;
+  --panel-raised: var(--sp-surface-elevated);
+
+  --background: var(--sp-canvas);
+  --surface: var(--sp-surface-card);
+  --card: var(--sp-surface-card);
+  --surface-raised: var(--sp-surface-elevated);
+  --popover: var(--sp-surface-elevated);
+  --muted: var(--sp-surface-card);
+  --secondary: var(--sp-surface-elevated);
+  --sidebar: var(--sp-surface-shell);
+
+  --fg-1: var(--sp-ink-1);
+  --fg-2: var(--sp-ink-2);
+  --fg-3: var(--sp-ink-3);
+  --fg-4: #52525b;
+
+  --foreground: var(--sp-ink-1);
+  --card-foreground: var(--sp-ink-1);
+  --popover-foreground: var(--sp-ink-1);
+  --secondary-foreground: var(--sp-ink-1);
+  --accent-foreground: var(--sp-ink-1);
+  --muted-foreground: var(--sp-ink-2);
+  --sidebar-foreground: var(--sp-ink-2);
+  --sidebar-accent: var(--sp-surface-elevated);
+  --sidebar-accent-foreground: var(--sp-ink-1);
+  --sidebar-border: var(--sp-hairline);
+  --sidebar-primary: var(--sp-cta-bg);
+  --sidebar-primary-foreground: var(--sp-cta-fg);
+  --sidebar-ring: rgba(255, 255, 255, 0.45);
+
+  --border-subtle: rgba(255, 255, 255, 0.05);
+  --border: var(--sp-hairline);
+  --border-strong: var(--sp-hairline-strong);
+  --border-accent: rgba(255, 255, 255, 0.24);
+  --input: var(--sp-hairline-strong);
+
+  --primary: var(--sp-cta-bg);
+  --primary-foreground: var(--sp-cta-fg);
+  --accent: var(--sp-surface-elevated);
+  --brand-accent: var(--sp-brand-pulse);
+  --success: var(--sp-success);
+  --success-foreground: #052e1c;
+  --warning: var(--sp-warning);
+  --warning-foreground: #1f1402;
+  --destructive: var(--sp-danger);
+  --destructive-solid: #dc2626;
+  --destructive-foreground: #ffffff;
+  --skeleton: var(--sp-surface-elevated);
+  --ring: rgba(255, 255, 255, 0.5);
+
+  --elev-0: none;
+  --elev-1: var(--sp-rim-light-subtle);
+  --elev-2: var(--sp-rim-light);
+  --elev-3: var(--sp-rim-light), 0 18px 40px -20px rgba(0, 0, 0, 0.72);
+}
+
+html[data-edition="desktop"] body {
+  background-color: var(--sp-canvas);
+  color: var(--sp-ink-1);
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings: "cv02", "ss03";
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-edition="desktop"][data-capture-active="true"],
+html[data-edition="desktop"][data-window-activity="inactive"] {
+  --shell-depth: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-edition="desktop"] {
+    --shell-depth: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  html[data-edition="desktop"] {
+    --shell-depth: 0;
+  }
+}
+
+html[data-edition="desktop"] .sp-z0 {
+  background-color: var(--sp-canvas);
+}
+
+html[data-edition="desktop"] .sp-z1 {
+  background-color: var(--sp-surface-shell);
+}
+
+html[data-edition="desktop"] .sp-z2 {
+  background-color: var(--sp-surface-card);
+  border: 1px solid var(--sp-hairline);
+  box-shadow: var(--sp-rim-light-subtle);
+}
+
+html[data-edition="desktop"] .sp-z3 {
+  background-color: var(--sp-surface-elevated);
+  border: 1px solid var(--sp-hairline-strong);
+  box-shadow: var(--sp-rim-light), 0 18px 40px -20px rgba(0, 0, 0, 0.72);
+}
+
+html[data-edition="desktop"] .sp-stage-glow {
+  position: relative;
+}
+
+html[data-edition="desktop"] .sp-stage-glow::before {
+  content: "";
+  position: absolute;
+  inset: -12% -8%;
+  pointer-events: none;
+  border-radius: inherit;
+  background: radial-gradient(
+    ellipse at 50% 42%,
+    var(--sp-glow-color, rgba(255, 90, 31, 0.16)) 0%,
+    transparent 68%
+  );
+  opacity: var(--shell-depth);
+  filter: blur(36px);
+  z-index: 0;
+}
+
+html[data-edition="desktop"][data-capture-active="true"] .sp-stage-glow::before,
+html[data-edition="desktop"][data-window-activity="inactive"] .sp-stage-glow::before {
+  display: none;
+}
+
+html[data-edition="desktop"] .sp-spatial-stage {
+  perspective: calc(1200px * var(--shell-depth));
+}
+
+html[data-edition="desktop"] .sp-spatial-layer {
+  transform: perspective(1200px)
+    rotateX(calc(var(--sp-tilt-x, 0deg) * var(--shell-depth)))
+    rotateY(calc(var(--sp-tilt-y, 0deg) * var(--shell-depth)))
+    translateZ(calc(var(--sp-lift-z, 0px) * var(--shell-depth)));
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html[data-edition="desktop"][data-capture-active="true"] .sp-spatial-layer,
+html[data-edition="desktop"][data-window-activity="inactive"] .sp-spatial-layer {
+  transform: none;
+  transition: none;
+}
+
+html[data-edition="desktop"] .sp-brand-pulse-dot {
+  background-color: var(--sp-brand-pulse);
+}

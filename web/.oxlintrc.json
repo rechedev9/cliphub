@@ -9,7 +9,6 @@
     "builtin": true
   },
   "ignorePatterns": [
-    ".design-sync/",
     ".next/",
     "node_modules/",
     "next-env.d.ts"
@@ -98,6 +97,22 @@
         "no-restricted-imports": [
           "error",
           { "patterns": [{ "group": ["@/components/**", "!@/components/ui/**", "../**"], "message": "components/ui never imports a feature folder: move the generic part into ui, hooks or lib, or take it as a prop." }] }
+        ]
+      }
+    },
+    {
+      "files": ["components/ds/**", "components/shell-desktop/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@/components/records/**", "**/components/records/**", "@/components/studio/**", "**/components/studio/**", "@/components/ui/**", "**/components/ui/**"],
+                "message": "Spatial Dark Studio primitives and DesktopShell must not import legacy components/records, components/studio, or components/ui."
+              }
+            ]
+          }
         ]
       }
     },

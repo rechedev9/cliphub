@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./desktop-spatial.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -259,7 +260,7 @@
   --shell-gutter: clamp(0.75rem, 1.8vw, 1.75rem);
 }
 
-html[data-runtime="desktop"][data-performance-profile="efficiency"],
+html:not([data-edition="desktop"])[data-runtime="desktop"][data-performance-profile="efficiency"],
 html[data-window-activity="inactive"],
 html[data-capture-active="true"] {
   --shell-depth: 0;

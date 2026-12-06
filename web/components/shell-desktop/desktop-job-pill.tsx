@@ -1,0 +1,279 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useState, useSyncExternalStore, type ReactElement } from 'react';
+import { ChevronDown, Loader2 } from 'lucide-react';
+import { Popover as PopoverPrimitive } from 'radix-ui';
+import { cancelJob, cancelStream } from '@/lib/api/cancel-job';
+import { captureProgressPercent } from '@/lib/capture-progress';
+import { RESULTS_HREF } from '@/lib/clips/routes';
+import { stallNotice } from '@/lib/job-stall';
+import {
+  serverShellActivitySnapshot,
+  shellActivitySnapshot,
+  subscribeToShellActivity,
+  type ShellJob,
+  type ShellJobStage,
+} from '@/lib/shell-activity';
+import { cn } from '@/lib/utils';
+import { Button, DS_FOCUS_RING } from '@/components/ds/button';
+import { ProgressBar } from '@/components/ds/progress-bar';
+
+const STAGE_META: Record<ShellJobStage, { tag: string; sub: string; tone: string }> = {
+  recording: {
+    tag: 'REC',
+    sub: 'CS2 + HLAE grabando · no toques el juego',
+    tone: 'text-(--sp-brand-pulse)',
+  },
+  composing: {
+    tag: 'Render',
+    sub: 'Renderizando vídeo',
+    tone: 'text-(--sp-ink-1)',
+  },
+  parsing: {
+    tag: 'Analizando demo',
+    sub: 'Las rondas y los jugadores aparecen al terminar',
+    tone: 'text-(--sp-ink-1)',
+  },
+  acquiring: {
+    tag: 'Descarga',
+    sub: 'Descargando vídeo de origen',
+    tone: 'text-(--sp-ink-1)',
+  },
+  queued: {
+    tag: 'En cola',
+    sub: 'Empieza al acabar el trabajo actual',
+    tone: 'text-(--sp-ink-3)',
+  },
+};
+
+const STALL_TICK_MS = 30_000;
+
+function useNow(active: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return undefined;
+    setNow(Date.now());
+    const id = window.setInterval(() => setNow(Date.now()), STALL_TICK_MS);
+    return () => window.clearInterval(id);
+  }, [active]);
+  return now;
+}
+
+function pillTag(job: ShellJob): string {
+  const { tag } = STAGE_META[job.stage];
+  if (job.progress === null) return tag;
+  if (job.stage === 'recording') return `${tag} R${job.progress.done}/${job.progress.total}`;
+  if (job.stage === 'composing') return `${tag} ${captureProgressPercent(job.progress)} %`;
+  return tag;
+}
+
+function StageIndicator({ stage }: { stage: ShellJobStage }): ReactElement {
+  if (stage === 'recording') {
+    return <span aria-hidden className="live-pulse size-2 shrink-0 rounded-full bg-(--sp-brand-pulse)" />;
+  }
+  if (stage === 'composing') {
+    return <Loader2 aria-hidden className="size-3.5 shrink-0 animate-spin text-(--sp-brand-pulse)" />;
+  }
+  if (stage === 'queued') {
+    return <span aria-hidden className="size-2 shrink-0 rounded-full border border-(--sp-ink-3)" />;
+  }
+  return <Loader2 aria-hidden className="size-3.5 shrink-0 animate-spin text-(--sp-ink-2)" />;
+}
+
+export function DesktopJobPill(): ReactElement {
+  const activity = useSyncExternalStore(
+    subscribeToShellActivity,
+    shellActivitySnapshot,
+    serverShellActivitySnapshot,
+  );
+  const [open, setOpen] = useState(false);
+  const now = useNow(open);
+
+  const [top] = activity.jobs;
+  const activeCount = activity.jobs.filter((job) => job.stage !== 'queued').length;
+  const queuedCount = activity.jobs.length - activeCount;
+  const extraCount = activity.jobs.length - 1;
+
+  return (
+    <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
+      <PopoverPrimitive.Trigger asChild>
+        <button
+          type="button"
+          data-slot="desktop-job-pill"
+          aria-label={
+            top === undefined ? 'Trabajos: sin trabajos activos' : `Trabajos: ${pillTag(top)}, ${top.title}`
+          }
+          className={cn(
+            'inline-flex h-7 min-w-0 items-center gap-2 rounded-[var(--sp-radius-control)] border px-2.5 text-xs transition-colors duration-150',
+            top?.stage === 'recording' || top?.stage === 'composing'
+              ? 'border-(--sp-brand-pulse)/45 bg-(--sp-brand-pulse)/10 text-(--sp-ink-1) hover:bg-(--sp-brand-pulse)/15'
+              : 'border-(--sp-hairline-strong) bg-(--sp-surface-card) text-(--sp-ink-2) hover:border-white/25 hover:bg-(--sp-surface-elevated) hover:text-(--sp-ink-1)',
+            DS_FOCUS_RING,
+          )}
+        >
+          {top === undefined ? (
+            <>
+              <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-(--sp-ink-3)" />
+              <span className="truncate text-(--sp-ink-3)">Sin trabajos activos</span>
+            </>
+          ) : (
+            <>
+              <StageIndicator stage={top.stage} />
+              <span className={cn('font-mono tabular-nums', STAGE_META[top.stage].tone)}>{pillTag(top)}</span>
+              {extraCount > 0 ? (
+                <>
+                  <span aria-hidden className="h-3 w-px shrink-0 bg-(--sp-hairline-strong)" />
+                  <span className="font-mono text-(--sp-ink-2) tabular-nums">+{extraCount}</span>
+                </>
+              ) : null}
+            </>
+          )}
+          <ChevronDown aria-hidden className="size-3 shrink-0 text-(--sp-ink-3)" />
+        </button>
+      </PopoverPrimitive.Trigger>
+
+      <PopoverPrimitive.Portal>
+        <PopoverPrimitive.Content
+          align="end"
+          sideOffset={6}
+          aria-label="Trabajos en marcha"
+          className="z-50 w-[390px] max-w-[calc(100vw-1rem)] overflow-hidden rounded-[var(--sp-radius-modal)] border border-(--sp-hairline-strong) bg-(--sp-surface-elevated) text-(--sp-ink-1) shadow-(--sp-rim-light) outline-none"
+        >
+          <div className="flex h-10 items-center justify-between gap-3 border-b border-(--sp-hairline) px-3.5 text-xs text-(--sp-ink-3)">
+            <span className="tabular-nums">
+              {activity.jobs.length === 0
+                ? 'Actividad · Sin trabajos'
+                : `Actividad · ${activeCount} activos · ${queuedCount} en cola`}
+            </span>
+            <Link
+              href={RESULTS_HREF}
+              onClick={() => setOpen(false)}
+              className={cn(
+                'font-medium text-(--sp-ink-1) underline decoration-white/30 underline-offset-4 hover:decoration-white',
+                DS_FOCUS_RING,
+              )}
+            >
+              Ver en Mis vídeos
+            </Link>
+          </div>
+
+          {activity.jobs.length === 0 ? (
+            <p className="px-3.5 py-4 text-xs text-(--sp-ink-2)">
+              Aquí aparecerá el progreso de tus capturas y renders.
+            </p>
+          ) : (
+            <ul className="max-h-[60vh] overflow-y-auto">
+              {activity.jobs.map((job) => (
+                <li key={job.id} className="border-b border-(--sp-hairline) last:border-b-0">
+                  <JobRow
+                    job={job}
+                    since={activity.progressSince.get(job.id)}
+                    now={now}
+                    onNavigate={() => setOpen(false)}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </PopoverPrimitive.Content>
+      </PopoverPrimitive.Portal>
+    </PopoverPrimitive.Root>
+  );
+}
+
+function JobRow({
+  job,
+  since,
+  now,
+  onNavigate,
+}: {
+  job: ShellJob;
+  since: number | undefined;
+  now: number;
+  onNavigate: () => void;
+}): ReactElement {
+  const stall = stallNotice(job, since, now);
+  const meta = STAGE_META[job.stage];
+  const percent = job.progress === null ? null : captureProgressPercent(job.progress);
+  const subtitle = job.stage === 'composing' ? job.progress?.stage ?? meta.sub : meta.sub;
+
+  return (
+    <div className="flex flex-col">
+      <Link
+        href={job.href}
+        onClick={onNavigate}
+        className="flex flex-col gap-2 px-3.5 py-3 transition-colors duration-150 hover:bg-white/5"
+      >
+        <div className="flex items-center justify-between gap-2.5">
+          <span className="flex min-w-0 items-center gap-2 text-[13px] font-medium text-(--sp-ink-1)">
+            <StageIndicator stage={job.stage} />
+            <span className="truncate">{job.title}</span>
+          </span>
+          <span className={cn('shrink-0 font-mono text-xs tabular-nums', meta.tone)}>
+            {pillTag(job)}
+          </span>
+        </div>
+
+        <ProgressBar
+          size="xs"
+          tone={job.stage === 'recording' || job.stage === 'composing' ? 'brand' : 'neutral'}
+          indeterminate={job.stage !== 'queued' && percent === null}
+          value={job.stage === 'queued' ? 0 : (percent ?? 0)}
+          label={job.title}
+        />
+
+        <span className="text-xs text-(--sp-ink-3)">{subtitle}</span>
+      </Link>
+
+      {stall !== null && job.cancel !== undefined ? (
+        <StallCancelRow label={stall.label} jobId={job.cancel.jobId} kind={job.cancel.kind} />
+      ) : null}
+    </div>
+  );
+}
+
+function StallCancelRow({
+  label,
+  jobId,
+  kind,
+}: {
+  label: string;
+  jobId: string;
+  kind?: 'job' | 'stream';
+}): ReactElement {
+  const [state, setState] = useState<'idle' | 'cancelling' | 'failed'>('idle');
+  const [error, setError] = useState('');
+
+  const cancel = async (): Promise<void> => {
+    setState('cancelling');
+    try {
+      await (kind === 'stream' ? cancelStream(jobId) : cancelJob(jobId));
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : 'Studio no respondió');
+      setState('failed');
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-1.5 px-3.5 pb-3 text-xs" role="status">
+      <div className="flex items-center justify-between gap-2.5">
+        <span className="text-(--sp-warning)">{label}</span>
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          disabled={state === 'cancelling'}
+          onClick={() => void cancel()}
+        >
+          {state === 'cancelling' ? 'Cancelando…' : 'Cancelar'}
+        </Button>
+      </div>
+      {state === 'failed' ? (
+        <span className="text-(--sp-ink-2)">
+          No se pudo cancelar: {error}. Vuelve a intentarlo o reinicia Studio.
+        </span>
+      ) : null}
+    </div>
+  );
+}

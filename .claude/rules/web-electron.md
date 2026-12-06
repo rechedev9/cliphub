@@ -8,7 +8,7 @@ paths:
 
 # Web inside Electron
 
-`web/` is the UI of both editions. The desktop edition runs only in the Chromium that Electron bundles (`electron` in `desktop/package.json`), so it can use any web platform feature that Chromium ships. The web edition (ClipMind) runs in the user's own browser: a feature it renders follows the Landing rule below. [ClipMind and the VPS](clipmind.md).
+`web/` is the UI of both editions. The desktop edition runs only in the Chromium that Electron bundles (`electron` in `desktop/package.json`), so it can use any web platform feature that Chromium ships. Its visual system, Z-plane tokens, `--shell-depth` GPU guardrails, and closed DS catalog are defined in [DESIGN.md](../../DESIGN.md). The web edition (ClipMind) runs in the user's own browser: a feature it renders follows the Landing rule below. [ClipMind and the VPS](clipmind.md).
 
 ## Local API
 

@@ -79,6 +79,8 @@ test('edition: the desktop API prefixes hide with their nested paths', () => {
 
 test('edition: retired doors follow their desktop target', () => {
   assert.equal(isPathAvailable('/resultados', 'web'), false);
+  assert.equal(isPathAvailable('/ideas', 'web'), false);
+  assert.equal(isPathAvailable('/ideas', 'desktop'), true);
   assert.equal(isPathAvailable('/players', 'web'), false);
   assert.equal(isPathAvailable('/tactical', 'web'), true);
   assert.equal(isPathAvailable('/stratbook', 'web'), true);

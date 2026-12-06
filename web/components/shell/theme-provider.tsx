@@ -3,10 +3,21 @@
 import type { ReactNode } from 'react';
 import { ThemeProvider } from 'next-themes';
 
-/** Dark stays the default so the desktop window's first paint and the page agree. */
-export function StudioThemeProvider({ children }: { children: ReactNode }): ReactNode {
+export function StudioThemeProvider({
+  children,
+  forcedTheme,
+}: {
+  children: ReactNode;
+  forcedTheme?: string;
+}): ReactNode {
   return (
-    <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
+    <ThemeProvider
+      attribute="class"
+      defaultTheme="dark"
+      forcedTheme={forcedTheme}
+      enableSystem={forcedTheme === undefined}
+      disableTransitionOnChange
+    >
       {children}
     </ThemeProvider>
   );

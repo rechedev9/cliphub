@@ -144,6 +144,7 @@ Each rule names what enforces it. "Review only" means nothing fails when an agen
 ### Docs
 
 - `docs/incidents.md`: domain rules and incident history (HLAE pin, Full Demo audio and overlays, telemetry, performance, release steps). The rules name its sections.
+- [DESIGN.md](DESIGN.md): canonical Spatial Dark Studio design system for SocialPro Studio desktop and SocialPro Cut (`[data-edition="desktop"]`).
 - [docs/studio-mcp.md](docs/studio-mcp.md): the Studio MCP server, its design and its tool table.
 - [docs/remote-debug-tracing.md](docs/remote-debug-tracing.md): telemetry error events and the log channel, and how to query them.
 - [docs/adr/](docs/adr/): architecture decisions. [ADR 0003](docs/adr/0003-content-vertical-and-monorepo.md) holds the monorepo plan; [ADR 0004](docs/adr/0004-content-runs-as-skills.md) moves the content flow to skills and freezes `content/`.

@@ -8,7 +8,6 @@ const RAIL = [
   ['create', 'Short', '/shorts'],
   ['create', 'Clips de stream', '/streams'],
   ['create', 'Mis vídeos', '/mis-videos'],
-  ['create', 'Consejos', '/ideas'],
   ['analyze', 'Partidas', '/partidas'],
   ['analyze', 'Replay 2D', '/replay'],
   ['analyze', 'Buscador de patrones', '/patrones'],
@@ -43,6 +42,7 @@ test('nav: every retired door lands inside a live section', () => {
     assert.equal(live.has(from), false, `${from} is retired and must not be in the rail`);
     assert.notEqual(sectionForPath(to.split('?')[0]), null, `${from} → ${to} must land on a live section`);
   }
+  assert.equal(RETIRED_ROUTES['/ideas'], '/inicio');
 });
 
 test('nav: a nested route lights its section, a series lights Short, a player sheet sits under Jugadores', () => {
@@ -66,7 +66,6 @@ test('nav: a renamed section keeps the nested path and the query of the old URL'
     '/mis-videos/job%201/publicar/clip?origen=short&tag=a&tag=b',
   );
   assert.equal(retiredHref('/tactical', { rest: ['abc'], search: { round: '4' } }), '/partidas/abc?round=4');
-  // Segments may arrive still encoded, or malformed; neither is encoded twice nor thrown on.
   assert.equal(retiredHref('/resultados', { rest: ['job%201', '100%'] }), '/mis-videos/job%201/100%25');
 });
 
