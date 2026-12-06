@@ -1,11 +1,11 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Trophy } from 'lucide-react';
-import { PLAYER_TABS, type PlayerTab } from '@/lib/followed-players';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Trophy, Users } from 'lucide-react';
+import { type PlayerTab } from '@/lib/followed-players';
+import { SegmentedControl, type SegmentedOption } from '@/components/ds/segmented-control';
+import { Surface } from '@/components/ds/surface';
 
-/** The left rail of Jugadores FACEIT: the user's follows and the ranking, one tab each. */
 export function PlayerRail({ tab, onTabChange, followedCount, seguidos, ranking }: {
   tab: PlayerTab;
   onTabChange: (tab: PlayerTab) => void;
@@ -13,26 +13,50 @@ export function PlayerRail({ tab, onTabChange, followedCount, seguidos, ranking 
   seguidos: ReactNode;
   ranking: ReactNode;
 }): ReactNode {
+  const options: readonly SegmentedOption<PlayerTab>[] = [
+    {
+      value: 'seguidos',
+      label: (
+        <span className="inline-flex items-center gap-1.5">
+          <Users aria-hidden className="size-3.5" />
+          <span>Seguidos</span>
+          <span className="font-mono text-xs text-(--sp-ink-3) tabular-nums">{followedCount}</span>
+        </span>
+      ),
+    },
+    {
+      value: 'ranking',
+      label: (
+        <span className="inline-flex items-center gap-1.5">
+          <Trophy aria-hidden className="size-3.5" />
+          <span>Ranking</span>
+        </span>
+      ),
+    },
+  ];
+
   return (
-    // Sticky beside the long history on wide layouts, so switching player never needs a scroll back up.
-    <section className="studio-panel min-w-0 self-start overflow-hidden @[64rem]/content:sticky @[64rem]/content:top-[calc(var(--shell-strip-height)+1.5rem)]"
-      aria-labelledby="player-rail-heading">
-      <Tabs value={tab} onValueChange={(value) => {
-        const next = PLAYER_TABS.find((entry) => entry.id === value);
-        if (next !== undefined) onTabChange(next.id);
-      }} className="gap-0">
-        <div className="p-4">
-          <h2 id="player-rail-heading" className="sr-only">Listas de jugadores</h2>
-          <TabsList aria-label="Listas de jugadores" className="w-full">
-            <TabsTrigger value="seguidos">
-              Seguidos <span className="tabular-nums text-fg-3">{followedCount}</span>
-            </TabsTrigger>
-            <TabsTrigger value="ranking"><Trophy aria-hidden /> Ranking</TabsTrigger>
-          </TabsList>
-        </div>
-        <TabsContent value="seguidos">{seguidos}</TabsContent>
-        <TabsContent value="ranking">{ranking}</TabsContent>
-      </Tabs>
-    </section>
+    <Surface
+      level="z2"
+      radius="card"
+      className="min-w-0 self-start overflow-hidden lg:sticky lg:top-14"
+      aria-labelledby="player-rail-heading"
+    >
+      <div className="border-b border-(--sp-hairline) p-3">
+        <h2 id="player-rail-heading" className="sr-only">
+          Listas de jugadores
+        </h2>
+        <SegmentedControl
+          value={tab}
+          onValueChange={onTabChange}
+          options={options}
+          aria-label="Listas de jugadores"
+          className="grid w-full grid-cols-2"
+        />
+      </div>
+      <div className="pt-3">
+        {tab === 'seguidos' ? seguidos : ranking}
+      </div>
+    </Surface>
   );
 }

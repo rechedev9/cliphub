@@ -1,7 +1,5 @@
 'use client';
 
-import { streamTitle } from '@/lib/streams/title';
-
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   STREAM_VARIANTS,
@@ -13,8 +11,7 @@ import {
   type StreamPlay,
   type StreamRenderState,
 } from '@/lib/api/streams';
-import { api } from '@/lib/api';
-import { isKeyDropBannerStyle, type Song } from '@/lib/api/types';
+import { isKeyDropBannerStyle } from '@/lib/api/types';
 import { keyDropPreviewSourceSeconds } from '@/lib/stream-preview';
 import {
   formatStreamClock,
@@ -36,29 +33,31 @@ import {
   streamTimelineLabel,
   type StreamStep,
 } from '@/lib/streams/editor';
+import { useSongs } from '@/lib/studio-query/use-videos';
+import { streamRangesIssue } from '@/lib/clip-edit';
+import { streamMusicOffsets, streamPlanShorts, type StreamShort } from '@/lib/streams/groups';
+import { recordRendererError } from '@/lib/desktop-telemetry';
+import { fetchStreamTranscript } from '@/lib/streams/subtitles';
+import { momentZoomWindow } from '@/lib/streams/moment-edges';
+import { MOMENTS_KEY } from '@/lib/streams/moments-keys';
+import { timelineSeekKeepsPlayback } from '@/lib/streams/timeline';
+import { streamTitle } from '@/lib/streams/title';
+import { WorkspaceSplitLayout } from '@/components/ds/workspace-split-layout';
 import { StreamFrameSession } from '@/components/streams/stream-frame-session';
 import { StreamStepsRail, type StreamAutosaveState } from '@/components/streams/stream-steps-rail';
 import { StreamMonitor } from '@/components/streams/stream-monitor';
 import { StreamSourceTimeline } from '@/components/streams/stream-source-timeline';
 import { StreamStepPanel } from '@/components/streams/stream-step-panel';
 import { StreamFooter } from '@/components/streams/stream-footer';
-import { streamRangesIssue } from '@/lib/clip-edit';
 import { StreamSaveButton } from '@/components/streams/stream-save-button';
-import { streamMusicOffsets, streamPlanShorts, type StreamShort } from '@/lib/streams/groups';
-import { recordRendererError } from '@/lib/desktop-telemetry';
 import { streamBannerActions } from '@/components/streams/stream-banner-actions';
 import { StreamLookStep } from '@/components/streams/stream-look-step';
-import { fetchStreamTranscript } from '@/lib/streams/subtitles';
 import { clipStretch } from '@/components/streams/stream-subtitles-panel';
 import { StreamMomentsStep } from '@/components/streams/stream-moments-step';
 import { StreamResultsStep, StreamResultVideo } from '@/components/streams/stream-results-step';
 import { StreamReviewStep } from '@/components/streams/stream-review-step';
 import { useStreamMoments } from '@/components/streams/use-stream-moments';
-import { momentZoomWindow } from '@/lib/streams/moment-edges';
-import { MOMENTS_KEY } from '@/lib/streams/moments-keys';
-import { timelineSeekKeepsPlayback } from '@/lib/streams/timeline';
 
-/** Guided stream editor: moments, appearance, review, then finished videos. */
 export function StreamEditor({
   job,
   plan,
@@ -93,7 +92,10 @@ export function StreamEditor({
   const renderKey = renderState?.videos?.[0]?.key ?? '';
   const [subtitlesStale, setSubtitlesStale] = useState({ renderKey, stale: false });
   const reportSubtitlesStale = useCallback(
-    (next: boolean) => setSubtitlesStale((current) => (current.renderKey === renderKey && current.stale === next ? current : { renderKey, stale: next })),
+    (next: boolean) =>
+      setSubtitlesStale((current) =>
+        current.renderKey === renderKey && current.stale === next ? current : { renderKey, stale: next },
+      ),
     [renderKey],
   );
   useEffect(() => {
@@ -115,13 +117,11 @@ export function StreamEditor({
   const sourceDuration = Number.isFinite(probedDuration) && probedDuration > 0 ? probedDuration : 0;
 
   const [requestedStep, setActiveStep] = useState<StreamStep>(hasRender ? STREAM_STEP.results : STREAM_STEP.cuts);
-  // A rejected or failed export leaves nothing to save, so that step falls back to the one that can retry.
   const activeStep =
     requestedStep === STREAM_STEP.results && stage === 'editing' && !hasRender ? STREAM_STEP.review : requestedStep;
   const [selectedClipId, setSelectedClipId] = useState<string | null>(plan.clips[0]?.id ?? null);
   const resultVideos = renderState?.videos ?? [];
   const shorts = useMemo(() => streamPlanShorts(plan), [plan]);
-  // A moment inside a joined Short selects that Short: its video and, in Revisar, its preview.
   const selectedShort = shorts.find((s) => s.clips.some((c) => c.id === selectedClipId));
   const selectedVideoId = selectedShort?.id ?? selectedClipId;
   const resultIndex = Math.max(
@@ -132,9 +132,6 @@ export function StreamEditor({
   const resultTitle = resultClip?.title || `Short ${resultIndex + 1}`;
   const hasRenderedVideos = hasRender && resultVideos.length > 0;
   const [playbackMode, setPlaybackMode] = useState<StreamPlaybackMode>(STREAM_PLAYBACK_MODE.source);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const selectedClip = plan.clips.find((c) => c.id === selectedClipId) ?? plan.clips[0];
-  const [songs, setSongs] = useState<Song[] | null>(null);
   const [previewSeconds, setPreviewSeconds] = useState(0);
   const previewSecondsRef = useRef(previewSeconds);
   previewSecondsRef.current = previewSeconds;
@@ -145,7 +142,6 @@ export function StreamEditor({
   const [playbackClipId, setPlaybackClipId] = useState(selectedClipId);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [previewReload, setPreviewReload] = useState(0);
-  // In Revisar the selected Short is the unit: a joined one plays its moments in the group's order.
   const previewGroup = activeStep === STREAM_STEP.review && selectedShort?.groupId ? selectedShort : undefined;
   const groupPlaying = previewGroup && playbackMode === STREAM_PLAYBACK_MODE.selected ? previewGroup : undefined;
   const [previewPlay, setPreviewPlay] = useState<{ play: StreamPlay; range: StreamClipRange } | null>(null);
@@ -165,7 +161,8 @@ export function StreamEditor({
     const activeIndex = streamPlaybackIndex(playbackClips, playbackClipId ?? sessionClipId);
     const active = playbackClips[activeIndex];
     if (!active) return { elapsed: 0, duration: 0 };
-    const activeElapsed = Math.max(0, Math.min(previewSeconds, active.end_seconds) - active.start_seconds) / (active.edit?.speed ?? 1);
+    const activeElapsed =
+      Math.max(0, Math.min(previewSeconds, active.end_seconds) - active.start_seconds) / (active.edit?.speed ?? 1);
     if (sessionMode === STREAM_PLAYBACK_MODE.selected) {
       return { elapsed: activeElapsed, duration: clipOutputDuration(active) };
     }
@@ -176,6 +173,10 @@ export function StreamEditor({
     };
   }, [playbackClipId, sessionMode, playbackClips, previewSeconds, sessionClipId, sourceDuration]);
   const musicOffsets = useMemo(() => streamMusicOffsets(shorts), [shorts]);
+
+  const songsQuery = useSongs();
+  const songs = useMemo(() => songsQuery.data ?? (songsQuery.isError ? [] : null), [songsQuery.data, songsQuery.isError]);
+  const selectedClip = plan.clips.find((c) => c.id === selectedClipId) ?? plan.clips[0];
   const previewMusic = useMemo(() => {
     const song = songs?.find((entry) => entry.id === plan.music?.key);
     return song?.previewUrl ? { url: song.previewUrl, volume: plan.music?.volume ?? 0.25 } : null;
@@ -187,21 +188,6 @@ export function StreamEditor({
       setPreviewPlaying(false);
     }
   }, [stage]);
-
-  useEffect(() => {
-    let active = true;
-    api
-      .listSongs()
-      .then((next) => {
-        if (active) setSongs(next);
-      })
-      .catch(() => {
-        if (active) setSongs([]);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const busy = stage === 'rendering' || saving;
 
@@ -218,7 +204,6 @@ export function StreamEditor({
     setPlaybackMode(step === 'cuts' ? STREAM_PLAYBACK_MODE.source : STREAM_PLAYBACK_MODE.selected);
     const first = step === STREAM_STEP.review && selectedShort?.groupId ? selectedShort.clips[0] : undefined;
     if (first) seek(first.start_seconds);
-    panelRef.current?.scrollTo(0, 0);
   }
   function seek(seconds: number) {
     const bounded = Math.max(0, Math.min(sourceDuration, seconds));
@@ -254,7 +239,6 @@ export function StreamEditor({
     setPreviewPlaying(true);
   }
 
-  /** Keep the 9:16 monitor inside the plate's on-screen window so code edits are visible. */
   const revealKeyDropOnPreview = (start: number, end: number) => {
     setPreviewPlaying(false);
     seek(keyDropPreviewSourceSeconds(plan.clips, previewSecondsRef.current, start, end));
@@ -273,7 +257,6 @@ export function StreamEditor({
       setSelectedClipId(clip.id);
       setPlaybackMode(STREAM_PLAYBACK_MODE.selected);
       seek(clip.start_seconds);
-      panelRef.current?.scrollTo(0, 0);
     },
     clearSelection: () => {
       setPreviewPlay(null);
@@ -313,7 +296,6 @@ export function StreamEditor({
     activeClip && activeClip.end_seconds > activeClip.start_seconds
       ? ((previewSeconds - activeClip.start_seconds) / (activeClip.end_seconds - activeClip.start_seconds)) * 100
       : 0;
-  // An empty plan is a missing step, not a broken range: the blocker below names it.
   const rangesIssue = plan.clips.length > 0 ? streamRangesIssue(plan.clips, sourceDuration) : null;
   const ctaLabel =
     rangesIssue && activeStep === 'review'
@@ -326,8 +308,6 @@ export function StreamEditor({
           activeStep,
           stale,
         });
-  // While something blocks the render the CTA names it but stays a real link
-  // to that step instead of a disabled dead end.
   const blocker = rangesIssue ? STREAM_STEP.cuts : streamPlanBlocker(plan);
   const ctaDisabled = busy || (activeStep === 'cuts' && (!plan.clips.length || rangesIssue !== null));
   const panelTitle = STREAM_STEP_LABEL[activeStep];
@@ -349,12 +329,16 @@ export function StreamEditor({
   if (previewing) watchingLabel = `Jugada · ${previewing.play.label}`;
   else if (sessionMode === STREAM_PLAYBACK_MODE.sequence) watchingLabel = 'Todos tus momentos seguidos';
   else if (sessionMode === STREAM_PLAYBACK_MODE.selected && selectedClip) watchingLabel = selectedClip.title?.trim() || 'Tu momento';
-  const canPlay = !busy && sourceDuration > 0 && (playbackMode === STREAM_PLAYBACK_MODE.source || streamPlaybackIndex(playbackClips, sessionClipId) >= 0);
+  const canPlay =
+    !busy &&
+    sourceDuration > 0 &&
+    (playbackMode === STREAM_PLAYBACK_MODE.source || streamPlaybackIndex(playbackClips, sessionClipId) >= 0);
   const togglePlay = () => {
     if (!canPlay) return;
     setPreviewError(null);
     setPreviewPlaying((current) => !current);
   };
+
   const monitor = (
     <StreamMonitor
       cropEditor={cropEditor}
@@ -408,6 +392,7 @@ export function StreamEditor({
       playShortcut={cutsStep ? MOMENTS_KEY.play : undefined}
     />
   );
+
   const timeline = (
     <StreamSourceTimeline
       clips={plan.clips}
@@ -452,38 +437,84 @@ export function StreamEditor({
     />
   );
 
-  let stepContent: ReactNode;
+  const stepsRail = (
+    <StreamStepsRail
+      steps={steps}
+      activeStep={activeStep}
+      sourceTitle={streamTitle(job)}
+      sourceMeta={sourceMeta}
+      autosave={autosave}
+      onSelectStep={navigateStep}
+    />
+  );
+
+  const footerBar = (
+    <StreamFooter
+      error={error}
+      countLabel={footer.count}
+      summary={footer.summary}
+      ctaLabel={ctaLabel}
+      ctaDisabled={ctaDisabled}
+      rendering={stage === 'rendering'}
+      onCreate={() => {
+        if (busy) return;
+        if (activeStep === 'cuts') {
+          navigateStep('layout');
+          return;
+        }
+        if (activeStep === 'layout') {
+          if (variantMeta.needsFaceCrop && !plan.face_crop_reviewed) confirmFaceCrop();
+          else navigateStep('review');
+          return;
+        }
+        if (hasRenderedVideos && !stale) {
+          navigateStep('results');
+          return;
+        }
+        if (blocker) {
+          navigateStep(blocker);
+          return;
+        }
+        onCreate();
+      }}
+      backLabel={activeStep === 'cuts' || activeStep === 'results' ? 'Tus proyectos' : 'Atrás'}
+      onBack={() =>
+        activeStep === 'cuts' || activeStep === 'results'
+          ? onBack()
+          : navigateStep(activeStep === 'layout' ? 'cuts' : 'layout')
+      }
+      action={
+        activeStep === 'results' && hasRender && !stale && renderedPlan && resultClip ? (
+          <StreamSaveButton
+            jobId={job.id}
+            variant={renderedPlan.variant}
+            revision={renderedPlan.updated_at}
+            clipId={resultClip.clip_id}
+            title={resultTitle}
+            prominent
+          />
+        ) : undefined
+      }
+    />
+  );
+
+  let nonCutsInspector: ReactNode = null;
   if (activeStep === STREAM_STEP.layout) {
-    stepContent = (
-      <StreamLookStep job={job} plan={plan} banners={banners} songs={songs} busy={busy} onPlanChange={onPlanChange}
-        renderKey={renderKey} onSubtitlesStale={reportSubtitlesStale}
-        subtitlesVideo={selectedShort ? { id: selectedShort.id, windows: selectedShort.clips.map(clipStretch) } : null} />
-    );
-  } else if (activeStep === STREAM_STEP.cuts) {
-    stepContent = (
-      <StreamMomentsStep
+    nonCutsInspector = (
+      <StreamLookStep
         job={job}
         plan={plan}
-        moments={moments}
-        sourceDuration={sourceDuration}
-        playheadSeconds={previewSeconds}
-        selectedClipId={selectedClipId}
-        cardClipId={selectedClip?.id ?? null}
-        plays={foundPlays}
-        activePlayId={previewing?.play.id ?? null}
+        banners={banners}
+        songs={songs}
         busy={busy}
-        player={monitor}
-        timeline={timeline}
-        onWatchPlay={watchPlay}
-        onPlayMoment={playMoment}
-        onPlayAll={playAllMoments}
-        onPlaySelected={playSelected}
-        onTogglePlay={togglePlay}
-        onPlaysShown={setFoundPlays}
+        onPlanChange={onPlanChange}
+        renderKey={renderKey}
+        onSubtitlesStale={reportSubtitlesStale}
+        subtitlesVideo={selectedShort ? { id: selectedShort.id, windows: selectedShort.clips.map(clipStretch) } : null}
       />
     );
   } else if (activeStep === STREAM_STEP.review) {
-    stepContent = (
+    nonCutsInspector = (
       <StreamReviewStep
         plan={plan}
         shorts={shorts}
@@ -499,8 +530,8 @@ export function StreamEditor({
         onPlanChange={onPlanChange}
       />
     );
-  } else {
-    stepContent = (
+  } else if (!cutsStep) {
+    nonCutsInspector = (
       <StreamResultsStep
         job={job}
         stage={stage}
@@ -538,90 +569,52 @@ export function StreamEditor({
         setPreviewError(failure.message);
       }}
     >
-      <div className="-mx-(--shell-gutter) -my-4 flex flex-col @[48rem]/content:h-[calc(100dvh-var(--shell-strip-height))]">
-        <StreamStepsRail
-          steps={steps}
-          activeStep={activeStep}
-          sourceTitle={streamTitle(job)}
-          sourceMeta={sourceMeta}
-          autosave={autosave}
-          onSelectStep={navigateStep}
+      {cutsStep ? (
+        <StreamMomentsStep
+          job={job}
+          plan={plan}
+          moments={moments}
+          sourceDuration={sourceDuration}
+          playheadSeconds={previewSeconds}
+          selectedClipId={selectedClipId}
+          cardClipId={selectedClip?.id ?? null}
+          plays={foundPlays}
+          activePlayId={previewing?.play.id ?? null}
+          busy={busy}
+          stepper={stepsRail}
+          footer={footerBar}
+          player={monitor}
+          timeline={timeline}
+          onWatchPlay={watchPlay}
+          onPlayMoment={playMoment}
+          onPlayAll={playAllMoments}
+          onPlaySelected={playSelected}
+          onTogglePlay={togglePlay}
+          onPlaysShown={setFoundPlays}
         />
-
-        {cutsStep ? (
-          <div ref={panelRef} className="min-h-0 min-w-0 flex-1 overflow-y-auto">
-            <h2 className="sr-only">{panelTitle}</h2>
-            {stepContent}
-          </div>
-        ) : (
-          <div className="grid min-h-0 flex-1 grid-cols-1 @[48rem]/content:grid-cols-[minmax(0,1fr)_340px]">
-            <section className="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto p-4" aria-label="Monitor">
+      ) : (
+        <WorkspaceSplitLayout
+          stepper={stepsRail}
+          stage={
+            <div className="flex min-w-0 flex-col gap-3">
               {activeStep === 'results' && hasRender && resultClip && renderedPlan ? (
                 <StreamResultVideo job={job} renderedPlan={renderedPlan} video={resultClip} title={resultTitle} />
               ) : (
                 <>
                   {monitor}
-                  <div className="shrink-0 pb-3">{timeline}</div>
+                  {timeline}
                 </>
               )}
-            </section>
-
-            <div ref={panelRef} className="min-h-0 overflow-y-auto bg-surface-1 shadow-[inset_1px_0_0_0_var(--border-subtle)]">
-              <StreamStepPanel title={panelTitle} key={activeStep}>
-                {stepContent}
-              </StreamStepPanel>
             </div>
-          </div>
-        )}
-
-        <StreamFooter
-          error={error}
-          countLabel={footer.count}
-          summary={footer.summary}
-          ctaLabel={ctaLabel}
-          ctaDisabled={ctaDisabled}
-          rendering={stage === 'rendering'}
-          onCreate={() => {
-            if (busy) return;
-            if (activeStep === 'cuts') {
-              navigateStep('layout');
-              return;
-            }
-            if (activeStep === 'layout') {
-              if (variantMeta.needsFaceCrop && !plan.face_crop_reviewed) confirmFaceCrop();
-              else navigateStep('review');
-              return;
-            }
-            if (hasRenderedVideos && !stale) {
-              navigateStep('results');
-              return;
-            }
-            if (blocker) {
-              navigateStep(blocker);
-              return;
-            }
-            onCreate();
-          }}
-          backLabel={activeStep === 'cuts' || activeStep === 'results' ? 'Tus proyectos' : 'Atrás'}
-          onBack={() =>
-            activeStep === 'cuts' || activeStep === 'results'
-              ? onBack()
-              : navigateStep(activeStep === 'layout' ? 'cuts' : 'layout')
           }
-          action={
-            activeStep === 'results' && hasRender && !stale && renderedPlan && resultClip ? (
-              <StreamSaveButton
-                jobId={job.id}
-                variant={renderedPlan.variant}
-                revision={renderedPlan.updated_at}
-                clipId={resultClip.clip_id}
-                title={resultTitle}
-                prominent
-              />
-            ) : undefined
+          inspector={
+            <StreamStepPanel title={panelTitle} key={activeStep}>
+              {nonCutsInspector}
+            </StreamStepPanel>
           }
+          inspectorFooter={footerBar}
         />
-      </div>
+      )}
     </StreamFrameSession>
   );
 }

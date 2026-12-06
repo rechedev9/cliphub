@@ -2,7 +2,7 @@
 
 import { useId, useState, type ReactNode } from 'react';
 import { layerZones, parsePlatformLayer, PLATFORM_LAYER_OPTIONS, type PlatformLayer } from '@/lib/clips/platform-zones';
-import { Segmented } from '@/components/ui/segmented';
+import { SegmentedControl } from '@/components/ds/segmented-control';
 
 const LAYER_STORAGE_KEY = 'cliphub-visor-capa';
 
@@ -53,14 +53,31 @@ export function PlatformLayerShapes({ layer }: { layer: PlatformLayer }): ReactN
 
 const PICKER_OPTIONS = PLATFORM_LAYER_OPTIONS.map(({ value, label, narrowLabel }) => ({
   value,
-  label: narrowLabel === undefined ? label : (
-    <>
-      <span aria-hidden className="md:hidden">{narrowLabel}</span>
-      <span className="max-md:sr-only">{label}</span>
-    </>
-  ),
+  label:
+    narrowLabel === undefined ? (
+      label
+    ) : (
+      <>
+        <span aria-hidden className="md:hidden">{narrowLabel}</span>
+        <span className="max-md:sr-only">{label}</span>
+      </>
+    ),
 }));
 
-export function PlatformLayerPicker({ value, onChange }: { value: PlatformLayer; onChange: (layer: PlatformLayer) => void }): ReactNode {
-  return <Segmented label="Lo que tapa cada plataforma" value={value} options={PICKER_OPTIONS} onChange={onChange} />;
+export function PlatformLayerPicker({
+  value,
+  onChange,
+}: {
+  value: PlatformLayer;
+  onChange: (layer: PlatformLayer) => void;
+}): ReactNode {
+  return (
+    <SegmentedControl
+      aria-label="Lo que tapa cada plataforma"
+      size="sm"
+      value={value}
+      options={PICKER_OPTIONS}
+      onValueChange={onChange}
+    />
+  );
 }

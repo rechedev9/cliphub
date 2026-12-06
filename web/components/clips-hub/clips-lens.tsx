@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState, type ReactNode } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, LayoutGrid, List } from 'lucide-react';
 import { demoPlaybackItem, streamPlaybackItem, type MediaPlaybackItem } from '@/lib/api/playback';
 import type { StreamJob } from '@/lib/api/streams';
 import { CLIP_SIZE, OUTPUT_STATE, type ClipSize, type HubModel } from '@/lib/clips/hub';
@@ -20,51 +20,35 @@ import {
 } from '@/lib/clips/results';
 import { visorEntryId, type VisorFilter } from '@/lib/clips/visor-queue';
 import { cn } from '@/lib/utils';
-import { FORMAT_TONE } from '@/components/studio/format-tone';
-import { MediaPlayer } from '@/components/studio/media-player';
-import { FOCUS_RING } from '@/components/ui/button';
-import { ClipCard, StreamClipCard } from '@/components/clips-hub/clip-card';
+import { ClipCard, StreamClipCard, type ClipsViewMode } from '@/components/clips-hub/clip-card';
 import { NowSection } from '@/components/clips-hub/now-section';
+import { DS_FOCUS_RING } from '@/components/ds/button';
+import { SectionHeader } from '@/components/ds/section-header';
+import { SegmentedControl } from '@/components/ds/segmented-control';
+import { Surface } from '@/components/ds/surface';
+import { VideoPlayerDialog } from '@/components/videos/video-player-dialog';
 
 type HubClip = HubModel['clips'][number];
 
-const FILTER_LABEL = {
+const FILTER_LABEL: Record<LibraryFilter, string> = {
   all: 'Todos',
   short: 'Shorts',
   full: 'Demos completas',
   summary: 'Resúmenes',
   stream: 'Clips de stream',
-} as const satisfies Record<LibraryFilter, string>;
+};
 
-const STAGE_LABEL = {
-  all: 'Cualquier estado',
+const STAGE_LABEL: Record<LibraryStage, string> = {
+  all: 'Todos',
   ready: 'Listos',
   working: 'En marcha',
-} as const satisfies Record<LibraryStage, string>;
+};
 
-const SIZE_TITLE = {
-  S: 'Tarjetas pequeñas',
-  M: 'Tarjetas medianas',
-  L: 'Tarjetas grandes',
-} as const satisfies Record<ClipSize, string>;
-
-// A floor per size, never a track count: two cards must not leave half the row empty.
-const GRID_CLASS = {
-  S: 'grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-3',
-  M: 'grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-4.5',
-  L: 'grid-cols-[repeat(auto-fill,minmax(23rem,1fr))] gap-4.5',
-} as const satisfies Record<ClipSize, string>;
-
-
-const CHIP_CLASS = cn(
-  'inline-flex h-10 items-center gap-2 rounded-full border px-3.5 text-body-sm transition-colors duration-(--dur-fast)',
-  FOCUS_RING,
-);
-
-const EMPTY_CLASS = 'rounded-lg border border-dashed border-border-subtle p-8 text-center text-body-sm text-fg-2';
-
-const READY_HEADING_ID = 'mis-videos-listos';
-const SIZE_LABEL_ID = 'mis-videos-tamano';
+const GRID_CLASS: Record<ClipSize, string> = {
+  S: 'grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))] gap-3',
+  M: 'grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-4',
+  L: 'grid-cols-[repeat(auto-fill,minmax(22rem,1fr))] gap-4',
+};
 
 export type ClipsLensProps = {
   clips: HubModel['clips'];
@@ -75,23 +59,30 @@ export type ClipsLensProps = {
   onOpenVisor: (entryId: string) => void;
 };
 
-/** An unpressed chip with nothing behind it reads quieter than its siblings. */
-function chipClass(active: boolean, count: number): string {
-  if (active) return cn(CHIP_CLASS, 'border-fg-1 bg-fg-1 font-bold text-background');
-  return cn(CHIP_CLASS, 'border-border hover:text-fg-1', count === 0 ? 'text-fg-3' : 'text-fg-2');
-}
-
-/** Every video recorded on this PC: what is in progress on top, the ready ones as a filtered grid. */
-export function ClipsLens({ clips, streams, filter, onFilterChange, onChange, onOpenVisor }: ClipsLensProps): ReactNode {
+export function ClipsLens({
+  clips,
+  streams,
+  filter,
+  onFilterChange,
+  onChange,
+  onOpenVisor,
+}: ClipsLensProps): ReactNode {
   const { format, stage } = filter;
   const setFormat = (next: LibraryFilter): void => onFilterChange({ format: next, stage });
   const setStage = (next: LibraryStage): void => onFilterChange({ format, stage: next });
   const [size, setSize] = useState<ClipSize>(CLIP_SIZE.m);
+  const [viewMode, setViewMode] = useState<ClipsViewMode>('grid');
   const [activeId, setActiveId] = useState<string | null>(null);
   const [playerOpen, setPlayerOpen] = useState(false);
   const [returnFocus, setReturnFocus] = useState<HTMLElement | null>(null);
+
   const streamItems = useMemo(
-    () => streams.flatMap((job) => (job.rendered_outputs ?? []).map((output) => streamPlaybackItem(job, output)).filter((item): item is MediaPlaybackItem => item !== null)),
+    () =>
+      streams.flatMap((job) =>
+        (job.rendered_outputs ?? [])
+          .map((output) => streamPlaybackItem(job, output))
+          .filter((item): item is MediaPlaybackItem => item !== null),
+      ),
     [streams],
   );
   const activity = useMemo(() => streamActivity(streams), [streams]);
@@ -108,25 +99,26 @@ export function ClipsLens({ clips, streams, filter, onFilterChange, onChange, on
   const inFormat = clips.filter((clip) => matchesFormat(videoKind(clip.video), format));
   const byState = (state: HubClip['state']): HubClip[] => inFormat.filter((clip) => clip.state === state);
   const running = inFormat.filter((clip) => clip.state === OUTPUT_STATE.rec || clip.state === OUTPUT_STATE.render);
-  // Capture first: the hero is the clip that holds CS2 right now.
   running.sort((a, b) => Number(b.state === OUTPUT_STATE.rec) - Number(a.state === OUTPUT_STATE.rec));
   const queued = byState(OUTPUT_STATE.queue);
   const streamsAtWork = matchesFormat('stream', format) ? activity : [];
   const showNow = stage !== LIBRARY_STAGE.ready;
   const showReady = stage !== LIBRARY_STAGE.working;
-  // A failed video is not "En marcha": that chip keeps only the work that still moves.
   const failed = stage === LIBRARY_STAGE.all ? byState(OUTPUT_STATE.failed) : [];
   const nothingNow = running.length + queued.length + streamsAtWork.length + failed.length === 0;
 
   const visible = showReady ? byState(OUTPUT_STATE.ready) : [];
   const visibleStreams = showReady && matchesFormat('stream', format) ? streamItems : [];
-  const playable = [
+  const playable: MediaPlaybackItem[] = [
     ...visible.flatMap((clip): MediaPlaybackItem[] => {
       const item = demoPlaybackItem(clip.video);
-      return item === null ? [] : [{ ...item, title: videoDisplayTitle(clip.video, clip.match?.player ?? clip.video.targetName) }];
+      return item === null
+        ? []
+        : [{ ...item, title: videoDisplayTitle(clip.video, clip.match?.player ?? clip.video.targetName) }];
     }),
     ...visibleStreams,
   ];
+
   const play = (id: string, button: HTMLElement): void => {
     setActiveId(id);
     setReturnFocus(button);
@@ -134,79 +126,130 @@ export function ClipsLens({ clips, streams, filter, onFilterChange, onChange, on
   };
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       {unavailableStreamOutputs > 0 ? (
-        <div className="flex items-start gap-2 border border-warning/45 bg-warning/10 px-3 py-2 text-body-sm text-warning" role="status">
-          <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
+        <Surface
+          level="z2"
+          role="status"
+          className="flex items-center gap-2.5 border-(--sp-warning)/40 px-3.5 py-2.5 text-[13px] text-(--sp-warning)"
+        >
+          <AlertTriangle aria-hidden className="size-4 shrink-0" />
           <span>
-            No se pudo cargar el historial de vídeos de {unavailableStreamOutputs === 1 ? 'un stream' : `${unavailableStreamOutputs} streams`}.
+            No se pudo cargar el historial de vídeos de{' '}
+            {unavailableStreamOutputs === 1 ? 'un stream' : `${unavailableStreamOutputs} streams`}.
           </span>
-        </div>
+        </Surface>
       ) : null}
 
-      <div className="flex flex-col gap-2.5">
-        <div role="group" aria-label="Tipo de vídeo" className="flex flex-wrap gap-1.5">
-          {Object.values(LIBRARY_FILTER).map((key) => (
-            <button key={key} type="button" aria-pressed={format === key} onClick={() => setFormat(key)} className={chipClass(format === key, counts.format[key])}>
-              <span aria-hidden className={cn('size-2.5 rounded-[3px]', key === LIBRARY_FILTER.all ? 'bg-fg-3' : FORMAT_TONE[key].bg)} />
-              {FILTER_LABEL[key]}
-              <span className="opacity-70">{counts.format[key]}</span>
-            </button>
-          ))}
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div role="group" aria-label="Estado" className="flex flex-wrap gap-1.5">
-            {Object.values(LIBRARY_STAGE).map((key) => (
-              <button key={key} type="button" aria-pressed={stage === key} onClick={() => setStage(key)} className={chipClass(stage === key, counts.stage[key])}>
-                {STAGE_LABEL[key]}
-                <span className="opacity-70">{counts.stage[key]}</span>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-(--sp-hairline) pb-3">
+        <div role="group" aria-label="Tipo de vídeo" className="flex flex-wrap items-center gap-1.5">
+          {Object.values(LIBRARY_FILTER).map((key) => {
+            const active = format === key;
+            const count = counts.format[key];
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setFormat(key)}
+                className={cn(
+                  'inline-flex h-7 items-center gap-1.5 rounded-[var(--sp-radius-control)] border px-2.5 text-xs font-medium transition-colors duration-150',
+                  DS_FOCUS_RING,
+                  active
+                    ? 'border-transparent bg-(--sp-cta-bg) text-(--sp-cta-fg)'
+                    : cn(
+                        'border-(--sp-hairline) bg-(--sp-surface-card) hover:border-(--sp-hairline-strong) hover:text-(--sp-ink-1)',
+                        count === 0 ? 'text-(--sp-ink-3)' : 'text-(--sp-ink-2)',
+                      ),
+                )}
+              >
+                <span>{FILTER_LABEL[key]}</span>
+                <span className={cn('font-mono tabular-nums', active ? 'opacity-70' : 'text-(--sp-ink-3)')}>
+                  {count}
+                </span>
               </button>
-            ))}
-          </div>
-          <div className="ml-auto flex items-center gap-2">
-            <span id={SIZE_LABEL_ID} className="text-meta text-fg-3">
-              Tamaño
-            </span>
-            <div role="group" aria-labelledby={SIZE_LABEL_ID} className="inline-flex h-10 rounded-full border border-border p-1">
-              {Object.values(CLIP_SIZE).map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  aria-pressed={size === key}
-                  title={SIZE_TITLE[key]}
-                  onClick={() => setSize(key)}
-                  className={cn(
-                    'min-w-8 rounded-full px-2.5 text-body-sm transition-colors duration-(--dur-fast)',
-                    FOCUS_RING,
-                    size === key ? 'bg-fg-1 font-bold text-background' : 'text-fg-2 hover:text-fg-1',
-                  )}
-                >
-                  {key}
-                </button>
-              ))}
-            </div>
-          </div>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <SegmentedControl
+            aria-label="Estado"
+            size="sm"
+            value={stage}
+            onValueChange={setStage}
+            options={Object.values(LIBRARY_STAGE).map((key) => ({
+              value: key,
+              label: (
+                <span className="inline-flex items-center gap-1.5">
+                  <span>{STAGE_LABEL[key]}</span>
+                  <span className="font-mono text-[11px] opacity-70 tabular-nums">{counts.stage[key]}</span>
+                </span>
+              ),
+            }))}
+          />
+          <SegmentedControl
+            aria-label="Vista"
+            size="sm"
+            value={viewMode}
+            onValueChange={setViewMode}
+            options={[
+              {
+                value: 'grid',
+                label: (
+                  <span className="inline-flex items-center gap-1" title="Vista en rejilla">
+                    <LayoutGrid aria-hidden className="size-3.5" />
+                    <span className="sr-only">Rejilla</span>
+                  </span>
+                ),
+              },
+              {
+                value: 'list',
+                label: (
+                  <span className="inline-flex items-center gap-1" title="Vista en lista">
+                    <List aria-hidden className="size-3.5" />
+                    <span className="sr-only">Lista</span>
+                  </span>
+                ),
+              },
+            ]}
+          />
+          {viewMode === 'grid' ? (
+            <SegmentedControl
+              aria-label="Tamaño de tarjeta"
+              size="sm"
+              value={size}
+              onValueChange={setSize}
+              options={Object.values(CLIP_SIZE).map((key) => ({
+                value: key,
+                label: key,
+              }))}
+            />
+          ) : null}
         </div>
       </div>
 
       {showNow ? (
         <NowSection running={running} queued={queued} failed={failed} streams={streamsAtWork} onChange={onChange} />
       ) : null}
+
       {showNow && !showReady && nothingNow ? (
-        <p className={EMPTY_CLASS}>{format === LIBRARY_FILTER.all ? 'Nada en marcha ahora mismo.' : 'Nada en marcha con ese filtro.'}</p>
+        <Surface level="z2" className="p-8 text-center text-[13px] text-(--sp-ink-2)">
+          {format === LIBRARY_FILTER.all ? 'Nada en marcha ahora mismo.' : 'Nada en marcha con ese filtro.'}
+        </Surface>
       ) : null}
 
       {showReady ? (
-        <section aria-labelledby={READY_HEADING_ID} className="flex flex-col gap-4">
-          <h2 id={READY_HEADING_ID} className="font-display text-title font-bold text-fg-1">
-            Listos
-          </h2>
+        <section aria-label="Vídeos listos" className="flex flex-col gap-3">
+          <SectionHeader title="Listos" count={visible.length + visibleStreams.length} />
           {visible.length === 0 && visibleStreams.length === 0 ? (
-            <p className={EMPTY_CLASS}>
-              {readyTotal === 0 ? 'Aún no hay vídeos listos. Aparecerán aquí en cuanto terminen.' : 'Ningún vídeo con ese filtro.'}
-            </p>
+            <Surface level="z2" className="p-8 text-center text-[13px] text-(--sp-ink-2)">
+              {readyTotal === 0
+                ? 'Aún no hay vídeos listos. Aparecerán aquí en cuanto terminen.'
+                : 'Ningún vídeo con ese filtro.'}
+            </Surface>
           ) : (
-            <div className={cn('grid', GRID_CLASS[size])}>
+            <div className={viewMode === 'list' ? 'flex flex-col gap-2.5' : cn('grid', GRID_CLASS[size])}>
               {visible.map((clip) => {
                 const entryId = visorEntryId(clip);
                 return (
@@ -214,6 +257,7 @@ export function ClipsLens({ clips, streams, filter, onFilterChange, onChange, on
                     key={clip.id}
                     clip={clip}
                     size={size}
+                    viewMode={viewMode}
                     onChange={onChange}
                     onPlay={(item, button) => play(item.id, button)}
                     onOpenVisor={entryId === null ? null : () => onOpenVisor(entryId)}
@@ -225,6 +269,7 @@ export function ClipsLens({ clips, streams, filter, onFilterChange, onChange, on
                   key={item.id}
                   item={item}
                   size={size}
+                  viewMode={viewMode}
                   onChange={onChange}
                   onPlay={(button) => play(item.id, button)}
                   onOpenVisor={item.format === '9:16' ? () => onOpenVisor(item.id) : null}
@@ -234,7 +279,8 @@ export function ClipsLens({ clips, streams, filter, onFilterChange, onChange, on
           )}
         </section>
       ) : null}
-      <MediaPlayer
+
+      <VideoPlayerDialog
         items={playable}
         activeId={activeId}
         open={playerOpen}

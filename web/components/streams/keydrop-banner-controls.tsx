@@ -17,13 +17,12 @@ import {
 } from '@/lib/api/types';
 import { DEFAULT_KEYDROP_END_SECONDS, DEFAULT_KEYDROP_START_SECONDS } from '@/lib/streams/plan';
 import type { KeyDropBannerStyle } from '@/lib/api/streams';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { STREAM_SLIDER_CLASS } from '@/components/streams/banner-controls';
-import { StreamStepCard } from '@/components/streams/step-card';
-import { Switch } from '@/components/ui/switch';
 import { formatDecimal } from '@/lib/format';
+import { Button } from '@/components/ds/button';
+import { Input } from '@/components/ds/input';
+import { Slider } from '@/components/ds/slider';
+import { Switch } from '@/components/ds/switch';
+import { StreamStepCard } from '@/components/streams/step-card';
 
 export function StreamKeyDropBannerControls({
   family,
@@ -68,7 +67,8 @@ export function StreamKeyDropBannerControls({
 }): ReactNode {
   const enabled = style !== '';
   const maxT = clipDurationSeconds > 0 ? clipDurationSeconds : Math.max(endSeconds, DEFAULT_KEYDROP_END_SECONDS, 30);
-  const rangeValid = startSeconds >= 0 && endSeconds > startSeconds && (clipDurationSeconds <= 0 || endSeconds <= clipDurationSeconds + 0.001);
+  const rangeValid =
+    startSeconds >= 0 && endSeconds > startSeconds && (clipDurationSeconds <= 0 || endSeconds <= clipDurationSeconds + 0.001);
 
   const familyLabel = AFFILIATE_FAMILY_CATALOG.find((entry) => entry.id === family)?.label ?? 'KeyDrop';
   const firstStyle = stylesForFamily(family || 'KEYDROP')[0]?.id ?? '';
@@ -78,7 +78,6 @@ export function StreamKeyDropBannerControls({
       title={`${familyLabel} · afiliado`}
       control={
         <Switch
-          tone="stream"
           aria-label="Banner afiliado"
           checked={enabled}
           disabled={busy}
@@ -97,11 +96,10 @@ export function StreamKeyDropBannerControls({
                 key={entry.id}
                 type="button"
                 size="sm"
-                variant="outline"
+                variant={family === entry.id ? 'primary' : 'secondary'}
                 disabled={busy}
                 aria-pressed={family === entry.id}
                 onClick={() => onFamilyChange(entry.id)}
-                className={family === entry.id ? 'border-stream/45 text-stream-text' : undefined}
               >
                 {entry.label}
               </Button>
@@ -114,24 +112,23 @@ export function StreamKeyDropBannerControls({
                 key={entry.id}
                 type="button"
                 size="sm"
-                variant="outline"
+                variant={style === entry.id ? 'primary' : 'secondary'}
                 disabled={busy}
                 aria-pressed={style === entry.id}
                 onClick={() => {
                   if (isKeyDropStyle(entry.id)) onStyleChange(entry.id);
                 }}
-                className={style === entry.id ? 'border-stream/45 text-stream-text' : undefined}
               >
-                {entry.label}
-                <span className="text-fg-3">{entry.subtitle}</span>
+                <span>{entry.label}</span>
+                <span className="opacity-70">{entry.subtitle}</span>
               </Button>
             ))}
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="keydrop-code" className="text-label text-fg-2">
+            <label htmlFor="keydrop-code" className="text-xs font-medium text-(--sp-ink-2)">
               Código
-            </Label>
+            </label>
             <Input
               id="keydrop-code"
               value={code}
@@ -140,14 +137,14 @@ export function StreamKeyDropBannerControls({
               aria-invalid={!codeValid}
               onChange={(e) => onCodeChange(e.target.value.toUpperCase())}
               placeholder={DEFAULT_KEYDROP_CODE}
-              className="h-9 font-mono uppercase"
+              className="font-mono uppercase"
             />
             {codeValid ? (
-              <p className="text-body-sm text-fg-3">
-                En el Short se lee <span className="font-mono text-fg-1">{affiliateDisplayLabel(family, style, code)}</span>
+              <p className="text-xs text-(--sp-ink-3)">
+                En el Short se lee <span className="font-mono text-(--sp-ink-1)">{affiliateDisplayLabel(family, style, code)}</span>
               </p>
             ) : (
-              <p role="alert" className="text-body-sm text-destructive">
+              <p role="alert" className="text-xs text-(--sp-danger)">
                 Usa de 1 a 16 letras, números, guiones o guiones bajos (sin espacios).
               </p>
             )}
@@ -155,19 +152,19 @@ export function StreamKeyDropBannerControls({
 
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <Label className="text-label text-fg-2">Visible en cada momento</Label>
-              <output className="text-label tabular-nums text-fg-1">
+              <span className="text-xs font-medium text-(--sp-ink-2)">Visible en cada momento</span>
+              <output className="text-xs tabular-nums text-(--sp-ink-1)">
                 {formatDecimal(startSeconds, 1)} s → {formatDecimal(endSeconds, 1)} s
               </output>
             </div>
-            <p className="text-body-sm text-fg-3">
+            <p className="text-xs text-(--sp-ink-3)">
               Tiempo desde el inicio de cada momento (por defecto, de {DEFAULT_KEYDROP_START_SECONDS} a {DEFAULT_KEYDROP_END_SECONDS} s).
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="keydrop-start" className="text-label text-fg-3">
+                <label htmlFor="keydrop-start" className="text-xs text-(--sp-ink-3)">
                   Entra (s)
-                </Label>
+                </label>
                 <Input
                   id="keydrop-start"
                   type="number"
@@ -177,13 +174,12 @@ export function StreamKeyDropBannerControls({
                   value={Number.isFinite(startSeconds) ? startSeconds : 0}
                   disabled={busy}
                   onChange={(e) => onStartChange(Number(e.target.value))}
-                  className="h-9"
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="keydrop-end" className="text-label text-fg-3">
+                <label htmlFor="keydrop-end" className="text-xs text-(--sp-ink-3)">
                   Sale (s)
-                </Label>
+                </label>
                 <Input
                   id="keydrop-end"
                   type="number"
@@ -193,17 +189,15 @@ export function StreamKeyDropBannerControls({
                   value={Number.isFinite(endSeconds) ? endSeconds : DEFAULT_KEYDROP_END_SECONDS}
                   disabled={busy}
                   onChange={(e) => onEndChange(Number(e.target.value))}
-                  className="h-9"
                 />
               </div>
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="keydrop-window-start" className="sr-only">
+              <label htmlFor="keydrop-window-start" className="sr-only">
                 Inicio del banner en cada momento
-              </Label>
-              <input
+              </label>
+              <Slider
                 id="keydrop-window-start"
-                type="range"
                 min={0}
                 max={maxT}
                 step={0.1}
@@ -211,11 +205,9 @@ export function StreamKeyDropBannerControls({
                 disabled={busy}
                 aria-label="Segundo de entrada del banner"
                 onChange={(e) => onStartChange(Number(e.target.value))}
-                className={STREAM_SLIDER_CLASS}
               />
-              <input
+              <Slider
                 id="keydrop-window-end"
-                type="range"
                 min={0}
                 max={maxT}
                 step={0.1}
@@ -223,11 +215,10 @@ export function StreamKeyDropBannerControls({
                 disabled={busy}
                 aria-label="Segundo de salida del banner"
                 onChange={(e) => onEndChange(Number(e.target.value))}
-                className={STREAM_SLIDER_CLASS}
               />
             </div>
             {rangeValid ? null : (
-              <p role="alert" className="text-body-sm text-destructive">
+              <p role="alert" className="text-xs text-(--sp-danger)">
                 La salida debe ser mayor que la entrada
                 {clipDurationSeconds > 0 ? ` y como máximo ${formatDecimal(clipDurationSeconds, 1)} s` : ''}.
               </p>
@@ -235,19 +226,15 @@ export function StreamKeyDropBannerControls({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Label htmlFor="keydrop-banner-position" className="text-label text-fg-2">
+            <label htmlFor="keydrop-banner-position" className="text-xs font-medium text-(--sp-ink-2)">
               Posición vertical
-            </Label>
-            <output
-              htmlFor="keydrop-banner-position"
-              className="text-label tabular-nums text-fg-1"
-            >
+            </label>
+            <output htmlFor="keydrop-banner-position" className="text-xs tabular-nums text-(--sp-ink-1)">
               {Math.round(position * 100)} %
             </output>
           </div>
-          <input
+          <Slider
             id="keydrop-banner-position"
-            type="range"
             min={KEYDROP_BANNER_MIN_POSITION}
             max={KEYDROP_BANNER_MAX_POSITION}
             step="0.001"
@@ -256,17 +243,15 @@ export function StreamKeyDropBannerControls({
             aria-label="Posición vertical del banner"
             aria-valuetext={`${Math.round(position * 100)} % desde arriba`}
             onChange={(event) => onPositionChange(Number(event.target.value))}
-            className={STREAM_SLIDER_CLASS}
           />
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
-              variant="outline"
+              variant={slideEnabled ? 'primary' : 'secondary'}
               size="sm"
               disabled={busy}
               aria-pressed={slideEnabled}
               onClick={() => onSlideChange(!slideEnabled)}
-              className={slideEnabled ? 'border-stream/45 text-stream-text' : undefined}
             >
               Deslizamiento: {slideEnabled ? 'sí' : 'no'}
             </Button>
@@ -282,7 +267,7 @@ export function StreamKeyDropBannerControls({
           </div>
         </div>
       ) : (
-        <p className="text-body-sm text-fg-3">Sin placa de sponsor. Actívala para elegir estilo, código y ventana.</p>
+        <p className="text-xs text-(--sp-ink-3)">Sin placa de sponsor. Actívala para elegir estilo, código y ventana.</p>
       )}
     </StreamStepCard>
   );

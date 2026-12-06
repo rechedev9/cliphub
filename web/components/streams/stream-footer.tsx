@@ -1,7 +1,9 @@
 'use client';
+
 import type { ReactNode } from 'react';
 import { AlertTriangle } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ds/button';
+
 export function StreamFooter({
   error,
   countLabel,
@@ -26,28 +28,29 @@ export function StreamFooter({
   action?: ReactNode;
 }): ReactNode {
   return (
-    <footer className="sticky bottom-0 z-10 flex shrink-0 flex-wrap items-center gap-3 border-t border-border bg-surface-1 px-4 py-3">
+    <div className="flex flex-col gap-3">
       {error ? (
-        <p role="alert" className="flex basis-full items-start gap-2 text-body-sm text-destructive">
+        <p role="alert" className="flex items-start gap-2 text-xs text-(--sp-danger)">
           <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
-          {error}
+          <span>{error}</span>
         </p>
       ) : null}
-      {/* A floor on the summary pushes the buttons to their own row on phones
-          instead of squeezing "1 Short · 01 · 0:12" into four lines. */}
-      <div className="min-w-[12rem] flex-1">
-        <p className="font-semibold text-body">{countLabel}</p>
-        <p className="text-label text-fg-3">{summary}</p>
+      <div className="flex flex-col gap-0.5">
+        <p className="text-sm font-semibold text-(--sp-ink-1)">{countLabel}</p>
+        <p className="text-xs text-(--sp-ink-3)">{summary}</p>
       </div>
-      <Button type="button" variant="outline" onClick={onBack}>
-        {backLabel}
-      </Button>
-      {action ?? (
-        <Button type="button" variant="stream" onClick={onCreate} disabled={ctaDisabled}>
-          {rendering ? <span aria-hidden className="studio-spinner" /> : null}
-          {ctaLabel}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant="secondary" onClick={onBack}>
+          {backLabel}
         </Button>
-      )}
-    </footer>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {action ?? (
+            <Button type="button" variant="primary" onClick={onCreate} disabled={ctaDisabled} loading={rendering}>
+              {ctaLabel}
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }

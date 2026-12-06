@@ -3,45 +3,60 @@
 import { use, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, Music, Play, SearchX } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  FolderOpen,
+  History,
+  Music,
+  Play,
+  SearchX,
+  Smartphone,
+} from 'lucide-react';
+import { toast } from 'sonner';
 import { api } from '@/lib/api';
-import type { Match, Video } from '@/lib/api/types';
 import { loteShortVideo } from '@/lib/api/auto-shorts';
 import { demoPlaybackItem } from '@/lib/api/playback';
-import { ORPHAN_MATCH_SEGMENT, PUBLISH_SHORT_QUERY, RESULTS_HREF, matchHref } from '@/lib/clips/routes';
 import { OUTPUT_STATE, OUTPUT_TYPE, outputState, outputType, type OutputState } from '@/lib/clips/hub';
 import { videoDisplayTitle } from '@/lib/clips/results';
+import {
+  ORPHAN_MATCH_SEGMENT,
+  PRODUCE_FORMAT,
+  PUBLISH_SHORT_QUERY,
+  RESULTS_HREF,
+  visorHref,
+} from '@/lib/clips/routes';
+import { renderVideoFile } from '@/lib/clips/video-file';
 import { prettyMapName, timeAgo } from '@/lib/format';
-import { startPollLoop } from '@/lib/poll-loop';
 import { publishSummary } from '@/lib/publish-summary';
+import { useMatch } from '@/lib/studio-query/use-demos';
+import { useRevealStorageFileMutation } from '@/lib/studio-query/use-storage';
+import { useVideo } from '@/lib/studio-query/use-videos';
 import { cn } from '@/lib/utils';
-import { Button, FOCUS_RING } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
+import { MapCover } from '@/components/brand/map-cover';
 import { ReelCover } from '@/components/brand/reel-cover';
-import { MediaFrame } from '@/components/studio/media-frame';
-import { MediaPlayer } from '@/components/studio/media-player';
-import { StatusTag, type StatusTagTone } from '@/components/studio/status-tag';
-import { EmptyState } from '@/components/records/empty-state';
-import { PublishSteps } from '@/components/videos/publish-steps';
-import { LibraryMusicDialog } from '@/components/videos/library-music-dialog';
-import { FullDemoEvidence } from '@/components/videos/full-demo-evidence';
+import { Badge } from '@/components/ds/badge';
+import { Button, DS_FOCUS_RING } from '@/components/ds/button';
+import { EmptyState } from '@/components/ds/empty-state';
+import { HubLayout } from '@/components/ds/hub-layout';
+import { Surface } from '@/components/ds/surface';
+import { useStudioActivity } from '@/components/providers/studio-activity-provider';
 import { AutoShortsList, useAutoShortsFiles } from '@/components/videos/auto-shorts-list';
+import { FullDemoEvidence } from '@/components/videos/full-demo-evidence';
+import { LibraryMusicDialog } from '@/components/videos/library-music-dialog';
+import { PublishGuidancePanel } from '@/components/videos/publish-guidance-panel';
+import { PublishSteps } from '@/components/videos/publish-steps';
+import { VideoPlayerDialog } from '@/components/videos/video-player-dialog';
 import { VideoPoster } from '@/components/videos/video-poster';
+import { VideoVersionsDialog } from '@/components/videos/video-versions-dialog';
 
-const FAST_POLL_MS = 1500;
-const IDLE_POLL_MS = 10000;
-
-const STATE_TAG: Record<OutputState, { label: string; tone: StatusTagTone }> = {
+const STATE_BADGE: Record<OutputState, { label: string; tone: 'neutral' | 'brand' | 'success' | 'danger' }> = {
   queue: { label: 'En cola', tone: 'neutral' },
-  rec: { label: 'REC', tone: 'stream' },
-  render: { label: 'Edición', tone: 'primary' },
+  rec: { label: 'REC', tone: 'brand' },
+  render: { label: 'Edición', tone: 'brand' },
   ready: { label: 'Listo', tone: 'success' },
   failed: { label: 'Falló', tone: 'danger' },
 };
-
-const LAYOUT_CLASS = 'grid items-start gap-6 @[80rem]/content:grid-cols-[minmax(0,1fr)_360px]';
-const ASIDE_CLASS = 'flex min-w-0 flex-col gap-4 @[80rem]/content:col-start-2 @[80rem]/content:row-start-1';
-const MAIN_CLASS = 'flex min-w-0 flex-col gap-4 @[80rem]/content:col-start-1 @[80rem]/content:row-start-1';
 
 type PublishPageProps = {
   params: Promise<{ id: string; clipId: string }>;
@@ -55,65 +70,51 @@ export default function PublishPage({ params, searchParams }: PublishPageProps):
   const router = useRouter();
   const orphan = id === ORPHAN_MATCH_SEGMENT;
 
-  const [video, setVideo] = useState<Video | null>(null);
-  const [match, setMatch] = useState<Match | null>(null);
-  const [loaded, setLoaded] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const videoQuery = useVideo(clipId);
+  const matchQuery = useMatch(orphan ? null : id);
+  const activity = useStudioActivity();
+  const revealMutation = useRevealStorageFileMutation();
+
   const [musicOpen, setMusicOpen] = useState(false);
+  const [versionsOpen, setVersionsOpen] = useState(false);
   const [playerOpen, setPlayerOpen] = useState(false);
   const [returnFocus, setReturnFocus] = useState<HTMLElement | null>(null);
-  const [refreshKey, setRefreshKey] = useState(0);
+
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const video = videoQuery.data ?? null;
+  const match = matchQuery.data ?? null;
   const loteView = useAutoShortsFiles(video);
 
-  useEffect(() => {
-    let active = true;
-    const stop = startPollLoop({
-      tick: async () => {
-        const [videoResult, matchResult] = await Promise.allSettled([
-          api.getVideo(clipId),
-          orphan ? Promise.resolve<Match | null>(null) : api.getMatch(id),
-        ]);
-        if (!active) return 'idle';
-        if (videoResult.status === 'fulfilled') setVideo(videoResult.value);
-        setLoadFailed(videoResult.status === 'rejected');
-        if (matchResult.status === 'fulfilled') setMatch(matchResult.value);
-        setLoaded(true);
-        if (videoResult.status === 'rejected') return 'fast';
-        const next = videoResult.value;
-        return next !== null && outputState(next.status) !== OUTPUT_STATE.ready && outputState(next.status) !== OUTPUT_STATE.failed
-          ? 'fast'
-          : 'idle';
-      },
-      fastMs: FAST_POLL_MS,
-      idleMs: IDLE_POLL_MS,
-    });
-    return () => {
-      active = false;
-      stop();
-    };
-  }, [clipId, id, orphan, refreshKey]);
+  if (!mounted || videoQuery.isLoading) {
+    return <LoadingState />;
+  }
 
-  if (!loaded) return <LoadingState />;
-
-  if (!video) {
+  if (video === null) {
+    const loadFailed = videoQuery.isError;
     return (
       <EmptyState
-        icon={loadFailed ? AlertTriangle : SearchX}
+        icon={loadFailed ? <AlertTriangle aria-hidden /> : <SearchX aria-hidden />}
         title={loadFailed ? 'No se pudo cargar el vídeo' : 'Vídeo no encontrado'}
         description={
           loadFailed
             ? 'El servicio local no respondió. Reintenta o vuelve a Mis vídeos.'
             : 'Este vídeo ya no está en este PC. Puede que se haya borrado.'
         }
-        actions={
-          <>
-            {loadFailed ? (
-              <Button variant="outline-primary" onClick={() => setRefreshKey((k) => k + 1)}>
-                Reintentar
-              </Button>
-            ) : null}
-            <Button onClick={() => router.push(RESULTS_HREF)}>Volver a Mis vídeos</Button>
-          </>
+        action={
+          <Button type="button" variant="primary" onClick={() => router.push(RESULTS_HREF)}>
+            Volver a Mis vídeos
+          </Button>
+        }
+        secondaryAction={
+          loadFailed ? (
+            <Button type="button" variant="secondary" onClick={() => void videoQuery.refetch()}>
+              Reintentar
+            </Button>
+          ) : undefined
         }
       />
     );
@@ -124,6 +125,8 @@ export default function PublishPage({ params, searchParams }: PublishPageProps):
   const ready = state === OUTPUT_STATE.ready;
   const isShort = type === OUTPUT_TYPE.short;
   const canAddMusic = ready && isShort && !video.recovered;
+  const canVersions =
+    video.jobId !== undefined && video.variant !== undefined && video.recovered !== true;
   const map = video.map || match?.map || '';
   const score = (video.score || match?.score || '').trim();
   const player = video.targetName ?? match?.player ?? '';
@@ -133,30 +136,62 @@ export default function PublishPage({ params, searchParams }: PublishPageProps):
   const meta = [`${dims} · 60 fps`, mapName, score, timeAgo(video.createdAt)].filter((part) => part !== '').join(' · ');
   const shown = loteShortVideo(video, { short, files: loteView.status === 'ready' ? loteView.files : null });
   const playback = demoPlaybackItem(shown);
-  const posterWidth = isShort ? 'mx-auto w-44 @[30rem]:mx-0 @[30rem]:w-28' : 'w-full @[30rem]:w-56';
-  const frame = (
-    <MediaFrame
-      aspect={isShort ? '9:16' : '16:9'}
-      media={<VideoPoster posterUrl={shown.thumbnailUrl} videoUrl={playback?.playbackUrl} loading="eager" fallback={<ReelCover seed={video.id} label={mapName} />} />}
-    />
-  );
+  const knownMap = mapName !== '' && map !== 'Unknown';
+  const posterFallback = knownMap ? <MapCover map={map} /> : <ReelCover seed={video.id} label={mapName} />;
+
+  const revealFolder = async (): Promise<void> => {
+    if (playback === null) return;
+    try {
+      const files = await api.listStorageFiles();
+      const file = renderVideoFile(files.videos, playback);
+      if (file === undefined) {
+        toast.error('No se encontró el MP4 en este PC.');
+        return;
+      }
+      await revealMutation.mutateAsync(file.path);
+    } catch {
+      toast.error('No se pudo abrir la carpeta del vídeo.');
+    }
+  };
+
+  const visorTarget =
+    ready && isShort
+      ? visorHref(short ? `${video.id}/${short}` : `demo:${video.id}`)
+      : null;
 
   return (
-    <div className="measure-work flex flex-col gap-6">
-      <header className="flex flex-col gap-2">
-        {ready ? null : (
-          <StatusTag tone={STATE_TAG[state].tone} dot className="w-fit">
-            {STATE_TAG[state].label}
-          </StatusTag>
-        )}
-        <h1 className="font-display text-display-sm font-bold text-fg-1">{title}</h1>
-        <p className="max-w-read text-body-sm text-fg-2">{publishSummary(video, { map, player, score })}</p>
-      </header>
-
-      <div className={LAYOUT_CLASS}>
-        <aside className={ASIDE_CLASS} aria-label="Vídeo">
-          <section className="studio-panel @container p-3">
-            <div className="flex flex-col gap-3 @[30rem]:flex-row @[30rem]:items-start">
+    <HubLayout
+      title={title}
+      description={publishSummary(video, { map, player, score })}
+      meta={
+        ready ? undefined : (
+          <Badge tone={STATE_BADGE[state].tone} dot pulse={state === OUTPUT_STATE.rec}>
+            {STATE_BADGE[state].label}
+          </Badge>
+        )
+      }
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          {visorTarget ? (
+            <Button asChild variant="secondary">
+              <Link href={visorTarget}>
+                <Smartphone aria-hidden />
+                Ver en el Visor
+              </Link>
+            </Button>
+          ) : null}
+          <Button asChild variant="ghost">
+            <Link href={RESULTS_HREF}>
+              <ArrowLeft aria-hidden />
+              Mis vídeos
+            </Link>
+          </Button>
+        </div>
+      }
+      aside={
+        <div className="flex flex-col gap-4">
+          <Surface level="z2" className="p-3.5" aria-label="Vídeo">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
               {playback ? (
                 <button
                   type="button"
@@ -165,48 +200,70 @@ export default function PublishPage({ params, searchParams }: PublishPageProps):
                     setReturnFocus(event.currentTarget);
                     setPlayerOpen(true);
                   }}
-                  className={cn('group/poster relative block shrink-0 overflow-hidden rounded-md border border-border', FOCUS_RING, posterWidth)}
+                  className={cn(
+                    'group/poster relative block shrink-0 overflow-hidden rounded-[var(--sp-radius-control)] border border-(--sp-hairline) bg-(--sp-canvas)',
+                    isShort ? 'mx-auto aspect-[9/16] w-28 sm:mx-0' : 'aspect-video w-full sm:w-44',
+                    DS_FOCUS_RING,
+                  )}
                 >
-                  {frame}
-                  <span aria-hidden className="absolute inset-0 flex items-center justify-center">
-                    <span
-                      className={cn(
-                        'flex items-center gap-1.5 rounded-md border border-border-strong bg-surface-1/90 px-3 py-1.5',
-                        'text-body-sm font-semibold uppercase tracking-wider text-fg-1',
-                        'transition-[background-color,border-color] duration-(--dur-fast) ease-standard',
-                        'group-hover/poster:border-fg-3 group-hover/poster:bg-surface-3',
-                      )}
-                    >
-                      <Play className="size-4" /> Reproducir
+                  <VideoPoster posterUrl={shown.thumbnailUrl} loading="eager" fallback={posterFallback} />
+                  <span aria-hidden className="absolute inset-0 flex items-center justify-center bg-black/35 transition-colors group-hover/poster:bg-black/50">
+                    <span className="inline-flex items-center gap-1.5 rounded-[var(--sp-radius-control)] border border-(--sp-hairline-strong) bg-(--sp-surface-elevated)/90 px-2.5 py-1 text-xs font-medium text-(--sp-ink-1)">
+                      <Play className="size-3.5" /> Reproducir
                     </span>
                   </span>
                 </button>
               ) : (
-                <div className={cn('shrink-0 overflow-hidden rounded-md border border-border', posterWidth)}>{frame}</div>
+                <div
+                  className={cn(
+                    'shrink-0 overflow-hidden rounded-[var(--sp-radius-control)] border border-(--sp-hairline) bg-(--sp-canvas)',
+                    isShort ? 'mx-auto aspect-[9/16] w-28 sm:mx-0' : 'aspect-video w-full sm:w-44',
+                  )}
+                >
+                  <VideoPoster posterUrl={shown.thumbnailUrl} loading="eager" fallback={posterFallback} />
+                </div>
               )}
-              <div className="flex min-w-0 flex-col items-start gap-2.5">
-                <p className="text-meta text-fg-3">{meta}</p>
-                {canAddMusic ? (
-                  <Button variant="outline" size="sm" onClick={() => setMusicOpen(true)}>
-                    <Music className="size-4 text-stream" aria-hidden />
-                    {video.songId ? 'Cambiar música' : 'Añadir música'}
-                  </Button>
-                ) : null}
-                {orphan || match === null ? null : (
-                  <Link href={matchHref(id)} className={cn('rounded-sm text-body-sm text-fg-1 underline decoration-fg-4 underline-offset-4 hover:decoration-fg-1', FOCUS_RING)}>
-                    Ver la partida
-                  </Link>
-                )}
+
+              <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+                <p className="font-mono text-xs text-(--sp-ink-3) tabular-nums">{meta}</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {canAddMusic ? (
+                    <Button type="button" variant="secondary" size="sm" onClick={() => setMusicOpen(true)}>
+                      <Music aria-hidden />
+                      {video.songId ? 'Cambiar música' : 'Añadir música'}
+                    </Button>
+                  ) : null}
+                  {canVersions ? (
+                    <Button type="button" variant="secondary" size="sm" onClick={() => setVersionsOpen(true)}>
+                      <History aria-hidden />
+                      Versiones
+                    </Button>
+                  ) : null}
+                  {playback !== null && video.jobId !== undefined ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      loading={revealMutation.isPending}
+                      onClick={() => void revealFolder()}
+                    >
+                      <FolderOpen aria-hidden />
+                      Abrir carpeta
+                    </Button>
+                  ) : null}
+                </div>
               </div>
             </div>
-          </section>
-          <AutoShortsList video={video} view={loteView} />
-        </aside>
+          </Surface>
 
-        <div className={MAIN_CLASS}>
-          <PublishSteps video={video} file={shown} />
-          <FullDemoEvidence video={video} />
+          <AutoShortsList video={video} view={loteView} />
+          <PublishGuidancePanel format={isShort ? '9:16' : '16:9'} />
         </div>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <PublishSteps video={video} file={shown} />
+        <FullDemoEvidence video={video} />
       </div>
 
       {canAddMusic ? (
@@ -214,11 +271,24 @@ export default function PublishPage({ params, searchParams }: PublishPageProps):
           open={musicOpen}
           video={video}
           onOpenChange={setMusicOpen}
-          onApplied={() => setRefreshKey((key) => key + 1)}
+          onApplied={() => {
+            void activity.refresh();
+            void videoQuery.refetch();
+          }}
+        />
+      ) : null}
+      {canVersions && video.jobId && video.variant ? (
+        <VideoVersionsDialog
+          open={versionsOpen}
+          onOpenChange={setVersionsOpen}
+          title={title}
+          jobId={video.jobId}
+          variant={video.variant}
+          format={isShort ? PRODUCE_FORMAT.short : PRODUCE_FORMAT.full}
         />
       ) : null}
       {playback ? (
-        <MediaPlayer
+        <VideoPlayerDialog
           items={[playback]}
           activeId={playback.id}
           open={playerOpen}
@@ -226,20 +296,20 @@ export default function PublishPage({ params, searchParams }: PublishPageProps):
           returnFocus={returnFocus}
         />
       ) : null}
-    </div>
+    </HubLayout>
   );
 }
 
 function LoadingState(): ReactNode {
   return (
-    <div className="measure-work flex flex-col gap-6" role="status" aria-label="Cargando el vídeo">
+    <div className="flex flex-col gap-6" role="status" aria-label="Cargando el vídeo">
       <div className="flex flex-col gap-2">
-        <Skeleton className="h-9 w-80 max-w-full" />
-        <Skeleton className="h-4 w-96 max-w-full" />
+        <div className="h-7 w-72 max-w-full animate-pulse rounded-[var(--sp-radius-control)] bg-(--sp-surface-card)" />
+        <div className="h-4 w-96 max-w-full animate-pulse rounded-[var(--sp-radius-control)] bg-(--sp-surface-card)" />
       </div>
-      <div className={LAYOUT_CLASS}>
-        <Skeleton className={cn('h-64 w-full', ASIDE_CLASS)} />
-        <Skeleton className={cn('h-[36rem] w-full', MAIN_CLASS)} />
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="h-[34rem] w-full animate-pulse rounded-[var(--sp-radius-card)] bg-(--sp-surface-card)" />
+        <div className="h-64 w-full animate-pulse rounded-[var(--sp-radius-card)] bg-(--sp-surface-card)" />
       </div>
     </div>
   );

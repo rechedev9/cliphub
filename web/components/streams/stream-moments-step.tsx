@@ -14,8 +14,8 @@ import { StreamDetectedPlays } from '@/components/streams/detected-plays';
 import { Kbd } from '@/components/streams/kbd';
 import { focusPlayRow, useMomentsShortcuts } from '@/components/streams/use-moments-shortcuts';
 import type { StreamMoments } from '@/components/streams/use-stream-moments';
-import { FORMAT_TONE } from '@/components/studio/format-tone';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ds/button';
+import { WorkspaceSplitLayout } from '@/components/ds/workspace-split-layout';
 
 function MomentsStrip({
   clips,
@@ -34,13 +34,16 @@ function MomentsStrip({
 }): ReactNode {
   const moments = momentsInOrder(clips);
   return (
-    <section aria-label="Tus momentos" className="flex min-w-0 flex-col gap-3 rounded-md border border-border-subtle bg-surface-1 p-3">
+    <section
+      aria-label="Tus momentos"
+      className="flex min-w-0 flex-col gap-3 rounded-[var(--sp-radius-card)] border border-(--sp-hairline) bg-(--sp-surface-shell) p-3"
+    >
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="font-semibold">
-          Tus momentos<span className="ml-1.5 text-fg-3 tabular-nums">{moments.length}</span>
+        <h3 className="font-display text-sm font-semibold text-(--sp-ink-1)">
+          Tus momentos<span className="ml-1.5 tabular-nums text-(--sp-ink-3)">{moments.length}</span>
         </h3>
         {moments.length > 1 ? (
-          <Button variant="outline" size="sm" className="ml-auto" disabled={disabled} onClick={onPlayAll}>
+          <Button variant="secondary" size="sm" className="ml-auto" disabled={disabled} onClick={onPlayAll}>
             <Play aria-hidden />
             Ver todos seguidos
           </Button>
@@ -58,19 +61,24 @@ function MomentsStrip({
                   aria-pressed={selected}
                   onClick={() => onPlay(clip)}
                   className={cn(
-                    'flex w-full min-w-0 items-center gap-2 rounded border px-2.5 py-2 text-left text-label',
-                    selected ? 'border-stream bg-stream/10' : 'border-border-subtle hover:border-border-strong',
+                    'flex w-full min-w-0 items-center gap-2 rounded-[var(--sp-radius-control)] border px-2.5 py-2 text-left text-xs transition-colors',
+                    selected
+                      ? 'border-white/35 bg-(--sp-surface-elevated) shadow-(--sp-rim-light-subtle)'
+                      : 'border-(--sp-hairline) bg-(--sp-surface-card) hover:border-(--sp-hairline-strong)',
                   )}
                 >
-                  <span aria-hidden className={cn('grid h-6 min-w-6 shrink-0 place-items-center rounded-md px-1 text-meta font-extrabold tabular-nums text-format-stream-foreground', FORMAT_TONE.stream.bg)}>
+                  <span
+                    aria-hidden
+                    className="grid h-6 min-w-6 shrink-0 place-items-center rounded-[var(--sp-radius-control)] bg-(--sp-brand-pulse) px-1 text-[11px] font-bold tabular-nums text-white"
+                  >
                     {number}
                   </span>
                   <span className="flex min-w-0 flex-col">
-                    <span className="truncate font-semibold text-fg-1">
+                    <span className="truncate font-semibold text-(--sp-ink-1)">
                       <span className="sr-only">{number}. </span>
                       {clip.title?.trim() || `Momento ${number}`}
                     </span>
-                    <span className="text-meta tabular-nums text-fg-3">
+                    <span className="text-[11px] tabular-nums text-(--sp-ink-3)">
                       {formatStreamClock(clip.start_seconds)} · {momentLengthLabel(clipOutputDuration(clip))}
                     </span>
                   </span>
@@ -80,7 +88,7 @@ function MomentsStrip({
           })}
         </ul>
       ) : (
-        <p className="text-body-sm text-fg-3">
+        <p className="text-xs text-(--sp-ink-3)">
           Aquí irá lo que te quedes.{' '}
           {vod ? 'Pulsa una jugada para verla y, si te gusta, añádela.' : 'Marca un momento para empezar.'}
         </p>
@@ -102,23 +110,26 @@ function ShortSourcePanel({
 }): ReactNode {
   const canUseFull = fullVideoMoment({ clips: plan.clips, sourceDuration }) !== null;
   return (
-    <section aria-label="Vídeo corto" className="flex flex-col gap-3 rounded-md border border-border-subtle bg-surface-1 p-3">
-      <h3 className="font-semibold">Vídeo corto</h3>
-      {sourceDuration > 0 ? <p className="text-body-sm text-fg-2">Dura {formatStreamClock(sourceDuration)}.</p> : null}
-      <p className="text-body-sm text-fg-2">En un vídeo corto no buscamos jugadas. Lo normal es usarlo entero.</p>
+    <section
+      aria-label="Vídeo corto"
+      className="flex flex-col gap-3 rounded-[var(--sp-radius-card)] border border-(--sp-hairline) bg-(--sp-surface-shell) p-3"
+    >
+      <h3 className="font-display text-sm font-semibold text-(--sp-ink-1)">Vídeo corto</h3>
+      {sourceDuration > 0 ? <p className="text-xs text-(--sp-ink-2)">Dura {formatStreamClock(sourceDuration)}.</p> : null}
+      <p className="text-xs text-(--sp-ink-2)">En un vídeo corto no buscamos jugadas. Lo normal es usarlo entero.</p>
       {canUseFull ? (
-        <Button variant="stream" disabled={busy} onClick={onUseFull}>
+        <Button variant="primary" size="sm" disabled={busy} onClick={onUseFull}>
           Usar vídeo completo
         </Button>
       ) : null}
-      <p className="text-body-sm text-fg-3">O quédate solo con un trozo: muévete por la línea de tiempo y pulsa «Marcar momento aquí».</p>
+      <p className="text-xs text-(--sp-ink-3)">O quédate solo con un trozo: muévete por la línea de tiempo y pulsa «Marcar momento aquí».</p>
     </section>
   );
 }
 
 function ShortcutLegend({ vod }: { vod: boolean }): ReactNode {
   return (
-    <ul aria-label="Atajos de teclado" className="mt-2 flex flex-wrap gap-x-4 gap-y-1 px-1 text-meta text-fg-3">
+    <ul aria-label="Atajos de teclado" className="mt-2 flex flex-wrap gap-x-4 gap-y-1 px-1 text-[11px] text-(--sp-ink-3)">
       {momentsShortcutLegend({ vod }).map(({ keys, label }) => (
         <li key={label} className="flex items-center gap-1">
           {keys.map((key) => (
@@ -142,6 +153,8 @@ export function StreamMomentsStep({
   plays,
   activePlayId,
   busy,
+  stepper,
+  footer,
   player,
   timeline,
   onWatchPlay,
@@ -161,6 +174,8 @@ export function StreamMomentsStep({
   plays: readonly StreamPlay[];
   activePlayId: string | null;
   busy: boolean;
+  stepper?: ReactNode;
+  footer?: ReactNode;
   player: ReactNode;
   timeline: ReactNode;
   onWatchPlay: (play: StreamPlay) => void;
@@ -194,52 +209,54 @@ export function StreamMomentsStep({
       else moments.markHere(playheadSeconds);
     },
   });
+
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-4 p-4 @[48rem]/content:grid-cols-[minmax(0,1fr)_minmax(20rem,27rem)]">
-      <div className="min-w-0 @[48rem]/content:col-start-1 @[48rem]/content:row-start-1">{player}</div>
-
-      <section aria-label="Línea de tiempo y momento" className="flex min-w-0 flex-col gap-3 @[48rem]/content:col-span-2 @[48rem]/content:row-start-2">
-        <Button
-          variant="outline"
-          className="self-start"
-          disabled={!canMark}
-          aria-keyshortcuts="M"
-          onClick={() => moments.markHere(playheadSeconds)}
-        >
-          <Flag aria-hidden />
-          Marcar momento aquí
-          <Kbd>{MOMENTS_KEY.mark}</Kbd>
-        </Button>
-        {timeline}
-        <StreamClipEditor
-          clips={plan.clips}
-          plays={plays}
-          sourceDuration={sourceDuration}
-          selectedClipId={cardClipId}
-          shortcutClipId={removableId}
-          onChange={moments.setClips}
-          onSelect={moments.selectClip}
-          onRemove={moments.removeClip}
-          onNudgeEdge={moments.nudgeEdge}
-          onSuggest={(clip) => moments.restoreSuggestedCut(clip, plays)}
-          disabled={busy}
-          onPlay={onPlaySelected}
-        />
-      </section>
-
-      <div className="min-w-0 @[48rem]/content:col-span-2 @[48rem]/content:row-start-3">
-        <MomentsStrip
-          clips={plan.clips}
-          selectedClipId={selectedClipId}
-          disabled={busy}
-          vod={isVod}
-          onPlay={onPlayMoment}
-          onPlayAll={onPlayAll}
-        />
-      </div>
-
-      <div className="min-w-0 @[48rem]/content:relative @[48rem]/content:col-start-2 @[48rem]/content:row-start-1 @[48rem]/content:min-h-[24rem]">
-        <div className="flex min-w-0 flex-col @[48rem]/content:absolute @[48rem]/content:inset-0 @[48rem]/content:overflow-y-auto">
+    <WorkspaceSplitLayout
+      stepper={stepper}
+      stage={
+        <div className="flex min-w-0 flex-col gap-4">
+          {player}
+          <section aria-label="Línea de tiempo y momento" className="flex min-w-0 flex-col gap-3">
+            <Button
+              variant="secondary"
+              size="sm"
+              className="self-start"
+              disabled={!canMark}
+              aria-keyshortcuts="M"
+              onClick={() => moments.markHere(playheadSeconds)}
+            >
+              <Flag aria-hidden />
+              Marcar momento aquí
+              <Kbd>{MOMENTS_KEY.mark}</Kbd>
+            </Button>
+            {timeline}
+            <StreamClipEditor
+              clips={plan.clips}
+              plays={plays}
+              sourceDuration={sourceDuration}
+              selectedClipId={cardClipId}
+              shortcutClipId={removableId}
+              onChange={moments.setClips}
+              onSelect={moments.selectClip}
+              onRemove={moments.removeClip}
+              onNudgeEdge={moments.nudgeEdge}
+              onSuggest={(clip) => moments.restoreSuggestedCut(clip, plays)}
+              disabled={busy}
+              onPlay={onPlaySelected}
+            />
+          </section>
+          <MomentsStrip
+            clips={plan.clips}
+            selectedClipId={selectedClipId}
+            disabled={busy}
+            vod={isVod}
+            onPlay={onPlayMoment}
+            onPlayAll={onPlayAll}
+          />
+        </div>
+      }
+      inspector={
+        <div className="flex min-w-0 flex-col gap-3">
           {isVod ? (
             <StreamDetectedPlays
               jobId={job.id}
@@ -264,7 +281,8 @@ export function StreamMomentsStep({
           )}
           <ShortcutLegend vod={isVod} />
         </div>
-      </div>
-    </div>
+      }
+      inspectorFooter={footer}
+    />
   );
 }

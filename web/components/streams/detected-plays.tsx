@@ -1,8 +1,15 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Crosshair, Mic, SlidersHorizontal } from 'lucide-react';
-import { streamsApi, type StreamClipRange, type StreamPlay, type StreamPlayScan, type StreamVoiceSettings } from '@/lib/api/streams';
+import {
+  streamsApi,
+  type StreamClipRange,
+  type StreamPlay,
+  type StreamPlayScan,
+  type StreamVoiceSettings,
+} from '@/lib/api/streams';
 import { detectionNote, detectionSettingsChanged, scanVoiceSettings, shoutOptions } from '@/lib/streams/detection';
 import { bulkAddLabel, bulkAddPlays, playRowAction, playTimeLabel, topPlayIds } from '@/lib/streams/moments';
 import { nearestScrollTop } from '@/lib/streams/list-scroll';
@@ -11,13 +18,17 @@ import { createSlotPool } from '@/lib/streams/slot-pool';
 import { playNumbers } from '@/lib/streams/timeline';
 import { isVoiceOnly, orderPlays, playMoment, rankPlays, type PlayOrder } from '@/lib/streams/plays';
 import { MOMENTS_KEY } from '@/lib/streams/moments-keys';
+import { studioQueryKeys } from '@/lib/studio-query/query-keys';
+import { useStartStreamPlayScanMutation } from '@/lib/studio-query/use-streams';
+import { useStudioActivity } from '@/components/providers/studio-activity-provider';
 import { cn } from '@/lib/utils';
 import { Kbd } from '@/components/streams/kbd';
 import { useSeen } from '@/components/streams/use-seen';
-import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
-import { Segmented } from '@/components/ui/segmented';
-import { Switch } from '@/components/ui/switch';
+import { Badge } from '@/components/ds/badge';
+import { Button } from '@/components/ds/button';
+import { ProgressBar } from '@/components/ds/progress-bar';
+import { SegmentedControl } from '@/components/ds/segmented-control';
+import { Switch } from '@/components/ds/switch';
 
 const POLL_MS = 2000;
 const NO_PLAYS: readonly StreamPlay[] = [];
@@ -43,16 +54,18 @@ function DetectionSettings({
   children?: ReactNode;
 }): ReactNode {
   return (
-    <div id={SETTINGS_ID} className="flex flex-col gap-3 rounded-md border border-border-subtle bg-surface-2 p-3">
+    <div
+      id={SETTINGS_ID}
+      className="flex flex-col gap-3 rounded-[var(--sp-radius-control)] border border-(--sp-hairline) bg-(--sp-surface-card) p-3"
+    >
       <div className="flex items-center justify-between gap-3">
         <span className="flex flex-col gap-0.5">
-          <span id="voice-peaks-label" className="text-body-sm font-semibold">
+          <span id="voice-peaks-label" className="text-xs font-semibold text-(--sp-ink-1)">
             Incluir picos de voz
           </span>
-          <span className="text-meta text-fg-3">Jugadas en las que gritas, aunque no haya kill.</span>
+          <span className="text-xs text-(--sp-ink-3)">Jugadas en las que gritas, aunque no haya kill.</span>
         </span>
         <Switch
-          tone="stream"
           checked={value.enabled}
           disabled={disabled}
           aria-labelledby="voice-peaks-label"
@@ -62,20 +75,25 @@ function DetectionSettings({
       {value.enabled ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="flex flex-col gap-0.5">
-            <span className="text-body-sm font-semibold">Cuánto tienes que gritar</span>
-            <span className="text-meta text-fg-3">Con «Poco» salen más picos de voz.</span>
+            <span className="text-xs font-semibold text-(--sp-ink-1)">Cuánto tienes que gritar</span>
+            <span className="text-xs text-(--sp-ink-3)">Con «Poco» salen más picos de voz.</span>
           </span>
-          <Segmented
-            label="Cuánto tienes que gritar"
+          <SegmentedControl
+            aria-label="Cuánto tienes que gritar"
+            size="sm"
             value={String(value.sensitivity)}
-            options={shoutOptions(value.sensitivity)}
-            onChange={(next) => onChange({ ...value, sensitivity: Number(next) })}
+            options={shoutOptions(value.sensitivity).map((opt) => ({
+              value: opt.value,
+              label: opt.label,
+              disabled,
+            }))}
+            onValueChange={(next) => onChange({ ...value, sensitivity: Number(next) })}
           />
         </div>
       ) : null}
-      {note ? <p className="text-body-sm text-fg-3">{note}</p> : null}
+      {note ? <p className="text-xs text-(--sp-ink-3)">{note}</p> : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-meta text-fg-3">Cambiar esto no toca los momentos que ya has elegido.</span>
+        <span className="text-xs text-(--sp-ink-3)">Cambiar esto no toca los momentos que ya has elegido.</span>
         {children}
       </div>
     </div>
@@ -110,7 +128,7 @@ function PlayThumb({ jobId, play, number }: { jobId: string; play: StreamPlay; n
   };
   const Icon = isVoiceOnly(play) ? Mic : Crosshair;
   return (
-    <span ref={ref} className="relative block aspect-video w-20 shrink-0 overflow-hidden rounded bg-surface-3">
+    <span ref={ref} className="relative block aspect-video w-20 shrink-0 overflow-hidden rounded-[var(--sp-radius-control)] bg-(--sp-surface-elevated)">
       <canvas
         ref={canvasRef}
         width={THUMB_SIZE.width}
@@ -136,7 +154,10 @@ function PlayThumb({ jobId, play, number }: { jobId: string; play: StreamPlay; n
           onError={(event) => finish(event.currentTarget, 'failed')}
         />
       ) : null}
-      <span aria-hidden className="absolute bottom-1 left-1 flex h-5 items-center gap-0.5 rounded-sm bg-surface-0/75 px-1 text-meta font-semibold tabular-nums text-fg-1">
+      <span
+        aria-hidden
+        className="absolute bottom-1 left-1 flex h-5 items-center gap-0.5 rounded-[var(--sp-radius-control)] bg-(--sp-surface-shell)/80 px-1 text-[11px] font-semibold tabular-nums text-(--sp-ink-1)"
+      >
         <Icon className="size-3" />
         {number}
       </span>
@@ -180,24 +201,32 @@ function PlayRow({
     if (next !== null) list.scrollTop = next;
   }, [active]);
   return (
-    <li ref={rowRef} className={cn('flex items-center gap-2 px-1 py-1.5', active && 'bg-surface-3')}>
+    <li
+      ref={rowRef}
+      className={cn(
+        'flex items-center gap-2 rounded-[var(--sp-radius-control)] px-1.5 py-1.5 transition-colors',
+        active && 'bg-(--sp-surface-elevated)',
+      )}
+    >
       <button
         type="button"
         aria-pressed={active}
         data-play-row={play.id}
         aria-label={`Ver jugada ${number}: ${play.label}, ${formatStreamClock(play.start_seconds)}`}
-        className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded text-left hover:text-fg-1"
+        className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-[var(--sp-radius-control)] text-left text-(--sp-ink-1) hover:text-white"
         onClick={() => onWatch(play)}
       >
         <PlayThumb jobId={jobId} play={play} number={number} />
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="flex min-w-0 items-center gap-1.5 text-body-sm font-semibold">
+          <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold">
             <span className="truncate">{play.label}</span>
             {top ? (
-              <span className="shrink-0 rounded-sm bg-warning/20 px-1.5 text-meta font-bold uppercase text-warning">Top</span>
+              <Badge tone="warning" size="sm">
+                Top
+              </Badge>
             ) : null}
           </span>
-          <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-meta tabular-nums text-fg-3">
+          <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[11px] tabular-nums text-(--sp-ink-3)">
             {playTimeLabel(play)}
             {loud ? (
               <span className="inline-flex items-center gap-1">
@@ -209,13 +238,27 @@ function PlayRow({
         </span>
       </button>
       {action.kind === 'jump' ? (
-        <Button variant="ghost" size="sm" disabled={disabled} className="shrink-0 text-success" aria-keyshortcuts={active ? 'Enter' : undefined} onClick={() => onJump(action.clip)}>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={disabled}
+          className="shrink-0 text-(--sp-success)"
+          aria-keyshortcuts={active ? 'Enter' : undefined}
+          onClick={() => onJump(action.clip)}
+        >
           <Check aria-hidden />
           En tus momentos
           {active ? <Kbd>{MOMENTS_KEY.add}</Kbd> : null}
         </Button>
       ) : (
-        <Button variant="outline" size="sm" disabled={disabled} className="shrink-0" aria-keyshortcuts={active ? 'Enter' : undefined} onClick={() => onAdd([play])}>
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={disabled}
+          className="shrink-0"
+          aria-keyshortcuts={active ? 'Enter' : undefined}
+          onClick={() => onAdd([play])}
+        >
           Añadir
           {active ? <Kbd>{MOMENTS_KEY.add}</Kbd> : null}
         </Button>
@@ -224,11 +267,6 @@ function PlayRow({
   );
 }
 
-/**
- * Finds the streamer's kills in the source (the red kill-feed highlight of
- * CS2) and, from the mic, the moments the streamer raises their voice. Each
- * one is offered as a moment. A full VOD scans on its own.
- */
 export function StreamDetectedPlays({
   jobId,
   vod,
@@ -254,45 +292,41 @@ export function StreamDetectedPlays({
   onJump: (clip: StreamClipRange) => void;
   onPlaysShown: (plays: readonly StreamPlay[]) => void;
 }): ReactNode {
-  const [scan, setScan] = useState<StreamPlayScan | null>(null);
-  const [requestError, setRequestError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const { windowActive, captureActive } = useStudioActivity();
+  const startScanMutation = useStartStreamPlayScanMutation();
   const [voice, setVoice] = useState<StreamVoiceSettings>(() => scanVoiceSettings(undefined));
   const [settingsOpen, setSettingsOpen] = useState(false);
   const voiceSynced = useRef(false);
-  const running = scan?.status === 'running';
   const autoStarted = useRef(false);
 
+  const playsQuery = useQuery<StreamPlayScan>({
+    queryKey: studioQueryKeys.streams.plays(jobId),
+    queryFn: () => streamsApi.getPlays(jobId),
+    refetchInterval: (query) =>
+      windowActive && !captureActive && query.state.data?.status === 'running' ? POLL_MS : false,
+  });
+
+  const scan = playsQuery.data ?? null;
+  const running = scan?.status === 'running';
+  let requestError: string | null = null;
+  if (playsQuery.error) {
+    requestError = errorMessage(playsQuery.error, 'No pudimos buscar jugadas. Vuelve a intentarlo.');
+  } else if (startScanMutation.error) {
+    requestError = errorMessage(startScanMutation.error, 'No pudimos buscar jugadas. Vuelve a intentarlo.');
+  }
+
   useEffect(() => {
-    let active = true;
-    const load = async () => {
-      try {
-        const next = await streamsApi.getPlays(jobId);
-        if (!active) return;
-        setScan(next);
-        if (next.voice && !voiceSynced.current) {
-          voiceSynced.current = true;
-          setVoice(scanVoiceSettings(next.voice));
-        }
-      } catch (err) {
-        if (active) setRequestError(errorMessage(err, 'No pudimos buscar jugadas. Vuelve a intentarlo.'));
-      }
-    };
-    void load();
-    const timer = running ? setInterval(() => void load(), POLL_MS) : undefined;
-    return () => {
-      active = false;
-      if (timer) clearInterval(timer);
-    };
-  }, [jobId, running]);
+    if (scan?.voice && !voiceSynced.current) {
+      voiceSynced.current = true;
+      setVoice(scanVoiceSettings(scan.voice));
+    }
+  }, [scan]);
 
   const start = async () => {
-    setRequestError(null);
-    try {
-      voiceSynced.current = true;
-      setScan(await streamsApi.startPlayScan(jobId, voice));
-    } catch (err) {
-      setRequestError(errorMessage(err, 'No pudimos buscar jugadas. Vuelve a intentarlo.'));
-    }
+    voiceSynced.current = true;
+    const started = await startScanMutation.mutateAsync({ jobId, voice });
+    queryClient.setQueryData(studioQueryKeys.streams.plays(jobId), started);
   };
 
   useEffect(() => {
@@ -317,7 +351,7 @@ export function StreamDetectedPlays({
       size="sm"
       aria-expanded={settingsOpen}
       aria-controls={SETTINGS_ID}
-      onClick={() => setSettingsOpen((open) => !open)}
+      onClick={() => setSettingsOpen((current) => !current)}
     >
       <SlidersHorizontal aria-hidden />
       Ajustes de detección
@@ -325,27 +359,33 @@ export function StreamDetectedPlays({
   );
 
   return (
-    <section aria-label="Jugadas" className="flex min-h-0 min-w-0 flex-col gap-3 rounded-md border border-border-subtle bg-surface-1 p-3">
+    <section
+      aria-label="Jugadas"
+      className="flex min-h-0 min-w-0 flex-col gap-3 rounded-[var(--sp-radius-card)] border border-(--sp-hairline) bg-(--sp-surface-shell) p-3"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold">
-          Jugadas{scan?.status === 'done' && ranked.length > 0 ? <span className="ml-1.5 text-fg-3 tabular-nums">{ranked.length}</span> : null}
+        <h3 className="font-display text-sm font-semibold text-(--sp-ink-1)">
+          Jugadas
+          {scan?.status === 'done' && ranked.length > 0 ? (
+            <span className="ml-1.5 tabular-nums text-(--sp-ink-3)">{ranked.length}</span>
+          ) : null}
         </h3>
         {scan?.status === 'done' && hasKills ? (
-          <Button variant="stream" size="sm" disabled={disabled || open.length === 0} onClick={() => onAdd(open)}>
+          <Button variant="primary" size="sm" disabled={disabled || open.length === 0} onClick={() => onAdd(open)}>
             {bulkAddLabel(open.length)}
           </Button>
         ) : null}
       </div>
 
-      {scan === null && !requestError ? <p className="text-body-sm text-fg-3">Comprobando…</p> : null}
+      {scan === null && !requestError ? <p className="text-xs text-(--sp-ink-3)">Comprobando...</p> : null}
 
       {scan?.status === 'idle' && !requestError ? (
         <>
-          <p className="text-body-sm text-fg-2">
+          <p className="text-xs text-(--sp-ink-2)">
             Busca tus kills en la kill feed de CS2 y las veces que subes la voz. Luego eliges qué jugadas añadir a tus momentos.
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" disabled={disabled} onClick={() => void start()}>
+            <Button variant="secondary" size="sm" disabled={disabled || startScanMutation.isPending} onClick={() => void start()}>
               Buscar jugadas
             </Button>
             {settingsButton}
@@ -356,16 +396,16 @@ export function StreamDetectedPlays({
 
       {running ? (
         <div className="flex flex-col gap-2">
-          <p className="text-body-sm text-fg-2" aria-live="polite">
+          <p className="text-xs text-(--sp-ink-2)" aria-live="polite">
             Buscando jugadas · {Math.round((scan?.progress ?? 0) * 100)} %
           </p>
-          <Progress tone="stream" size="sm" value={(scan?.progress ?? 0) * 100} />
-          <p className="text-body-sm text-fg-3">Mientras tanto puedes ver el vídeo y marcar momentos a mano.</p>
+          <ProgressBar tone="brand" size="sm" value={(scan?.progress ?? 0) * 100} />
+          <p className="text-xs text-(--sp-ink-3)">Mientras tanto puedes ver el vídeo y marcar momentos a mano.</p>
         </div>
       ) : null}
 
       {scan?.status === 'done' && ranked.length === 0 ? (
-        <p className="text-body-sm text-fg-2">
+        <p className="text-xs text-(--sp-ink-2)">
           No hemos detectado kills en la kill feed (debe verse arriba a la derecha) ni picos de voz. Puedes marcar tus momentos a mano con «Marcar momento aquí».
         </p>
       ) : null}
@@ -374,8 +414,14 @@ export function StreamDetectedPlays({
         <div className="flex flex-wrap items-center gap-2">
           {ranked.length > 1 ? (
             <>
-              <span className="text-body-sm text-fg-3">Orden</span>
-              <Segmented label="Orden de las jugadas" value={order} options={ORDER_OPTIONS} onChange={onOrderChange} />
+              <span className="text-xs text-(--sp-ink-3)">Orden</span>
+              <SegmentedControl
+                aria-label="Orden de las jugadas"
+                size="sm"
+                value={order}
+                options={ORDER_OPTIONS}
+                onValueChange={onOrderChange}
+              />
             </>
           ) : null}
           <span className="ml-auto">{settingsButton}</span>
@@ -385,7 +431,7 @@ export function StreamDetectedPlays({
       {scan?.status === 'done' && settingsOpen ? (
         <DetectionSettings value={voice} note={note} disabled={disabled} onChange={setVoice}>
           {voiceChanged ? (
-            <Button variant="outline" size="sm" disabled={disabled} onClick={() => void start()}>
+            <Button variant="secondary" size="sm" disabled={disabled || startScanMutation.isPending} onClick={() => void start()}>
               Volver a buscar
             </Button>
           ) : null}
@@ -393,7 +439,7 @@ export function StreamDetectedPlays({
       ) : null}
 
       {scan?.status === 'done' && ranked.length > 0 ? (
-        <ul aria-label="Lista de jugadas" className="flex min-h-0 flex-col divide-y divide-border-subtle overflow-y-auto">
+        <ul aria-label="Lista de jugadas" className="flex min-h-0 flex-col divide-y divide-(--sp-hairline) overflow-y-auto">
           {ranked.map((play) => (
             <PlayRow
               key={play.id}
@@ -414,10 +460,10 @@ export function StreamDetectedPlays({
 
       {scan?.status === 'failed' || requestError ? (
         <div className="flex flex-col gap-2">
-          <p role="alert" className="text-body-sm text-destructive">
+          <p role="alert" className="text-xs text-(--sp-danger)">
             {requestError ?? scan?.error ?? 'No pudimos buscar jugadas.'}
           </p>
-          <Button variant="outline" disabled={disabled} onClick={() => void start()}>
+          <Button variant="secondary" size="sm" disabled={disabled || startScanMutation.isPending} onClick={() => void start()}>
             Volver a buscar
           </Button>
         </div>

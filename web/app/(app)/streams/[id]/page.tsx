@@ -3,6 +3,7 @@
 import { use, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Film } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -31,29 +32,41 @@ import {
   errorMessage,
   fitPlanToSourceDuration,
   isServiceUnavailable,
-  sleep,
   streamFailureKind,
   withDefaultStreamTitle,
   withFullSourceMoment,
   type StreamFailureKind,
 } from '@/lib/streams/plan';
 import { affiliateFamilyLabel, isAffiliateStyle, stylesForFamily } from '@/lib/api/types';
-import { EmptyState } from '@/components/records/empty-state';
-import { LongOperation } from '@/components/studio/long-operation';
-import { Button } from '@/components/ui/button';
+import { studioQueryKeys } from '@/lib/studio-query/query-keys';
+import { useSaveStreamEditPlanMutation, useStartStreamRenderMutation } from '@/lib/studio-query/use-streams';
+import { CREATE_FLOW } from '@/lib/produce/create-flow';
+import { STREAMS_HREF } from '@/lib/clips/routes';
+import { acquireProgressView } from '@/lib/streams/acquire-progress';
+import { streamDocumentTitle, streamTitle } from '@/lib/streams/title';
+import { useStudioActivity } from '@/components/providers/studio-activity-provider';
+import { useDocumentTitle, useRouteTitle } from '@/components/shell/route-title';
+import { Button } from '@/components/ds/button';
+import { EmptyState } from '@/components/ds/empty-state';
+import { StageMonitor } from '@/components/ds/stage-monitor';
+import { WorkspaceSplitLayout } from '@/components/ds/workspace-split-layout';
+import { FormatStageArtwork } from '@/components/produce/format-stage-artwork';
+import { LoadErrorPanel, OperationProgress } from '@/components/produce/workspace-status';
+import { WorkspaceStepper } from '@/components/produce/workspace-stepper';
 import { StreamEditor } from '@/components/streams/stream-editor';
 import type { StreamAutosaveState } from '@/components/streams/stream-steps-rail';
 import { useElapsedSeconds } from '@/components/streams/use-elapsed-seconds';
-import { useDocumentTitle, useRouteTitle } from '@/components/shell/route-title';
-import { streamDocumentTitle, streamTitle } from '@/lib/streams/title';
-import { acquireProgressView } from '@/lib/streams/acquire-progress';
-import { STREAMS_HREF } from '@/lib/clips/routes';
-import { DisclosureSummary } from '@/components/ui/disclosure-summary';
 
 type Stage = 'loading' | 'acquiring' | 'editing' | 'rendering' | 'rendered' | 'failed' | 'missing' | 'error';
 
-/** What stopped the job. An acquire reason is Spanish copy; a render reason is raw worker text. */
 type StreamFailure = { kind: StreamFailureKind; reason: string | null };
+
+type RenderPollTarget = {
+  jobId: string;
+  variant: StreamVariant;
+  attemptedPlan: StreamEditPlan;
+  announce: boolean;
+};
 
 const AUTOSAVE_FAIL_MESSAGE =
   'No se pudieron guardar los cambios. Siguen a salvo en este PC y se reintentará con tu próximo cambio.';
@@ -61,40 +74,44 @@ const RENDER_RETRY_PUBLISHED_MESSAGE =
   'La nueva exportación falló. La última versión sigue disponible; revisa los cambios y vuelve a exportar.';
 const RENDER_RETRY_SUPERSEDED_MESSAGE = 'El proyecto cambió antes de terminar la exportación. Revísalo y vuelve a exportar.';
 
-/** /streams/[id]: the stage machine for one job; UI lives in components/streams. */
 export default function StreamEditorPage({ params }: { params: Promise<{ id: string }> }): ReactNode {
   const { id } = use(params);
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const { windowActive, captureActive } = useStudioActivity();
+  const savePlanMutation = useSaveStreamEditPlanMutation();
+  const startRenderMutation = useStartStreamRenderMutation();
+
   const [stage, setStage] = useState<Stage>('loading');
-  const [openAttempt, setOpenAttempt] = useState(0);
   const [job, setJob] = useState<StreamJob | null>(null);
   const projectTitle = job?.id === id ? streamTitle(job) : undefined;
   useRouteTitle(projectTitle);
-  // The segment metadata can only say "Clips de stream"; name the tab after the project.
   useDocumentTitle(projectTitle ? streamDocumentTitle(projectTitle) : undefined);
+
   const [plan, setPlan] = useState<StreamEditPlan | null>(null);
   const [renderState, setRenderState] = useState<StreamRenderState | null>(null);
-  /** The exact plan the shown render used; drives URLs and staleness. */
   const [renderedPlan, setRenderedPlan] = useState<StreamEditPlan | null>(null);
+  const [renderPollTarget, setRenderPollTarget] = useState<RenderPollTarget | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [failure, setFailure] = useState<StreamFailure | null>(null);
   const [saving, setSaving] = useState(false);
   const [autosave, setAutosave] = useState<StreamAutosaveState>('saved');
+
   const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autosaveGeneration = useRef(0);
   const autosaveChain = useRef<Promise<void>>(Promise.resolve());
   const autosaveInFlight = useRef(false);
-  /** The banner text the last failed autosave wrote, so a later success can clear only that. */
   const autosaveError = useRef<string | null>(null);
   const serverPlanFingerprint = useRef<AckedStreamPlanFingerprint>(null);
   const draftSessionId = useRef('');
   const draftRevision = useRef(0);
   const editorLoad = useRef<StreamEditorLoad>({ generation: 0, jobId: '' });
-  const pollGen = useRef(0);
+  const initializedStateRef = useRef<string>('');
+  const handledRenderOutcomeRef = useRef<string>('');
   const acquiringElapsed = useElapsedSeconds(stage === 'acquiring');
 
   const fail = useCallback((message: string) => {
-    pollGen.current += 1;
+    setRenderPollTarget(null);
     editorLoad.current = nextStreamEditorLoad(editorLoad.current, '');
     setError(message);
     setStage('error');
@@ -105,174 +122,178 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
     serverPlanFingerprint.current = null;
   }, []);
 
-  const loadEditor = useCallback(async (j: StreamJob, nextStage: 'editing' | 'rendering' = 'editing'): Promise<StreamEditPlan | null> => {
-    const requestedLoad = nextStreamEditorLoad(editorLoad.current, j.id);
-    editorLoad.current = requestedLoad;
-    draftSessionId.current = window.crypto.randomUUID();
-    draftRevision.current = 0;
-    setJob(j);
-    const duration = j.probe?.duration_seconds ?? 0;
-    try {
-      const browserDraft = typeof window === 'undefined' ? null : loadStreamDraft(window.localStorage, j.id);
-      const serverPlan = j.edit_plan ?? (await streamsApi.getEditPlan(j.id));
-      if (!isCurrentStreamEditorLoad(requestedLoad, editorLoad.current)) return null;
-      serverPlanFingerprint.current = { jobId: j.id, fingerprint: streamEditPlanFingerprint(serverPlan) };
-      // A browser draft is editable state only. An admitted/in-flight render is
-      // bound to the persisted server revision and variant.
-      const selectedPlan =
-        nextStage === 'rendering' ? serverPlan : (selectStreamDraftPlan(browserDraft, serverPlan) ?? serverPlan);
-      const fittedPlan = fitPlanToSourceDuration(selectedPlan, duration);
-      // A clip that fits in one Short opens with that Short ready, once per job.
-      const firstOpen = nextStage === 'editing' && claimStreamFirstOpen(window.localStorage, j.id);
-      const startingPlan = firstOpen
-        ? withFullSourceMoment({ plan: fittedPlan, durationSeconds: duration, title: streamTitle(j) })
-        : fittedPlan;
-      const editorPlan = withDefaultStreamTitle(startingPlan, j.title, nextStage === 'editing');
-      setPlan(editorPlan);
-      setStage(nextStage);
-      return editorPlan;
-    } catch (err) {
-      if (!isCurrentStreamEditorLoad(requestedLoad, editorLoad.current)) return null;
-      fail(errorMessage(err, 'No se pudo abrir el proyecto. Vuelve a intentarlo.'));
-      return null;
-    }
-  }, [fail]);
-
-  const pollAcquiring = useCallback(
-    async (jobId: string) => {
-      const gen = ++pollGen.current;
-      // No attempt cap: a full VOD downloads for longer than any fixed budget.
-      for (;;) {
-        await sleep(1200);
-        if (pollGen.current !== gen) return; // superseded by a reset or unmount
-        try {
-          const j = await streamsApi.getJob(jobId);
-          if (pollGen.current !== gen) return;
-          if (!j) {
-            setStage('missing');
-            return;
-          }
-          if (j.status === 'failed') {
-            setJob(j);
-            setFailure({ kind: 'acquire', reason: j.failure_reason?.trim() || null });
-            setStage('failed');
-            return;
-          }
-          if (j.status !== 'acquiring') {
-            void loadEditor(j);
-            return;
-          }
-          setJob(j);
-        } catch (err) {
-          if (isServiceUnavailable(err)) {
-            fail(STREAM_OFFLINE_MESSAGE);
-            return;
-          }
-          // transient network hiccup; keep polling
-        }
-      }
-    },
-    [loadEditor, fail],
-  );
-
-  const pollRender = useCallback(
-    async (jobId: string, variant: StreamVariant, attemptedPlan: StreamEditPlan, announce: boolean) => {
-      const gen = ++pollGen.current;
-      // No attempt cap: a real render can outlast any fixed budget, and a
-      // capped loop previously reported a live render as failed. `pollGen`
-      // still stops this loop on unmount, reset, or a superseding poll.
-      for (;;) {
-        try {
-          const state = await streamsApi.getRenderState(jobId, variant);
-          if (pollGen.current !== gen) return;
-          setRenderState(state);
-          if (state.status === 'rendered') {
-            const refreshedJob = await streamsApi.getJob(jobId).catch(() => null);
-            if (refreshedJob !== null) setJob(refreshedJob);
-            setRenderedPlan(attemptedPlan);
-            setStage('rendered');
-            if (announce) {
-              const videoCount = state.videos?.length ?? 0;
-              if (videoCount > 0) {
-                toast.success(videoCount === 1 ? '1 Short listo' : `${videoCount} Shorts listos`, {
-                  position: 'top-right',
-                });
-              } else {
-                toast.error('No se generó ningún vídeo', {
-                  position: 'top-right',
-                  description: 'Vuelve a exportar para intentarlo de nuevo.',
-                });
-              }
-            }
-            return;
-          }
-          if (state.status === 'failed') {
-            if (streamRenderCanRetry(state)) {
-              setStage('editing');
-              setError(state.published ? RENDER_RETRY_PUBLISHED_MESSAGE : RENDER_RETRY_SUPERSEDED_MESSAGE);
-              return;
-            }
-            setStage('failed');
-            setFailure({ kind: 'render', reason: state.error?.trim() || null });
-            return;
-          }
-        } catch (err) {
-          if (isServiceUnavailable(err)) {
-            fail(STREAM_OFFLINE_MESSAGE);
-            return;
-          }
-        }
-        await sleep(1500);
-        if (pollGen.current !== gen) return;
+  const loadEditor = useCallback(
+    async (j: StreamJob, nextStage: 'editing' | 'rendering' = 'editing'): Promise<StreamEditPlan | null> => {
+      const requestedLoad = nextStreamEditorLoad(editorLoad.current, j.id);
+      editorLoad.current = requestedLoad;
+      draftSessionId.current = window.crypto.randomUUID();
+      draftRevision.current = 0;
+      setJob(j);
+      const duration = j.probe?.duration_seconds ?? 0;
+      try {
+        const browserDraft = typeof window === 'undefined' ? null : loadStreamDraft(window.localStorage, j.id);
+        const serverPlan = j.edit_plan ?? (await streamsApi.getEditPlan(j.id));
+        if (!isCurrentStreamEditorLoad(requestedLoad, editorLoad.current)) return null;
+        serverPlanFingerprint.current = { jobId: j.id, fingerprint: streamEditPlanFingerprint(serverPlan) };
+        const selectedPlan =
+          nextStage === 'rendering' ? serverPlan : (selectStreamDraftPlan(browserDraft, serverPlan) ?? serverPlan);
+        const fittedPlan = fitPlanToSourceDuration(selectedPlan, duration);
+        const firstOpen = nextStage === 'editing' && claimStreamFirstOpen(window.localStorage, j.id);
+        const startingPlan = firstOpen
+          ? withFullSourceMoment({ plan: fittedPlan, durationSeconds: duration, title: streamTitle(j) })
+          : fittedPlan;
+        const editorPlan = withDefaultStreamTitle(startingPlan, j.title, nextStage === 'editing');
+        setPlan(editorPlan);
+        setStage(nextStage);
+        return editorPlan;
+      } catch (err) {
+        if (!isCurrentStreamEditorLoad(requestedLoad, editorLoad.current)) return null;
+        fail(errorMessage(err, 'No se pudo abrir el proyecto. Vuelve a intentarlo.'));
+        return null;
       }
     },
     [fail],
   );
 
-  const openJob = useCallback(
-    (candidate: StreamJob) => {
-      setError(null);
-      setJob(candidate);
-      if (candidate.status === 'acquiring') {
-        setStage('acquiring');
-        void pollAcquiring(candidate.id);
-        return;
-      }
-      if (candidate.status === 'failed') {
-        setPlan(null);
-        setFailure({ kind: streamFailureKind(candidate), reason: candidate.failure_reason?.trim() || null });
-        setStage('failed');
-        return;
-      }
-      const resumesRender = candidate.status === 'rendering' || candidate.status === 'rendered';
-      void loadEditor(candidate, resumesRender ? 'rendering' : 'editing').then((loadedPlan) => {
-        if (!resumesRender || loadedPlan === null) return;
-        void pollRender(candidate.id, loadedPlan.variant, loadedPlan, candidate.status === 'rendering');
-      });
-    },
-    [loadEditor, pollAcquiring, pollRender],
-  );
+  const jobQuery = useQuery<StreamJob | null>({
+    queryKey: studioQueryKeys.streams.detail(id),
+    queryFn: () => streamsApi.getJob(id),
+    refetchInterval: (query) =>
+      windowActive && !captureActive && query.state.data?.status === 'acquiring' ? 1200 : false,
+  });
 
   useEffect(() => {
-    let active = true;
+    initializedStateRef.current = '';
     setStage('loading');
-    streamsApi
-      .getJob(id)
-      .then((candidate) => {
-        if (!active) return;
-        if (candidate === null) setStage('missing');
-        else openJob(candidate);
-      })
-      .catch((err: unknown) => {
-        if (active) fail(errorMessage(err, 'No se pudo abrir ese stream.'));
-      });
+    setRenderPollTarget(null);
     return () => {
-      active = false;
-      pollGen.current += 1; // stop any in-flight poll loop on unmount
-      // A load still in flight must not claim the first open for a page that is gone.
       editorLoad.current = nextStreamEditorLoad(editorLoad.current, '');
     };
-  }, [id, openAttempt, openJob, fail]);
+  }, [id]);
+
+  useEffect(() => {
+    if (jobQuery.error) {
+      fail(
+        isServiceUnavailable(jobQuery.error)
+          ? STREAM_OFFLINE_MESSAGE
+          : errorMessage(jobQuery.error, 'No se pudo abrir ese stream.'),
+      );
+      return;
+    }
+    if (jobQuery.isLoading || jobQuery.data === undefined) return;
+    const candidate = jobQuery.data;
+    if (candidate === null) {
+      setStage('missing');
+      return;
+    }
+    if (candidate.status === 'acquiring') {
+      setError(null);
+      setJob(candidate);
+      setStage('acquiring');
+      initializedStateRef.current = `${candidate.id}:acquiring`;
+      return;
+    }
+    const initKey = `${candidate.id}:${candidate.status === 'failed' ? 'failed' : 'opened'}`;
+    if (initializedStateRef.current === initKey) return;
+    initializedStateRef.current = initKey;
+
+    setError(null);
+    setJob(candidate);
+    if (candidate.status === 'failed') {
+      setPlan(null);
+      setFailure({ kind: streamFailureKind(candidate), reason: candidate.failure_reason?.trim() || null });
+      setStage('failed');
+      return;
+    }
+    const resumesRender = candidate.status === 'rendering' || candidate.status === 'rendered';
+    void loadEditor(candidate, resumesRender ? 'rendering' : 'editing').then((loadedPlan) => {
+      if (!resumesRender || loadedPlan === null) return;
+      handledRenderOutcomeRef.current = '';
+      setRenderPollTarget({
+        jobId: candidate.id,
+        variant: loadedPlan.variant,
+        attemptedPlan: loadedPlan,
+        announce: candidate.status === 'rendering',
+      });
+    });
+  }, [jobQuery.data, jobQuery.error, jobQuery.isLoading, loadEditor, fail]);
+
+  const renderQuery = useQuery<StreamRenderState>({
+    queryKey: studioQueryKeys.streams.renderState(
+      renderPollTarget?.jobId ?? id,
+      renderPollTarget?.variant ?? 'streamer-vertical-stack-40-60',
+    ),
+    queryFn: () =>
+      streamsApi.getRenderState(
+        renderPollTarget?.jobId ?? id,
+        renderPollTarget?.variant ?? 'streamer-vertical-stack-40-60',
+      ),
+    enabled: Boolean(renderPollTarget),
+    refetchInterval: (query) => {
+      if (!renderPollTarget || !windowActive || captureActive) return false;
+      const status = query.state.data?.status;
+      if (status === 'rendered' || status === 'failed') return false;
+      return 1500;
+    },
+  });
+
+  useEffect(() => {
+    if (!renderPollTarget) return;
+    if (renderQuery.error && isServiceUnavailable(renderQuery.error)) {
+      setRenderPollTarget(null);
+      fail(STREAM_OFFLINE_MESSAGE);
+      return;
+    }
+    const state = renderQuery.data;
+    if (!state) return;
+    setRenderState(state);
+
+    const outcomeKey = `${renderPollTarget.jobId}:${renderPollTarget.variant}:${state.status}:${renderPollTarget.attemptedPlan.updated_at ?? ''}`;
+    if (state.status === 'rendered' && handledRenderOutcomeRef.current !== outcomeKey) {
+      handledRenderOutcomeRef.current = outcomeKey;
+      const target = renderPollTarget;
+      setRenderPollTarget(null);
+      void streamsApi
+        .getJob(target.jobId)
+        .then((refreshedJob) => {
+          if (refreshedJob !== null) setJob(refreshedJob);
+          return Promise.all([
+            queryClient.invalidateQueries({ queryKey: studioQueryKeys.streams.detail(target.jobId) }),
+            queryClient.invalidateQueries({ queryKey: studioQueryKeys.streams.list }),
+            queryClient.invalidateQueries({ queryKey: studioQueryKeys.videos.all }),
+          ]);
+        })
+        .catch(() => undefined);
+      setRenderedPlan(target.attemptedPlan);
+      setStage('rendered');
+      if (target.announce) {
+        const videoCount = state.videos?.length ?? 0;
+        if (videoCount > 0) {
+          toast.success(videoCount === 1 ? '1 Short listo' : `${videoCount} Shorts listos`, {
+            position: 'top-right',
+          });
+        } else {
+          toast.error('No se generó ningún vídeo', {
+            position: 'top-right',
+            description: 'Vuelve a exportar para intentarlo de nuevo.',
+          });
+        }
+      }
+      return;
+    }
+
+    if (state.status === 'failed' && handledRenderOutcomeRef.current !== outcomeKey) {
+      handledRenderOutcomeRef.current = outcomeKey;
+      setRenderPollTarget(null);
+      if (streamRenderCanRetry(state)) {
+        setStage('editing');
+        setError(state.published ? RENDER_RETRY_PUBLISHED_MESSAGE : RENDER_RETRY_SUPERSEDED_MESSAGE);
+        return;
+      }
+      setStage('failed');
+      setFailure({ kind: 'render', reason: state.error?.trim() || null });
+    }
+  }, [renderPollTarget, renderQuery.data, renderQuery.error, queryClient, fail]);
 
   const createShorts = useCallback(async () => {
     if (!job || !plan) return;
@@ -312,9 +333,6 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
     }
     setError(null);
     setSaving(true);
-    // Only restored on failure if the optimistic render state below actually
-    // ran; a throw earlier (e.g. the missing-revision check) must not clobber
-    // whatever render state was already showing.
     let priorRenderState: StreamRenderState | null = null;
     let appliedOptimisticRenderState = false;
     try {
@@ -325,7 +343,7 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
       }
       await autosaveChain.current.catch(() => undefined);
       const submittedRevision = { editorSessionId: draftSessionId.current, revision: draftRevision.current };
-      const saved = await streamsApi.putEditPlan(job.id, fittedPlan);
+      const saved = await savePlanMutation.mutateAsync({ jobId: job.id, plan: fittedPlan });
       if (typeof window !== 'undefined') {
         reconcileStreamDraftAfterSave(window.localStorage, job.id, fittedPlan, saved, submittedRevision);
       }
@@ -345,18 +363,26 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
           ? { ...previous, published: true, status: 'queued' }
           : { status: 'queued', videos: [] };
       });
-      await streamsApi.startRender(job.id, saved.variant, saved.updated_at);
-      void pollRender(job.id, saved.variant, saved, true);
+      await startRenderMutation.mutateAsync({
+        jobId: job.id,
+        variant: saved.variant,
+        expectedEditPlanUpdatedAt: saved.updated_at,
+      });
+      handledRenderOutcomeRef.current = '';
+      setRenderPollTarget({
+        jobId: job.id,
+        variant: saved.variant,
+        attemptedPlan: saved,
+        announce: true,
+      });
     } catch (err) {
       setStage('editing');
-      // The render never actually started; the optimistic "queued" state was
-      // a lie the POST just disproved, so put the prior render state back.
       if (appliedOptimisticRenderState) setRenderState(priorRenderState);
       setError(errorMessage(err, 'No se pudo iniciar la exportación.'));
     } finally {
       setSaving(false);
     }
-  }, [job, plan, pollRender]);
+  }, [job, plan, savePlanMutation, startRenderMutation]);
 
   useEffect(() => {
     if (!job || !plan || (stage !== 'editing' && stage !== 'rendered')) return;
@@ -374,9 +400,6 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
         submittedRevision,
       );
     }
-    // Skip the PUT when the plan already matches the last server-acknowledged
-    // revision: otherwise every open (initial load) and every bare `stage`
-    // flip re-PUTs an unchanged plan and rewrites the server artifact.
     if (!shouldAutosaveStreamPlan(job.id, fingerprint, serverPlanFingerprint.current, autosaveInFlight.current)) return;
     const generation = ++autosaveGeneration.current;
     if (autosaveTimer.current !== null) clearTimeout(autosaveTimer.current);
@@ -410,8 +433,6 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
         })
         .catch((err: unknown) => {
           if (autosaveGeneration.current !== generation) return;
-          // The local draft above still protects navigation/restart recovery;
-          // surface the rejected save instead of silently claiming it landed.
           const message = errorMessage(err, AUTOSAVE_FAIL_MESSAGE);
           autosaveError.current = message;
           setAutosave('failed');
@@ -428,7 +449,6 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
 
   const goBack = useCallback(() => router.push(STREAMS_HREF), [router]);
 
-  // Saving the plan puts a failed job back to ready on the server, so the next export is a normal one.
   const reopenFailedRender = useCallback(() => {
     if (!job) return;
     setFailure(null);
@@ -439,111 +459,153 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
 
   if (stage === 'loading') {
     return (
-      <p role="status" className="measure-read flex items-center gap-2 text-body text-fg-2">
-        <span aria-hidden className="studio-spinner" />
-        Abriendo el stream
-      </p>
+      <WorkspaceSplitLayout
+        stepper={<WorkspaceStepper flow={CREATE_FLOW.stream} step={1} backHref={STREAMS_HREF} backLabel="Tus proyectos" />}
+        stage={
+          <StageMonitor aspect="16:9" title="Clips de stream" subtitle="Cargando proyecto">
+            <FormatStageArtwork format="stream" />
+          </StageMonitor>
+        }
+        inspector={<OperationProgress stage="Abriendo el stream" detail="Cargando cortes y borrador local." />}
+      />
     );
   }
+
   if (stage === 'missing') {
     return (
-      <EmptyState
-        icon={Film}
-        title="Ese stream ya no está"
-        description="El trabajo no existe o se ha borrado. Vuelve a la lista para traer otro vídeo."
-        actions={
-          <Button asChild>
-            <Link href={STREAMS_HREF}>Volver a Clips de stream</Link>
+      <WorkspaceSplitLayout
+        stepper={<WorkspaceStepper flow={CREATE_FLOW.stream} step={0} backHref={STREAMS_HREF} backLabel="Tus proyectos" />}
+        stage={
+          <StageMonitor aspect="16:9" title="Clips de stream" subtitle="Proyecto no encontrado">
+            <FormatStageArtwork format="stream" />
+          </StageMonitor>
+        }
+        inspector={
+          <EmptyState
+            icon={<Film className="size-6" />}
+            title="Ese stream ya no está"
+            description="El trabajo no existe o se ha borrado. Vuelve a la lista para traer otro vídeo."
+            action={
+              <Button asChild variant="primary">
+                <Link href={STREAMS_HREF}>Volver a Clips de stream</Link>
+              </Button>
+            }
+          />
+        }
+      />
+    );
+  }
+
+  if (stage === 'error') {
+    return (
+      <WorkspaceSplitLayout
+        stepper={<WorkspaceStepper flow={CREATE_FLOW.stream} step={0} backHref={STREAMS_HREF} backLabel="Tus proyectos" />}
+        stage={
+          <StageMonitor aspect="16:9" title="Clips de stream" subtitle="Error al abrir">
+            <FormatStageArtwork format="stream" />
+          </StageMonitor>
+        }
+        inspector={
+          <LoadErrorPanel
+            title="No se pudo abrir el stream"
+            error={error ?? 'Algo salió mal.'}
+            onRetry={() => {
+              initializedStateRef.current = '';
+              void jobQuery.refetch();
+            }}
+            actions={
+              <Button asChild variant="secondary">
+                <Link href={STREAMS_HREF}>Tus proyectos</Link>
+              </Button>
+            }
+          />
+        }
+      />
+    );
+  }
+
+  if (stage === 'acquiring') {
+    return (
+      <WorkspaceSplitLayout
+        stepper={<WorkspaceStepper flow={CREATE_FLOW.stream} step={0} backHref={STREAMS_HREF} backLabel="Tus proyectos" />}
+        stage={
+          <StageMonitor aspect="16:9" title={job?.title?.trim() || 'Stream sin título'} subtitle="Trayendo el vídeo">
+            <FormatStageArtwork format="stream" />
+          </StageMonitor>
+        }
+        inspector={
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1">
+              <h1 className="font-display text-base font-semibold text-(--sp-ink-1)">
+                {job?.title?.trim() || 'Stream sin título'}
+              </h1>
+              <p className="text-xs text-(--sp-ink-2)">
+                Descargando el vídeo en este PC. El editor se abre solo en cuanto termine; puedes esperar aquí o volver más tarde.
+              </p>
+            </div>
+            <OperationProgress {...acquireProgressView(job?.download_progress)} elapsedSec={acquiringElapsed} tone="brand" />
+          </div>
+        }
+        inspectorFooter={
+          <Button type="button" variant="secondary" onClick={goBack}>
+            Tus proyectos
           </Button>
         }
       />
     );
   }
-  if (stage === 'error') {
-    return (
-      <div role="alert">
-        <EmptyState
-          icon={AlertTriangle}
-          title="No se pudo abrir el stream"
-          description={error ?? 'Algo salió mal.'}
-          className="border-destructive/45"
-          actions={
-            <>
-              <Button type="button" onClick={() => setOpenAttempt((n) => n + 1)}>
-                Reintentar
-              </Button>
-              <Button asChild variant="outline">
-                <Link href={STREAMS_HREF}>Tus proyectos</Link>
-              </Button>
-            </>
-          }
-        />
-      </div>
-    );
-  }
-  if (stage === 'acquiring') {
-    return (
-      <section className="studio-panel studio-panel-raised measure-read flex flex-col gap-4 p-5 @[44rem]/content:p-7" aria-label="Trayendo el vídeo">
-        <span className="flex items-center gap-2 text-meta font-medium text-stream-text">
-          <span aria-hidden className="studio-spinner" />
-          Trayendo el vídeo
-        </span>
-        <h1 className="font-display text-title font-bold text-fg-1">
-          {job?.title?.trim() || 'Stream sin título'}
-        </h1>
-        <p className="text-body text-fg-2">
-          Descargando el vídeo en este PC. El editor se abre solo en cuanto termine; puedes esperar aquí o volver más tarde.
-        </p>
-        <LongOperation {...acquireProgressView(job?.download_progress)} elapsedSec={acquiringElapsed} tone="stream" />
-        <Button type="button" variant="outline" size="sm" onClick={goBack} className="self-start">
-          Tus proyectos
-        </Button>
-      </section>
-    );
-  }
+
   if (stage === 'failed') {
     const renderFailed = failure?.kind === 'render';
     return (
-      <div role="alert">
-        <EmptyState
-          icon={AlertTriangle}
-          title={renderFailed ? 'No se pudieron crear los Shorts' : 'No se pudo traer el vídeo'}
-          description={
-            renderFailed ? (
-              <>
-                <p>La exportación falló y no se creó ningún Short. Tu proyecto sigue intacto: vuelve al editor y exporta de nuevo.</p>
-                {failure.reason ? (
-                  <details className="mt-4 text-left text-body-sm text-fg-3">
-                    <DisclosureSummary>Detalle técnico</DisclosureSummary>
-                    <p className="mt-2 max-h-48 overflow-y-auto break-words font-mono text-meta">{failure.reason}</p>
-                  </details>
-                ) : null}
-              </>
-            ) : (
-              (failure?.reason ?? 'No se pudo obtener el vídeo de origen. Revisa el enlace y vuelve a importarlo.')
-            )
-          }
-          className="border-destructive/45"
-          actions={
-            renderFailed ? (
-              <>
-                <Button type="button" onClick={reopenFailedRender}>
-                  Volver al editor
-                </Button>
-                <Button type="button" variant="outline" onClick={goBack}>
-                  Tus proyectos
-                </Button>
-              </>
-            ) : (
-              <Button type="button" onClick={goBack}>
-                Importar otro vídeo
-              </Button>
-            )
-          }
-        />
-      </div>
+      <WorkspaceSplitLayout
+        stepper={<WorkspaceStepper flow={CREATE_FLOW.stream} step={1} backHref={STREAMS_HREF} backLabel="Tus proyectos" />}
+        stage={
+          <StageMonitor aspect="16:9" title={job?.title?.trim() || 'Clips de stream'} subtitle="Error de procesamiento">
+            <FormatStageArtwork format="stream" />
+          </StageMonitor>
+        }
+        inspector={
+          <div role="alert" className="flex flex-col gap-4">
+            <EmptyState
+              icon={<AlertTriangle className="size-6 text-(--sp-danger)" />}
+              title={renderFailed ? 'No se pudieron crear los Shorts' : 'No se pudo traer el vídeo'}
+              description={
+                renderFailed
+                  ? 'La exportación falló y no se creó ningún Short. Tu proyecto sigue intacto: vuelve al editor y exporta de nuevo.'
+                  : (failure?.reason ?? 'No se pudo obtener el vídeo de origen. Revisa el enlace y vuelve a importarlo.')
+              }
+              action={
+                renderFailed ? (
+                  <Button type="button" variant="primary" onClick={reopenFailedRender}>
+                    Volver al editor
+                  </Button>
+                ) : (
+                  <Button type="button" variant="primary" onClick={goBack}>
+                    Importar otro vídeo
+                  </Button>
+                )
+              }
+              secondaryAction={
+                renderFailed ? (
+                  <Button type="button" variant="secondary" onClick={goBack}>
+                    Tus proyectos
+                  </Button>
+                ) : undefined
+              }
+            />
+            {renderFailed && failure?.reason ? (
+              <details className="rounded-[var(--sp-radius-control)] border border-(--sp-hairline) bg-(--sp-surface-card) p-3 text-xs text-(--sp-ink-3)">
+                <summary className="cursor-pointer select-none font-medium text-(--sp-ink-2)">Detalle técnico</summary>
+                <p className="mt-2 max-h-48 overflow-y-auto break-words font-mono">{failure.reason}</p>
+              </details>
+            ) : null}
+          </div>
+        }
+      />
     );
   }
+
   if (!job || !plan) return null;
 
   return (

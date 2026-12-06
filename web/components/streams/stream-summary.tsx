@@ -1,17 +1,28 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
+import Link from 'next/link';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, Mic } from 'lucide-react';
 import { streamsApi, type StreamPlay, type StreamSummary } from '@/lib/api/streams';
+import { STREAMS_HREF, streamEditorHref } from '@/lib/clips/routes';
+import { CREATE_FLOW } from '@/lib/produce/create-flow';
 import { errorMessage, formatStreamClock } from '@/lib/streams/plan';
 import { isVoiceOnly, orderPlays, sameIds, summaryPlayIds } from '@/lib/streams/plays';
 import { playTimeLabel } from '@/lib/streams/moments';
 import { SUMMARY_VIDEO } from '@/lib/streams/subtitles';
 import { summaryBulkChoice, summaryChoiceText, summaryDefaultIds } from '@/lib/streams/summary';
+import { studioQueryKeys } from '@/lib/studio-query/query-keys';
+import { useStartStreamSummaryMutation } from '@/lib/studio-query/use-streams';
+import { useStudioActivity } from '@/components/providers/studio-activity-provider';
+import { Badge } from '@/components/ds/badge';
+import { Button } from '@/components/ds/button';
+import { StageMonitor } from '@/components/ds/stage-monitor';
+import { WorkspaceSplitLayout } from '@/components/ds/workspace-split-layout';
+import { FormatStageArtwork } from '@/components/produce/format-stage-artwork';
+import { OperationProgress } from '@/components/produce/workspace-status';
+import { WorkspaceStepper } from '@/components/produce/workspace-stepper';
 import { clipStretch, StreamSubtitlesPanel } from '@/components/streams/stream-subtitles-panel';
-import { Button, buttonVariants } from '@/components/ui/button';
-import { DisclosureSummary } from '@/components/ui/disclosure-summary';
-import { Progress } from '@/components/ui/progress';
 
 const POLL_MS = 2000;
 const FAIL_MESSAGE = 'No pudimos crear el resumen. Vuelve a intentarlo.';
@@ -30,7 +41,7 @@ function SummaryVideo({ src }: { src: string }): ReactNode {
       aria-label="Resumen"
       controls
       preload="metadata"
-      className="aspect-video w-full rounded bg-black"
+      className="size-full bg-black object-contain"
       onLoadedMetadata={(event) => {
         const video = event.currentTarget;
         if (video.currentTime !== 0 || !Number.isFinite(video.duration)) return;
@@ -46,30 +57,33 @@ function SummaryVideo({ src }: { src: string }): ReactNode {
   );
 }
 
-export function StreamSummaryCard({ jobId, plays }: { jobId: string; plays: readonly StreamPlay[] }): ReactNode {
-  const [summary, setSummary] = useState<StreamSummary | null>(null);
-  const [requestError, setRequestError] = useState<string | null>(null);
+export function StreamSummaryCard({
+  jobId,
+  title,
+  plays,
+}: {
+  jobId: string;
+  title?: string;
+  plays: readonly StreamPlay[];
+}): ReactNode {
+  const queryClient = useQueryClient();
+  const { windowActive, captureActive } = useStudioActivity();
+  const startSummaryMutation = useStartStreamSummaryMutation();
   const [chosen, setChosen] = useState<ReadonlySet<string> | null>(null);
   const [subtitlesStale, setSubtitlesStale] = useState(false);
-  const running = summary?.status === 'running';
 
-  useEffect(() => {
-    let active = true;
-    const load = async () => {
-      try {
-        const next = await streamsApi.getSummary(jobId);
-        if (active) setSummary(next);
-      } catch (err) {
-        if (active) setRequestError(errorMessage(err, FAIL_MESSAGE));
-      }
-    };
-    void load();
-    const timer = running ? setInterval(() => void load(), POLL_MS) : undefined;
-    return () => {
-      active = false;
-      if (timer) clearInterval(timer);
-    };
-  }, [jobId, running]);
+  const summaryQuery = useQuery<StreamSummary>({
+    queryKey: studioQueryKeys.streams.summary(jobId),
+    queryFn: () => streamsApi.getSummary(jobId),
+    refetchInterval: (query) =>
+      windowActive && !captureActive && query.state.data?.status === 'running' ? POLL_MS : false,
+  });
+
+  const summary = summaryQuery.data ?? null;
+  const running = summary?.status === 'running';
+  let requestError: string | null = null;
+  if (summaryQuery.error) requestError = errorMessage(summaryQuery.error, FAIL_MESSAGE);
+  else if (startSummaryMutation.error) requestError = errorMessage(startSummaryMutation.error, FAIL_MESSAGE);
 
   const covered = summary ? summaryPlayIds(summary, plays) : null;
   const selected = chosen ?? new Set(covered ?? summaryDefaultIds(plays));
@@ -86,110 +100,189 @@ export function StreamSummaryCard({ jobId, plays }: { jobId: string; plays: read
   };
 
   const start = async () => {
-    setRequestError(null);
-    try {
-      setSummary(await streamsApi.startSummary(jobId, selectedPlays.map((play) => play.id)));
-    } catch (err) {
-      setRequestError(errorMessage(err, FAIL_MESSAGE));
-    }
+    const next = await startSummaryMutation.mutateAsync({
+      jobId,
+      playIds: selectedPlays.map((play) => play.id),
+    });
+    queryClient.setQueryData(studioQueryKeys.streams.summary(jobId), next);
   };
 
   const done = summary?.status === 'done';
-  const stale = done && (covered === null || !sameIds(covered, selectedPlays.map((play) => play.id)) || subtitlesStale);
+  const stale =
+    done && (covered === null || !sameIds(covered, selectedPlays.map((play) => play.id)) || subtitlesStale);
   const videoUrl = done ? streamsApi.summaryVideoUrl(jobId, summary.rendered_at) : null;
-  const canStart = !running && selectedPlays.length > 0;
+  const canStart = !running && !startSummaryMutation.isPending && selectedPlays.length > 0;
   const stretches = selectedPlays.map(clipStretch);
 
+  const stepper = (
+    <WorkspaceStepper
+      flow={CREATE_FLOW.stream}
+      step={4}
+      backHref={STREAMS_HREF}
+      backLabel="Tus proyectos"
+      rightSlot={
+        <Button asChild variant="secondary" size="sm">
+          <Link href={streamEditorHref(jobId)}>Hacer Shorts</Link>
+        </Button>
+      }
+    />
+  );
+
   return (
-    <div className="grid gap-5 @[56rem]/content:grid-cols-[minmax(0,3fr)_minmax(18rem,2fr)]">
-      <section aria-label="Tu resumen" className="flex min-w-0 flex-col gap-3">
-        {summary === null && !requestError ? <p className="text-body-sm text-fg-3">Comprobando…</p> : null}
-
-        {done && videoUrl ? (
-          <>
-            <SummaryVideo key={videoUrl} src={videoUrl} />
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-body-sm text-fg-2 tabular-nums">
-                {summary.play_count} jugadas · {formatStreamClock(summary.duration_seconds ?? 0)}
-              </p>
-              <a href={videoUrl} download="resumen.mp4" className={buttonVariants({ variant: 'outline' })}>
-                <Download aria-hidden />
-                Guardar resumen
-              </a>
-            </div>
-            {summary.subtitles_notice ? <p role="status" className="text-body-sm text-warning">{summary.subtitles_notice}</p> : null}
-            {subtitlesStale ? <p role="status" className="text-body-sm text-warning">Los subtítulos han cambiado desde que creaste el resumen. Rehazlo para aplicarlos.</p> : null}
-          </>
-        ) : null}
-
-        {summary !== null && !done && !running ? (
-          <div className="grid aspect-video w-full place-items-center rounded bg-surface-2 px-6 text-center text-body-sm text-fg-3">
-            Elige las jugadas y crea tu resumen. Aparecerá aquí.
-          </div>
-        ) : null}
-
-        {running ? (
-          <div className="flex flex-col gap-2">
-            <p className="text-body-sm text-fg-2" aria-live="polite">
-              Creando resumen · {Math.round((summary.progress ?? 0) * 100)} %
+    <WorkspaceSplitLayout
+      stepper={stepper}
+      stage={
+        <section aria-label="Tu resumen" className="flex min-w-0 flex-col gap-4">
+          <div className="flex flex-col gap-0.5">
+            <h1 className="truncate font-display text-base font-semibold text-(--sp-ink-1)">
+              {title ? `Resumen de ${title}` : 'Resumen del stream'}
+            </h1>
+            <p className="text-xs text-(--sp-ink-2)">
+              Un vídeo horizontal 16:9 con las jugadas que elijas, una tras otra.
             </p>
-            <Progress tone="stream" size="sm" value={(summary.progress ?? 0) * 100} />
-            <p className="text-body-sm text-fg-3">Puedes salir de esta pantalla: el resumen sigue creándose en este PC.</p>
           </div>
-        ) : null}
 
-        {summary?.status === 'failed' || requestError ? (
-          <p role="alert" className="text-body-sm text-destructive">
-            {requestError ?? summary?.error ?? FAIL_MESSAGE}
-          </p>
-        ) : null}
-      </section>
+          <StageMonitor
+            aspect="16:9"
+            interactiveTilt={false}
+            title="Tu resumen"
+            subtitle={
+              done && videoUrl
+                ? `${summary.play_count} jugadas · ${formatStreamClock(summary.duration_seconds ?? 0)}`
+                : 'Formato horizontal 16:9'
+            }
+            footer={
+              done && videoUrl ? (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs tabular-nums text-(--sp-ink-2)">
+                    {summary.play_count} jugadas · {formatStreamClock(summary.duration_seconds ?? 0)}
+                  </span>
+                  <Button asChild variant="primary" size="sm">
+                    <a href={videoUrl} download="resumen.mp4">
+                      <Download aria-hidden />
+                      Guardar resumen
+                    </a>
+                  </Button>
+                </div>
+              ) : undefined
+            }
+          >
+            {done && videoUrl ? (
+              <SummaryVideo key={videoUrl} src={videoUrl} />
+            ) : (
+              <FormatStageArtwork format="stream" />
+            )}
+          </StageMonitor>
 
-      <section aria-label="Jugadas del resumen" className="flex min-w-0 flex-col gap-3 rounded-md border border-border-subtle bg-surface-1 p-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">
-            Jugadas del resumen <span className="text-fg-3 tabular-nums">{selectedPlays.length} de {plays.length}</span>
-          </h2>
-          {hasKills ? (
-            <Button variant="ghost" size="sm" disabled={running} onClick={() => setChosen(bulk.next)}>
-              {bulk.label}
-            </Button>
+          {summary === null && !requestError ? (
+            <p className="text-xs text-(--sp-ink-3)">Comprobando...</p>
           ) : null}
-        </div>
-        <ul className="flex max-h-[28rem] flex-col overflow-y-auto">
-          {ordered.map((play) => (
-            <li key={play.id}>
-              <label className="flex min-h-11 cursor-pointer items-center gap-3 text-body-sm">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-primary"
-                  checked={selected.has(play.id)}
-                  disabled={running}
-                  onChange={() => toggle(play.id)}
-                />
-                <span className="min-w-0 flex-1 truncate font-semibold">{play.label}</span>
-                {isVoiceOnly(play) ? <Mic aria-label="Pico de voz" className="size-3.5 shrink-0 text-fg-3" /> : null}
-                <span className="shrink-0 text-fg-3 tabular-nums">{playTimeLabel(play)}</span>
-              </label>
-            </li>
-          ))}
-        </ul>
-        {summary !== null && !running && (summary.status !== 'done' || stale) ? (
-          <>
-            <p className="text-body-sm text-fg-2">{summaryChoiceText(selectedPlays)}</p>
-            <Button variant="stream" disabled={!canStart} onClick={() => void start()}>
+
+          {summary !== null && !done && !running ? (
+            <p className="text-xs text-(--sp-ink-2)">
+              Elige las jugadas en el panel derecho y pulsa crear. Aparecerá en el monitor superior.
+            </p>
+          ) : null}
+
+          {running ? (
+            <OperationProgress
+              stage="Creando resumen"
+              detail="Puedes salir de esta pantalla: el resumen sigue creándose en este PC."
+              percent={Math.round((summary.progress ?? 0) * 100)}
+              tone="brand"
+            />
+          ) : null}
+
+          {done && summary?.subtitles_notice ? (
+            <p role="status" className="text-xs text-(--sp-warning)">
+              {summary.subtitles_notice}
+            </p>
+          ) : null}
+
+          {done && subtitlesStale ? (
+            <p role="status" className="text-xs text-(--sp-warning)">
+              Los subtítulos han cambiado desde que creaste el resumen. Rehazlo para aplicarlos.
+            </p>
+          ) : null}
+
+          {summary?.status === 'failed' || requestError ? (
+            <p role="alert" className="text-xs text-(--sp-danger)">
+              {requestError ?? summary?.error ?? FAIL_MESSAGE}
+            </p>
+          ) : null}
+        </section>
+      }
+      inspector={
+        <section aria-label="Jugadas del resumen" className="flex min-w-0 flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <h2 className="font-display text-sm font-semibold text-(--sp-ink-1)">Jugadas del resumen</h2>
+              <Badge size="sm">
+                {selectedPlays.length} / {plays.length}
+              </Badge>
+            </div>
+            {hasKills ? (
+              <Button variant="ghost" size="sm" disabled={running} onClick={() => setChosen(bulk.next)}>
+                {bulk.label}
+              </Button>
+            ) : null}
+          </div>
+
+          <ul className="flex max-h-[28rem] flex-col divide-y divide-(--sp-hairline) overflow-y-auto rounded-[var(--sp-radius-control)] border border-(--sp-hairline) bg-(--sp-surface-card) px-2.5">
+            {ordered.map((play) => (
+              <li key={play.id}>
+                <label className="flex min-h-11 cursor-pointer items-center gap-3 text-xs text-(--sp-ink-1)">
+                  <input
+                    type="checkbox"
+                    className="size-4 accent-(--sp-cta-bg)"
+                    checked={selected.has(play.id)}
+                    disabled={running}
+                    onChange={() => toggle(play.id)}
+                  />
+                  <span className="min-w-0 flex-1 truncate font-medium">{play.label}</span>
+                  {isVoiceOnly(play) ? (
+                    <Mic aria-label="Pico de voz" className="size-3.5 shrink-0 text-(--sp-ink-3)" />
+                  ) : null}
+                  <span className="shrink-0 tabular-nums text-(--sp-ink-3)">{playTimeLabel(play)}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+
+          <details className="rounded-[var(--sp-radius-control)] border border-(--sp-hairline) bg-(--sp-surface-card) p-3">
+            <summary className="cursor-pointer select-none font-display text-xs font-semibold text-(--sp-ink-1)">
+              Subtítulos · opcional
+            </summary>
+            <div className="mt-3">
+              <StreamSubtitlesPanel
+                jobId={jobId}
+                kind="summary"
+                video={{ id: SUMMARY_VIDEO, windows: stretches }}
+                stretches={stretches}
+                disabled={running}
+                renderKey={summary?.rendered_at ?? ''}
+                onStale={setSubtitlesStale}
+              />
+            </div>
+          </details>
+        </section>
+      }
+      inspectorFooter={
+        summary !== null && !running && (summary.status !== 'done' || stale) ? (
+          <div className="flex flex-col gap-2">
+            <p className="text-xs text-(--sp-ink-2)">{summaryChoiceText(selectedPlays)}</p>
+            <Button
+              variant="primary"
+              disabled={!canStart}
+              loading={startSummaryMutation.isPending}
+              onClick={() => void start()}
+              className="w-full"
+            >
               {startLabel(summary.status, stale)}
             </Button>
-          </>
-        ) : null}
-        <details className="rounded-md border border-border-subtle p-3">
-          <DisclosureSummary className="font-semibold text-body-sm">Subtítulos · opcional</DisclosureSummary>
-          <div className="mt-3">
-            <StreamSubtitlesPanel jobId={jobId} kind="summary" video={{ id: SUMMARY_VIDEO, windows: stretches }} stretches={stretches} disabled={running}
-              renderKey={summary?.rendered_at ?? ''} onStale={setSubtitlesStale} />
           </div>
-        </details>
-      </section>
-    </div>
+        ) : undefined
+      }
+    />
   );
 }

@@ -1,13 +1,18 @@
 'use client';
-import { useEffect, useState } from 'react';
+
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Download, FolderOpen } from 'lucide-react';
 import { streamsApi, type StreamVariant } from '@/lib/api/streams';
 import { streamVideoFilename } from '@/lib/streams/download';
-import { Button } from '@/components/ui/button';
+import { useStudioActivity } from '@/components/providers/studio-activity-provider';
+import { Button } from '@/components/ds/button';
+
 type DownloadsBridge = { isSaved: (url: string) => Promise<boolean>; reveal: (url: string) => Promise<boolean> };
+
 function bridge(): DownloadsBridge | undefined {
   return (window as unknown as { cliphubDownloads?: DownloadsBridge }).cliphubDownloads;
 }
+
 export function StreamSaveButton({
   jobId,
   variant,
@@ -24,36 +29,41 @@ export function StreamSaveButton({
   revision?: string;
   prominent?: boolean;
   disabled?: boolean;
-}) {
+}): ReactNode {
   const url = streamsApi.videoUrl(jobId, variant, clipId, revision);
+  const { windowActive } = useStudioActivity();
   const [saved, setSaved] = useState(false);
-  useEffect(() => {
-    let active = true;
-    setSaved(false);
+
+  const checkSaved = useCallback(() => {
     const api = bridge();
     if (!api || disabled) return;
-    const refresh = () => {
-      void api
-        .isSaved(new URL(url, window.location.origin).href)
-        .then((value) => {
-          if (active) setSaved(value);
-        })
-        .catch(() => {});
-    };
-    refresh();
-    const timer = setInterval(refresh, 1500);
-    return () => {
-      active = false;
-      clearInterval(timer);
-    };
+    void api
+      .isSaved(new URL(url, window.location.origin).href)
+      .then((value) => setSaved(value))
+      .catch(() => {});
   }, [url, disabled]);
+
+  useEffect(() => {
+    setSaved(false);
+    if (windowActive) checkSaved();
+  }, [checkSaved, windowActive]);
+
   return (
     <div className="flex flex-wrap gap-2">
       {disabled ? (
-        <Button disabled>Descargar MP4</Button>
+        <Button variant="primary" disabled>
+          Descargar MP4
+        </Button>
       ) : (
-        <Button asChild variant={prominent ? 'stream' : 'outline'}>
-          <a href={url} download={streamVideoFilename(title)} aria-label={`Descargar MP4: ${title}`}>
+        <Button asChild variant={prominent ? 'primary' : 'secondary'}>
+          <a
+            href={url}
+            download={streamVideoFilename(title)}
+            aria-label={`Descargar MP4: ${title}`}
+            onClick={() => {
+              window.setTimeout(checkSaved, 800);
+            }}
+          >
             <Download aria-hidden />
             Descargar MP4
           </a>
@@ -61,7 +71,7 @@ export function StreamSaveButton({
       )}
       {saved && !disabled ? (
         <Button
-          variant="outline"
+          variant="secondary"
           onClick={() => {
             void bridge()?.reveal(new URL(url, window.location.origin).href);
           }}

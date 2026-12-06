@@ -5,17 +5,12 @@ import { Loader2, Pause, Play } from 'lucide-react';
 import type { Song } from '@/lib/api/types';
 import { MUSIC_VOLUMES, NO_MUSIC_VALUE } from '@/lib/streams/plan';
 import { claimMediaPlayback } from '@/lib/media-playback-owner';
-import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { Button } from '@/components/ds/button';
+import { SegmentedControl } from '@/components/ds/segmented-control';
+import { Select } from '@/components/ds/select';
+import { Switch } from '@/components/ds/switch';
 import { StreamStepCard } from '@/components/streams/step-card';
-import { Switch } from '@/components/ui/switch';
 
-/**
- * Background music and the viral grade. The music bed is mixed under the
- * streamer's own audio at render time, so the gain presets here are the same
- * three the plan stores — the slider-free choice is deliberate.
- */
 export function StreamMusicCard({
   songs,
   musicKey,
@@ -26,7 +21,6 @@ export function StreamMusicCard({
   onMusicVolume,
   onGrade,
 }: {
-  /** Catalog owned by the editor (the rail needs titles before this step opens); null while loading. */
   songs: Song[] | null;
   musicKey: string;
   volume: number;
@@ -98,43 +92,34 @@ export function StreamMusicCard({
     }
   };
 
-  let selectedMusicLabel = 'Ninguna';
-  if (songs === null) {
-    selectedMusicLabel = musicKey ? 'Cargando pista…' : 'Cargando pistas…';
-  } else if (selectedSong) {
-    selectedMusicLabel = `${selectedSong.title}${selectedSong.genre ? ` · ${selectedSong.genre}` : ''}`;
-  }
-
   return (
     <div className="flex flex-col gap-2.5">
       <StreamStepCard title="Pista del catálogo">
         <div className="flex items-center gap-2">
-          <Select
-            value={musicKey || NO_MUSIC_VALUE}
-            disabled={busy || songs === null}
-            onValueChange={(value) => onMusicKey(value === NO_MUSIC_VALUE ? '' : value)}
-          >
-            <SelectTrigger id="stream-music" aria-label="Música de fondo" className="h-9 min-w-0 flex-1">
-              <SelectValue>{selectedMusicLabel}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NO_MUSIC_VALUE}>Ninguna</SelectItem>
+          <div className="min-w-0 flex-1">
+            <Select
+              id="stream-music"
+              aria-label="Música de fondo"
+              value={musicKey || NO_MUSIC_VALUE}
+              disabled={busy || songs === null}
+              onChange={(e) => onMusicKey(e.target.value === NO_MUSIC_VALUE ? '' : e.target.value)}
+            >
+              <option value={NO_MUSIC_VALUE}>Ninguna</option>
               {(songs ?? []).map((song) => (
-                <SelectItem key={song.id} value={song.id}>
+                <option key={song.id} value={song.id}>
                   {song.title}
                   {song.genre ? ` · ${song.genre}` : ''}
-                </SelectItem>
+                </option>
               ))}
-            </SelectContent>
-          </Select>
+            </Select>
+          </div>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="icon-sm"
             disabled={busy || songs === null || !selectedSong?.previewUrl}
             onClick={() => void togglePreview()}
             aria-label={`${previewPlaying ? 'Pausar' : 'Escuchar'} ${selectedSong?.title ?? 'música seleccionada'}`}
-            className="size-9 shrink-0"
           >
             {previewPlaying ? <Pause aria-hidden /> : <Play aria-hidden />}
           </Button>
@@ -154,57 +139,49 @@ export function StreamMusicCard({
           }}
         />
         {songs === null ? (
-          <p role="status" className="flex items-center gap-2 text-meta text-fg-3">
+          <p role="status" className="flex items-center gap-2 text-xs text-(--sp-ink-3)">
             <Loader2 aria-hidden className="size-3.5 animate-spin" />
             Cargando catálogo local
           </p>
         ) : null}
         {songs !== null && songs.length === 0 ? (
-          <p className="text-body-sm text-fg-3">
+          <p className="text-xs text-(--sp-ink-3)">
             No hay pistas en el catálogo local. El render seguirá adelante sin música.
           </p>
         ) : null}
         {previewError ? (
-          <p role="alert" className="text-body-sm text-destructive">
+          <p role="alert" className="text-xs text-(--sp-danger)">
             {previewError}
           </p>
         ) : null}
-        <p className="text-body-sm text-fg-3">La música se mezcla bajo el audio del streamer.</p>
+        <p className="text-xs text-(--sp-ink-3)">La música se mezcla bajo el audio del streamer.</p>
       </StreamStepCard>
 
       {musicKey ? (
         <StreamStepCard title="Volumen de la música">
-          <ToggleGroup
-            type="single"
-            variant="filter"
-            spacing={2}
+          <SegmentedControl
+            aria-label="Volumen de música"
+            size="sm"
             value={String(volume)}
             onValueChange={(v) => v && onMusicVolume(Number(v))}
-            disabled={busy}
-            aria-label="Volumen de música"
-            className="w-full [&>*]:flex-1"
-          >
-            {MUSIC_VOLUMES.map((v) => (
-              <ToggleGroupItem
-                key={v.value}
-                value={String(v.value)}
-                aria-label={`${v.label}, ${Math.round(v.value * 100)} %`}
-              >
-                {v.label}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
+            options={MUSIC_VOLUMES.map((v) => ({
+              value: String(v.value),
+              label: v.label,
+              disabled: busy,
+            }))}
+            className="w-full"
+          />
         </StreamStepCard>
       ) : null}
 
       <StreamStepCard
         title="Realce de color"
-        control={<Switch tone="stream" aria-label="Realce de color" checked={grade} disabled={busy} onCheckedChange={onGrade} />}
+        control={<Switch aria-label="Realce de color" checked={grade} disabled={busy} onCheckedChange={onGrade} />}
       >
-        <p className="font-display text-body-sm font-semibold text-fg-1">
+        <p className="font-display text-xs font-semibold text-(--sp-ink-1)">
           {grade ? 'Activado' : 'Desactivado'}
         </p>
-        <p className="text-body-sm text-fg-3">Ligero realce de contraste y saturación en cada Short.</p>
+        <p className="text-xs text-(--sp-ink-3)">Ligero realce de contraste y saturación en cada Short.</p>
       </StreamStepCard>
     </div>
   );

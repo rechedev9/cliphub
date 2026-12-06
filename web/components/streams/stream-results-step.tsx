@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { streamsApi, type StreamEditPlan, type StreamJob, type StreamRenderState } from '@/lib/api/streams';
 import type { StreamShort } from '@/lib/streams/groups';
 import { formatStreamClock } from '@/lib/streams/plan';
+import { StageMonitor } from '@/components/ds/stage-monitor';
 import { StreamRenderResults } from '@/components/streams/render-results';
 import { StreamRenderStage } from '@/components/streams/render-stage';
 
@@ -45,7 +46,7 @@ export function StreamResultsStep({
       />
     );
   }
-  return <p className="text-body-sm text-fg-3">Todavía no hay vídeos exportados.</p>;
+  return <p className="text-xs text-(--sp-ink-3)">Todavía no hay vídeos exportados.</p>;
 }
 
 export function StreamResultVideo({
@@ -60,8 +61,13 @@ export function StreamResultVideo({
   title: string;
 }): ReactNode {
   return (
-    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3">
-      <h2 className="font-semibold">{title}</h2>
+    <StageMonitor
+      aspect="9:16"
+      interactiveTilt={false}
+      title={title}
+      subtitle={`${formatStreamClock(video.duration_seconds ?? 0)} · 1080 × 1920`}
+      className="mx-auto w-full max-w-sm"
+    >
       <video
         key={`${video.clip_id}:${renderedPlan.updated_at}`}
         aria-label="Vídeo final"
@@ -69,9 +75,8 @@ export function StreamResultVideo({
         playsInline
         preload="metadata"
         src={streamsApi.videoUrl(job.id, renderedPlan.variant, video.clip_id, renderedPlan.updated_at)}
-        className="min-h-0 max-h-[60vh] max-w-full rounded-md bg-black"
+        className="size-full bg-black object-contain"
       />
-      <p className="text-label text-fg-3">{formatStreamClock(video.duration_seconds ?? 0)} · 1080 × 1920</p>
-    </div>
+    </StageMonitor>
   );
 }

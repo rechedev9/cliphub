@@ -2,16 +2,17 @@
 
 import type { ReactNode } from 'react';
 import { RefreshCw } from 'lucide-react';
-import { Button, FOCUS_RING } from '@/components/ui/button';
 import { APP_UPDATE_STATE, appUpdateCheckOutcome, appUpdateNotice, type AppUpdateCheckOutcome } from '@/lib/app-update';
 import { getDesktopUpdateBridge } from '@/lib/desktop-update';
 import { useAppUpdateStatus } from '@/hooks/use-app-update-status';
+import { Button, DS_FOCUS_RING } from '@/components/ds/button';
+import { cn } from '@/lib/utils';
 
 const TONE_CLASS: Record<AppUpdateCheckOutcome['tone'], string> = {
-  progress: 'text-fg-2',
-  success: 'text-success',
-  info: 'text-fg-1',
-  error: 'text-destructive',
+  progress: 'text-(--sp-ink-2)',
+  success: 'text-(--sp-success)',
+  info: 'text-(--sp-ink-1)',
+  error: 'text-(--sp-danger)',
 };
 
 export function UpdateCheck(): ReactNode {
@@ -25,7 +26,7 @@ export function UpdateCheck(): ReactNode {
     <div className="flex flex-col items-start gap-2">
       <Button
         type="button"
-        variant="outline-primary"
+        variant="secondary"
         size="sm"
         loading={status.state === APP_UPDATE_STATE.checking}
         loadingText="Comprobando…"
@@ -35,14 +36,24 @@ export function UpdateCheck(): ReactNode {
           void getDesktopUpdateBridge()?.check();
         }}
       >
-        <RefreshCw aria-hidden />
+        <RefreshCw aria-hidden className="size-3.5" />
         Buscar actualizaciones
       </Button>
-      <p role="status" aria-live="polite" className={`text-body-sm ${outcome ? TONE_CLASS[outcome.tone] : ''}`}>
-        {outcome?.text ?? ''}
-      </p>
+      {outcome ? (
+        <p role="status" aria-live="polite" className={cn('text-[13px]', TONE_CLASS[outcome.tone])}>
+          {outcome.text}
+        </p>
+      ) : null}
       {notice ? (
-        <a href={notice.link} target="_blank" rel="noreferrer" className={`text-body-sm text-fg-1 underline decoration-fg-4 underline-offset-4 hover:decoration-fg-1 ${FOCUS_RING}`}>
+        <a
+          href={notice.link}
+          target="_blank"
+          rel="noreferrer"
+          className={cn(
+            'text-[13px] font-medium text-(--sp-ink-1) underline decoration-(--sp-hairline-strong) underline-offset-4 hover:decoration-white',
+            DS_FOCUS_RING,
+          )}
+        >
           Descargar el instalador
         </a>
       ) : null}
