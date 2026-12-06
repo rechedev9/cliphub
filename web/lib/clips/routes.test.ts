@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  demoVisorEntryId,
   editVideoHref,
   flowHref,
   isJobIdParam,
@@ -25,6 +26,18 @@ test('the Visor address is Mis vídeos with the id of the Short, read back by it
   const href = visorHref('demo:job7__auto__seg-001');
   assert.equal(href, '/mis-videos?visor=demo%3Ajob7__auto__seg-001');
   assert.equal(new URL(href, 'http://studio').searchParams.get(VISOR_QUERY), 'demo:job7__auto__seg-001');
+});
+
+test('demoVisorEntryId builds demo-prefixed entry IDs for single videos and Lote shorts', () => {
+  assert.equal(demoVisorEntryId('vid-1'), 'demo:vid-1');
+  assert.equal(demoVisorEntryId('vid-1', null), 'demo:vid-1');
+  assert.equal(demoVisorEntryId('vid-1', ''), 'demo:vid-1');
+  assert.equal(demoVisorEntryId('vid-1', 'seg-001.mp4'), 'demo:vid-1/seg-001.mp4');
+  assert.equal(visorHref(demoVisorEntryId('vid-1')), '/mis-videos?visor=demo%3Avid-1');
+  assert.equal(
+    visorHref(demoVisorEntryId('vid-1', 'seg-001.mp4')),
+    '/mis-videos?visor=demo%3Avid-1%2Fseg-001.mp4',
+  );
 });
 
 const JOB_ID = '9a1c6e2f-4b3d-4a10-8f2e-1d6c7b9a0e55';

@@ -13,6 +13,7 @@ nodeLinker: hoisted
 
 catalog:
   "@tailwindcss/postcss": ^4.3.5
+  "@tanstack/react-query": ^5.90.0
   "@types/node": ^26.6.11
   "@types/react": ^19.3.3
   "@types/react-dom": ^19.3.0

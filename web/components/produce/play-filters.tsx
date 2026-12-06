@@ -4,9 +4,9 @@ import type { ReactNode } from 'react';
 import type { PlaySide } from '@/lib/api/types';
 import { prettifyWeapon } from '@/lib/api/map';
 import { isFilterActive, NO_PLAY_FILTER, type PlayFilter, type PlayFilterOptions, type PlayKindFilter } from '@/lib/produce/play-filter';
-import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { cn } from '@/lib/utils';
+import { Button, DS_FOCUS_RING } from '@/components/ds/button';
+import { Select } from '@/components/ds/select';
 
 const ANY_WEAPON = 'any';
 const ANY_PLAYER = 'any';
@@ -34,60 +34,103 @@ export type PlayFiltersProps = {
   onChange: (next: PlayFilter) => void;
 };
 
-/** Player, weapon, kind and side filters over the play list; shows only the choices this match has. */
 export function PlayFilters({ options, value, disabled = false, onChange }: PlayFiltersProps): ReactNode {
   const { weapons, kinds, sides, players } = options;
   if (players.length < 2 && weapons.length < 2 && kinds.length === 0 && sides.length < 2) return null;
+
   return (
     <div className="flex w-full flex-wrap items-center gap-2">
       {players.length >= 2 ? (
-        <Select value={value.player ?? ANY_PLAYER} disabled={disabled}
-          onValueChange={(next) => onChange({ ...value, player: next === ANY_PLAYER ? null : next })}>
-          <SelectTrigger aria-label="Jugador" className="h-11 w-auto min-w-44">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ANY_PLAYER}>Todos los jugadores</SelectItem>
+        <div className="min-w-40">
+          <Select
+            aria-label="Jugador"
+            value={value.player ?? ANY_PLAYER}
+            disabled={disabled}
+            onChange={(event) => onChange({ ...value, player: event.target.value === ANY_PLAYER ? null : event.target.value })}
+          >
+            <option value={ANY_PLAYER}>Todos los jugadores</option>
             {players.map((player) => (
-              <SelectItem key={player.steamId} value={player.steamId}>{player.name}</SelectItem>
+              <option key={player.steamId} value={player.steamId}>
+                {player.name}
+              </option>
             ))}
-          </SelectContent>
-        </Select>
+          </Select>
+        </div>
       ) : null}
+
       {weapons.length >= 2 ? (
-        <Select value={value.weapon ?? ANY_WEAPON} disabled={disabled}
-          onValueChange={(next) => onChange({ ...value, weapon: next === ANY_WEAPON ? null : next })}>
-          <SelectTrigger aria-label="Arma" className="h-11 w-auto min-w-40">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ANY_WEAPON}>Todas las armas</SelectItem>
+        <div className="min-w-36">
+          <Select
+            aria-label="Arma"
+            value={value.weapon ?? ANY_WEAPON}
+            disabled={disabled}
+            onChange={(event) => onChange({ ...value, weapon: event.target.value === ANY_WEAPON ? null : event.target.value })}
+          >
+            <option value={ANY_WEAPON}>Todas las armas</option>
             {weapons.map((weapon) => (
-              <SelectItem key={weapon} value={weapon}>Solo {prettifyWeapon(weapon)}</SelectItem>
+              <option key={weapon} value={weapon}>
+                Solo {prettifyWeapon(weapon)}
+              </option>
             ))}
-          </SelectContent>
-        </Select>
+          </Select>
+        </div>
       ) : null}
+
       {kinds.length > 0 ? (
-        <ToggleGroup type="single" variant="filter" spacing={2} aria-label="Tipo de jugada" disabled={disabled} className="flex-wrap"
-          value={value.kind ?? ''}
-          onValueChange={(next: string) => onChange({ ...value, kind: kinds.find((kind) => kind === next) ?? null })}>
-          {kinds.map((kind) => (
-            <ToggleGroupItem key={kind} value={kind}>{KIND_LABELS[kind]}</ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+        <div role="group" aria-label="Tipo de jugada" className="flex flex-wrap gap-1.5">
+          {kinds.map((kind) => {
+            const active = value.kind === kind;
+            return (
+              <button
+                key={kind}
+                type="button"
+                disabled={disabled}
+                aria-pressed={active}
+                onClick={() => onChange({ ...value, kind: active ? null : kind })}
+                className={cn(
+                  'h-7 rounded-[var(--sp-radius-control)] border px-2.5 text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-45',
+                  active
+                    ? 'border-(--sp-hairline-strong) bg-(--sp-surface-elevated) text-(--sp-ink-1)'
+                    : 'border-(--sp-hairline) bg-(--sp-surface-card) text-(--sp-ink-2) hover:text-(--sp-ink-1)',
+                  DS_FOCUS_RING,
+                )}
+              >
+                {KIND_LABELS[kind]}
+              </button>
+            );
+          })}
+        </div>
       ) : null}
+
       {sides.length >= 2 ? (
-        <ToggleGroup type="single" variant="filter" spacing={2} aria-label="Lado" disabled={disabled}
-          value={value.side ?? ''}
-          onValueChange={(next: string) => onChange({ ...value, side: sides.find((side): side is PlaySide => side === next) ?? null })}>
-          {sides.map((side) => (
-            <ToggleGroupItem key={side} value={side} aria-label={`Solo lado ${side}`}>{side}</ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+        <div role="group" aria-label="Lado" className="flex flex-wrap gap-1.5">
+          {sides.map((side) => {
+            const active = value.side === side;
+            return (
+              <button
+                key={side}
+                type="button"
+                disabled={disabled}
+                aria-pressed={active}
+                aria-label={`Solo lado ${side}`}
+                onClick={() => onChange({ ...value, side: active ? null : (side as PlaySide) })}
+                className={cn(
+                  'h-7 rounded-[var(--sp-radius-control)] border px-2.5 text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-45',
+                  active
+                    ? 'border-(--sp-hairline-strong) bg-(--sp-surface-elevated) text-(--sp-ink-1)'
+                    : 'border-(--sp-hairline) bg-(--sp-surface-card) text-(--sp-ink-2) hover:text-(--sp-ink-1)',
+                  DS_FOCUS_RING,
+                )}
+              >
+                {side}
+              </button>
+            );
+          })}
+        </div>
       ) : null}
+
       {isFilterActive(value) ? (
-        <Button type="button" variant="ghost" size="xs" disabled={disabled} onClick={() => onChange(NO_PLAY_FILTER)}>
+        <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={() => onChange(NO_PLAY_FILTER)}>
           Quitar filtros
         </Button>
       ) : null}

@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
-import { AlgorithmsGuide } from '@/components/algorithms/algorithms-guide';
+import { redirect } from 'next/navigation';
+import { RETIRED_ROUTES } from '@/lib/nav';
 
-export default function Page(): ReactNode {
-  return <AlgorithmsGuide />;
+export default function IdeasPage(): never {
+  redirect(RETIRED_ROUTES['/ideas']);
 }

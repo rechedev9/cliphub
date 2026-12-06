@@ -7,7 +7,6 @@ export type SidebarEntryId =
   | 'short'
   | 'clips-de-stream'
   | 'mis-videos'
-  | 'ideas'
   | 'partidas'
   | 'replay'
   | 'buscador-de-patrones'
@@ -22,13 +21,11 @@ export type SidebarEntryId =
   | 'almacenamiento'
   | 'ajustes';
 
-/** How an entry keeps the team and the analysis scope of the page the user is on (see `sidebarHref`). */
 export type ScopeCarry = 'replay' | 'patrones' | 'tacticas' | 'team-stats';
 
 export type SidebarEntry = {
   id: SidebarEntryId;
   label: string;
-  /** Where the entry goes while no team is in scope. */
   href: `/${string}`;
   carry?: ScopeCarry;
 };
@@ -40,7 +37,6 @@ function railEntry(id: SidebarEntryId, href: NavHref, carry?: ScopeCarry): Sideb
   return carry === undefined ? { id, label, href } : { id, label, href, carry };
 }
 
-/** Rail groups in order. Group labels render as `/ LABEL`. */
 export const SIDEBAR_GROUPS: readonly SidebarGroup[] = [
   {
     id: 'crear',
@@ -51,7 +47,6 @@ export const SIDEBAR_GROUPS: readonly SidebarGroup[] = [
       railEntry('short', '/shorts'),
       railEntry('clips-de-stream', '/streams'),
       railEntry('mis-videos', '/mis-videos'),
-      railEntry('ideas', '/ideas'),
     ],
   },
   {
@@ -85,7 +80,6 @@ export const SIDEBAR_GROUPS: readonly SidebarGroup[] = [
   },
 ];
 
-/** The two entries docked to the footer under the Demo and Voz buttons. */
 export const SIDEBAR_FOOTER_ENTRIES: readonly SidebarEntry[] = [
   railEntry('almacenamiento', '/almacenamiento'),
   railEntry('ajustes', '/settings'),
@@ -97,7 +91,6 @@ const DESKTOP_VISIBLE_ENTRY_IDS: readonly SidebarEntryId[] = [
   'short',
   'clips-de-stream',
   'mis-videos',
-  'ideas',
   'jugadores-faceit',
 ];
 

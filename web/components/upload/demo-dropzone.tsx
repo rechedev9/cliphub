@@ -5,37 +5,32 @@ import { AlertTriangle, ArrowUp, FileUp } from 'lucide-react';
 import { MAX_DEMO_FILES } from '@/lib/upload/demo-names';
 import { expandDemoUploads } from '@/lib/upload/expand-archives';
 import { cn } from '@/lib/utils';
-import { FORMAT_TONE, type FormatTone } from '@/components/studio/format-tone';
-import { buttonVariants } from '@/components/ui/button';
+import { dsButtonVariants } from '@/components/ds/button';
+
+export type DropzoneTone = 'short' | 'full' | 'stream' | 'summary';
 
 export type DemoDropzoneProps = {
-  /** Called with the chosen .dem file(s). The parent owns parsing + navigation. */
   onFiles: (files: File[]) => void;
   compact?: boolean;
   disabled?: boolean;
-  /** Tailwind min-height for the full layout; the flow homes set 200px. */
   minHeightClass?: string;
-  /** Draws the Crear tile in this flow's colour instead of the plain drop zone. */
   tile?: DropzoneTile;
 };
 
 export type DropzoneTile = {
-  tone: FormatTone;
+  tone: DropzoneTone;
   title: string;
-  /** The first demo of the flow: a tinted ground and a filled icon. */
   strong?: boolean;
-  /** Extra buttons beside "Elegir archivo", outside the label: they keep working while a file extracts. */
   actions?: ReactNode;
 };
 
 const DROPZONE_TITLE = 'Arrastra tu demo o elige un archivo';
 
-/** Drop zone for .dem / archives; the label opens the native file dialog. */
 export function DemoDropzone({
   onFiles,
   compact = false,
   disabled = false,
-  minHeightClass = 'min-h-[260px]',
+  minHeightClass = 'min-h-[220px]',
   tile,
 }: DemoDropzoneProps): ReactNode {
   const inputId = useId();
@@ -123,27 +118,68 @@ export function DemoDropzone({
   const errorLine = error ? (
     <p
       role="alert"
-      className="studio-shake flex items-start gap-2.5 border border-destructive bg-surface-2 px-4 py-3 text-body-sm text-destructive"
+      className="flex items-start gap-2 rounded-[var(--sp-radius-control)] border border-(--sp-danger)/45 bg-(--sp-danger)/10 px-3 py-2 text-xs text-(--sp-danger)"
     >
-      <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
-      {error}
+      <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+      <span>{error}</span>
     </p>
   ) : null;
 
   if (tile) {
-    // The label stretches over the tile and the actions sit above it, so they keep their own name and clicks.
     return (
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2.5">
         <div
           data-slot="dropzone"
           data-dragging={dragging ? 'true' : undefined}
           data-layout="full"
           {...dropHandlers}
           aria-busy={busy || undefined}
-          className={tileClass({ tile, dragging, busy, minHeightClass })}
+          className={cn(
+            'group relative flex flex-1 flex-col items-center justify-center gap-3 rounded-[var(--sp-radius-card)] border border-dashed p-5 text-center',
+            'transition-[background-color,border-color,box-shadow] duration-150 ease-out',
+            minHeightClass,
+            busy && 'cursor-wait',
+            'has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-white/60',
+            dragging
+              ? 'border-white/50 bg-(--sp-surface-elevated) shadow-(--sp-rim-light)'
+              : 'border-(--sp-hairline-strong) bg-(--sp-surface-card) shadow-(--sp-rim-light-subtle) hover:border-white/30 hover:bg-(--sp-surface-elevated)/60',
+          )}
         >
-          <label htmlFor={inputId} aria-hidden className={cn('absolute inset-0 cursor-pointer rounded-2xl', busy && 'pointer-events-none cursor-wait')} />
-          <TileContent tile={tile} extracting={extracting} />
+          <label
+            htmlFor={inputId}
+            aria-hidden
+            className={cn('absolute inset-0 cursor-pointer rounded-[var(--sp-radius-card)]', busy && 'pointer-events-none cursor-wait')}
+          />
+          <span
+            aria-hidden
+            className={cn(
+              'grid shrink-0 place-items-center rounded-[var(--sp-radius-card)] border border-(--sp-hairline-strong) bg-surface-0 text-fg-2',
+              tile.strong ? 'size-12' : 'size-10',
+            )}
+          >
+            <FileUp className={tile.strong ? 'size-5' : 'size-4'} strokeWidth={1.75} />
+          </span>
+          <span className="max-w-xs text-[14px] font-semibold text-(--sp-ink-1)">
+            {extracting ? 'Extrayendo archivo…' : tile.title}
+          </span>
+          <span className="text-xs text-(--sp-ink-2)">
+            .dem, .dem.zst, .zip o .rar · hasta {MAX_DEMO_FILES} demos
+            {tile.strong ? '. Se analiza en este PC.' : ''}
+          </span>
+          {extracting && tile.actions === undefined ? null : (
+            <span className="pointer-events-none mt-1 flex flex-wrap justify-center gap-2">
+              {extracting ? null : (
+                <span className={dsButtonVariants({ variant: tile.strong ? 'primary' : 'secondary', size: 'sm' })}>
+                  Elegir archivo
+                </span>
+              )}
+              {tile.actions ? (
+                <span className="pointer-events-auto relative z-10 flex flex-wrap justify-center gap-2">
+                  {tile.actions}
+                </span>
+              ) : null}
+            </span>
+          )}
           {fileInput}
         </div>
         {errorLine}
@@ -152,7 +188,7 @@ export function DemoDropzone({
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2.5">
       <label
         htmlFor={inputId}
         data-slot="dropzone"
@@ -162,34 +198,36 @@ export function DemoDropzone({
         aria-busy={busy || undefined}
         aria-disabled={busy || undefined}
         className={cn(
-          'group flex cursor-pointer items-center justify-center rounded-lg border border-dashed text-center',
-          'transition-[background-color,border-color] duration-(--dur-base) ease-standard',
-          compact ? 'min-h-24 gap-4 px-4 py-4' : cn('flex-col gap-3.5 px-6 py-8', minHeightClass),
+          'group flex cursor-pointer items-center justify-center rounded-[var(--sp-radius-card)] border border-dashed text-center',
+          'transition-[background-color,border-color,box-shadow] duration-150 ease-out',
+          compact ? 'min-h-20 gap-3.5 px-4 py-3.5' : cn('flex-col gap-3 px-6 py-7', minHeightClass),
           busy && 'pointer-events-none cursor-wait',
-          'has-[:focus-visible]:border-primary has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
+          'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-white/60',
           dragging
-            ? 'border-primary bg-surface-3'
-            : 'border-border-accent bg-surface-1 hover:border-primary hover:bg-surface-2',
+            ? 'border-white/50 bg-(--sp-surface-elevated) shadow-(--sp-rim-light)'
+            : 'border-(--sp-hairline-strong) bg-(--sp-surface-card) shadow-(--sp-rim-light-subtle) hover:border-white/30 hover:bg-(--sp-surface-elevated)/60',
         )}
       >
         <span
           aria-hidden
           className={cn(
-            'grid shrink-0 place-items-center border border-border-accent bg-surface-0 text-fg-2',
-            compact ? 'size-10' : 'size-14',
+            'grid shrink-0 place-items-center rounded-[var(--sp-radius-control)] border border-(--sp-hairline-strong) bg-surface-0 text-fg-2',
+            compact ? 'size-9' : 'size-11',
           )}
         >
-          <ArrowUp className={compact ? 'size-5' : 'size-7'} strokeWidth={1.7} />
+          <ArrowUp className={compact ? 'size-4' : 'size-5'} strokeWidth={1.75} />
         </span>
-        <span className={cn('flex min-w-0 flex-col', compact ? 'items-start gap-1 text-left' : 'items-center gap-3.5')}>
-          <span className={cn('font-display font-semibold text-fg-1', compact ? 'text-body' : 'text-title')}>
+        <span className={cn('flex min-w-0 flex-col', compact ? 'items-start gap-0.5 text-left' : 'items-center gap-2')}>
+          <span className="text-[14px] font-semibold text-(--sp-ink-1)">
             {extracting ? 'Extrayendo archivo…' : DROPZONE_TITLE}
           </span>
-          {!compact && !extracting ? <span className="rounded-md border border-border-strong bg-surface-3 px-4 py-2 text-body-sm font-semibold text-fg-1">Elegir archivo</span> : null}
+          {!compact && !extracting ? (
+            <span className={dsButtonVariants({ variant: 'secondary', size: 'sm' })}>Elegir archivo</span>
+          ) : null}
           {compact ? (
-            <span className="text-body-sm text-fg-3">.dem, .zst, .rar o .zip</span>
+            <span className="text-xs text-(--sp-ink-2)">.dem, .zst, .rar o .zip</span>
           ) : (
-            <span className="text-meta text-fg-3">
+            <span className="text-xs text-(--sp-ink-2)">
               .dem · .dem.zst · .rar · .zip · hasta {MAX_DEMO_FILES} demos
             </span>
           )}
@@ -198,45 +236,5 @@ export function DemoDropzone({
       </label>
       {errorLine}
     </div>
-  );
-}
-
-function tileClass({ tile, dragging, busy, minHeightClass }: { tile: DropzoneTile; dragging: boolean; busy: boolean; minHeightClass: string }): string {
-  const tone = FORMAT_TONE[tile.tone];
-  let ground = 'border-border-strong hover:border-fg-4 hover:bg-surface-2';
-  if (tile.strong) ground = cn(tone.border, tone.tint, 'hover:bg-surface-2');
-  return cn(
-    'group relative flex flex-1 flex-col items-center justify-center gap-2.5 rounded-2xl border-[1.5px] border-dashed p-5 text-center',
-    'transition-[background-color,border-color] duration-(--dur-base) ease-standard',
-    minHeightClass,
-    busy && 'cursor-wait',
-    'has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ring',
-    dragging ? 'border-fg-2 bg-surface-3' : ground,
-  );
-}
-
-function TileContent({ tile, extracting }: { tile: DropzoneTile; extracting: boolean }): ReactNode {
-  const tone = FORMAT_TONE[tile.tone];
-  return (
-    <>
-      <span
-        aria-hidden
-        className={cn('grid shrink-0 place-items-center', tile.strong ? cn('mb-1 size-16 rounded-2xl', tone.fill) : cn('size-12 rounded-xl text-fg-1', tone.tint))}
-      >
-        <FileUp className={tile.strong ? 'size-7' : 'size-6'} strokeWidth={1.8} />
-      </span>
-      <span className={cn('font-display font-extrabold text-fg-1', tile.strong ? 'text-section' : 'text-body')}>
-        {extracting ? 'Extrayendo archivo…' : tile.title}
-      </span>
-      <span className={cn('text-fg-3', tile.strong ? 'text-body-sm' : 'text-meta')}>
-        .dem, .dem.zst, .zip o .rar · hasta {MAX_DEMO_FILES} demos{tile.strong ? '. Se analiza en este PC.' : ''}
-      </span>
-      {extracting && tile.actions === undefined ? null : (
-        <span className="pointer-events-none mt-1 flex flex-wrap justify-center gap-2">
-          {extracting ? null : <span className={buttonVariants({ variant: tile.strong ? 'default' : 'outline', size: 'sm' })}>Elegir archivo</span>}
-          {tile.actions ? <span className="pointer-events-auto relative z-10 flex flex-wrap justify-center gap-2">{tile.actions}</span> : null}
-        </span>
-      )}
-    </>
   );
 }

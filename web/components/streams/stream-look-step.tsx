@@ -13,7 +13,6 @@ import type { StreamBannerActions } from '@/components/streams/stream-banner-act
 import { StreamLayoutBar } from '@/components/streams/stream-layout-bar';
 import { StreamLayoutStep } from '@/components/streams/stream-step-panel';
 import { clipStretch, StreamSubtitlesPanel, type StreamSubtitlesVideo } from '@/components/streams/stream-subtitles-panel';
-import { DisclosureSummary } from '@/components/ui/disclosure-summary';
 
 export function StreamLookStep({
   job,
@@ -69,8 +68,10 @@ export function StreamLookStep({
         onPositionChange={setKillFeedPosition}
         onResetPosition={resetKillFeedPosition}
       />
-      <details className="rounded-md border border-border-subtle p-3">
-        <DisclosureSummary className="font-semibold text-body-sm">Banners · opcional</DisclosureSummary>
+      <details className="rounded-[var(--sp-radius-control)] border border-(--sp-hairline) bg-(--sp-surface-card) p-3">
+        <summary className="cursor-pointer select-none font-display text-xs font-semibold text-(--sp-ink-1)">
+          Banners · opcional
+        </summary>
         <div className="mt-3 flex flex-col gap-3">
           <StreamBannerControls
             nick={plan.streamer_banner?.nick ?? ''}
@@ -109,8 +110,10 @@ export function StreamLookStep({
           />
         </div>
       </details>
-      <details className="rounded-md border border-border-subtle p-3">
-        <DisclosureSummary className="font-semibold text-body-sm">Música y realce de color · opcional</DisclosureSummary>
+      <details className="rounded-[var(--sp-radius-control)] border border-(--sp-hairline) bg-(--sp-surface-card) p-3">
+        <summary className="cursor-pointer select-none font-display text-xs font-semibold text-(--sp-ink-1)">
+          Música y realce de color · opcional
+        </summary>
         <div className="mt-3 flex flex-col gap-3">
           <StreamMusicCard
             songs={songs}
@@ -124,11 +127,20 @@ export function StreamLookStep({
           />
         </div>
       </details>
-      <details className="rounded-md border border-border-subtle p-3">
-        <DisclosureSummary className="font-semibold text-body-sm">Subtítulos · opcional</DisclosureSummary>
+      <details className="rounded-[var(--sp-radius-control)] border border-(--sp-hairline) bg-(--sp-surface-card) p-3">
+        <summary className="cursor-pointer select-none font-display text-xs font-semibold text-(--sp-ink-1)">
+          Subtítulos · opcional
+        </summary>
         <div className="mt-3">
-          <StreamSubtitlesPanel jobId={job.id} kind="shorts" video={subtitlesVideo} stretches={stretches} disabled={busy}
-            renderKey={renderKey} onStale={onSubtitlesStale} />
+          <StreamSubtitlesPanel
+            jobId={job.id}
+            kind="shorts"
+            video={subtitlesVideo}
+            stretches={stretches}
+            disabled={busy}
+            renderKey={renderKey}
+            onStale={onSubtitlesStale}
+          />
         </div>
       </details>
     </>

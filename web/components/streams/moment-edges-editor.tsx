@@ -1,15 +1,10 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import type { MomentEdge } from '@/lib/streams/moment-edges';
-import { momentLengthLabel } from '@/lib/streams/moments';
+import { Minus, Plus } from 'lucide-react';
 import { formatStreamClock } from '@/lib/streams/plan';
-import { Button } from '@/components/ui/button';
-
-const EDGES: readonly { edge: MomentEdge; label: string; verb: string }[] = [
-  { edge: 'start', label: 'Empieza', verb: 'Empezar' },
-  { edge: 'end', label: 'Termina', verb: 'Terminar' },
-];
+import type { MomentEdge } from '@/lib/streams/moment-edges';
+import { Button } from '@/components/ds/button';
 
 export function MomentEdgesEditor({
   start,
@@ -23,41 +18,63 @@ export function MomentEdgesEditor({
   onNudge: (change: { edge: MomentEdge; delta: number }) => void;
 }): ReactNode {
   return (
-    <div className="flex flex-wrap items-end gap-x-5 gap-y-2">
-      {EDGES.map(({ edge, label, verb }) => (
-        <div key={edge} className="flex flex-col gap-1">
-          <span className="text-meta text-fg-3">{label}</span>
-          <div className="flex items-center gap-1.5">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={disabled}
-              aria-label={`${verb} un segundo antes`}
-              onClick={() => onNudge({ edge, delta: -1 })}
-            >
-              -1 s
-            </Button>
-            <span className="min-w-12 text-center font-semibold tabular-nums text-fg-1">
-              {formatStreamClock(edge === 'start' ? start : end)}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={disabled}
-              aria-label={`${verb} un segundo después`}
-              onClick={() => onNudge({ edge, delta: 1 })}
-            >
-              +1 s
-            </Button>
-          </div>
-        </div>
-      ))}
-      <div className="flex flex-col gap-1">
-        <span className="text-meta text-fg-3">Dura</span>
-        <span className="flex h-8 items-center font-semibold tabular-nums text-fg-1">{momentLengthLabel(end - start)}</span>
-      </div>
+    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <EdgeStepper
+        label="Inicio"
+        value={start}
+        disabled={disabled}
+        onStep={(delta) => onNudge({ edge: 'start', delta })}
+      />
+      <EdgeStepper
+        label="Final"
+        value={end}
+        disabled={disabled}
+        onStep={(delta) => onNudge({ edge: 'end', delta })}
+      />
+    </div>
+  );
+}
+
+function EdgeStepper({
+  label,
+  value,
+  disabled,
+  onStep,
+}: {
+  label: string;
+  value: number;
+  disabled: boolean;
+  onStep: (delta: number) => void;
+}): ReactNode {
+  const lower = label.toLowerCase();
+  return (
+    <div className="flex items-center justify-between gap-2 rounded-[var(--sp-radius-control)] border border-(--sp-hairline) bg-(--sp-surface-shell) px-2.5 py-1.5">
+      <span className="text-xs text-(--sp-ink-2)">
+        {label}{' '}
+        <span className="font-medium tabular-nums text-(--sp-ink-1)">{formatStreamClock(value)}</span>
+      </span>
+      <span className="flex items-center gap-0.5">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          disabled={disabled}
+          aria-label={`Adelantar ${lower} un segundo`}
+          onClick={() => onStep(-1)}
+        >
+          <Minus aria-hidden />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          disabled={disabled}
+          aria-label={`Atrasar ${lower} un segundo`}
+          onClick={() => onStep(1)}
+        >
+          <Plus aria-hidden />
+        </Button>
+      </span>
     </div>
   );
 }

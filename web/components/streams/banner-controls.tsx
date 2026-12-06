@@ -3,20 +3,15 @@
 import { useState, type ReactNode } from 'react';
 import type { StreamerBannerPlatform } from '@/lib/api/streams';
 import { STREAMER_BANNER_MAX_POSITION, STREAMER_BANNER_MIN_POSITION } from '@/lib/stream-preview';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Button } from '@/components/ds/button';
+import { Input } from '@/components/ds/input';
+import { Slider } from '@/components/ds/slider';
+import { Switch } from '@/components/ds/switch';
 import { StreamStepCard } from '@/components/streams/step-card';
-import { Switch } from '@/components/ui/switch';
+import { cn } from '@/lib/utils';
 
-/** Magenta accent for every range input in the stream editor. */
-export const STREAM_SLIDER_CLASS = 'min-h-10 w-full accent-stream disabled:opacity-50';
+export const STREAM_SLIDER_CLASS = 'min-h-10 w-full accent-(--sp-cta-bg) disabled:opacity-45';
 
-/**
- * Streamer banner card. The banner exists when a nick is present, so the
- * switch clears the nick to turn it off and only reveals the fields to turn it
- * on; nothing is written to the plan until the user types a nick.
- */
 export function StreamBannerControls({
   nick,
   nickValid,
@@ -52,7 +47,6 @@ export function StreamBannerControls({
       title="Banner del streamer"
       control={
         <Switch
-          tone="stream"
           aria-label="Banner del streamer"
           checked={enabled}
           disabled={busy}
@@ -70,12 +64,11 @@ export function StreamBannerControls({
               <Button
                 key={entry}
                 type="button"
-                variant="outline"
+                variant={platform === entry ? 'primary' : 'secondary'}
                 size="sm"
                 disabled={busy}
                 aria-pressed={platform === entry}
                 onClick={() => onPlatformChange(entry)}
-                className={platform === entry ? 'border-stream/45 text-stream-text' : undefined}
               >
                 {entry === 'twitch' ? 'Twitch' : 'Kick'}
               </Button>
@@ -91,30 +84,32 @@ export function StreamBannerControls({
             aria-invalid={!nickValid}
             onChange={(e) => onNickChange(e.target.value)}
             placeholder="zacketizorcs2"
-            className="h-9 font-mono"
+            className="font-mono"
           />
           {nickValid ? null : (
-            <p role="alert" className="text-body-sm text-destructive">
+            <p role="alert" className="text-xs text-(--sp-danger)">
               Usa solo letras, números o guiones bajos (máximo 25).
             </p>
           )}
-          <div className="flex items-center justify-between gap-2 text-meta text-fg-3">
-            <Label htmlFor="streamer-banner-position" className="text-meta text-fg-3">
+          <div className="flex items-center justify-between gap-2 text-xs text-(--sp-ink-3)">
+            <label htmlFor="streamer-banner-position" className="text-xs text-(--sp-ink-3)">
               Posición · {Math.round(position * 100)} %
-            </Label>
+            </label>
             <button
               type="button"
               disabled={busy}
               aria-pressed={slideEnabled}
               onClick={() => onSlideChange(!slideEnabled)}
-              className={`min-h-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${slideEnabled ? 'text-stream-text' : 'text-fg-3 hover:text-fg-2'}`}
+              className={cn(
+                'min-h-8 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/50',
+                slideEnabled ? 'font-medium text-(--sp-ink-1)' : 'text-(--sp-ink-3) hover:text-(--sp-ink-2)',
+              )}
             >
               Deslizamiento: {slideEnabled ? 'sí' : 'no'}
             </button>
           </div>
-          <input
+          <Slider
             id="streamer-banner-position"
-            type="range"
             min={STREAMER_BANNER_MIN_POSITION}
             max={STREAMER_BANNER_MAX_POSITION}
             step="0.001"
@@ -122,7 +117,6 @@ export function StreamBannerControls({
             disabled={busy}
             aria-valuetext={`${Math.round(position * 100)} % desde arriba`}
             onChange={(event) => onPositionChange(Number(event.target.value))}
-            className={STREAM_SLIDER_CLASS}
           />
           {hasExplicitPosition ? (
             <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onResetPosition} className="self-start">
@@ -131,7 +125,7 @@ export function StreamBannerControls({
           ) : null}
         </>
       ) : (
-        <p className="text-body-sm text-fg-3">Sin banner. Actívalo para mostrar tu nombre de canal en el Short.</p>
+        <p className="text-xs text-(--sp-ink-3)">Sin banner. Actívalo para mostrar tu nombre de canal en el Short.</p>
       )}
     </StreamStepCard>
   );

@@ -9,7 +9,6 @@
     "builtin": true
   },
   "ignorePatterns": [
-    ".design-sync/",
     ".next/",
     "node_modules/",
     "next-env.d.ts"
@@ -98,6 +97,70 @@
         "no-restricted-imports": [
           "error",
           { "patterns": [{ "group": ["@/components/**", "!@/components/ui/**", "../**"], "message": "components/ui never imports a feature folder: move the generic part into ui, hooks or lib, or take it as a prop." }] }
+        ]
+      }
+    },
+    {
+      "files": [
+        "components/ds/**",
+        "components/shell-desktop/**",
+        "app/(app)/inicio/**",
+        "components/inicio/**",
+        "app/(app)/mis-videos/**",
+        "components/clips-hub/clip-card.tsx",
+        "components/clips-hub/clips-lens.tsx",
+        "components/clips-hub/now-section.tsx",
+        "components/clips-hub/visor.tsx",
+        "components/clips-hub/visor-actions.tsx",
+        "components/clips-hub/visor-platform-layer.tsx",
+        "components/videos/auto-shorts-list.tsx",
+        "components/videos/full-demo-evidence.tsx",
+        "components/videos/library-music-dialog.tsx",
+        "components/videos/publish-guidance-panel.tsx",
+        "components/videos/publish-steps.tsx",
+        "components/videos/video-player-dialog.tsx",
+        "components/videos/video-poster.tsx",
+        "components/videos/video-versions-dialog.tsx",
+        "app/(app)/shorts/**",
+        "app/(app)/videos-largos/**",
+        "app/(app)/streams/**",
+        "components/produce/**",
+        "components/streams/**",
+        "components/series/series-progress.tsx",
+        "components/upload/demo-dropzone.tsx",
+        "components/upload/player-picker.tsx",
+        "components/upload/roster-team.tsx",
+        "app/(app)/almacenamiento/**",
+        "components/storage/**",
+        "app/(app)/jugadores/faceit/**",
+        "components/players/country-flag.tsx",
+        "components/players/follow-player-form.tsx",
+        "components/players/player-profile.tsx",
+        "components/players/player-rail.tsx",
+        "components/players/player-rows.tsx",
+        "components/players/ranking-panel.tsx",
+        "components/players/ranking-picker.tsx",
+        "components/settings/assistant-settings.tsx",
+        "components/settings/playback-diagnostics.tsx",
+        "components/settings/settings-index.tsx",
+        "components/settings/settings-section.tsx",
+        "components/settings/steam-account.tsx",
+        "components/settings/studio-info.tsx",
+        "components/settings/teamspeak-settings.tsx",
+        "components/settings/telemetry-settings.tsx",
+        "components/settings/update-check.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@/components/records/**", "**/components/records/**", "@/components/studio/**", "**/components/studio/**", "@/components/ui/**", "**/components/ui/**"],
+                "message": "Spatial Dark Studio primitives and migrated desktop routes must not import legacy components/records, components/studio, or components/ui."
+              }
+            ]
+          }
         ]
       }
     },

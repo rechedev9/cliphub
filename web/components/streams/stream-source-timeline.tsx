@@ -1,10 +1,11 @@
 'use client';
+
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { Crosshair, Mic } from 'lucide-react';
 import type { StreamClipRange, StreamPlay } from '@/lib/api/streams';
 import type { MomentEdge } from '@/lib/streams/moment-edges';
 import { formatStreamClock } from '@/lib/streams/plan';
-import { Button } from '@/components/ui/button';
+import { Button, DS_FOCUS_RING } from '@/components/ds/button';
 import {
   fullTimelineWindow,
   momentRangeLabel,
@@ -32,9 +33,9 @@ const EDGE_GRIPS: readonly { edge: MomentEdge; label: string }[] = [
 ];
 
 const MARK_TONE: Readonly<Record<PlayMarkState, string>> = {
-  open: 'border-fg-4 bg-surface-0 text-fg-2 hover:border-fg-1 hover:text-fg-1',
-  covered: 'border-success bg-surface-0 text-success hover:text-fg-1',
-  selected: 'z-10 border-stream bg-stream text-stream-foreground',
+  open: 'border-(--sp-ink-3) bg-(--sp-surface-shell) text-(--sp-ink-2) hover:border-(--sp-ink-1) hover:text-(--sp-ink-1)',
+  covered: 'border-(--sp-success) bg-(--sp-surface-shell) text-(--sp-success) hover:text-(--sp-ink-1)',
+  selected: 'z-10 border-(--sp-brand-pulse) bg-(--sp-brand-pulse) text-white',
 };
 
 export function StreamSourceTimeline({
@@ -91,26 +92,33 @@ export function StreamSourceTimeline({
   };
 
   return (
-    <section className="flex flex-col gap-2 rounded-md border border-border-subtle bg-surface-1 p-3" aria-label="Línea de tiempo del vídeo original">
+    <section
+      className="flex flex-col gap-2 rounded-[var(--sp-radius-card)] border border-(--sp-hairline) bg-(--sp-surface-shell) p-3"
+      aria-label="Línea de tiempo del vídeo original"
+    >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <span className="text-label text-fg-2">{label}</span>
+        <span className="text-xs font-medium text-(--sp-ink-2)">{label}</span>
         {zoom ? (
-          <Button variant="outline" size="sm" onClick={zoom.onShowAll}>
+          <Button variant="secondary" size="sm" onClick={zoom.onShowAll}>
             Ver todo el vídeo
           </Button>
         ) : null}
-        <ul aria-label="Leyenda" className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-meta text-fg-3">
+        <ul aria-label="Leyenda" className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-(--sp-ink-3)">
           {plays.length ? (
             <li className="flex items-center gap-1.5">
-              <span aria-hidden className="size-2.5 rounded-full border-[1.5px] border-fg-3" />
+              <span aria-hidden className="size-2.5 rounded-full border-[1.5px] border-(--sp-ink-3)" />
               Jugada encontrada
             </li>
           ) : null}
           <li className="flex items-center gap-1.5">
-            <span aria-hidden className="h-2.5 w-4 rounded-sm bg-stream" />
+            <span aria-hidden className="h-2.5 w-4 rounded-sm bg-(--sp-brand-pulse)" />
             Tu momento
           </li>
-          {zoom ? <li>Vista ampliada: {formatStreamClock(view.start)} a {formatStreamClock(view.end)}</li> : null}
+          {zoom ? (
+            <li>
+              Vista ampliada: {formatStreamClock(view.start)} a {formatStreamClock(view.end)}
+            </li>
+          ) : null}
         </ul>
       </div>
 
@@ -119,7 +127,11 @@ export function StreamSourceTimeline({
           {marks.map((mark) => {
             const Icon = mark.voice ? Mic : Crosshair;
             return (
-              <li key={mark.play.id} className="absolute top-0.5 -translate-x-1/2 hover:z-20 focus-within:z-20" style={{ left: `${mark.leftPercent}%` }}>
+              <li
+                key={mark.play.id}
+                className="absolute top-0.5 -translate-x-1/2 hover:z-20 focus-within:z-20"
+                style={{ left: `${mark.leftPercent}%` }}
+              >
                 <button
                   type="button"
                   disabled={disabled}
@@ -128,7 +140,8 @@ export function StreamSourceTimeline({
                   title={playMarkLabel(mark)}
                   onClick={() => onWatchPlay(mark.play)}
                   className={cn(
-                    'flex h-6 items-center gap-0.5 rounded-full border-[1.5px] px-1.5 text-meta font-semibold tabular-nums focus-visible:outline-2 focus-visible:outline-ring',
+                    'flex h-6 items-center gap-0.5 rounded-full border-[1.5px] px-1.5 text-[11px] font-semibold tabular-nums',
+                    DS_FOCUS_RING,
                     MARK_TONE[mark.state],
                   )}
                 >
@@ -141,7 +154,7 @@ export function StreamSourceTimeline({
         </ul>
       ) : null}
 
-      <div ref={laneRef} className="relative h-11 rounded border border-border-subtle bg-surface-0">
+      <div ref={laneRef} className="relative h-11 rounded-[var(--sp-radius-control)] border border-(--sp-hairline) bg-(--sp-canvas)">
         <div
           role="slider"
           tabIndex={seekable ? 0 : -1}
@@ -160,7 +173,10 @@ export function StreamSourceTimeline({
           onPointerMove={(event) => {
             if (seekable && event.currentTarget.hasPointerCapture(event.pointerId)) seekAtPointer(event);
           }}
-          className={cn('absolute inset-0 touch-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring', seekable && 'cursor-pointer')}
+          className={cn(
+            'absolute inset-0 touch-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white/50',
+            seekable && 'cursor-pointer',
+          )}
         />
         {ranges.map((range) => (
           <button
@@ -173,19 +189,20 @@ export function StreamSourceTimeline({
             onClick={() => onSelect(range.clip)}
             style={{ left: `${range.leftPercent}%`, width: `${range.widthPercent}%` }}
             className={cn(
-              'absolute inset-y-1 grid min-w-2 place-items-center overflow-hidden rounded-sm border border-stream text-meta font-semibold tabular-nums text-stream-foreground focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-ring',
-              range.selected ? 'z-[1] bg-stream' : 'bg-stream/55 hover:bg-stream/75',
+              'absolute inset-y-1 grid min-w-2 place-items-center overflow-hidden rounded-sm border border-(--sp-brand-pulse) text-[11px] font-semibold tabular-nums text-white focus-visible:z-10',
+              DS_FOCUS_RING,
+              range.selected ? 'z-[1] bg-(--sp-brand-pulse)' : 'bg-(--sp-brand-pulse)/55 hover:bg-(--sp-brand-pulse)/75',
             )}
           >
             {range.number}
           </button>
         ))}
         {editable
-          ? EDGE_GRIPS.map(({ edge, label }) => (
+          ? EDGE_GRIPS.map(({ edge, label: gripLabel }) => (
               <span
                 key={edge}
                 aria-hidden
-                title={label}
+                title={gripLabel}
                 onPointerDown={(event) => {
                   if (event.button !== 0) return;
                   event.preventDefault();
@@ -198,19 +215,19 @@ export function StreamSourceTimeline({
                 onPointerUp={() => setDrag(null)}
                 onPointerCancel={() => setDrag(null)}
                 style={{ left: `${edge === 'start' ? editable.leftPercent : editable.leftPercent + editable.widthPercent}%` }}
-                className="absolute -inset-y-1.5 z-[3] grid w-4 -translate-x-1/2 cursor-ew-resize touch-none place-items-center rounded-sm bg-fg-1 after:h-3.5 after:w-0.5 after:rounded-full after:bg-stream"
+                className="absolute -inset-y-1.5 z-[3] grid w-4 -translate-x-1/2 cursor-ew-resize touch-none place-items-center rounded-sm bg-(--sp-ink-1) after:h-3.5 after:w-0.5 after:rounded-full after:bg-(--sp-brand-pulse)"
               />
             ))
           : null}
         {sourceDuration > 0 && playhead.leftPercent !== null ? (
           <span
             aria-hidden
-            className="pointer-events-none absolute inset-y-0 z-[2] w-0.5 -translate-x-px bg-fg-1"
+            className="pointer-events-none absolute inset-y-0 z-[2] w-0.5 -translate-x-px bg-(--sp-ink-1)"
             style={{ left: `${playhead.leftPercent}%` }}
           />
         ) : null}
       </div>
-      <div className="flex justify-between text-label tabular-nums text-fg-3">
+      <div className="flex justify-between text-xs tabular-nums text-(--sp-ink-3)">
         <span>{formatStreamClock(view.start)}</span>
         <span>{formatStreamClock(view.end)}</span>
       </div>

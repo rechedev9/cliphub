@@ -16,12 +16,11 @@ import { STREAMER_BANNER_MAX_POSITION, STREAMER_BANNER_MIN_POSITION } from '@/li
 import { clipOutputDuration, formatStreamClock } from '@/lib/streams/plan';
 import { formatRate } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { STREAM_SLIDER_CLASS } from '@/components/streams/banner-controls';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Segmented } from '@/components/ui/segmented';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Button } from '@/components/ds/button';
+import { Input } from '@/components/ds/input';
+import { SegmentedControl } from '@/components/ds/segmented-control';
+import { Select } from '@/components/ds/select';
+import { Slider } from '@/components/ds/slider';
 
 export function ShortAdjustments({
   plan,
@@ -39,8 +38,8 @@ export function ShortAdjustments({
   const joined = moments.length > 1;
   return (
     <section aria-label="Ajustes del Short" className="flex flex-col gap-3">
-      <h3 className="font-semibold">Ajustes del Short</h3>
-      <p className="text-body-sm text-fg-2">
+      <h3 className="font-display text-sm font-semibold text-(--sp-ink-1)">Ajustes del Short</h3>
+      <p className="text-xs text-(--sp-ink-2)">
         {joined
           ? 'Este Short junta varios momentos. Cada uno tiene sus propios ajustes.'
           : 'Velocidad, volumen, fundidos y textos de este momento.'}
@@ -84,61 +83,66 @@ function MomentAdjustments({
     onEditChange({ source_volume: 0 });
   };
   return (
-    <article aria-label={heading} className="flex flex-col gap-3 rounded-md border border-border-subtle bg-surface-2 p-3">
+    <article
+      aria-label={heading}
+      className="flex flex-col gap-3 rounded-[var(--sp-radius-control)] border border-(--sp-hairline) bg-(--sp-surface-card) p-3"
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h4 className="truncate font-display text-label font-semibold text-fg-1">{heading}</h4>
-        <span className="text-meta tabular-nums text-fg-3">
+        <h4 className="truncate font-display text-xs font-semibold text-(--sp-ink-1)">{heading}</h4>
+        <span className="text-xs tabular-nums text-(--sp-ink-3)">
           {formatStreamClock(clip.start_seconds)} → {formatStreamClock(clip.end_seconds)}
         </span>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <Label htmlFor={`${clip.id}-speed`} className="text-label text-fg-2">
+        <label htmlFor={`${clip.id}-speed`} className="text-xs font-medium text-(--sp-ink-2)">
           Velocidad
-        </Label>
-        <Select value={String(speed)} disabled={disabled} onValueChange={(value) => onEditChange({ speed: Number(value) })}>
-          <SelectTrigger id={`${clip.id}-speed`} aria-label="Velocidad de reproducción" className="h-9 w-28 gap-1 px-2.5">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
+        </label>
+        <div className="w-28">
+          <Select
+            id={`${clip.id}-speed`}
+            aria-label="Velocidad de reproducción"
+            value={String(speed)}
+            disabled={disabled}
+            onChange={(e) => onEditChange({ speed: Number(e.target.value) })}
+          >
             {CLIP_SPEEDS.map((value) => (
-              <SelectItem key={value} value={String(value)}>
+              <option key={value} value={String(value)}>
                 {formatRate(value)}
-              </SelectItem>
+              </option>
             ))}
-          </SelectContent>
-        </Select>
+          </Select>
+        </div>
       </div>
 
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-2">
-          <Label htmlFor={`${clip.id}-source-volume`} className="text-label text-fg-2">
+          <label htmlFor={`${clip.id}-source-volume`} className="text-xs font-medium text-(--sp-ink-2)">
             Volumen del vídeo
-          </Label>
-          <output htmlFor={`${clip.id}-source-volume`} className="text-label tabular-nums text-fg-1">
+          </label>
+          <output htmlFor={`${clip.id}-source-volume`} className="text-xs tabular-nums text-(--sp-ink-1)">
             {sourceVolume === 0 ? 'Silencio' : `${Math.round(sourceVolume * 100)} %`}
           </output>
         </div>
         <div className="flex items-center gap-3">
-          <input
+          <Slider
             id={`${clip.id}-source-volume`}
-            type="range"
             min={0}
             max={2}
             step="0.05"
             value={sourceVolume}
             disabled={disabled}
             onChange={(e) => onEditChange({ source_volume: Number(e.target.value) })}
-            className={STREAM_SLIDER_CLASS}
+            className="flex-1"
           />
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={disabled}
             aria-pressed={sourceVolume === 0}
             onClick={toggleMute}
-            className={cn(sourceVolume === 0 && 'border-destructive/45 text-destructive')}
+            className={cn(sourceVolume === 0 && 'border-(--sp-danger)/45 text-(--sp-danger)')}
           >
             {sourceVolume === 0 ? 'Quitar silencio' : 'Silenciar'}
           </Button>
@@ -185,17 +189,17 @@ function FadePicker({
   const choices = fadeChoices({ current, other, outputSeconds });
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-label text-fg-2">{label}</span>
-      <Segmented
-        label={label}
+      <span className="text-xs font-medium text-(--sp-ink-2)">{label}</span>
+      <SegmentedControl
+        aria-label={label}
+        size="sm"
         value={String(current)}
         options={choices.map((choice) => ({
           value: String(choice.seconds),
           label: choice.label,
           disabled: disabled || (!choice.fits && choice.seconds !== current),
-          reason: choice.fits ? undefined : 'No cabe en este momento',
         }))}
-        onChange={(value) => onChange(Number(value))}
+        onValueChange={(value) => onChange(Number(value))}
       />
     </div>
   );
@@ -246,9 +250,9 @@ function TextOverlayEditor({
   const removeRow = (rowId: number): void => commitRows(rows.filter((row) => row.rowId !== rowId));
 
   return (
-    <section aria-label="Textos en pantalla" className="flex flex-col gap-3 border-t border-border-subtle pt-3">
+    <section aria-label="Textos en pantalla" className="flex flex-col gap-3 border-t border-(--sp-hairline) pt-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-label text-fg-2">
+        <span className="text-xs font-medium text-(--sp-ink-2)">
           Textos en pantalla · {rows.length}/{MAX_TEXT_OVERLAYS}
         </span>
         <Button type="button" variant="ghost" size="sm" onClick={addRow} disabled={disabled || rows.length >= MAX_TEXT_OVERLAYS}>
@@ -292,12 +296,12 @@ function OverlayRowEditor({
   const timing = textWindow(overlay, clipDuration);
   const drag = (edge: 'start' | 'end', seconds: number) => onChange(textTimingPatch({ overlay, edge, seconds, clipDuration }));
   return (
-    <div className="flex flex-col gap-3 border border-border-subtle bg-surface-1 p-3">
+    <div className="flex flex-col gap-3 rounded-[var(--sp-radius-control)] border border-(--sp-hairline) bg-(--sp-surface-shell) p-3">
       <div className="flex items-end gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <Label htmlFor={idBase} className="text-label text-fg-2">
+          <label htmlFor={idBase} className="text-xs font-medium text-(--sp-ink-2)">
             Texto
-          </Label>
+          </label>
           <Input
             id={idBase}
             value={overlay.text}
@@ -306,13 +310,12 @@ function OverlayRowEditor({
             aria-invalid={overlay.text.trim() === ''}
             onChange={(e) => onChange({ text: e.target.value })}
             placeholder="NICE SHOT"
-            className="h-9"
           />
         </div>
         <div className="flex w-20 shrink-0 flex-col gap-1.5">
-          <Label htmlFor={`${idBase}-size`} className="text-label text-fg-2">
+          <label htmlFor={`${idBase}-size`} className="text-xs font-medium text-(--sp-ink-2)">
             Tamaño
-          </Label>
+          </label>
           <Input
             id={`${idBase}-size`}
             type="number"
@@ -323,7 +326,7 @@ function OverlayRowEditor({
             disabled={disabled}
             onChange={(e) => onChange({ font_size: optionalInteger(e.target.value) })}
             placeholder={String(DEFAULT_OVERLAY_FONT_SIZE)}
-            className="h-9 tabular-nums"
+            className="tabular-nums"
           />
         </div>
         <Button type="button" variant="ghost" size="icon-sm" disabled={disabled} onClick={onRemove} aria-label={removeLabel}>
@@ -347,12 +350,11 @@ function OverlayRowEditor({
         onChange={(seconds) => drag('end', seconds)}
       />
       <div className="flex items-center gap-3">
-        <Label htmlFor={`${idBase}-position`} className="w-24 shrink-0 text-label text-fg-2">
+        <label htmlFor={`${idBase}-position`} className="w-24 shrink-0 text-xs font-medium text-(--sp-ink-2)">
           Altura
-        </Label>
-        <input
+        </label>
+        <Slider
           id={`${idBase}-position`}
-          type="range"
           min={STREAMER_BANNER_MIN_POSITION}
           max={STREAMER_BANNER_MAX_POSITION}
           step="0.005"
@@ -360,9 +362,9 @@ function OverlayRowEditor({
           disabled={disabled}
           aria-valuetext={`${Math.round(overlay.position_y * 100)} % desde arriba`}
           onChange={(e) => onChange({ position_y: Number(e.target.value) })}
-          className={STREAM_SLIDER_CLASS}
+          className="flex-1"
         />
-        <output htmlFor={`${idBase}-position`} className="w-11 shrink-0 text-right text-label tabular-nums text-fg-1">
+        <output htmlFor={`${idBase}-position`} className="w-11 shrink-0 text-right text-xs tabular-nums text-(--sp-ink-1)">
           {Math.round(overlay.position_y * 100)} %
         </output>
       </div>
@@ -387,12 +389,11 @@ function TimingSlider({
 }): ReactNode {
   return (
     <div className="flex items-center gap-3">
-      <Label htmlFor={id} className="w-24 shrink-0 text-label text-fg-2">
+      <label htmlFor={id} className="w-24 shrink-0 text-xs font-medium text-(--sp-ink-2)">
         {label}
-      </Label>
-      <input
+      </label>
+      <Slider
         id={id}
-        type="range"
         min={0}
         max={max}
         step="0.1"
@@ -400,9 +401,9 @@ function TimingSlider({
         disabled={disabled}
         aria-valuetext={formatStreamClock(seconds)}
         onChange={(e) => onChange(Number(e.target.value))}
-        className={STREAM_SLIDER_CLASS}
+        className="flex-1"
       />
-      <output htmlFor={id} className="w-11 shrink-0 text-right text-label tabular-nums text-fg-1">
+      <output htmlFor={id} className="w-11 shrink-0 text-right text-xs tabular-nums text-(--sp-ink-1)">
         {formatStreamClock(seconds)}
       </output>
     </div>

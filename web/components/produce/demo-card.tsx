@@ -1,46 +1,47 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Trash2 } from 'lucide-react';
 import { jobFailureTitle, parseFailureReason } from '@/lib/api/failure-reason';
 import type { LibraryDemo } from '@/lib/api/library';
 import { engineMapName, mapShotUrl } from '@/lib/api/game-assets';
 import { MATCH_ROW_UNPICKED_CTA, MATCH_ROW_UNPICKED_HINT } from '@/lib/clips/copy';
-import { fullChipLabel, HUB_ROW_STAGE, matchMetaParts, OUTPUT_TONE, shortsChipTone, type HubMatch } from '@/lib/clips/hub';
+import {
+  fullChipLabel,
+  HUB_ROW_STAGE,
+  matchMetaParts,
+  OUTPUT_TONE,
+  shortsChipTone,
+  type HubMatch,
+  type OutputTone,
+} from '@/lib/clips/hub';
 import { flowHref, PRODUCE_FORMAT, produceHref, type ProduceFormat } from '@/lib/clips/routes';
+import { deleteErrorMessage, deleteFeedbackTone } from '@/lib/delete-error';
 import { matchDateLabel, prettyMapName } from '@/lib/format';
 import { FLOW_PRODUCE_CTA } from '@/lib/produce/copy';
 import { demoDeleteLabel, demoDeletePrompt, type DemoRowGroup } from '@/lib/produce/demo-rows';
 import { libraryRowTeams, type LibraryDemoRow } from '@/lib/produce/library-rows';
 import { cn } from '@/lib/utils';
 import { MapCover } from '@/components/brand/map-cover';
-import { DeleteMatchButton } from '@/components/matches/delete-match-button';
-import { OpenInCrearButton } from '@/components/matches/open-in-crear-button';
+import { crearJobFor, toastCrearHandoffError } from '@/components/matches/open-in-crear-button';
 import { parseScore } from '@/components/matches/match-score';
 import { DemoCardHeading, DemoLabels } from '@/components/produce/demo-card-library';
-import { CoverImage } from '@/components/studio/cover-image';
-import { FORMAT_TONE } from '@/components/studio/format-tone';
-import { StatusTag } from '@/components/studio/status-tag';
-import { Button } from '@/components/ui/button';
+import { SafeCoverImage } from '@/components/produce/design-selector';
+import { Badge, type BadgeProps } from '@/components/ds/badge';
+import { Button } from '@/components/ds/button';
+import { ConfirmDialog } from '@/components/ds/confirm-dialog';
+import { ProgressBar } from '@/components/ds/progress-bar';
+import { Surface } from '@/components/ds/surface';
 
-/** Cover hues a map name hashes into, so a map keeps its colour on every visit. */
-const MAP_HUES = [
-  { tint: 'bg-chart-1/30', text: 'text-chart-1' },
-  { tint: 'bg-chart-2/30', text: 'text-chart-2' },
-  { tint: 'bg-chart-3/30', text: 'text-chart-3' },
-  { tint: 'bg-chart-4/30', text: 'text-chart-4' },
-  { tint: 'bg-chart-5/30', text: 'text-chart-5' },
-  { tint: 'bg-chart-6/30', text: 'text-chart-6' },
-  { tint: 'bg-chart-7/30', text: 'text-chart-7' },
-  { tint: 'bg-side-ct/30', text: 'text-side-ct' },
-  { tint: 'bg-side-t/30', text: 'text-side-t' },
-] as const;
-
-function mapHue(map: string): (typeof MAP_HUES)[number] {
-  let hash = 0;
-  for (const char of map) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) >>> 0;
-  return MAP_HUES[hash % MAP_HUES.length] ?? MAP_HUES[0];
-}
+const OUTPUT_BADGE_TONE: Record<OutputTone, NonNullable<BadgeProps['tone']>> = {
+  neutral: 'neutral',
+  stream: 'brand',
+  danger: 'danger',
+  success: 'success',
+  primary: 'brand',
+};
 
 export function madeCount(row: HubMatch, format: ProduceFormat): number {
   return format === PRODUCE_FORMAT.short ? row.shorts.length : row.fulls.length;
@@ -49,15 +50,15 @@ export function madeCount(row: HubMatch, format: ProduceFormat): number {
 type DemoCardProps = {
   row: DemoRowGroup;
   format: ProduceFormat;
-  /** The analysed library demo behind the row: its title, teams, score, source and tags, and a new job to change the player. */
   library?: LibraryDemoRow | undefined;
+  hasDraft?: boolean;
   onChange: () => void;
   onTitleSaved: (saved: LibraryDemo) => void;
   onDelete: () => Promise<void>;
 };
 
-/** One loaded demo as a card: the map cover (or the demo's thumbnail) under the map tint, then this flow's next step. */
-export function DemoCard({ row, format, library, onChange, onTitleSaved, onDelete }: DemoCardProps): ReactNode {
+export function DemoCard({ row, format, library, hasDraft = false, onChange, onTitleSaved, onDelete }: DemoCardProps): ReactNode {
+  const router = useRouter();
   const { match, stage } = row;
   const mapName = prettyMapName(match.map);
   const parsing = stage === HUB_ROW_STAGE.parsing;
@@ -66,50 +67,131 @@ export function DemoCard({ row, format, library, onChange, onTitleSaved, onDelet
   const meta = matchMetaParts(match, '').filter((part) => part !== '');
   const teams = library === undefined ? null : libraryRowTeams(library.match);
   const score = match.score === '' ? (teams?.score ?? '') : match.score;
+  const [switchingPlayer, setSwitchingPlayer] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const switchPlayer = () => {
+    if (library === undefined) return;
+    setSwitchingPlayer(true);
+    crearJobFor({ demo: library.demo, format, pickPlayers: true })
+      .then((job) => router.push(flowHref(format, { job })))
+      .catch((err: unknown) => {
+        toastCrearHandoffError(err, library.demo);
+        setSwitchingPlayer(false);
+      });
+  };
+
+  const confirmDelete = async () => {
+    setDeleteError(null);
+    try {
+      await onDelete();
+      onChange();
+    } catch (err) {
+      setDeleteError(deleteErrorMessage(err));
+    }
+  };
+
+  const deleteLabel = demoDeleteLabel(row, mapName);
 
   return (
     <DemoCardFrame fileName={library?.demo.file_name}>
-      <DemoCover map={match.map} thumbnailUrl={match.thumbnailUrl} striped={parsing} badge={<ResultBadge row={row} />} dateLabel={matchDateLabel(match)} score={score} />
+      <DemoCover
+        map={match.map}
+        thumbnailUrl={match.thumbnailUrl}
+        striped={parsing}
+        badge={<ResultBadge row={row} />}
+        dateLabel={matchDateLabel(match)}
+        score={score}
+      />
 
-      <div className="flex flex-1 flex-col gap-2.5 px-4 pt-3.5 pb-4">
+      <div className="flex flex-1 flex-col gap-2 px-3.5 pt-3 pb-3.5">
         <DemoCardHeading demo={library?.demo} teams={teams?.title ?? ''} onSaved={onTitleSaved} />
-        {meta.length > 0 ? <p className="text-body-sm wrap-anywhere text-fg-2">{meta.join(' · ')}</p> : null}
+        {meta.length > 0 ? <p className="text-xs wrap-anywhere text-(--sp-ink-2)">{meta.join(' · ')}</p> : null}
         {library === undefined ? null : <DemoLabels demo={library.demo} />}
-        <StateLine row={row} format={format} />
+        <div className="flex flex-wrap items-center gap-1.5">
+          <StateLine row={row} format={format} />
+          {hasDraft ? (
+            <Badge tone="brand" size="sm" dot>
+              Borrador guardado
+            </Badge>
+          ) : null}
+        </div>
         {ready && library !== undefined ? (
-          <OpenInCrearButton request={{ demo: library.demo, format, pickPlayers: true }} variant="ghost" size="xs" className="-ml-2 self-start text-fg-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            loading={switchingPlayer}
+            onClick={switchPlayer}
+            className="-ml-2 h-7 self-start px-2 text-xs text-(--sp-ink-2)"
+          >
             Cambiar jugador
-          </OpenInCrearButton>
+          </Button>
         ) : null}
-        <div className="mt-auto flex flex-wrap items-center gap-2">
+        <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
           {ready ? (
-            <Button asChild size="sm" className={cn('min-w-0 flex-1 shrink font-bold', FORMAT_TONE[format].fill)}>
-              <Link href={produceHref(match.id, format)} className="truncate">{made === 0 ? FLOW_PRODUCE_CTA[format].first : FLOW_PRODUCE_CTA[format].again}</Link>
+            <Button asChild variant="primary" size="sm" className="min-w-0 flex-1 shrink">
+              <Link href={produceHref(match.id, format)} className="truncate">
+                {made === 0 ? FLOW_PRODUCE_CTA[format].first : FLOW_PRODUCE_CTA[format].again}
+              </Link>
             </Button>
           ) : null}
           {stage === HUB_ROW_STAGE.unpicked ? (
-            <Button asChild size="sm" variant="outline" className={cn('min-w-0 flex-1 shrink border-[1.5px] bg-transparent font-bold', FORMAT_TONE[format].border)}>
-              <Link href={flowHref(format, { job: match.id })} className="truncate">{MATCH_ROW_UNPICKED_CTA}</Link>
+            <Button asChild size="sm" variant="secondary" className="min-w-0 flex-1 shrink">
+              <Link href={flowHref(format, { job: match.id })} className="truncate">
+                {MATCH_ROW_UNPICKED_CTA}
+              </Link>
             </Button>
           ) : null}
-          {parsing ? <span className="flex-1 text-body-sm text-fg-3">Podrás crear al terminar</span> : null}
+          {parsing ? <span className="flex-1 text-xs text-(--sp-ink-3)">Podrás crear al terminar</span> : null}
           {stage === HUB_ROW_STAGE.failed ? <span className="flex-1" /> : null}
-          <DeleteMatchButton label={demoDeleteLabel(row, mapName)} confirmText={demoDeletePrompt(row)} onConfirm={onDelete} onDeleted={onChange} messageBelow />
+          <ConfirmDialog
+            title={demoDeletePrompt(row) ?? `¿Borrar ${deleteLabel}?`}
+            description={`Se borra ${deleteLabel}. No se puede deshacer.`}
+            confirmLabel="Borrar"
+            pendingLabel="Borrando…"
+            onConfirm={confirmDelete}
+            trigger={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Borrar ${deleteLabel}`}
+                title={`Borrar ${deleteLabel}`}
+                className="text-(--sp-ink-3) hover:bg-(--sp-danger)/12 hover:text-(--sp-danger)"
+              >
+                <Trash2 aria-hidden />
+              </Button>
+            }
+          />
+          {deleteError ? (
+            <p
+              role="status"
+              className={cn(
+                'basis-full text-xs',
+                deleteFeedbackTone(deleteError) === 'notice' ? 'text-(--sp-ink-2)' : 'text-(--sp-danger)',
+              )}
+            >
+              {deleteError}
+            </p>
+          ) : null}
         </div>
       </div>
     </DemoCardFrame>
   );
 }
 
-/** fileName is the demo's file, shown on hover so a fresh import can be told apart. */
 export function DemoCardFrame({ children, fileName }: { children: ReactNode; fileName?: string | undefined }): ReactNode {
   return (
-    <article
+    <Surface
+      level="z2"
+      radius="card"
+      interactive
       title={fileName}
-      className="flex flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface-2 transition-colors duration-(--dur-fast) hover:border-border-strong"
+      className="flex flex-col overflow-hidden"
     >
       {children}
-    </article>
+    </Surface>
   );
 }
 
@@ -122,35 +204,39 @@ type DemoCoverProps = {
   score: string;
 };
 
-/** The card's top: the demo's thumbnail, else the map's picture, else its tinted plate, with the map, date and score. */
 export function DemoCover({ map, thumbnailUrl, striped = false, badge, dateLabel, score }: DemoCoverProps): ReactNode {
   const mapName = prettyMapName(map);
-  const hue = mapHue(map);
   const engine = engineMapName(map);
   const shotUrl = engine ? mapShotUrl(engine) : undefined;
   return (
-    <div className="relative flex h-33 flex-col justify-between overflow-hidden bg-surface-3 px-4 py-3.5">
+    <div className="relative flex h-28 flex-col justify-between overflow-hidden bg-(--sp-canvas) px-3.5 py-3">
       <span aria-hidden className="absolute inset-0">
         <MapCover map={map} />
-        <span className={cn('absolute inset-0', hue.tint)} />
         <span className="absolute inset-0">
-          <CoverImage src={shotUrl} className="brightness-[0.85]" />
+          <SafeCoverImage src={shotUrl} className="brightness-[0.8]" />
         </span>
         <span className="absolute inset-0">
-          <CoverImage src={thumbnailUrl} />
+          <SafeCoverImage src={thumbnailUrl} />
         </span>
       </span>
-      <span aria-hidden className="absolute inset-0 bg-linear-to-t from-surface-2/90 via-surface-2/30 to-surface-2/60" />
-      {striped ? <span aria-hidden className="absolute inset-0 bg-[repeating-linear-gradient(-45deg,transparent_0_8px,var(--surface-5)_8px_16px)] opacity-40" /> : null}
-      <span aria-hidden className={cn('pointer-events-none absolute -right-2 -bottom-9 select-none font-display text-[150px] font-black leading-none tracking-[-0.06em] opacity-15', hue.text)}>
-        {mapName.charAt(0)}
-      </span>
+      <span
+        aria-hidden
+        className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/55"
+      />
+      {striped ? (
+        <span
+          aria-hidden
+          className="absolute inset-0 bg-[repeating-linear-gradient(-45deg,transparent_0_8px,rgba(255,255,255,0.04)_8px_16px)]"
+        />
+      ) : null}
       <div className="relative flex items-center justify-between gap-2">
         {badge}
-        <span className="ml-auto truncate text-meta text-fg-2">{dateLabel}</span>
+        <span className="ml-auto truncate text-xs text-(--sp-ink-2)">{dateLabel}</span>
       </div>
       <div className="relative flex items-baseline justify-between gap-2">
-        <h3 className="min-w-0 truncate font-display text-[1.875rem] font-extrabold leading-none tracking-[-0.02em] text-fg-1">{mapName}</h3>
+        <h3 className="min-w-0 truncate text-[18px] font-semibold leading-none tracking-[-0.02em] text-(--sp-ink-1)">
+          {mapName}
+        </h3>
         <Score score={score} />
       </div>
     </div>
@@ -158,63 +244,96 @@ export function DemoCover({ map, thumbnailUrl, striped = false, badge, dateLabel
 }
 
 function ResultBadge({ row }: { row: DemoRowGroup }): ReactNode {
-  const base = 'inline-flex h-5.5 items-center rounded-md px-2 text-meta font-bold';
-  if (row.stage === HUB_ROW_STAGE.parsing) return <span className={cn(base, 'bg-surface-5 text-fg-1')}>Analizando</span>;
-  if (row.stage === HUB_ROW_STAGE.failed) return <span className={cn(base, 'bg-destructive-solid text-white')}>Error</span>;
-  // Without a chosen player the demo has no side of its own, so no win or loss either.
+  if (row.stage === HUB_ROW_STAGE.parsing) {
+    return (
+      <Badge tone="brand" dot pulse size="sm">
+        Analizando
+      </Badge>
+    );
+  }
+  if (row.stage === HUB_ROW_STAGE.failed) {
+    return (
+      <Badge tone="danger" size="sm">
+        Error
+      </Badge>
+    );
+  }
   if (row.stage === HUB_ROW_STAGE.unpicked) return <span />;
   const { ours, theirs } = parseScore(row.match.score);
   if (ours === null || theirs === null) return <span />;
-  if (ours > theirs) return <span className={cn(base, 'bg-success text-success-foreground')}>Victoria</span>;
-  if (ours < theirs) return <span className={cn(base, 'bg-destructive-solid text-white')}>Derrota</span>;
-  return <span className={cn(base, 'bg-surface-5 text-fg-1')}>Empate</span>;
+  if (ours > theirs) {
+    return (
+      <Badge tone="success" size="sm">
+        Victoria
+      </Badge>
+    );
+  }
+  if (ours < theirs) {
+    return (
+      <Badge tone="danger" size="sm">
+        Derrota
+      </Badge>
+    );
+  }
+  return (
+    <Badge tone="neutral" size="sm">
+      Empate
+    </Badge>
+  );
 }
 
 function Score({ score }: { score: string }): ReactNode {
   const { ours, theirs } = parseScore(score);
   if (ours === null || theirs === null) return null;
   return (
-    <span role="img" aria-label={`Marcador ${ours} a ${theirs}`} className="shrink-0 text-title font-extrabold tabular-nums text-fg-1">
+    <span
+      role="img"
+      aria-label={`Marcador ${ours} a ${theirs}`}
+      className="shrink-0 font-mono text-[15px] font-semibold tabular-nums text-(--sp-ink-1)"
+    >
       {ours} : {theirs}
     </span>
   );
 }
 
-/** What the demo is doing now, under its meta line. */
 function StateLine({ row, format }: { row: DemoRowGroup; format: ProduceFormat }): ReactNode {
   const { match, stage } = row;
   if (stage === HUB_ROW_STAGE.parsing) {
     return (
-      <span role="status" className="flex flex-col gap-2">
-        <span className="flex items-center gap-2 text-meta text-fg-1">
-          <span aria-hidden className="studio-spinner" />
+      <div role="status" className="flex w-full flex-col gap-1.5">
+        <span className="text-xs text-(--sp-ink-1)">
           {match.player === undefined ? 'Analizando la demo' : `Analizando las jugadas de ${match.player}`}
         </span>
-        <span className="studio-bar text-primary">
-          <span className="studio-indeterminate" />
-        </span>
-      </span>
+        <ProgressBar indeterminate tone="brand" size="xs" label="Analizando demo" />
+      </div>
     );
   }
   if (stage === HUB_ROW_STAGE.unpicked) {
-    return <span className="text-body-sm text-fg-2">{MATCH_ROW_UNPICKED_HINT}</span>;
+    return <span className="text-xs text-(--sp-ink-2)">{MATCH_ROW_UNPICKED_HINT}</span>;
   }
   if (stage === HUB_ROW_STAGE.failed) {
     return (
       <span role="status" className="flex flex-col gap-0.5">
-        <span className="text-meta text-destructive">{jobFailureTitle(match.failureReason)}</span>
-        <span className="text-body-sm text-fg-2">{parseFailureReason(match.failureReason, { job: true }).message}</span>
+        <span className="text-xs font-medium text-(--sp-danger)">{jobFailureTitle(match.failureReason)}</span>
+        <span className="text-xs text-(--sp-ink-2)">{parseFailureReason(match.failureReason, { job: true }).message}</span>
       </span>
     );
   }
   return <MadeChip row={row} format={format} />;
 }
 
-/** How many videos of this format the demo already has; nothing when there are none. */
 function MadeChip({ row, format }: { row: HubMatch; format: ProduceFormat }): ReactNode {
   if (format === PRODUCE_FORMAT.full) {
     const [latest] = row.fulls;
-    return latest === undefined ? null : <StatusTag tone={OUTPUT_TONE[latest.state]} className="self-start">{fullChipLabel(row.fulls)}</StatusTag>;
+    return latest === undefined ? null : (
+      <Badge tone={OUTPUT_BADGE_TONE[OUTPUT_TONE[latest.state]]} size="sm">
+        {fullChipLabel(row.fulls)}
+      </Badge>
+    );
   }
-  return row.shorts.length > 0 ? <StatusTag tone={shortsChipTone(row.shorts)} className="self-start">Shorts · {row.shorts.length}</StatusTag> : null;
+  return row.shorts.length > 0 ? (
+    <Badge tone={OUTPUT_BADGE_TONE[shortsChipTone(row.shorts)]} size="sm">
+      Shorts · {row.shorts.length}
+    </Badge>
+  ) : null;
 }

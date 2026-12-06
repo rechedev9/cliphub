@@ -3,21 +3,15 @@
 import type { ReactNode } from 'react';
 import { CircleCheck } from 'lucide-react';
 
-/**
- * Right column content: the active step's title over its content. The surface
- * and divider live on the scrolling column in StreamEditor so they run the
- * full column height however short the step is.
- */
 export function StreamStepPanel({ title, children }: { title: string; children: ReactNode }): ReactNode {
   return (
-    <aside className="flex min-w-0 flex-col gap-4 overflow-x-hidden p-4">
-      <h2 className="font-display text-body font-semibold text-fg-1">{title}</h2>
+    <aside className="flex min-w-0 flex-col gap-4 overflow-x-hidden">
+      <h2 className="font-display text-sm font-semibold text-(--sp-ink-1)">{title}</h2>
       {children}
     </aside>
   );
 }
 
-/** Aspect step: the crop is edited on the monitor and confirmed with the footer action; this explains it. */
 export function StreamLayoutStep({
   needsFaceCrop,
   faceCropReviewed,
@@ -29,20 +23,18 @@ export function StreamLayoutStep({
     return null;
   }
   return (
-    <>
-      <p className="text-body-sm text-fg-2">
-        Ajusta el marco sobre la cámara del streamer.
-      </p>
+    <div className="flex flex-col gap-2">
+      <p className="text-xs text-(--sp-ink-2)">Ajusta el marco sobre la cámara del streamer.</p>
       {faceCropReviewed ? (
-        <p role="status" className="flex items-center gap-2 text-body-sm text-success">
+        <p role="status" className="flex items-center gap-2 text-xs text-(--sp-success)">
           <CircleCheck aria-hidden className="size-4" />
           Cámara confirmada
         </p>
       ) : (
-        <p role="status" className="text-body-sm text-fg-3">
+        <p role="status" className="text-xs text-(--sp-ink-3)">
           Cuando el marco encaje, confirma la cámara con el botón de abajo.
         </p>
       )}
-    </>
+    </div>
   );
 }

@@ -8,13 +8,18 @@ paths:
 
 # Web inside Electron
 
-`web/` is the UI of both editions. The desktop edition runs only in the Chromium that Electron bundles (`electron` in `desktop/package.json`), so it can use any web platform feature that Chromium ships. The web edition (ClipMind) runs in the user's own browser: a feature it renders follows the Landing rule below. [ClipMind and the VPS](clipmind.md).
+`web/` is the UI of both editions. The desktop edition runs only in the Chromium that Electron bundles (`electron` in `desktop/package.json`), so it can use any web platform feature that Chromium ships. Its visual system, Z-plane tokens, `--shell-depth` GPU guardrails, and closed DS catalog are defined in [DESIGN.md](../../DESIGN.md). The web edition (ClipMind) runs in the user's own browser: a feature it renders follows the Landing rule below. [ClipMind and the VPS](clipmind.md).
 
 ## Local API
 
 In the desktop edition `web/app/api/*` proxies to the orchestrator. `web/proxy.ts` and `web/lib/api/local-request-guard.ts` reject a cross-origin request and a DNS-rebound host. Mutations also need the per-launch HttpOnly capability cookie that the desktop process seeds (`installProxyCapabilityCookie` in `desktop/src/boot-security.ts`).
 
 Do not loosen the guard or the cookie to make a test or the browser pane work. Drive state changes through `bin\zv-mcp.exe`, as in [Verify in Studio](../skills/verify-in-studio/SKILL.md). Tests: `web/lib/api/local-request-guard.test.ts`, `desktop/src/boot-security.test.ts`.
+
+## Desktop state and DS guardrail
+
+- `StudioActivityProvider` (`web/components/providers/studio-activity-provider.tsx`) and `web/lib/studio-query/` act as the single adaptive scheduler and query cache in the desktop edition: initial activity and readiness queries stay gated until post-hydration, and active polling slows during capture (`STUDIO_POLL_INTERVALS.captureActiveMs`) and stops when the window is inactive or hidden (`resolveActivityPollInterval`).
+- `web/.oxlintrc.json` enforces `no-restricted-imports` so Spatial Dark Studio primitives (`web/components/ds/**`, `web/components/shell-desktop/**`) and migrated desktop routes never import legacy `components/records`, `components/studio`, or `components/ui`.
 
 ## Landing
 

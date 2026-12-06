@@ -1,13 +1,14 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { getDesktopSettingsBridge, type StudioAppInfo } from '@/lib/desktop-settings';
-import { StudioDataRow } from '@/components/studio/data-row';
-import { Skeleton } from '@/components/ui/skeleton';
+import { PRODUCT_NAME } from '@/lib/product-name';
+import { useDesktopAppInfo } from '@/lib/studio-query/use-settings';
+import { Surface } from '@/components/ds/surface';
+import { PlaybackDiagnostics } from './playback-diagnostics';
 import { SettingsSection } from './settings-section';
 import { UpdateCheck } from './update-check';
 
-/** The build facts, in the order an operator reads them. */
 const INFO_ROWS: ReadonlyArray<{ key: keyof StudioAppInfo; label: string }> = [
   { key: 'version', label: 'Versión' },
   { key: 'build', label: 'Build' },
@@ -15,53 +16,49 @@ const INFO_ROWS: ReadonlyArray<{ key: keyof StudioAppInfo; label: string }> = [
   { key: 'chromiumVersion', label: 'Chromium' },
 ];
 
-/**
- * The installed-build spec sheet. Version strings are operational metadata, so
- * they are typeset in the mono face with tabular figures through the shared
- * data row rather than as `text-sm` body copy in a `<dl>`.
- */
 export function StudioInfo(): ReactNode {
-  const [info, setInfo] = useState<StudioAppInfo | null>(null);
-  const [unavailable, setUnavailable] = useState(false);
-
-  useEffect(() => {
-    const bridge = getDesktopSettingsBridge();
-    if (!bridge) {
-      setUnavailable(true);
-      return;
-    }
-    void bridge.getAppInfo().then(setInfo).catch(() => setUnavailable(true));
-  }, []);
+  const bridge = getDesktopSettingsBridge();
+  const appInfoQuery = useDesktopAppInfo();
+  const info = appInfoQuery.data;
+  const unavailable = bridge === null || appInfoQuery.isError;
 
   let body: ReactNode;
   if (info) {
     body = (
-      <div className="flex flex-col divide-y divide-border border border-border bg-surface-2">
+      <Surface level="z1" radius="card" className="divide-y divide-(--sp-hairline) overflow-hidden">
         {INFO_ROWS.map((row) => (
-          <StudioDataRow key={row.key} label={row.label} value={info[row.key]} className="border-0 bg-transparent" />
+          <div key={row.key} className="flex items-center justify-between gap-4 px-4 py-2.5">
+            <span className="text-[13px] text-(--sp-ink-2)">{row.label}</span>
+            <span className="font-mono text-xs text-(--sp-ink-1) tabular-nums">{info[row.key]}</span>
+          </div>
         ))}
-      </div>
+      </Surface>
     );
   } else if (unavailable) {
     body = (
-      <p className="border border-dashed border-border-strong bg-surface-1 px-4 py-3 text-body-sm text-fg-2">
+      <Surface level="z1" radius="card" className="px-4 py-3 text-[13px] text-(--sp-ink-2)">
         La versión instalada solo está disponible dentro de la app de escritorio.
-      </p>
+      </Surface>
     );
   } else {
     body = (
-      <div role="status" aria-label="Leyendo versión instalada" className="flex flex-col gap-px">
+      <div role="status" aria-label="Leyendo versión instalada" className="space-y-2">
         {INFO_ROWS.map((row) => (
-          <Skeleton key={row.key} className="h-11 w-full rounded-none" />
+          <div key={row.key} className="h-10 w-full animate-pulse rounded-[var(--sp-radius-control)] bg-(--sp-surface-elevated)" />
         ))}
       </div>
     );
   }
 
   return (
-    <SettingsSection id="studio" title="Versión de Studio" description="Lo que pide el soporte cuando algo falla.">
+    <SettingsSection
+      id="studio"
+      title="Actualizaciones e información"
+      description={`Versión instalada de ${PRODUCT_NAME} y diagnóstico del motor de vídeo.`}
+    >
       {body}
       <UpdateCheck />
+      <PlaybackDiagnostics />
     </SettingsSection>
   );
 }

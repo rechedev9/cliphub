@@ -1,0 +1,106 @@
+import type { FaceitRankingKind } from '../api/faceit.ts';
+
+export type VideoListFilters = {
+  readonly scope?: 'all' | 'recent' | 'shorts' | 'full' | 'streams';
+  readonly jobId?: string;
+};
+
+export type FaceitRankingScope = {
+  readonly kind: FaceitRankingKind;
+  readonly code: string;
+  readonly offset: number;
+  readonly limit: number;
+};
+
+export type SettingsSectionKey =
+  | 'steam'
+  | 'brand-kit'
+  | 'voice-plugin'
+  | 'voice-recordings'
+  | 'desktop-app'
+  | 'desktop-playback'
+  | 'desktop-telemetry'
+  | 'desktop-assistant';
+
+export const studioQueryKeys = {
+  capabilities: ['capabilities'] as const,
+  activity: ['activity'] as const,
+  jobs: {
+    all: ['jobs'] as const,
+    list: ['jobs', 'list'] as const,
+    status: (jobId: string) => ['jobs', 'status', jobId] as const,
+    scan: (jobId: string) => ['jobs', 'scan', jobId] as const,
+    seriesList: ['jobs', 'series'] as const,
+    series: (seriesId: string) => ['jobs', 'series', seriesId] as const,
+  },
+  status: {
+    all: ['status'] as const,
+    captureReadiness: ['status', 'capture-readiness'] as const,
+    job: (jobId: string) => ['status', 'job', jobId] as const,
+  },
+  demos: {
+    all: ['demos'] as const,
+    list: ['demos', 'list'] as const,
+    planReady: ['demos', 'plan-ready'] as const,
+    detail: (jobId: string) => ['demos', 'detail', jobId] as const,
+    clips: (jobId: string) => ['demos', 'detail', jobId, 'clips'] as const,
+    recapClips: (jobId: string) => ['demos', 'detail', jobId, 'recap-clips'] as const,
+    deathClips: (jobId: string) => ['demos', 'detail', jobId, 'death-clips'] as const,
+    faceitScoreboard: (jobId: string) => ['demos', 'detail', jobId, 'faceit-scoreboard'] as const,
+    fullDemoPlan: (jobId: string) => ['demos', 'detail', jobId, 'full-demo-plan'] as const,
+    fullDemoCameraCandidates: (jobId: string) => ['demos', 'detail', jobId, 'full-demo-camera'] as const,
+    versions: (jobId: string, variant: string) => ['demos', 'detail', jobId, 'versions', variant] as const,
+  },
+  videos: {
+    all: ['videos'] as const,
+    list: (filters?: VideoListFilters) =>
+      filters === undefined ? (['videos', 'list'] as const) : (['videos', 'list', filters] as const),
+    recent: ['videos', 'list', { scope: 'recent' as const }] as const,
+    detail: (videoId: string) => ['videos', 'detail', videoId] as const,
+    publishAssistant: (videoId: string) => ['videos', 'detail', videoId, 'publish-assistant'] as const,
+    songs: ['videos', 'songs'] as const,
+    presets: ['videos', 'presets'] as const,
+  },
+  streams: {
+    all: ['streams'] as const,
+    list: ['streams', 'list'] as const,
+    detail: (jobId: string) => ['streams', 'detail', jobId] as const,
+    editPlan: (jobId: string) => ['streams', 'detail', jobId, 'edit-plan'] as const,
+    plays: (jobId: string) => ['streams', 'detail', jobId, 'plays'] as const,
+    summary: (jobId: string) => ['streams', 'detail', jobId, 'summary'] as const,
+    renderState: (jobId: string, variant: string) => ['streams', 'detail', jobId, 'render-state', variant] as const,
+  },
+  faceit: {
+    all: ['faceit'] as const,
+    followed: ['faceit', 'followed'] as const,
+    countries: ['faceit', 'countries'] as const,
+    ranking: (scope: FaceitRankingScope) => ['faceit', 'ranking', scope] as const,
+    player: (nickname: string) => ['faceit', 'player', nickname] as const,
+    matches: (playerId: string, limit = 20) => ['faceit', 'matches', playerId, limit] as const,
+  },
+  storage: {
+    all: ['storage'] as const,
+    usage: ['storage', 'usage'] as const,
+    files: ['storage', 'files'] as const,
+    space: (captureSeconds: number, renderSeconds: number) =>
+      ['storage', 'space', captureSeconds, renderSeconds] as const,
+  },
+  settings: {
+    all: ['settings'] as const,
+    section: (section: SettingsSectionKey) => ['settings', section] as const,
+    steamAccount: ['settings', 'steam'] as const,
+    brandKit: ['settings', 'brand-kit'] as const,
+    voicePlugin: ['settings', 'voice-plugin'] as const,
+    voiceRecordings: ['settings', 'voice-recordings'] as const,
+    desktopAppInfo: ['settings', 'desktop-app'] as const,
+    desktopPlayback: ['settings', 'desktop-playback'] as const,
+    desktopTelemetry: ['settings', 'desktop-telemetry'] as const,
+    desktopAssistant: ['settings', 'desktop-assistant'] as const,
+  },
+  drafts: {
+    all: ['drafts'] as const,
+    recent: ['drafts', 'recent'] as const,
+    short: (matchId: string) => ['drafts', 'short', matchId] as const,
+    fullDemo: (matchId: string) => ['drafts', 'full-demo', matchId] as const,
+  },
+} as const;

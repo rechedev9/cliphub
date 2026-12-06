@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
-import { StudioDataRow } from '@/components/studio/data-row';
-import { Skeleton } from '@/components/ui/skeleton';
-import { SettingsSection } from './settings-section';
+import type { ReactNode } from 'react';
 import { getDesktopSettingsBridge, type StudioPlaybackInfo } from '@/lib/desktop-settings';
+import { useDesktopPlaybackInfo } from '@/lib/studio-query/use-settings';
+import { Badge } from '@/components/ds/badge';
+import { Surface } from '@/components/ds/surface';
 
 const VIDEO_DECODE_LABEL: Record<Extract<StudioPlaybackInfo, { available: true }>['videoDecode'], string> = {
   'hardware-accelerated': 'Acelerada por hardware',
@@ -14,54 +14,57 @@ const VIDEO_DECODE_LABEL: Record<Extract<StudioPlaybackInfo, { available: true }
 };
 
 export function PlaybackDiagnostics(): ReactNode {
-  const [info, setInfo] = useState<StudioPlaybackInfo | null>(null);
-  const [unavailable, setUnavailable] = useState(false);
-
-  useEffect(() => {
-    const bridge = getDesktopSettingsBridge();
-    if (!bridge?.getPlaybackInfo) {
-      setUnavailable(true);
-      return;
-    }
-    void bridge.getPlaybackInfo().then(setInfo).catch(() => setUnavailable(true));
-  }, []);
+  const bridge = getDesktopSettingsBridge();
+  const playbackQuery = useDesktopPlaybackInfo();
+  const info = playbackQuery.data;
+  const unavailable = bridge?.getPlaybackInfo === undefined || playbackQuery.isError;
 
   let body: ReactNode;
   if (info?.available) {
     body = (
-      <div className="flex flex-col divide-y divide-border border border-border bg-surface-2">
-        <StudioDataRow label="Aceleración gráfica" value={info.hardwareAcceleration === 'enabled' ? 'Activada' : 'Desactivada'} className="border-0 bg-transparent" />
-        <StudioDataRow label="Decodificación de vídeo" value={VIDEO_DECODE_LABEL[info.videoDecode]} className="border-0 bg-transparent" />
-      </div>
+      <Surface level="z1" radius="card" className="divide-y divide-(--sp-hairline) overflow-hidden">
+        <div className="flex items-center justify-between gap-4 px-4 py-3">
+          <span className="text-[13px] text-(--sp-ink-2)">Aceleración gráfica</span>
+          <Badge tone={info.hardwareAcceleration === 'enabled' ? 'success' : 'warning'}>
+            {info.hardwareAcceleration === 'enabled' ? 'Activada' : 'Desactivada'}
+          </Badge>
+        </div>
+        <div className="flex items-center justify-between gap-4 px-4 py-3">
+          <span className="text-[13px] text-(--sp-ink-2)">Decodificación de vídeo</span>
+          <span className="font-mono text-xs text-(--sp-ink-1)">{VIDEO_DECODE_LABEL[info.videoDecode]}</span>
+        </div>
+      </Surface>
     );
   } else if (info?.state === 'initializing') {
     body = (
-      <p role="status" className="border border-dashed border-border-strong bg-surface-1 px-4 py-3 text-body-sm text-fg-2">
+      <Surface level="z1" radius="card" role="status" className="px-4 py-3 text-[13px] text-(--sp-ink-2)">
         El motor de vídeo todavía se está iniciando. Vuelve a abrir Ajustes en unos segundos.
-      </p>
+      </Surface>
     );
   } else if (unavailable) {
     body = (
-      <p className="border border-dashed border-border-strong bg-surface-1 px-4 py-3 text-body-sm text-fg-2">
+      <Surface level="z1" radius="card" className="px-4 py-3 text-[13px] text-(--sp-ink-2)">
         Este diagnóstico solo está disponible en una versión reciente de la app de escritorio.
-      </p>
+      </Surface>
     );
   } else {
     body = (
-      <div role="status" aria-label="Leyendo diagnóstico de reproducción" className="flex flex-col gap-px">
-        <Skeleton className="h-11 w-full rounded-none" />
-        <Skeleton className="h-11 w-full rounded-none" />
+      <div role="status" aria-label="Leyendo diagnóstico de reproducción" className="space-y-2">
+        <div className="h-11 w-full animate-pulse rounded-[var(--sp-radius-control)] bg-(--sp-surface-elevated)" />
+        <div className="h-11 w-full animate-pulse rounded-[var(--sp-radius-control)] bg-(--sp-surface-elevated)" />
       </div>
     );
   }
 
   return (
-    <SettingsSection
-      id="playback"
-      title="Motor de vídeo"
-      description="Estado general del motor incluido. Un vídeo concreto puede usar otra ruta de decodificación."
-    >
+    <div id="playback" className="flex flex-col gap-2.5 pt-2">
+      <div>
+        <h3 className="text-[14px] font-semibold text-(--sp-ink-1)">Motor de vídeo</h3>
+        <p className="text-xs text-(--sp-ink-2)">
+          Estado general del motor incluido. Un vídeo concreto puede usar otra ruta de decodificación.
+        </p>
+      </div>
       {body}
-    </SettingsSection>
+    </div>
   );
 }

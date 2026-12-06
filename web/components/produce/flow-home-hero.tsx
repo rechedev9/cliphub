@@ -1,18 +1,20 @@
 import type { ReactNode } from 'react';
 import type { ProduceFormat } from '@/lib/clips/routes';
 import { FLOW_HOME_DESCRIPTION, FLOW_HOME_TITLE } from '@/lib/produce/copy';
-import { cn } from '@/lib/utils';
-import { FORMAT_TONE } from '@/components/studio/format-tone';
+import { Surface } from '@/components/ds/surface';
 
-/** The home band of a demo flow. The sidebar switches formats, so the band names only its own. */
 export function FlowHomeHero({ format }: { format: ProduceFormat }): ReactNode {
-  const tone = FORMAT_TONE[format];
   return (
-    <section aria-labelledby="flow-home-title" className={cn('flex flex-col gap-3.5 rounded-2xl border p-5 @[48rem]/content:p-7', tone.tint, tone.border)}>
-      <h1 id="flow-home-title" className="text-balance font-display text-display-sm font-semibold text-fg-1">
+    <Surface
+      level="z2"
+      radius="card"
+      aria-labelledby="flow-home-title"
+      className="flex flex-col gap-2 px-5 py-4"
+    >
+      <h1 id="flow-home-title" className="text-balance text-[20px] font-semibold tracking-[-0.02em] text-(--sp-ink-1)">
         {FLOW_HOME_TITLE[format]}
       </h1>
-      <p className="max-w-xl text-body text-fg-2">{FLOW_HOME_DESCRIPTION[format]}</p>
-    </section>
+      <p className="max-w-xl text-[13px] text-(--sp-ink-2)">{FLOW_HOME_DESCRIPTION[format]}</p>
+    </Surface>
   );
 }

@@ -8,10 +8,8 @@ import type { StreamClipRange, StreamPlay } from '@/lib/api/streams';
 import { suggestedCut, type MomentEdge } from '@/lib/streams/moment-edges';
 import { MOMENTS_KEY } from '@/lib/streams/moments-keys';
 import { clipOutputDuration, formatStreamClock } from '@/lib/streams/plan';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { FORMAT_TONE } from '@/components/studio/format-tone';
+import { Button } from '@/components/ds/button';
+import { Input } from '@/components/ds/input';
 import { cn } from '@/lib/utils';
 
 export function StreamClipEditor({
@@ -46,7 +44,7 @@ export function StreamClipEditor({
 
   if (clips.length === 0) {
     return (
-      <p className="border border-dashed border-border-subtle p-3.5 text-center text-body-sm text-fg-2">
+      <p className="rounded-[var(--sp-radius-control)] border border-dashed border-(--sp-hairline) p-3.5 text-center text-xs text-(--sp-ink-2)">
         {sourceDuration > 0
           ? 'Muévete por la línea de tiempo y pulsa «Marcar momento aquí» para quedarte con esa parte.'
           : 'Espera a que cargue el vídeo original antes de añadir momentos.'}
@@ -113,8 +111,10 @@ function ClipCard({
   return (
     <li
       className={cn(
-        'flex flex-col gap-2.5 border p-3.5 transition-colors duration-(--dur-fast) ease-standard',
-        selected ? 'border-stream/45 bg-surface-3' : 'border-border bg-surface-2',
+        'flex flex-col gap-2.5 rounded-[var(--sp-radius-card)] border p-3.5 transition-colors duration-150',
+        selected
+          ? 'border-white/30 bg-(--sp-surface-elevated) shadow-(--sp-rim-light-subtle)'
+          : 'border-(--sp-hairline) bg-(--sp-surface-card)',
       )}
     >
       <div className="flex items-center gap-2.5">
@@ -122,22 +122,24 @@ function ClipCard({
           type="button"
           onClick={onSelect}
           aria-pressed={selected}
-          className="flex min-h-10 min-w-0 flex-1 items-center gap-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="flex min-h-10 min-w-0 flex-1 items-center gap-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/50"
         >
           <span
             aria-hidden
             className={cn(
-              'grid size-7 shrink-0 place-items-center border text-label tabular-nums',
-              selected ? cn('border-format-stream text-format-stream-foreground', FORMAT_TONE.stream.bg) : 'border-format-stream/45 text-format-stream',
+              'grid size-7 shrink-0 place-items-center rounded-[var(--sp-radius-control)] border text-xs font-semibold tabular-nums',
+              selected
+                ? 'border-(--sp-brand-pulse) bg-(--sp-brand-pulse) text-white'
+                : 'border-(--sp-brand-pulse)/45 text-(--sp-brand-pulse)',
             )}
           >
             {number}
           </span>
           <span className="flex min-w-0 flex-col gap-0.5">
-            <span className="truncate font-display text-label font-semibold text-fg-1">
+            <span className="truncate font-display text-xs font-semibold text-(--sp-ink-1)">
               {clip.title?.trim() || `Momento ${index + 1}`}
             </span>
-            <span className="truncate text-meta text-fg-3">
+            <span className="truncate text-[11px] tabular-nums text-(--sp-ink-3)">
               {formatStreamClock(clip.start_seconds)} → {formatStreamClock(clip.end_seconds)}
               {formatStreamClock(clipOutputDuration(clip)) === formatStreamClock(clip.end_seconds - clip.start_seconds)
                 ? null
@@ -145,7 +147,15 @@ function ClipCard({
             </span>
           </span>
         </button>
-        <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={onRemove} aria-label={`Quitar momento ${number}`} aria-keyshortcuts={removeShortcut ? 'Delete' : undefined}>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          disabled={disabled}
+          onClick={onRemove}
+          aria-label={`Quitar momento ${number}`}
+          aria-keyshortcuts={removeShortcut ? 'Delete' : undefined}
+        >
           <Trash2 aria-hidden />
           Quitar
           {removeShortcut ? <Kbd>{MOMENTS_KEY.remove}</Kbd> : null}
@@ -153,26 +163,25 @@ function ClipCard({
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`${clip.id}-title`} className="text-label text-fg-2">
+        <label htmlFor={`${clip.id}-title`} className="text-xs font-medium text-(--sp-ink-2)">
           Nombre del momento
-        </Label>
+        </label>
         <Input
           id={`${clip.id}-title`}
           value={clip.title ?? ''}
           disabled={disabled}
           onChange={(e) => onClipChange({ title: e.target.value })}
           placeholder={`Momento ${index + 1}`}
-          className="h-9"
         />
       </div>
 
       <MomentEdgesEditor start={clip.start_seconds} end={clip.end_seconds} disabled={disabled} onNudge={onNudge} />
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" disabled={disabled} onClick={onPlay}>
+        <Button variant="secondary" size="sm" disabled={disabled} onClick={onPlay}>
           Ver este momento
         </Button>
         {canSuggest ? (
-          <Button variant="outline" size="sm" disabled={disabled} onClick={onSuggest}>
+          <Button variant="ghost" size="sm" disabled={disabled} onClick={onSuggest}>
             Volver a los bordes de la jugada
           </Button>
         ) : null}

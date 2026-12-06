@@ -1,19 +1,16 @@
 'use client';
 
-import { useRef, useState, type DragEvent, type ReactNode } from 'react';
-import { ArrowRight, Info, Link2, UploadCloud } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Info, Link2 } from 'lucide-react';
 import type { StreamSourceKind } from '@/lib/api/streams';
 import { formatUploadBytes, uploadSent, type UploadProgress } from '@/lib/api/upload';
 import { isStreamURLValidationError } from '@/lib/streams/plan';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { FORMAT_TONE } from '@/components/studio/format-tone';
-import { LongOperation } from '@/components/studio/long-operation';
+import { Dropzone } from '@/components/ds/dropzone';
+import { Input } from '@/components/ds/input';
+import { SegmentedControl } from '@/components/ds/segmented-control';
+import { OperationProgress } from '@/components/produce/workspace-status';
 import { cn } from '@/lib/utils';
 
-/** A failed import, tagged with the control that caused it so the message sits beside it. */
 export type StreamImportError = { source: 'url' | 'file'; message: string };
 
 const KIND_COPY: Record<StreamSourceKind, { placeholder: string; result: string }> = {
@@ -27,7 +24,8 @@ const KIND_COPY: Record<StreamSourceKind, { placeholder: string; result: string 
   },
 };
 
-/** The import hero. Both source choices share the optional title. Keep #stream-url stable for integrations. */
+export const STREAM_IMPORT_FORM_ID = 'stream-import-form';
+
 export function StreamSourcePanel({
   sourceKind,
   sourceUrl,
@@ -45,7 +43,6 @@ export function StreamSourcePanel({
   sourceUrl: string;
   title: string;
   submitting: boolean;
-  /** The MP4 being sent; null when no file import is in flight. */
   upload?: UploadProgress | null;
   error: StreamImportError | null;
   onSourceKindChange: (kind: StreamSourceKind) => void;
@@ -54,111 +51,85 @@ export function StreamSourcePanel({
   onSubmitUrl: () => void;
   onSubmitFile: (file: File) => void;
 }): ReactNode {
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [dragging, setDragging] = useState(false);
   const urlError = error !== null && isStreamURLValidationError(error.message) ? error.message : null;
   const importError = error !== null && urlError === null ? error : null;
 
-  const handleDrop = (event: DragEvent<HTMLElement>): void => {
-    event.preventDefault();
-    setDragging(false);
-    if (submitting) return;
-    const file = event.dataTransfer.files[0];
-    if (file) onSubmitFile(file);
-  };
-
   return (
-    // The whole band takes a dropped MP4, so the drop target is not a small button.
-    <section
-      aria-labelledby="stream-source-title"
-      onDragOver={(event) => {
-        event.preventDefault();
-        if (!submitting) setDragging(true);
-      }}
-      onDragLeave={(event) => {
-        if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDragging(false);
-      }}
-      onDrop={handleDrop}
-      className={cn(
-        'flex flex-col gap-4.5 rounded-3xl border p-5 transition-colors duration-(--dur-fast) ease-standard @[40rem]/content:p-7',
-        FORMAT_TONE.stream.tint,
-        dragging ? 'border-dashed border-format-stream' : 'border-border-subtle',
-      )}
-    >
-      <div className="flex flex-wrap items-end gap-4.5">
-        <div className="flex min-w-0 flex-[1_1_26rem] flex-col gap-2">
-          <h1 id="stream-source-title" className="font-display text-[2.5rem] leading-[1.05] font-extrabold tracking-[-0.025em] text-fg-1">
-            De tu directo a Shorts
-          </h1>
-          <p className="measure-read text-body text-fg-2">
-            Pega el enlace de un VOD o de un clip, o sube tu grabación. Elige tus mejores momentos y conviértelos en Shorts verticales. De un VOD completo también puedes sacar un resumen horizontal.
-          </p>
-        </div>
-        <span id="stream-kind-label" className="sr-only">Qué vas a importar</span>
-        <ToggleGroup
-          type="single"
-          variant="filter"
-          spacing={2}
-          aria-labelledby="stream-kind-label"
-          aria-describedby="stream-source-hint"
-          disabled={submitting}
+    <section aria-labelledby="stream-source-title" className="flex min-w-0 flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h1 id="stream-source-title" className="font-display text-base font-semibold text-(--sp-ink-1)">
+          De tu directo a Shorts
+        </h1>
+        <p className="text-xs text-(--sp-ink-2)">
+          Pega el enlace de un VOD o de un clip, o sube tu grabación MP4.
+        </p>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <span id="stream-kind-label" className="text-xs font-medium text-(--sp-ink-2)">
+          Qué vas a importar
+        </span>
+        <SegmentedControl
+          aria-label="Qué vas a importar"
           value={sourceKind}
-          onValueChange={(next: string) => {
-            if (next === 'clip' || next === 'vod') onSourceKindChange(next);
-          }}
-        >
-          <ToggleGroupItem value="vod">VOD completo</ToggleGroupItem>
-          <ToggleGroupItem value="clip">Clip</ToggleGroupItem>
-        </ToggleGroup>
+          onValueChange={(next) => onSourceKindChange(next)}
+          options={[
+            { value: 'vod', label: 'VOD completo', disabled: submitting },
+            { value: 'clip', label: 'Clip', disabled: submitting },
+          ]}
+        />
       </div>
 
       <form
+        id={STREAM_IMPORT_FORM_ID}
         className="flex min-w-0 flex-col gap-3"
         onSubmit={(event) => {
           event.preventDefault();
           if (!submitting) onSubmitUrl();
         }}
       >
-        <Label htmlFor="stream-url" className="sr-only">Enlace del vídeo</Label>
-        <div
-          className={cn(
-            'flex min-w-0 flex-wrap items-center gap-2.5 rounded-2xl border bg-surface-0 py-2 pr-2 pl-4.5 transition-[border-color] duration-(--dur-fast) focus-within:border-ring',
-            urlError ? 'border-destructive' : 'border-border-strong',
-          )}
-        >
-          <Link2 aria-hidden className={cn('size-5 shrink-0', FORMAT_TONE.stream.text)} />
-          <Input
-            id="stream-url"
-            aria-label="Enlace del vídeo de Twitch, YouTube o Kick"
-            placeholder={KIND_COPY[sourceKind].placeholder}
-            autoComplete="off"
-            spellCheck={false}
-            inputMode="url"
-            value={sourceUrl}
-            disabled={submitting}
-            aria-invalid={urlError !== null || undefined}
-            aria-describedby={urlError ? 'stream-url-error stream-source-hint' : 'stream-source-hint'}
-            onChange={(e) => onSourceUrlChange(e.target.value)}
-            className="h-11 min-w-48 flex-1 border-0 bg-transparent px-1 text-body-lg shadow-none focus-visible:bg-transparent"
-          />
-          <Button
-            type="submit"
-            className={cn('rounded-xl border-transparent px-5 font-extrabold', FORMAT_TONE.stream.fill)}
-            disabled={submitting}
-            loading={submitting}
-            loadingText="Importando…"
-          >
-            Importar<ArrowRight aria-hidden />
-          </Button>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="stream-url" className="text-xs font-medium text-(--sp-ink-2)">
+            Enlace del vídeo
+          </label>
+          <div className="relative flex items-center">
+            <Link2 aria-hidden className="pointer-events-none absolute left-2.5 size-4 text-(--sp-ink-3)" />
+            <Input
+              id="stream-url"
+              aria-label="Enlace del vídeo de Twitch, YouTube o Kick"
+              placeholder={KIND_COPY[sourceKind].placeholder}
+              autoComplete="off"
+              spellCheck={false}
+              inputMode="url"
+              value={sourceUrl}
+              disabled={submitting}
+              aria-invalid={urlError !== null || undefined}
+              aria-describedby={urlError ? 'stream-url-error stream-source-hint' : 'stream-source-hint'}
+              onChange={(e) => onSourceUrlChange(e.target.value)}
+              className={cn('pl-8', urlError && 'border-(--sp-danger)')}
+            />
+          </div>
+          {urlError ? (
+            <p id="stream-url-error" role="alert" className="text-xs text-(--sp-danger)">
+              {urlError}
+            </p>
+          ) : null}
+          {importError?.source === 'url' ? (
+            <p role="alert" className="text-xs text-(--sp-danger)">
+              {importError.message}
+            </p>
+          ) : null}
         </div>
-        {urlError ? (
-          <p id="stream-url-error" role="alert" className="text-body-sm text-destructive">{urlError}</p>
-        ) : null}
-        {importError?.source === 'url' ? (
-          <p role="alert" className="text-body-sm text-destructive">{importError.message}</p>
-        ) : null}
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
-          <Label htmlFor="stream-title" className="text-label text-fg-2">Nombre del proyecto</Label>
+
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-baseline justify-between gap-2">
+            <label htmlFor="stream-title" className="text-xs font-medium text-(--sp-ink-2)">
+              Nombre del proyecto
+            </label>
+            <span id="stream-title-hint" className="text-[11px] text-(--sp-ink-3)">
+              Opcional
+            </span>
+          </div>
           <Input
             id="stream-title"
             aria-describedby="stream-title-hint"
@@ -166,55 +137,42 @@ export function StreamSourcePanel({
             value={title}
             disabled={submitting}
             onChange={(e) => onTitleChange(e.target.value)}
-            className="h-9 max-w-72 min-w-40 flex-1 bg-surface-1"
           />
-          <span id="stream-title-hint" className="text-body-sm text-fg-3">Opcional</span>
         </div>
       </form>
 
-      <div className="flex flex-wrap items-center justify-end gap-x-4.5 gap-y-3">
-        <span className="text-body-sm text-fg-2">{dragging ? 'Suelta tu vídeo aquí' : '¿Lo tienes en el PC?'}</span>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          aria-label="Seleccionar archivo MP4"
-          aria-describedby="stream-source-hint"
+      <div className="flex flex-col gap-2 border-t border-(--sp-hairline) pt-3">
+        <span className="text-xs font-medium text-(--sp-ink-2)">¿Lo tienes en el PC?</span>
+        <Dropzone
+          variant="compact"
+          accept="video/mp4,.mp4"
+          multiple={false}
           disabled={submitting}
-          onClick={() => fileInputRef.current?.click()}
-          className="bg-surface-1"
-        >
-          <UploadCloud aria-hidden />Subir un MP4
-        </Button>
+          busy={submitting && upload !== null}
+          busyLabel="Subiendo grabación..."
+          inputAriaLabel="Seleccionar archivo MP4"
+          title="Arrastra un archivo MP4 o pulsa para elegir"
+          description="Se importa directamente en este PC sin volver a descargarlo."
+          error={importError?.source === 'file' ? importError.message : null}
+          onFiles={(files) => {
+            const file = files[0];
+            if (file) onSubmitFile(file);
+          }}
+        />
+        {upload ? <FileUploadProgress upload={upload} /> : null}
       </div>
-      {upload ? <FileUploadProgress upload={upload} /> : null}
-      {importError?.source === 'file' ? (
-        <p role="alert" className="text-body-sm text-destructive">{importError.message}</p>
-      ) : null}
 
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="video/mp4,.mp4"
-        disabled={submitting}
-        className="hidden"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          e.target.value = '';
-          if (file) onSubmitFile(file);
-        }}
-      />
-
-      <p id="stream-source-hint" className="flex items-start gap-2.5 border-t border-border-subtle pt-4 text-body-sm text-fg-2">
-        <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
-        <span>{KIND_COPY[sourceKind].result} También puedes arrastrar un MP4 hasta aquí.</span>
+      <p id="stream-source-hint" className="flex items-start gap-2 border-t border-(--sp-hairline) pt-3 text-xs text-(--sp-ink-3)">
+        <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+        <span>{KIND_COPY[sourceKind].result}</span>
       </p>
     </section>
   );
 }
 
-/** Bytes first, then the server-side import once every byte has left. */
 function FileUploadProgress({ upload }: { upload: UploadProgress }): ReactNode {
-  if (uploadSent(upload)) return <LongOperation stage="Importando…" tone="stream" />;
-  return <LongOperation stage="Subiendo" percent={upload.percent} detail={formatUploadBytes(upload)} tone="stream" />;
+  if (uploadSent(upload)) {
+    return <OperationProgress stage="Importando..." tone="brand" />;
+  }
+  return <OperationProgress stage="Subiendo" percent={upload.percent} detail={formatUploadBytes(upload)} tone="brand" />;
 }

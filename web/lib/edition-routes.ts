@@ -9,7 +9,6 @@ const DESKTOP_PAGE_ROUTES = [
   '/streams',
   '/jugadores/faceit',
   '/mis-videos',
-  '/ideas',
   '/series',
   '/almacenamiento',
   '/modo-partida',

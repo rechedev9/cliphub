@@ -1,106 +1,122 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { RefreshCw } from 'lucide-react';
 import { getDesktopSettingsBridge, type StudioTelemetryStatus } from '@/lib/desktop-settings';
-import { StudioDataRow } from '@/components/studio/data-row';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
+import { useDesktopTelemetry, useUpdateDesktopTelemetryMutation } from '@/lib/studio-query/use-settings';
+import { Badge } from '@/components/ds/badge';
+import { Button } from '@/components/ds/button';
+import { Surface } from '@/components/ds/surface';
+import { Switch } from '@/components/ds/switch';
 import { SettingsSection } from './settings-section';
 
-/** The readouts, in the order an operator reads them; the skeleton reserves the same block. */
 const TELEMETRY_ROWS: ReadonlyArray<{ label: string; value: (status: StudioTelemetryStatus) => string }> = [
-  { label: 'Estado', value: (status) => (status.enabled ? 'Activado' : 'Desactivado') },
   { label: 'Código de soporte', value: (status) => status.supportCode },
   { label: 'Retención', value: (status) => `${status.retentionDays} días` },
   { label: 'Muestra de rendimiento', value: (status) => `${status.performanceSamplePercent} %` },
-  { label: 'Logs pendientes', value: (status) => status.logDelivery ? `${Math.ceil(status.logDelivery.pendingBytes / 1024)} KB` : 'No disponible en esta versión' },
-  { label: 'Última recepción confirmada', value: (status) => status.logDelivery?.lastAcknowledgedAt ? new Date(status.logDelivery.lastAcknowledgedAt).toLocaleString() : 'Sin confirmación' },
-  { label: 'Registros perdidos o rechazados', value: (status) => status.logDelivery ? String(status.logDelivery.droppedRecords + status.logDelivery.rejectedRecords) : 'No disponible' },
+  {
+    label: 'Logs pendientes',
+    value: (status) => (status.logDelivery ? `${Math.ceil(status.logDelivery.pendingBytes / 1024)} KB` : 'No disponible en esta versión'),
+  },
+  {
+    label: 'Última recepción confirmada',
+    value: (status) =>
+      status.logDelivery?.lastAcknowledgedAt
+        ? new Date(status.logDelivery.lastAcknowledgedAt).toLocaleString()
+        : 'Sin confirmación',
+  },
+  {
+    label: 'Registros perdidos o rechazados',
+    value: (status) =>
+      status.logDelivery
+        ? String(status.logDelivery.droppedRecords + status.logDelivery.rejectedRecords)
+        : 'No disponible',
+  },
 ];
 
 export function TelemetrySettings(): ReactNode {
-  const [status, setStatus] = useState<StudioTelemetryStatus | null>(null);
-  const [unavailable, setUnavailable] = useState(false);
-  const [pending, setPending] = useState(false);
-  const [failure, setFailure] = useState(false);
+  const bridge = getDesktopSettingsBridge();
+  const telemetryQuery = useDesktopTelemetry();
+  const updateMutation = useUpdateDesktopTelemetryMutation();
+  const status = telemetryQuery.data;
+  const unavailable = bridge === null || telemetryQuery.isError || status?.available === false;
 
-  useEffect(() => {
-    const bridge = getDesktopSettingsBridge();
-    if (bridge === null) {
-      setUnavailable(true);
-      return;
-    }
-    let active = true;
-    const refresh = (): void => {
-      void bridge.getTelemetry().then((value) => {
-        if (active) { setStatus(value); setUnavailable(false); }
-      }).catch(() => { if (active) setUnavailable(true); });
-    };
-    refresh();
-    const timer = setInterval(refresh, 5_000);
-    return () => { active = false; clearInterval(timer); };
-  }, []);
-
-  const update = (enabled: boolean): void => {
-    const bridge = getDesktopSettingsBridge();
-    if (bridge === null) return;
-    setPending(true);
-    setFailure(false);
-    void bridge.updateTelemetry(enabled)
-      .then(setStatus)
-      .catch(() => setFailure(true))
-      .finally(() => setPending(false));
-  };
+  const headerStatus = status?.available ? (
+    <Badge tone={status.enabled ? 'success' : 'neutral'} dot>
+      {status.enabled ? 'Activado' : 'Desactivado'}
+    </Badge>
+  ) : null;
 
   let body: ReactNode;
-  let headerStatus: ReactNode = null;
   if (status?.available) {
     body = (
       <div className="flex flex-col gap-4">
-        <div className="flex flex-col divide-y divide-border border border-border bg-surface-2">
+        <Surface level="z1" radius="card" className="flex items-center justify-between gap-4 px-4 py-3">
+          <div className="min-w-0">
+            <p id="telemetry-switch-label" className="text-[13px] font-semibold text-(--sp-ink-1)">
+              Enviar diagnósticos técnicos
+            </p>
+            <p className="text-xs text-(--sp-ink-2)">
+              Ayuda a diagnosticar bloqueos de captura y render sin enviar demos ni vídeos.
+            </p>
+          </div>
+          <Switch
+            checked={status.enabled}
+            disabled={updateMutation.isPending}
+            aria-labelledby="telemetry-switch-label"
+            onCheckedChange={(enabled) => {
+              void updateMutation.mutateAsync(enabled).catch(() => {});
+            }}
+          />
+        </Surface>
+
+        <Surface level="z1" radius="card" className="divide-y divide-(--sp-hairline) overflow-hidden">
           {TELEMETRY_ROWS.map((row) => (
-            <StudioDataRow key={row.label} label={row.label} value={row.value(status)} className="flex-col items-start border-0 bg-transparent @[34rem]/content:flex-row @[34rem]/content:items-center" />
+            <div key={row.label} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+              <span className="text-[13px] text-(--sp-ink-2)">{row.label}</span>
+              <span className="font-mono text-xs text-(--sp-ink-1) tabular-nums">{row.value(status)}</span>
+            </div>
           ))}
-        </div>
+        </Surface>
+
         {status.logDelivery?.lastError ? (
-          <p role="status" className="text-body-sm text-warning">
+          <p role="status" className="text-xs text-(--sp-warning)">
             No se ha confirmado la entrega de todos los logs. Consulta la última recepción y los registros perdidos o rechazados.
           </p>
         ) : null}
-        {failure ? (
-          <p role="alert" className="text-body-sm text-destructive">
+
+        {updateMutation.isError ? (
+          <p role="alert" className="text-xs text-(--sp-danger)">
             No se pudo guardar la preferencia. Inténtalo de nuevo.
           </p>
         ) : null}
+
         <div>
           <Button
             type="button"
-            variant={status.enabled ? 'outline' : 'default'}
-            loading={pending}
-            loadingText="Guardando…"
-            onClick={() => update(!status.enabled)}
+            variant="secondary"
+            size="sm"
+            loading={telemetryQuery.isFetching}
+            loadingText="Actualizando…"
+            onClick={() => void telemetryQuery.refetch()}
           >
-            {status.enabled ? 'Desactivar diagnósticos' : 'Activar diagnósticos'}
+            <RefreshCw aria-hidden className="size-3.5" />
+            Actualizar estado
           </Button>
         </div>
       </div>
     );
-  } else if (unavailable || status?.available === false) {
+  } else if (unavailable) {
     body = (
-      <p className="border border-dashed border-border-strong bg-surface-1 px-4 py-3 text-body-sm text-fg-2">
+      <Surface level="z1" radius="card" className="px-4 py-3 text-[13px] text-(--sp-ink-2)">
         Los diagnósticos remotos solo están disponibles en una versión distribuida de la app de escritorio.
-      </p>
+      </Surface>
     );
   } else {
     body = (
-      <div role="status" aria-label="Leyendo configuración de diagnósticos" className="flex flex-col gap-4">
-        <div className="flex flex-col gap-2">
-          {TELEMETRY_ROWS.map((row) => (
-            <Skeleton key={row.label} className="h-11 w-full rounded-none" />
-          ))}
-        </div>
-        <Skeleton className="h-12 w-full rounded-none" />
-        <Skeleton className="h-11 w-[15rem] rounded-none" />
+      <div role="status" aria-label="Leyendo configuración de diagnósticos" className="space-y-2.5">
+        <div className="h-14 w-full animate-pulse rounded-[var(--sp-radius-card)] bg-(--sp-surface-elevated)" />
+        <div className="h-48 w-full animate-pulse rounded-[var(--sp-radius-card)] bg-(--sp-surface-elevated)" />
       </div>
     );
   }
@@ -108,7 +124,7 @@ export function TelemetrySettings(): ReactNode {
   return (
     <SettingsSection
       id="telemetry-settings"
-      title="Diagnósticos"
+      title="Telemetría y diagnósticos"
       description="Logs técnicos filtrados, errores con su contexto y tiempos de cada trabajo. Se ocultan rutas, credenciales, correos y SteamID, y no se adjuntan demos ni vídeos."
       status={headerStatus}
     >

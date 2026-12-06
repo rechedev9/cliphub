@@ -1,11 +1,3 @@
-/**
- * Studio tour copy. A plain module so the unit test and the e2e contract can
- * import the same strings the layer renders.
- *
- * Every nav section must own at least one chapter (enforced in
- * app-tour.test.ts): a section added to the rail without a chapter here would
- * leave the tour describing an app that no longer exists.
- */
 import { FACEIT_PLAYERS_HREF, LONG_VIDEOS_HREF, RESULTS_HREF, SHORTS_HREF } from './clips/routes.ts';
 import type { Edition } from './edition-routes.ts';
 import { SIDEBAR_GROUPS, sidebarFooterEntriesFor, sidebarGroupsFor } from './nav-groups.ts';
@@ -21,14 +13,11 @@ export interface TourPoint {
 
 export interface TourChapter {
   readonly id: string;
-  /** Rail label of the section it explains, or a short tag outside the rail. */
   readonly kicker: string;
-  /** Short name for the chapter list. */
   readonly label: string;
   readonly title: string;
   readonly lead: string;
   readonly points: readonly TourPoint[];
-  /** Where the chapter's work happens; closes the tour and navigates. */
   readonly link?: { readonly href: string; readonly label: string };
 }
 
@@ -212,24 +201,6 @@ export const TOUR_CHAPTERS: readonly TourChapter[] = [
       },
     ],
     link: { href: RESULTS_HREF, label: 'Ver mis vídeos' },
-  },
-  {
-    id: 'ideas',
-    kicker: 'Consejos',
-    label: 'Consejos',
-    title: 'Qué hacer para llegar a más gente en YouTube',
-    lead: 'Instrucciones cortas para tus Shorts y demos completas de CS2.',
-    points: [
-      {
-        term: 'Por formato',
-        text: 'Cómo empezar un Short, qué poner en título y miniatura, y cuándo publicar.',
-      },
-      {
-        term: 'Qué evitar',
-        text: 'Música que bloquea un Short, clips ajenos y enlaces a apuestas de skins.',
-      },
-    ],
-    link: { href: '/ideas', label: 'Ir a Consejos' },
   },
   {
     id: 'matches',

@@ -6,81 +6,62 @@ import {
   claudeCodeCommand,
   claudeDesktopConfigSnippet,
   getDesktopSettingsBridge,
-  parseAssistantAccess,
-  type StudioAssistantAccess,
   type StudioAssistantUpdate,
 } from '@/lib/desktop-settings';
 import { writeClipboardText } from '@/lib/clipboard-write';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Switch } from '@/components/ui/switch';
+import { useDesktopAssistantAccess, useUpdateDesktopAssistantAccessMutation } from '@/lib/studio-query/use-settings';
+import { Badge } from '@/components/ds/badge';
+import { Button } from '@/components/ds/button';
+import { Surface } from '@/components/ds/surface';
+import { Switch } from '@/components/ds/switch';
 import { SettingsSection } from './settings-section';
 
-type AssistantState =
-  | { kind: 'loading' }
-  | { kind: 'unavailable' }
-  | { kind: 'ready'; access: StudioAssistantAccess };
-
-/** Lets an assistant such as Claude drive this Studio; off until the user turns it on. */
 export function AssistantSettings(): ReactNode {
-  const [state, setState] = useState<AssistantState>({ kind: 'loading' });
-  const [pending, setPending] = useState(false);
-  const [failure, setFailure] = useState(false);
-
-  useEffect(() => {
-    const bridge = getDesktopSettingsBridge();
-    if (bridge?.getAssistantAccess === undefined) {
-      setState({ kind: 'unavailable' });
-      return;
-    }
-    let active = true;
-    void bridge.getAssistantAccess()
-      .then((value) => {
-        if (!active) return;
-        const access = parseAssistantAccess(value);
-        setState(access === null ? { kind: 'unavailable' } : { kind: 'ready', access });
-      })
-      .catch(() => { if (active) setState({ kind: 'unavailable' }); });
-    return () => { active = false; };
-  }, []);
+  const bridge = getDesktopSettingsBridge();
+  const accessQuery = useDesktopAssistantAccess();
+  const updateMutation = useUpdateDesktopAssistantAccessMutation();
+  const access = accessQuery.data;
+  const unavailable = bridge?.getAssistantAccess === undefined || accessQuery.isError || access === null;
 
   const update = (change: Partial<StudioAssistantUpdate>): void => {
-    const bridge = getDesktopSettingsBridge();
-    if (bridge?.updateAssistantAccess === undefined || state.kind !== 'ready') return;
-    setPending(true);
-    setFailure(false);
-    void bridge.updateAssistantAccess({ enabled: state.access.enabled, ...change })
-      .then((value) => {
-        const access = parseAssistantAccess(value);
-        if (access === null) setFailure(true);
-        else setState({ kind: 'ready', access });
-      })
-      .catch(() => setFailure(true))
-      .finally(() => setPending(false));
+    if (!access) return;
+    void updateMutation.mutateAsync({ enabled: access.enabled, ...change }).catch(() => {});
   };
 
   let body: ReactNode;
-  if (state.kind === 'ready') {
-    const { access } = state;
+  if (accessQuery.isLoading && access === undefined) {
     body = (
-      <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-4 border border-border bg-surface-2 px-3.5 py-3">
-          <span id="assistant-switch-label" className="font-display text-body-sm font-bold text-fg-1">
+      <div role="status" aria-label="Leyendo acceso de asistentes" className="space-y-3">
+        <div className="h-14 w-full animate-pulse rounded-[var(--sp-radius-card)] bg-(--sp-surface-elevated)" />
+        <div className="h-16 w-full animate-pulse rounded-[var(--sp-radius-card)] bg-(--sp-surface-elevated)" />
+      </div>
+    );
+  } else if (unavailable || !access) {
+    body = (
+      <Surface level="z1" radius="card" className="px-4 py-3 text-[13px] text-(--sp-ink-2)">
+        El acceso de asistentes solo está disponible en la app de escritorio, en su última versión.
+      </Surface>
+    );
+  } else {
+    body = (
+      <div className="flex flex-col gap-3">
+        <Surface level="z1" radius="card" className="flex items-center justify-between gap-4 px-4 py-3">
+          <span id="assistant-switch-label" className="text-[13px] font-semibold text-(--sp-ink-1)">
             Permitir que un asistente use Studio
           </span>
           <Switch
             checked={access.enabled}
-            disabled={pending}
+            disabled={updateMutation.isPending}
             aria-labelledby="assistant-switch-label"
             onCheckedChange={(enabled) => update({ enabled })}
           />
-        </div>
+        </Surface>
         <AutoApprovalSwitch
           id="assistant-auto-starts"
           label="Aprobar automáticamente grabaciones y renders"
           help="Los asistentes podrán abrir CS2, grabar y renderizar sin preguntarte. No incluye ningún borrado."
           checked={access.autoApproveStarts}
-          disabled={pending || !access.enabled}
+          disabled={updateMutation.isPending || !access.enabled}
           onCheckedChange={(autoApproveStarts) => update({ autoApproveStarts })}
         />
         <AutoApprovalSwitch
@@ -88,16 +69,16 @@ export function AssistantSettings(): ReactNode {
           label="Aprobar automáticamente borrar vídeos y capturas"
           help="Los asistentes podrán borrar vídeos terminados y capturas de CS2 sin preguntarte. Los demás borrados siempre piden confirmación."
           checked={access.autoApproveDeletes}
-          disabled={pending || !access.enabled}
+          disabled={updateMutation.isPending || !access.enabled}
           onCheckedChange={(autoApproveDeletes) => update({ autoApproveDeletes })}
         />
-        {failure ? (
-          <p role="alert" className="text-body-sm text-destructive">
+        {updateMutation.isError ? (
+          <p role="alert" className="text-xs text-(--sp-danger)">
             No se pudo guardar el cambio. Inténtalo de nuevo.
           </p>
         ) : null}
         {access.enabled ? (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 pt-1">
             <CopyButton
               label="Copiar configuración de Claude Desktop"
               text={claudeDesktopConfigSnippet(access.mcpPath)}
@@ -107,26 +88,20 @@ export function AssistantSettings(): ReactNode {
         ) : null}
       </div>
     );
-  } else if (state.kind === 'unavailable') {
-    body = (
-      <p className="border border-dashed border-border-strong bg-surface-1 px-4 py-3 text-body-sm text-fg-2">
-        El acceso de asistentes solo está disponible en la app de escritorio, en su última versión.
-      </p>
-    );
-  } else {
-    body = (
-      <div role="status" aria-label="Leyendo acceso de asistentes" className="flex flex-col gap-4">
-        <Skeleton className="h-14 w-full rounded-none" />
-        <Skeleton className="h-12 w-full rounded-none" />
-      </div>
-    );
   }
 
   return (
     <SettingsSection
       id="assistants"
-      title="Asistentes (Claude, ChatGPT)"
-      description="Un asistente conectado puede importar demos, crear Shorts y consultar tus partidas y vídeos. Antes de grabar o borrar te pide tu aprobación en el chat, salvo lo que apruebes automáticamente aquí. Solo funciona mientras Studio está abierto."
+      title="Asistente IA (Claude, ChatGPT)"
+      description="Un asistente conectado puede importar demos, crear Shorts y consultar tus partidas y vídeos. Antes de grabar o borrar te pide aprobación en el chat, salvo lo que apruebes automáticamente aquí. Solo funciona mientras Studio está abierto."
+      status={
+        access ? (
+          <Badge tone={access.enabled ? 'success' : 'neutral'} dot>
+            {access.enabled ? 'Activo' : 'Desactivado'}
+          </Badge>
+        ) : null
+      }
     >
       {body}
     </SettingsSection>
@@ -144,12 +119,12 @@ type AutoApprovalSwitchProps = {
 
 function AutoApprovalSwitch({ id, label, help, checked, disabled, onCheckedChange }: AutoApprovalSwitchProps): ReactNode {
   return (
-    <div className="flex items-center justify-between gap-4 border border-border bg-surface-2 px-3.5 py-3">
-      <div className="flex flex-col gap-1">
-        <span id={`${id}-label`} className="font-display text-body-sm font-bold text-fg-1">
+    <Surface level="z1" radius="card" className="flex items-center justify-between gap-4 px-4 py-3">
+      <div className="min-w-0 space-y-0.5">
+        <span id={`${id}-label`} className="block text-[13px] font-semibold text-(--sp-ink-1)">
           {label}
         </span>
-        <p className="text-body-sm text-fg-2">{help}</p>
+        <p className="text-xs leading-relaxed text-(--sp-ink-2)">{help}</p>
       </div>
       <Switch
         checked={checked}
@@ -157,7 +132,7 @@ function AutoApprovalSwitch({ id, label, help, checked, disabled, onCheckedChang
         aria-labelledby={`${id}-label`}
         onCheckedChange={onCheckedChange}
       />
-    </div>
+    </Surface>
   );
 }
 
@@ -178,12 +153,14 @@ function CopyButton({ label, text }: { label: string; text: string }): ReactNode
 
   return (
     <div className="flex flex-col gap-1">
-      <Button type="button" variant="outline" size="sm" onClick={copy}>
-        {outcome === 'copied' ? <Check aria-hidden /> : <Copy aria-hidden />}
+      <Button type="button" variant="secondary" size="sm" onClick={copy}>
+        {outcome === 'copied' ? <Check aria-hidden className="size-3.5 text-(--sp-success)" /> : <Copy aria-hidden className="size-3.5" />}
         {outcome === 'copied' ? 'Copiado' : label}
       </Button>
       {outcome === 'failed' ? (
-        <p role="alert" className="text-meta text-destructive">No se pudo copiar al portapapeles.</p>
+        <p role="alert" className="text-xs text-(--sp-danger)">
+          No se pudo copiar al portapapeles.
+        </p>
       ) : null}
     </div>
   );

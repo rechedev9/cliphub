@@ -4,8 +4,11 @@ import type { ReactNode } from 'react';
 import { streamsApi, type StreamEditPlan, type StreamJob, type StreamRenderState } from '@/lib/api/streams';
 import type { StreamShort } from '@/lib/streams/groups';
 import { formatStreamClock } from '@/lib/streams/plan';
+import { StageMonitor } from '@/components/ds/stage-monitor';
+import { FormatStageArtwork } from '@/components/produce/format-stage-artwork';
 import { StreamRenderResults } from '@/components/streams/render-results';
 import { StreamRenderStage } from '@/components/streams/render-stage';
+import { VideoPoster } from '@/components/videos/video-poster';
 
 export function StreamResultsStep({
   job,
@@ -18,6 +21,7 @@ export function StreamResultsStep({
   variantLabel,
   selectedClipId,
   onSelect,
+  onPreviewOpenChange,
 }: {
   job: StreamJob;
   stage: 'editing' | 'rendering' | 'rendered';
@@ -29,6 +33,7 @@ export function StreamResultsStep({
   variantLabel: string;
   selectedClipId: string | undefined;
   onSelect: (clipId: string) => void;
+  onPreviewOpenChange?: (open: boolean) => void;
 }): ReactNode {
   if (stage === 'rendering') {
     return <StreamRenderStage shorts={shorts} renderState={renderState} variantLabel={variantLabel} />;
@@ -42,10 +47,11 @@ export function StreamResultsStep({
         stale={stale}
         selectedClipId={selectedClipId}
         onSelect={onSelect}
+        onPreviewOpenChange={onPreviewOpenChange}
       />
     );
   }
-  return <p className="text-body-sm text-fg-3">Todavía no hay vídeos exportados.</p>;
+  return <p className="text-xs text-(--sp-ink-3)">Todavía no hay vídeos exportados.</p>;
 }
 
 export function StreamResultVideo({
@@ -53,25 +59,37 @@ export function StreamResultVideo({
   renderedPlan,
   video,
   title,
+  posterUrl,
+  previewDialogOpen = false,
 }: {
   job: StreamJob;
   renderedPlan: StreamEditPlan;
   video: StreamRenderState['videos'][number];
   title: string;
+  posterUrl?: string;
+  previewDialogOpen?: boolean;
 }): ReactNode {
   return (
-    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3">
-      <h2 className="font-semibold">{title}</h2>
-      <video
-        key={`${video.clip_id}:${renderedPlan.updated_at}`}
-        aria-label="Vídeo final"
-        controls
-        playsInline
-        preload="metadata"
-        src={streamsApi.videoUrl(job.id, renderedPlan.variant, video.clip_id, renderedPlan.updated_at)}
-        className="min-h-0 max-h-[60vh] max-w-full rounded-md bg-black"
-      />
-      <p className="text-label text-fg-3">{formatStreamClock(video.duration_seconds ?? 0)} · 1080 × 1920</p>
-    </div>
+    <StageMonitor
+      aspect="9:16"
+      interactiveTilt={false}
+      title={title}
+      subtitle={`${formatStreamClock(video.duration_seconds ?? 0)} · 1080 × 1920`}
+      className="mx-auto w-full max-w-sm"
+    >
+      {previewDialogOpen ? (
+        <VideoPoster posterUrl={posterUrl} loading="eager" fallback={<FormatStageArtwork format="stream" />} />
+      ) : (
+        <video
+          key={`${video.clip_id}:${renderedPlan.updated_at}`}
+          aria-label="Vídeo final"
+          controls
+          playsInline
+          preload="metadata"
+          src={streamsApi.videoUrl(job.id, renderedPlan.variant, video.clip_id, renderedPlan.updated_at)}
+          className="size-full bg-black object-contain"
+        />
+      )}
+    </StageMonitor>
   );
 }

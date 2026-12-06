@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { FolderOpen, Loader2, RefreshCw, Trash2 } from 'lucide-react';
-import { api } from '@/lib/api';
+import { useMemo, useState, type ReactNode } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { FolderOpen, HardDrive, Loader2, RefreshCw, Trash2 } from 'lucide-react';
 import { listLibraryMatches } from '@/lib/api/library';
 import type { StorageFile, StorageFiles } from '@/lib/api/storage';
 import type { Match, Video } from '@/lib/api/types';
@@ -24,151 +24,362 @@ import {
   type FileGroup,
   type LibraryCopyMatch,
 } from '@/lib/storage-files';
-import { LoadErrorState } from '@/components/records/load-error-state';
-import { DeleteResult, SelectionBar } from '@/components/records/selection-bar';
-import { StudioPageHeader } from '@/components/studio/page-header';
-import { Button } from '@/components/ui/button';
-import { LoadingText } from '@/components/ui/loading-text';
-import { Skeleton } from '@/components/ui/skeleton';
+import { studioQueryKeys } from '@/lib/studio-query/query-keys';
+import { useDeleteMatchMutation, useMatches } from '@/lib/studio-query/use-demos';
+import {
+  useDeleteStorageFileMutation,
+  useRescanStorageFilesMutation,
+  useRevealStorageFileMutation,
+  useStorageFiles,
+  useStorageUsage,
+} from '@/lib/studio-query/use-storage';
+import { useDeleteLoteShortMutation, useDeleteVideoMutation, useVideos } from '@/lib/studio-query/use-videos';
+import { Badge } from '@/components/ds/badge';
+import { Button } from '@/components/ds/button';
+import { ConfirmDialog } from '@/components/ds/confirm-dialog';
+import { EmptyState } from '@/components/ds/empty-state';
+import { HubLayout } from '@/components/ds/hub-layout';
+import { SectionHeader } from '@/components/ds/section-header';
+import { SegmentedControl, type SegmentedOption } from '@/components/ds/segmented-control';
+import { Surface } from '@/components/ds/surface';
 
 const ARCHIVO: CountNoun = { one: 'archivo', many: 'archivos', feminine: false };
-
-const SCAN_POLL_MS = 2000;
-/** A folder with more files than this opens folded, so one big folder does not bury the rest of the page. */
 const GROUP_PREVIEW_ROWS = 6;
+const CARD_LEFT = 'Su tarjeta sigue en Mis vídeos sin archivo: bórrala desde allí.';
 
-type Removed = { path: string; freedBytes: number; label: string; cardLeft: boolean };
-
+type StorageScope = 'all' | 'demos' | 'videos' | 'studio_demos' | 'captures';
 type MatchIndex = ReadonlyMap<string, Pick<Match, 'map' | 'player'>>;
+type Removed = { freedBytes: number; label: string; cardLeft: boolean };
+type DeleteCallbacks = {
+  deleteFile: (path: string) => Promise<number>;
+  deleteMatch: (jobId: string) => Promise<void>;
+  deleteVideo: (videoId: string) => Promise<void>;
+  deleteLoteShort: (input: { id: string; name: string }) => Promise<void>;
+};
 
-type LoadState =
-  | { kind: 'loading' }
-  | { kind: 'error'; error: unknown }
-  | { kind: 'ready'; files: StorageFiles; matches: MatchIndex };
+const SCOPE_OPTIONS: readonly SegmentedOption<StorageScope>[] = [
+  { value: 'all', label: 'Todo' },
+  { value: 'demos', label: 'Demos PC' },
+  { value: 'videos', label: 'Vídeos' },
+  { value: 'studio_demos', label: 'Copias Studio' },
+  { value: 'captures', label: 'Capturas' },
+];
 
-/** Almacenamiento: where demos and Studio videos live on this PC, with delete per file. */
 export function StorageFilesScreen({ children }: { children?: ReactNode }): ReactNode {
-  const [state, setState] = useState<LoadState>({ kind: 'loading' });
+  const queryClient = useQueryClient();
+  const filesQuery = useStorageFiles();
+  const usageQuery = useStorageUsage();
+  const matchesQuery = useMatches();
+  const videosQuery = useVideos();
+  const libraryMatchesQuery = useQuery<readonly LibraryCopyMatch[]>({
+    queryKey: ['storage', 'library-matches'],
+    queryFn: () => listLibraryMatches().catch(() => []),
+    staleTime: 60_000,
+  });
+  const rescanMutation = useRescanStorageFilesMutation();
+
+  const [scope, setScope] = useState<StorageScope>('all');
   const [notice, setNotice] = useState<{ text: string; failed: boolean } | null>(null);
   const [rescanError, setRescanError] = useState<string | null>(null);
-  const [childrenKey, setChildrenKey] = useState(0);
-  const [libraryMatches, setLibraryMatches] = useState<readonly LibraryCopyMatch[]>([]);
 
-  const load = useCallback(async (): Promise<void> => {
-    try {
-      const [files, matches] = await Promise.all([api.listStorageFiles(), api.listMatches().catch(() => [])]);
-      setState({ kind: 'ready', files, matches: new Map(matches.map((match) => [match.id, match])) });
-    } catch (err) {
-      setState({ kind: 'error', error: err });
-    }
-  }, []);
+  const files = filesQuery.data;
+  const scanning = files?.scanning ?? false;
 
-  // Only labels library copies, which a disk scan does not change, so it stays out of the scan poll.
-  const loadLibrary = useCallback(async (): Promise<void> => {
-    setLibraryMatches(await listLibraryMatches().catch(() => []));
-  }, []);
-
-  useEffect(() => {
-    void load();
-    void loadLibrary();
-  }, [load, loadLibrary]);
-
-  const scanning = state.kind === 'ready' && state.files.scanning;
-  useEffect(() => {
-    if (!scanning) return;
-    const timer = setTimeout(() => void load(), SCAN_POLL_MS);
-    return () => clearTimeout(timer);
-  }, [scanning, state, load]);
+  const matches = useMemo<MatchIndex>(
+    () => new Map((matchesQuery.data ?? []).map((match) => [match.id, match])),
+    [matchesQuery.data],
+  );
+  const videos = videosQuery.data ?? [];
+  const libraryMatches = libraryMatchesQuery.data ?? [];
 
   const rescan = async (): Promise<void> => {
     setNotice(null);
     setRescanError(null);
     try {
-      await api.rescanStorageFiles();
+      await rescanMutation.mutateAsync();
     } catch (err) {
       setRescanError(storageLoadErrorMessage(err));
     }
-    await load();
   };
 
-  const removeFile = ({ path, freedBytes, label, cardLeft }: Removed): void => {
-    setNotice({ text: `${label}: se han liberado ${formatBytes(freedBytes)}.${cardLeft ? ` ${CARD_LEFT}` : ''}`, failed: cardLeft });
-    setState((current) => {
-      if (current.kind !== 'ready') return current;
-      const keep = (file: StorageFile): boolean => file.path !== path;
-      const files = current.files;
-      return {
-        ...current,
-        files: { ...files, demos: files.demos.filter(keep), studioDemos: files.studioDemos.filter(keep), videos: files.videos.filter(keep) },
-      };
+  const removeFile = ({ freedBytes, label, cardLeft }: Removed): void => {
+    setNotice({
+      text: `${label}: se han liberado ${formatBytes(freedBytes)}.${cardLeft ? ` ${CARD_LEFT}` : ''}`,
+      failed: cardLeft,
     });
   };
 
+  const onReload = (): void => {
+    void queryClient.invalidateQueries({ queryKey: studioQueryKeys.storage.all });
+  };
+
+  const demosTotal = totalBytes(files?.demos ?? []);
+  const videosTotal = totalBytes(files?.videos ?? []);
+  const studioDemosTotal = totalBytes(files?.studioDemos ?? []);
+  const capturesTotal = usageQuery.data?.totalBytes ?? 0;
+
   let body: ReactNode;
-  if (state.kind === 'ready') {
-    body = <ReadyBody files={state.files} matches={state.matches} libraryMatches={libraryMatches} onRemoved={removeFile} onReload={() => { setChildrenKey((key) => key + 1); void load(); void loadLibrary(); }} />;
-  } else if (state.kind === 'error') {
+  if (filesQuery.isLoading && files === undefined) {
     body = (
-      <LoadErrorState
-        error={state.error}
+      <div role="status" aria-label="Buscando las demos y los vídeos de tu PC" className="space-y-4">
+        <div className="h-28 w-full animate-pulse rounded-[var(--sp-radius-card)] border border-(--sp-hairline) bg-(--sp-surface-card)" />
+        <div className="h-64 w-full animate-pulse rounded-[var(--sp-radius-card)] border border-(--sp-hairline) bg-(--sp-surface-card)" />
+      </div>
+    );
+  } else if (filesQuery.isError && files === undefined) {
+    body = (
+      <EmptyState
+        icon={<HardDrive />}
         title="No se pudieron leer los archivos de tu PC"
-        onRetry={() => {
-          setState({ kind: 'loading' });
-          void load();
-        }}
+        description="Comprueba que Studio sigue en marcha e inténtalo de nuevo."
+        action={
+          <Button type="button" variant="secondary" onClick={() => void filesQuery.refetch()}>
+            Reintentar
+          </Button>
+        }
       />
     );
-  } else {
+  } else if (files !== undefined) {
     body = (
-      <div className="flex flex-col gap-2">
-        <LoadingText spinner>Buscando las demos y los vídeos de tu PC</LoadingText>
-        <Skeleton className="h-16 w-full rounded-none" />
-        <Skeleton className="h-40 w-full rounded-none" />
+      <div className="flex flex-col gap-6">
+        <StorageBreakdownCard
+          demosBytes={demosTotal}
+          demosCount={files.demos.length}
+          demosPending={files.scanning && files.scannedAt === null}
+          videosBytes={videosTotal}
+          videosCount={files.videos.length}
+          studioDemosBytes={studioDemosTotal}
+          studioDemosCount={files.studioDemos.length}
+          capturesBytes={capturesTotal}
+          scanning={scanning}
+        />
+
+        <ReadyBody
+          scope={scope}
+          files={files}
+          matches={matches}
+          videos={videos}
+          libraryMatches={libraryMatches}
+          onRemoved={removeFile}
+          onReload={onReload}
+        />
+
+        {scope === 'all' || scope === 'captures' ? children : null}
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-8">
-      <StudioPageHeader
-        title="Almacenamiento"
-        description="Dónde están las demos de tu PC y los vídeos que ha creado Studio. Borra lo que ya no necesites."
-        actions={
-          <Button type="button" variant="outline" size="sm" disabled={state.kind !== 'ready' || scanning} onClick={() => void rescan()}>
-            {scanning ? <Loader2 aria-hidden className="motion-safe:animate-spin" /> : <RefreshCw aria-hidden />}
-            {scanning ? 'Buscando demos…' : 'Buscar de nuevo'}
-          </Button>
-        }
-      />
-      {notice ? <DeleteResult result={notice} /> : null}
-      {rescanError ? <p role="alert" className="text-body-sm text-destructive">{rescanError}</p> : null}
+    <HubLayout
+      title="Almacenamiento"
+      description="Dónde están las demos de tu PC, los vídeos creados por Studio y las capturas temporales."
+      meta={
+        scanning ? (
+          <Badge tone="brand" dot pulse>
+            Buscando demos…
+          </Badge>
+        ) : undefined
+      }
+      actions={
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          disabled={files === undefined || scanning || rescanMutation.isPending}
+          onClick={() => void rescan()}
+        >
+          {scanning || rescanMutation.isPending ? (
+            <Loader2 aria-hidden className="size-3.5 animate-spin motion-reduce:animate-none" />
+          ) : (
+            <RefreshCw aria-hidden className="size-3.5" />
+          )}
+          {scanning ? 'Buscando demos…' : 'Buscar de nuevo'}
+        </Button>
+      }
+      toolbar={
+        <div className="flex w-full flex-wrap items-center justify-between gap-3">
+          <SegmentedControl
+            value={scope}
+            onValueChange={setScope}
+            options={SCOPE_OPTIONS}
+            aria-label="Filtrar categoría de almacenamiento"
+          />
+          {files ? (
+            <span className="truncate font-mono text-xs text-(--sp-ink-3)" title={files.dataDir}>
+              {files.dataDir}
+            </span>
+          ) : null}
+        </div>
+      }
+    >
+      {notice ? (
+        <Surface
+          level="z2"
+          radius="card"
+          role="status"
+          className="mb-4 px-4 py-3 text-[13px]"
+        >
+          <span className={notice.failed ? 'text-(--sp-warning)' : 'text-(--sp-success)'}>
+            {notice.text}
+          </span>
+        </Surface>
+      ) : null}
+      {rescanError ? (
+        <p role="alert" className="mb-4 text-[13px] text-(--sp-danger)">
+          {rescanError}
+        </p>
+      ) : null}
       {body}
-      <div key={childrenKey}>{children}</div>
-    </div>
+    </HubLayout>
+  );
+}
+
+function StorageBreakdownCard({
+  demosBytes,
+  demosCount,
+  demosPending,
+  videosBytes,
+  videosCount,
+  studioDemosBytes,
+  studioDemosCount,
+  capturesBytes,
+  scanning,
+}: {
+  demosBytes: number;
+  demosCount: number;
+  demosPending: boolean;
+  videosBytes: number;
+  videosCount: number;
+  studioDemosBytes: number;
+  studioDemosCount: number;
+  capturesBytes: number;
+  scanning: boolean;
+}): ReactNode {
+  const total = demosBytes + videosBytes + studioDemosBytes + capturesBytes;
+  const pct = (bytes: number): number => (total > 0 ? Math.max(bytes > 0 ? 2 : 0, (bytes / total) * 100) : 0);
+
+  const items = [
+    {
+      key: 'demos',
+      label: 'Demos en tu PC',
+      bytes: demosBytes,
+      detail: demosPending ? 'Buscando…' : `${demosCount} ${demosCount === 1 ? 'archivo' : 'archivos'}`,
+      dotClass: 'bg-(--sp-ink-2)',
+    },
+    {
+      key: 'videos',
+      label: 'Vídeos de Studio',
+      bytes: videosBytes,
+      detail: `${videosCount} ${videosCount === 1 ? 'archivo' : 'archivos'}`,
+      dotClass: 'bg-(--sp-brand-pulse)',
+    },
+    {
+      key: 'studio-demos',
+      label: 'Copias de Studio',
+      bytes: studioDemosBytes,
+      detail: `${studioDemosCount} ${studioDemosCount === 1 ? 'archivo' : 'archivos'}`,
+      dotClass: 'bg-(--sp-warning)',
+    },
+    {
+      key: 'captures',
+      label: 'Capturas temporales',
+      bytes: capturesBytes,
+      detail: 'Demos completas',
+      dotClass: 'bg-(--sp-success)',
+    },
+  ];
+
+  return (
+    <Surface level="z2" radius="card" className="flex flex-col gap-4 p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <div>
+          <p className="text-xs font-medium text-(--sp-ink-3)">Espacio total indexado</p>
+          <p className="mt-0.5 font-mono text-[22px] font-semibold tracking-tight text-(--sp-ink-1) tabular-nums">
+            {demosPending && total === 0 ? 'Calculando…' : formatBytes(total)}
+          </p>
+        </div>
+        {scanning ? <Badge tone="neutral">Escaneando discos</Badge> : null}
+      </div>
+
+      <div
+        aria-label="Distribución de espacio en disco"
+        className="flex h-2.5 w-full overflow-hidden rounded-full bg-(--sp-surface-elevated)"
+      >
+        {items.map((item) => {
+          const width = pct(item.bytes);
+          if (width === 0) return null;
+          return (
+            <span
+              key={item.key}
+              className={`h-full ${item.dotClass} transition-[width] duration-300`}
+              style={{ width: `${width}%` }}
+              title={`${item.label}: ${formatBytes(item.bytes)}`}
+            />
+          );
+        })}
+      </div>
+
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {items.map((item) => (
+          <div
+            key={item.key}
+            className="flex flex-col gap-1 rounded-[var(--sp-radius-control)] border border-(--sp-hairline) bg-(--sp-surface-shell) px-3 py-2.5"
+          >
+            <dt className="flex items-center gap-2 text-xs text-(--sp-ink-2)">
+              <span aria-hidden className={`size-2 shrink-0 rounded-full ${item.dotClass}`} />
+              <span className="truncate">{item.label}</span>
+            </dt>
+            <dd className="flex items-baseline justify-between gap-2">
+              <span className="font-mono text-sm font-semibold text-(--sp-ink-1) tabular-nums">
+                {item.key === 'demos' && demosPending ? '…' : formatBytes(item.bytes)}
+              </span>
+              <span className="text-xs text-(--sp-ink-3) tabular-nums">{item.detail}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </Surface>
   );
 }
 
 function ReadyBody({
+  scope,
   files,
   matches,
+  videos,
   libraryMatches,
   onRemoved,
   onReload,
 }: {
+  scope: StorageScope;
   files: StorageFiles;
   matches: MatchIndex;
+  videos: readonly Video[];
   libraryMatches: readonly LibraryCopyMatch[];
   onRemoved: (removed: Removed) => void;
   onReload: () => void;
 }): ReactNode {
+  const deleteFileMutation = useDeleteStorageFileMutation();
+  const deleteMatchMutation = useDeleteMatchMutation();
+  const deleteVideoMutation = useDeleteVideoMutation();
+  const deleteLoteShortMutation = useDeleteLoteShortMutation();
+
+  const callbacks: DeleteCallbacks = {
+    deleteFile: (path) => deleteFileMutation.mutateAsync(path),
+    deleteMatch: (jobId) => deleteMatchMutation.mutateAsync(jobId),
+    deleteVideo: (videoId) => deleteVideoMutation.mutateAsync(videoId),
+    deleteLoteShort: (input) => deleteLoteShortMutation.mutateAsync(input),
+  };
+
   const demoGroups = useMemo(() => groupByFolder(files.demos), [files.demos]);
   const videoGroups = useMemo(() => groupByKind(files.videos), [files.videos]);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkResult, setBulkResult] = useState<{ text: string; failed: boolean } | null>(null);
 
-  // A Studio copy without a job has no partida to delete, so it cannot be chosen.
-  const chosen = [...files.demos, ...files.videos, ...files.studioDemos.filter(hasJob)].filter((file) => selected.has(file.path));
+  const chosen = [...files.demos, ...files.videos, ...files.studioDemos.filter(hasJob)].filter((file) =>
+    selected.has(file.path),
+  );
 
   const toggle = (paths: readonly string[], on: boolean): void => {
     setSelected((current) => {
@@ -184,10 +395,14 @@ function ReadyBody({
   const deleteChosen = async (): Promise<void> => {
     setBulkBusy(true);
     setBulkResult(null);
-    const videos = chosen.some(hasVideoCard) ? await api.listVideos().catch(() => []) : [];
-    // Copies go last: deleting a partida also removes the videos of its job.
-    const loose = await settleEach(chosen.filter((file) => file.kind !== 'studio_demo'), (file) => deleteStorageEntry(file, videos));
-    const copies = await settleEach(chosen.filter((file) => file.kind === 'studio_demo'), (file) => deleteStorageEntry(file, videos));
+    const loose = await settleEach(
+      chosen.filter((file) => file.kind !== 'studio_demo'),
+      (file) => deleteStorageEntry(file, videos, callbacks),
+    );
+    const copies = await settleEach(
+      chosen.filter((file) => file.kind === 'studio_demo'),
+      (file) => deleteStorageEntry(file, videos, callbacks),
+    );
     const done = [...loose.done, ...copies.done];
     const failed = [...loose.failed, ...copies.failed];
     const freed = done.reduce((sum, { value }) => sum + value.freed, 0);
@@ -200,7 +415,6 @@ function ReadyBody({
       reason: failed[0] ? deleteErrorMessage(failed[0].error) : undefined,
     });
     setBulkResult({ failed: failed.length > 0 || cardsLeft > 0, text: summary + cardsLeftText(cardsLeft) });
-    // Failures and files picked during the delete stay chosen.
     setSelected((current) => withoutKeys(current, done.map(({ item }) => item.path)));
     setBulkBusy(false);
     onReload();
@@ -215,109 +429,160 @@ function ReadyBody({
     onToggle: () => toggle([file.path], !selected.has(file.path)),
   });
 
+  const showDemos = scope === 'all' || scope === 'demos';
+  const showVideos = scope === 'all' || scope === 'videos';
+  const showCopies = scope === 'all' || scope === 'studio_demos';
+
   return (
-    <div className="flex flex-col gap-8">
-      <dl className="grid gap-px border border-border bg-border @[40rem]/content:grid-cols-3">
-        <Summary label="Demos en tu PC" files={files.demos} pending={files.scanning && files.scannedAt === null} />
-        <Summary label="Copias de demos en Studio" files={files.studioDemos} />
-        <Summary label="Vídeos creados por Studio" files={files.videos} />
-      </dl>
-
-      <Section
-        title="Demos en tu PC"
-        description="Todos los archivos .dem de tus discos, agrupados por carpeta."
-      >
-        {demoGroups.length === 0 ? (
-          <EmptyLine>{files.scanning ? 'Buscando en todos tus discos. La lista se completa sola.' : 'No hay demos en tu PC fuera de Studio.'}</EmptyLine>
-        ) : (
-          demoGroups.map((group) => (
-            <Group key={group.key} group={group} {...groupProps(group)}>
-              {group.files.map((file) => (
-                <FileRow key={file.path} file={file} title={splitPath(file.path).name} onRemoved={onRemoved} {...rowProps(file)} />
+    <div className="flex flex-col gap-6">
+      {showDemos ? (
+        <Surface level="z2" radius="card" className="flex flex-col gap-4 p-5">
+          <SectionHeader
+            title="Demos en tu PC"
+            count={files.demos.length}
+            description="Archivos .dem encontrados en tus discos, agrupados por carpeta."
+          />
+          {demoGroups.length === 0 ? (
+            <EmptyLine>
+              {files.scanning ? 'Buscando en todos tus discos. La lista se completa sola.' : 'No hay demos en tu PC fuera de Studio.'}
+            </EmptyLine>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {demoGroups.map((group) => (
+                <Group key={group.key} group={group} {...groupProps(group)}>
+                  {group.files.map((file) => (
+                    <FileRow
+                      key={file.path}
+                      file={file}
+                      title={splitPath(file.path).name}
+                      videos={videos}
+                      callbacks={callbacks}
+                      onRemoved={onRemoved}
+                      {...rowProps(file)}
+                    />
+                  ))}
+                </Group>
               ))}
-            </Group>
-          ))
-        )}
-      </Section>
+            </div>
+          )}
+        </Surface>
+      ) : null}
 
-      <Section
-        title="Vídeos creados por Studio"
-        description={<>Se guardan en la carpeta de Studio: <span className="break-all font-mono text-meta">{files.dataDir}</span></>}
-      >
-        {videoGroups.length === 0 ? (
-          <EmptyLine>Todavía no has creado ningún vídeo.</EmptyLine>
-        ) : (
-          videoGroups.map((group) => (
-            <Group key={group.key} group={group} {...groupProps(group)}>
-              {group.files.map((file) => (
-                <FileRow
-                  key={file.path}
-                  file={file}
-                  {...rowProps(file)}
-                  title={matchLabel(file.jobId, matches) ?? splitPath(file.path).name}
-                  subtitle={matchLabel(file.jobId, matches) ? splitPath(file.path).name : undefined}
-                  onRemoved={onRemoved}
-                />
+      {showVideos ? (
+        <Surface level="z2" radius="card" className="flex flex-col gap-4 p-5">
+          <SectionHeader
+            title="Vídeos creados por Studio"
+            count={files.videos.length}
+            description={
+              <>
+                Guardados en <span className="font-mono text-(--sp-ink-2)">{files.dataDir}</span>
+              </>
+            }
+          />
+          {videoGroups.length === 0 ? (
+            <EmptyLine>Todavía no has creado ningún vídeo.</EmptyLine>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {videoGroups.map((group) => (
+                <Group key={group.key} group={group} {...groupProps(group)}>
+                  {group.files.map((file) => (
+                    <FileRow
+                      key={file.path}
+                      file={file}
+                      {...rowProps(file)}
+                      title={matchLabel(file.jobId, matches) ?? splitPath(file.path).name}
+                      subtitle={matchLabel(file.jobId, matches) ? splitPath(file.path).name : undefined}
+                      videos={videos}
+                      callbacks={callbacks}
+                      onRemoved={onRemoved}
+                    />
+                  ))}
+                </Group>
               ))}
-            </Group>
-          ))
-        )}
-      </Section>
+            </div>
+          )}
+        </Surface>
+      ) : null}
 
-      <Section
-        title="Copias de demos en Studio"
-        description="Al cargar una demo, Studio guarda una copia para analizarla y grabarla. Borrar la partida quita la copia, sus vídeos y sus capturas. Tu .dem original no se toca."
-      >
-        {files.studioDemos.length === 0 ? (
-          <EmptyLine>Studio no guarda ninguna copia.</EmptyLine>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {files.studioDemos.map((file) => (
-              <StudioDemoRow key={file.path} file={file} label={matchLabel(file.jobId, matches) ?? libraryCopyLabel(file.path, libraryMatches)} onDeleted={onReload} {...rowProps(file)} />
-            ))}
-          </ul>
-        )}
-      </Section>
-      {bulkResult && chosen.length === 0 ? <DeleteResult result={bulkResult} /> : null}
+      {showCopies ? (
+        <Surface level="z2" radius="card" className="flex flex-col gap-4 p-5">
+          <SectionHeader
+            title="Copias de demos en Studio"
+            count={files.studioDemos.length}
+            description="Al cargar una demo, Studio guarda una copia para analizarla y grabarla. Borrar la partida quita la copia, sus vídeos y sus capturas. Tu .dem original no se toca."
+          />
+          {files.studioDemos.length === 0 ? (
+            <EmptyLine>Studio no guarda ninguna copia.</EmptyLine>
+          ) : (
+            <Surface level="z1" radius="card" className="overflow-hidden">
+              <ul className="divide-y divide-(--sp-hairline)">
+                {files.studioDemos.map((file) => (
+                  <StudioDemoRow
+                    key={file.path}
+                    file={file}
+                    label={matchLabel(file.jobId, matches) ?? libraryCopyLabel(file.path, libraryMatches)}
+                    onDeleteMatch={callbacks.deleteMatch}
+                    onDeleted={onReload}
+                    {...rowProps(file)}
+                  />
+                ))}
+              </ul>
+            </Surface>
+          )}
+        </Surface>
+      ) : null}
+
+      {bulkResult && chosen.length === 0 ? (
+        <Surface level="z2" radius="card" role="status" className="px-4 py-3 text-[13px]">
+          <span className={bulkResult.failed ? 'text-(--sp-warning)' : 'text-(--sp-success)'}>
+            {bulkResult.text}
+          </span>
+        </Surface>
+      ) : null}
+
       {chosen.length > 0 ? (
-        <SelectionBar
-          count={chosen.length}
-          noun={ARCHIVO}
-          busy={bulkBusy}
-          detail={formatBytes(totalBytes(chosen))}
-          confirmDescription={`${bulkDeleteWarning(chosen)} No se puede deshacer.`}
-          result={bulkResult}
-          onDelete={() => void deleteChosen()}
-          onClear={() => setSelected(new Set())}
-        />
+        <Surface
+          level="z3"
+          radius="card"
+          role="region"
+          aria-label="Selección de archivos"
+          className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+        >
+          <div className="flex flex-wrap items-center gap-3">
+            <Badge tone="brand" mono>
+              {chosen.length} {chosen.length === 1 ? ARCHIVO.one : ARCHIVO.many}
+            </Badge>
+            <span className="font-mono text-xs text-(--sp-ink-2) tabular-nums">
+              {formatBytes(totalBytes(chosen))}
+            </span>
+            {bulkResult ? (
+              <span className={bulkResult.failed ? 'text-xs text-(--sp-warning)' : 'text-xs text-(--sp-success)'}>
+                {bulkResult.text}
+              </span>
+            ) : null}
+          </div>
+          <div className="flex items-center gap-2">
+            <Button type="button" variant="ghost" size="sm" disabled={bulkBusy} onClick={() => setSelected(new Set())}>
+              Cancelar selección
+            </Button>
+            <ConfirmDialog
+              title={`Borrar ${chosen.length} ${chosen.length === 1 ? ARCHIVO.one : ARCHIVO.many}`}
+              description={`${bulkDeleteWarning(chosen)} No se puede deshacer.`}
+              confirmLabel="Borrar seleccionados"
+              pendingLabel="Borrando…"
+              tone="destructive"
+              onConfirm={deleteChosen}
+              trigger={
+                <Button type="button" variant="destructive" size="sm" loading={bulkBusy}>
+                  <Trash2 aria-hidden className="size-3.5" />
+                  Borrar seleccionados
+                </Button>
+              }
+            />
+          </div>
+        </Surface>
       ) : null}
     </div>
-  );
-}
-
-function Summary({ label, files, pending = false }: { label: string; files: readonly StorageFile[]; pending?: boolean }): ReactNode {
-  return (
-    <div className="flex flex-col gap-1 bg-surface-1 px-4 py-3">
-      <dt className="text-body-sm text-fg-2">{label}</dt>
-      <dd className="font-display text-title font-bold tabular-nums text-fg-1">
-        {pending ? <span className="text-body-sm font-normal text-fg-3">Buscando…</span> : formatBytes(totalBytes(files))}
-        <span className="ml-2 text-body-sm font-normal text-fg-2">
-          {pending ? '' : `${files.length} ${files.length === 1 ? 'archivo' : 'archivos'}`}
-        </span>
-      </dd>
-    </div>
-  );
-}
-
-function Section({ title, description, children }: { title: string; description: ReactNode; children: ReactNode }): ReactNode {
-  return (
-    <section className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1">
-        <h2 className="font-display text-title font-bold text-fg-1">{title}</h2>
-        <p className="measure-read text-body-sm text-fg-2">{description}</p>
-      </div>
-      {children}
-    </section>
   );
 }
 
@@ -335,45 +600,54 @@ function Group({
   const [open, setOpen] = useState(false);
   const hidden = open ? 0 : Math.max(0, children.length - GROUP_PREVIEW_ROWS);
   return (
-    <div className="flex flex-col border border-border bg-surface-1">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border px-3.5 py-2.5">
-        <label className="flex min-w-0 items-baseline gap-3">
+    <Surface level="z1" radius="card" className="overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-(--sp-hairline) bg-(--sp-surface-elevated)/40 px-3.5 py-2.5">
+        <label className="flex min-w-0 cursor-pointer items-center gap-2.5">
           <input
             type="checkbox"
             aria-label={`Elegir todos los archivos de ${group.label}`}
             checked={allChosen}
             onChange={() => onToggle(!allChosen)}
-            className="size-4 shrink-0 translate-y-0.5 accent-primary"
+            className="size-4 shrink-0 accent-(--sp-cta-bg)"
           />
-          <span className="min-w-0 break-all font-mono text-meta text-fg-1">{group.label}</span>
+          <span className="min-w-0 truncate font-mono text-xs text-(--sp-ink-1)" title={group.label}>
+            {group.label}
+          </span>
         </label>
-        <span className="text-meta tabular-nums text-fg-2">
+        <Badge tone="neutral" mono>
           {formatBytes(group.totalBytes)} · {group.files.length} {group.files.length === 1 ? 'archivo' : 'archivos'}
-        </span>
+        </Badge>
       </div>
-      <ul className="flex flex-col divide-y divide-border">{hidden > 0 ? children.slice(0, GROUP_PREVIEW_ROWS) : children}</ul>
+      <ul className="divide-y divide-(--sp-hairline)">
+        {hidden > 0 ? children.slice(0, GROUP_PREVIEW_ROWS) : children}
+      </ul>
       {hidden > 0 ? (
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="h-10 border-t border-border px-3.5 text-left text-body-sm text-fg-2 transition-[color,background-color] duration-(--dur-fast) hover:bg-surface-3 hover:text-fg-1"
+          className="h-9 w-full border-t border-(--sp-hairline) px-3.5 text-left text-xs font-medium text-(--sp-ink-2) transition-colors hover:bg-(--sp-surface-elevated) hover:text-(--sp-ink-1)"
         >
           Mostrar {hidden === 1 ? 'el archivo restante' : `los ${hidden} archivos restantes`}
         </button>
       ) : null}
-    </div>
+    </Surface>
   );
 }
 
 function EmptyLine({ children }: { children: ReactNode }): ReactNode {
-  return <p className="border border-dashed border-border-strong bg-surface-1 px-4 py-3 text-body-sm text-fg-2">{children}</p>;
+  return (
+    <Surface level="z1" radius="card" className="px-4 py-3 text-[13px] text-(--sp-ink-2)">
+      {children}
+    </Surface>
+  );
 }
 
-/** One deletable file; "Borrar" asks inline before it deletes for good. */
 function FileRow({
   file,
   title,
   subtitle,
+  videos,
+  callbacks,
   onRemoved,
   checked,
   onToggle,
@@ -381,148 +655,153 @@ function FileRow({
   file: StorageFile;
   title: string;
   subtitle?: string;
+  videos: readonly Video[];
+  callbacks: DeleteCallbacks;
   onRemoved: (removed: Removed) => void;
   checked: boolean;
   onToggle: () => void;
 }): ReactNode {
-  const [armed, setArmed] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const meta = [subtitle, formatBytes(file.sizeBytes), formatFileDate(file.modifiedAt)].filter(Boolean).join(' · ');
 
   const confirm = async (): Promise<void> => {
-    if (deleting) return;
-    setDeleting(true);
     setError(null);
     try {
-      const { freed, cardLeft } = await deleteStorageEntry(file, hasVideoCard(file) ? await api.listVideos().catch(() => []) : []);
-      onRemoved({ path: file.path, freedBytes: freed, label: title, cardLeft });
+      const { freed, cardLeft } = await deleteStorageEntry(file, videos, callbacks);
+      onRemoved({ freedBytes: freed, label: title, cardLeft });
     } catch (err) {
       setError(deleteErrorMessage(err));
-      setArmed(false);
-      setDeleting(false);
     }
   };
 
   return (
-    <li className="flex flex-col gap-2 px-3.5 py-2.5">
+    <li className="flex flex-col gap-1.5 px-3.5 py-2.5 transition-colors hover:bg-(--sp-surface-elevated)/50">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <RowCheckbox name={title} checked={checked} onToggle={onToggle} />
           <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="truncate text-body-sm font-semibold text-fg-1" title={file.path}>{title}</span>
-            <span className="text-meta tabular-nums text-fg-2">{meta}</span>
+            <span className="truncate text-[13px] font-medium text-(--sp-ink-1)" title={file.path}>
+              {title}
+            </span>
+            <span className="font-mono text-xs text-(--sp-ink-3) tabular-nums">{meta}</span>
           </div>
         </div>
         <div className="flex items-center gap-1">
           <RevealButton path={file.path} name={title} />
-          {armed ? null : (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => { setError(null); setArmed(true); }}
-              className="hover:bg-destructive/10 hover:text-destructive"
-              aria-label={`Borrar ${title}`}
-            >
-              <Trash2 aria-hidden />
-              Borrar
-            </Button>
-          )}
+          <ConfirmDialog
+            title={`Borrar ${title}`}
+            description={`${file.kind === 'demo' ? 'Se borra este .dem de tu PC.' : `Se borra este vídeo (${STORAGE_FILE_KIND_LABEL[file.kind]}).`} No se puede deshacer.`}
+            confirmLabel="Borrar"
+            pendingLabel="Borrando…"
+            tone="destructive"
+            onConfirm={confirm}
+            trigger={
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="hover:bg-(--sp-danger)/12 hover:text-(--sp-danger)"
+                aria-label={`Borrar ${title}`}
+              >
+                <Trash2 aria-hidden className="size-3.5" />
+                Borrar
+              </Button>
+            }
+          />
         </div>
       </div>
-      {armed ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="text-body-sm text-fg-2">
-            {file.kind === 'demo' ? 'Se borra este .dem de tu PC.' : `Se borra este vídeo (${STORAGE_FILE_KIND_LABEL[file.kind]}).`} No se puede deshacer.
-          </p>
-          <Button type="button" variant="destructive" size="sm" autoFocus loading={deleting} loadingText="Borrando…" onClick={() => void confirm()}>
-            <Trash2 aria-hidden />
-            Borrar
-          </Button>
-          <Button type="button" variant="outline" size="sm" disabled={deleting} onClick={() => setArmed(false)}>Cancelar</Button>
-        </div>
-      ) : null}
       {error ? (
-        <p role="status" className={`text-body-sm ${deleteFeedbackTone(error) === 'notice' ? 'text-fg-2' : 'text-destructive'}`}>{error}</p>
+        <p
+          role="status"
+          className={deleteFeedbackTone(error) === 'notice' ? 'text-xs text-(--sp-ink-2)' : 'text-xs text-(--sp-danger)'}
+        >
+          {error}
+        </p>
       ) : null}
     </li>
   );
 }
 
-/** A Studio demo copy goes with its match; a library copy has no match to delete here. */
 function StudioDemoRow({
   file,
   label,
+  onDeleteMatch,
   onDeleted,
   checked,
   onToggle,
 }: {
   file: StorageFile;
   label: string | null;
+  onDeleteMatch: (jobId: string) => Promise<void>;
   onDeleted: () => void;
   checked: boolean;
   onToggle: () => void;
 }): ReactNode {
-  const [armed, setArmed] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const title = label ?? (file.jobId ? 'Partida sin nombre' : 'Demo de la biblioteca');
   const jobId = file.jobId;
 
   const confirm = async (): Promise<void> => {
-    if (deleting || jobId === undefined) return;
-    setDeleting(true);
+    if (jobId === undefined) return;
     setError(null);
     try {
-      await api.deleteMatch(jobId);
+      await onDeleteMatch(jobId);
       onDeleted();
     } catch (err) {
       setError(deleteErrorMessage(err));
-      setArmed(false);
-      setDeleting(false);
     }
   };
 
   return (
-    <li className="flex flex-col gap-2 border border-border bg-surface-1 px-3.5 py-2.5">
+    <li className="flex flex-col gap-1.5 px-3.5 py-2.5 transition-colors hover:bg-(--sp-surface-elevated)/50">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          {/* A copy Studio cannot delete keeps the checkbox column, so names line up. */}
-          {jobId === undefined ? <span aria-hidden className="size-4 shrink-0" /> : <RowCheckbox name={title} checked={checked} onToggle={onToggle} />}
+          {jobId === undefined ? (
+            <span aria-hidden className="size-4 shrink-0" />
+          ) : (
+            <RowCheckbox name={title} checked={checked} onToggle={onToggle} />
+          )}
           <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="truncate text-body-sm font-semibold text-fg-1" title={file.path}>{title}</span>
-            <span className="text-meta tabular-nums text-fg-2">{formatBytes(file.sizeBytes)} · {formatFileDate(file.modifiedAt)}</span>
+            <span className="truncate text-[13px] font-medium text-(--sp-ink-1)" title={file.path}>
+              {title}
+            </span>
+            <span className="font-mono text-xs text-(--sp-ink-3) tabular-nums">
+              {formatBytes(file.sizeBytes)} · {formatFileDate(file.modifiedAt)}
+            </span>
           </div>
         </div>
         <div className="flex items-center gap-1">
           <RevealButton path={file.path} name={title} />
-          {jobId === undefined || armed ? null : (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => { setError(null); setArmed(true); }}
-              className="hover:bg-destructive/10 hover:text-destructive"
-            >
-              <Trash2 aria-hidden />
-              Borrar partida
-            </Button>
-          )}
+          {jobId !== undefined ? (
+            <ConfirmDialog
+              title={`Borrar partida ${title}`}
+              description="Se borra la partida de Studio con sus vídeos y capturas. No se puede deshacer."
+              confirmLabel="Borrar partida"
+              pendingLabel="Borrando…"
+              tone="destructive"
+              onConfirm={confirm}
+              trigger={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="hover:bg-(--sp-danger)/12 hover:text-(--sp-danger)"
+                >
+                  <Trash2 aria-hidden className="size-3.5" />
+                  Borrar partida
+                </Button>
+              }
+            />
+          ) : null}
         </div>
       </div>
-      {armed ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="text-body-sm text-fg-2">Se borra la partida de Studio con sus vídeos y capturas. No se puede deshacer.</p>
-          <Button type="button" variant="destructive" size="sm" autoFocus loading={deleting} loadingText="Borrando…" onClick={() => void confirm()}>
-            <Trash2 aria-hidden />
-            Borrar partida
-          </Button>
-          <Button type="button" variant="outline" size="sm" disabled={deleting} onClick={() => setArmed(false)}>Cancelar</Button>
-        </div>
-      ) : null}
       {error ? (
-        <p role="status" className={`text-body-sm ${deleteFeedbackTone(error) === 'notice' ? 'text-fg-2' : 'text-destructive'}`}>{error}</p>
+        <p
+          role="status"
+          className={deleteFeedbackTone(error) === 'notice' ? 'text-xs text-(--sp-ink-2)' : 'text-xs text-(--sp-danger)'}
+        >
+          {error}
+        </p>
       ) : null}
     </li>
   );
@@ -530,27 +809,35 @@ function StudioDemoRow({
 
 function RevealButton({ path, name }: { path: string; name: string }): ReactNode {
   const [failed, setFailed] = useState(false);
+  const revealMutation = useRevealStorageFileMutation();
   return (
     <Button
       type="button"
       variant="ghost"
       size="sm"
+      disabled={revealMutation.isPending}
       onClick={() => {
         setFailed(false);
-        api.revealStorageFile(path).catch(() => setFailed(true));
+        revealMutation.mutateAsync(path).catch(() => setFailed(true));
       }}
       aria-label={`Mostrar ${name} en la carpeta`}
       title={failed ? 'No se pudo abrir la carpeta. Pulsa Buscar de nuevo.' : path}
     >
-      <FolderOpen aria-hidden />
-      <span className="hidden @[48rem]/content:inline">{failed ? 'No se pudo abrir' : 'Mostrar en carpeta'}</span>
+      <FolderOpen aria-hidden className="size-3.5" />
+      <span className="hidden lg:inline">{failed ? 'No se pudo abrir' : 'Mostrar en carpeta'}</span>
     </Button>
   );
 }
 
 function RowCheckbox({ name, checked, onToggle }: { name: string; checked: boolean; onToggle: () => void }): ReactNode {
   return (
-    <input type="checkbox" aria-label={`Elegir ${name}`} checked={checked} onChange={onToggle} className="size-4 shrink-0 accent-primary" />
+    <input
+      type="checkbox"
+      aria-label={`Elegir ${name}`}
+      checked={checked}
+      onChange={onToggle}
+      className="size-4 shrink-0 accent-(--sp-cta-bg)"
+    />
   );
 }
 
@@ -558,12 +845,9 @@ function hasJob(file: StorageFile): boolean {
   return file.jobId !== undefined;
 }
 
-/** Only Short and Demo completa renders have a Mis vídeos card to drop with the file. */
 function hasVideoCard(file: StorageFile): boolean {
   return file.kind === 'short' || file.kind === 'full_demo';
 }
-
-type Deleted = { freed: number; cardLeft: boolean };
 
 function cardsLeftText(count: number): string {
   if (count === 0) return '';
@@ -571,20 +855,23 @@ function cardsLeftText(count: number): string {
   return ` ${count} vídeos borrados siguen en Mis vídeos sin archivo: bórralos desde allí.`;
 }
 
-const CARD_LEFT = 'Su tarjeta sigue en Mis vídeos sin archivo: bórrala desde allí.';
-
-/** Deletes one listed file and returns the bytes it freed. A Studio copy goes with its partida. */
-async function deleteStorageEntry(file: StorageFile, videos: readonly Video[]): Promise<Deleted> {
+async function deleteStorageEntry(
+  file: StorageFile,
+  videos: readonly Video[],
+  callbacks: DeleteCallbacks,
+): Promise<{ freed: number; cardLeft: boolean }> {
   if (file.kind === 'studio_demo') {
     if (file.jobId === undefined) throw new Error('Esta copia no tiene partida que borrar.');
-    await api.deleteMatch(file.jobId);
+    await callbacks.deleteMatch(file.jobId);
     return { freed: file.sizeBytes, cardLeft: false };
   }
-  const card = libraryVideoFor(videos, file);
-  if (card !== null && card.loteShort !== null) await api.deleteLoteShort(card.id, card.loteShort);
-  const freed = await api.deleteStorageFile(file.path);
+  const card = hasVideoCard(file) ? libraryVideoFor(videos, file) : null;
+  if (card !== null && card.loteShort !== null) {
+    await callbacks.deleteLoteShort({ id: card.id, name: card.loteShort });
+  }
+  const freed = await callbacks.deleteFile(file.path);
   if (card === null || card.loteShort !== null) return { freed, cardLeft: false };
-  const cardLeft = await api.deleteVideo(card.id).then(
+  const cardLeft = await callbacks.deleteVideo(card.id).then(
     () => false,
     () => true,
   );

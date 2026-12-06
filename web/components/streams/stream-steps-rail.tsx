@@ -1,14 +1,19 @@
 'use client';
+
 import type { ReactNode } from 'react';
+import { Check } from 'lucide-react';
 import { STREAM_WORKFLOW_STEPS, type StreamStep, type StreamStepEntry } from '@/lib/streams/editor';
-import { FORMAT_TONE } from '@/components/studio/format-tone';
+import { DS_FOCUS_RING } from '@/components/ds/button';
 import { cn } from '@/lib/utils';
+
 export type StreamAutosaveState = 'saving' | 'saved' | 'failed';
-const AUTOSAVE_LABEL = {
-  saving: 'Guardando borrador…',
+
+const AUTOSAVE_LABEL: Record<StreamAutosaveState, string> = {
+  saving: 'Guardando borrador...',
   saved: 'Borrador guardado en este PC',
   failed: 'Borrador local · guardado pendiente',
 };
+
 export function StreamStepsRail({
   steps,
   activeStep,
@@ -25,56 +30,65 @@ export function StreamStepsRail({
   onSelectStep: (step: StreamStep) => void;
 }): ReactNode {
   return (
-    <nav aria-label="Pasos" className="shrink-0 border-b border-border-subtle bg-surface-1 px-4 py-3">
-      <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <div className="min-w-0">
-          <h1 className="truncate font-display text-body font-semibold" title={sourceTitle}>
+    <nav aria-label="Pasos" className="flex flex-col gap-2">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <div className="flex min-w-0 items-baseline gap-2.5">
+          <h1 className="truncate font-display text-sm font-semibold text-(--sp-ink-1)" title={sourceTitle}>
             {sourceTitle}
           </h1>
-          <p className="text-label text-fg-3">{sourceMeta}</p>
+          <span className="truncate text-xs text-(--sp-ink-3)">{sourceMeta}</span>
         </div>
-        <p role="status" className={cn('text-label', autosave === 'failed' ? 'text-destructive' : 'text-fg-3')}>
+        <p
+          role="status"
+          className={cn(
+            'text-[11px]',
+            autosave === 'failed' ? 'text-(--sp-danger)' : 'text-(--sp-ink-3)',
+          )}
+        >
           {AUTOSAVE_LABEL[autosave]}
         </p>
       </div>
-      {/* Wrap instead of scrolling sideways: a clipped "3 R…" at 390px gives
-          no hint that a third step exists. */}
-      <div className="flex flex-wrap gap-2 pb-1">
-        {/* The video is already imported here, so step 1 is done and not a destination. */}
-        <div className="flex min-h-11 flex-1 basis-[10rem] items-center justify-center gap-2 whitespace-nowrap rounded-md border border-border-subtle px-3 py-2 text-label text-fg-2">
-          <span className="grid size-5.5 shrink-0 place-items-center rounded-full bg-success/15 text-meta font-semibold text-success">
-            ✓
+
+      <div className="flex flex-wrap items-center gap-1.5">
+        <div className="inline-flex h-7 items-center gap-1.5 rounded-[var(--sp-radius-control)] border border-(--sp-hairline) bg-(--sp-surface-card) px-2.5 text-xs text-(--sp-ink-2)">
+          <span className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-(--sp-success)/15 text-(--sp-success)">
+            <Check aria-hidden className="size-2.5" />
           </span>
-          {STREAM_WORKFLOW_STEPS[0]}
+          <span>{STREAM_WORKFLOW_STEPS[0]}</span>
           <span className="sr-only"> (hecho)</span>
         </div>
-        {steps.map((step) => (
-          <button
-            key={step.key}
-            type="button"
-            aria-current={step.key === activeStep ? 'step' : undefined}
-            disabled={step.disabled}
-            title={step.disabled ? step.detail : undefined}
-            onClick={() => onSelectStep(step.key)}
-            className={cn(
-              'flex min-h-11 flex-1 basis-[10rem] items-center justify-center gap-2 whitespace-nowrap rounded-md border px-3 py-2 text-label focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default disabled:opacity-60',
-              step.key === activeStep
-                ? cn('border-format-stream font-semibold text-fg-1', FORMAT_TONE.stream.tint)
-                : 'border-border-subtle text-fg-2 enabled:hover:bg-surface-3',
-            )}
-          >
-            <span
+
+        {steps.map((step) => {
+          const active = step.key === activeStep;
+          return (
+            <button
+              key={step.key}
+              type="button"
+              aria-current={active ? 'step' : undefined}
+              disabled={step.disabled}
+              title={step.disabled ? step.detail : undefined}
+              onClick={() => onSelectStep(step.key)}
               className={cn(
-                'grid size-5.5 shrink-0 place-items-center rounded-full text-meta font-semibold tabular-nums',
-                step.key === activeStep && cn(FORMAT_TONE.stream.bg, 'text-format-stream-foreground'),
-                step.key !== activeStep && (step.done ? 'bg-success/15 text-success' : 'bg-surface-3 text-fg-2'),
+                'inline-flex h-7 items-center gap-1.5 rounded-[var(--sp-radius-control)] border px-2.5 text-xs whitespace-nowrap transition-colors disabled:cursor-default disabled:opacity-45',
+                DS_FOCUS_RING,
+                active
+                  ? 'border-white/35 bg-(--sp-surface-elevated) font-semibold text-(--sp-ink-1) shadow-(--sp-rim-light-subtle)'
+                  : 'border-(--sp-hairline) bg-(--sp-surface-card) text-(--sp-ink-2) enabled:hover:border-(--sp-hairline-strong) enabled:hover:text-(--sp-ink-1)',
               )}
             >
-              {step.done && step.key !== activeStep ? '✓' : step.number}
-            </span>
-            {step.label}
-          </button>
-        ))}
+              <span
+                className={cn(
+                  'grid size-4 shrink-0 place-items-center rounded-full text-[10px] font-semibold tabular-nums',
+                  active && 'bg-(--sp-cta-bg) text-(--sp-cta-fg)',
+                  !active && (step.done ? 'bg-(--sp-success)/15 text-(--sp-success)' : 'bg-(--sp-surface-elevated) text-(--sp-ink-3)'),
+                )}
+              >
+                {step.done && !active ? <Check aria-hidden className="size-2.5" /> : step.number}
+              </span>
+              {step.label}
+            </button>
+          );
+        })}
       </div>
     </nav>
   );
