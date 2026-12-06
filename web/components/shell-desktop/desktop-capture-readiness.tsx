@@ -1,16 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useState, useSyncExternalStore, type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { ChevronDown, RefreshCw } from 'lucide-react';
-import { api } from '@/lib/api';
-import type { CaptureReadiness as CaptureReadinessData, CaptureStatus } from '@/lib/api/types';
-import {
-  serverShellActivitySnapshot,
-  shellActivitySnapshot,
-  subscribeToShellActivity,
-} from '@/lib/shell-activity';
+import type { CaptureStatus } from '@/lib/api/types';
 import { BRAND_NAME, PRODUCT_NAME } from '@/lib/product-name';
 import { cn } from '@/lib/utils';
+import { useStudioActivity } from '@/components/providers/studio-activity-provider';
 import { Badge } from '@/components/ds/badge';
 import { Button, DS_FOCUS_RING } from '@/components/ds/button';
 import {
@@ -81,30 +76,22 @@ function truncate(text: string, max: number): string {
 }
 
 export function DesktopCaptureReadiness({ collapsed = false }: { collapsed?: boolean }): ReactElement {
-  const [data, setData] = useState<CaptureReadinessData | null>(null);
+  const activity = useStudioActivity();
   const [loading, setLoading] = useState(false);
-  const activity = useSyncExternalStore(
-    subscribeToShellActivity,
-    shellActivitySnapshot,
-    serverShellActivitySnapshot,
-  );
 
-  const refresh = useCallback(async () => {
+  const refresh = async (): Promise<void> => {
     setLoading(true);
     try {
-      setData(await api.getCaptureReadiness());
+      await activity.refresh();
     } finally {
       setLoading(false);
     }
-  }, []);
+  };
 
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
+  const data = activity.readiness;
   const status: CaptureStatus = data?.status ?? 'offline';
   const meta = STATUS_META[status];
-  const recording = activity.jobs.find((job) => job.stage === 'recording');
+  const recording = activity.recordingJob ?? undefined;
   const toolState = new Map((data?.tools ?? []).map((t) => [t.name, t]));
 
   let pillText = data === null ? 'Comprobando captura…' : meta.text;

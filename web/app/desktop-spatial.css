@@ -108,20 +108,49 @@ html[data-edition="desktop"] body {
   font-variant-numeric: tabular-nums;
 }
 
+html[data-edition="desktop"],
+html[data-edition="desktop"].dark {
+  --shell-depth: 1;
+}
+
 html[data-edition="desktop"][data-capture-active="true"],
-html[data-edition="desktop"][data-window-activity="inactive"] {
+html[data-edition="desktop"].dark[data-capture-active="true"],
+html[data-edition="desktop"][data-window-activity="inactive"],
+html[data-edition="desktop"].dark[data-window-activity="inactive"] {
   --shell-depth: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-edition="desktop"] {
+  html[data-edition="desktop"],
+  html[data-edition="desktop"].dark {
     --shell-depth: 0;
+  }
+
+  html[data-edition="desktop"] .sp-stage-glow::before,
+  html[data-edition="desktop"] .sp-spatial-layer {
+    transform: none;
+    transition: none;
+  }
+
+  html[data-edition="desktop"] .sp-stage-glow::before {
+    display: none;
   }
 }
 
 @media (forced-colors: active) {
-  html[data-edition="desktop"] {
+  html[data-edition="desktop"],
+  html[data-edition="desktop"].dark {
     --shell-depth: 0;
+  }
+
+  html[data-edition="desktop"] .sp-stage-glow::before,
+  html[data-edition="desktop"] .sp-spatial-layer {
+    transform: none;
+    transition: none;
+  }
+
+  html[data-edition="desktop"] .sp-stage-glow::before {
+    display: none;
   }
 }
 

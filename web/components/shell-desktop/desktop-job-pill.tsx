@@ -1,21 +1,18 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState, useSyncExternalStore, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import { ChevronDown, Loader2 } from 'lucide-react';
 import { Popover as PopoverPrimitive } from 'radix-ui';
-import { cancelJob, cancelStream } from '@/lib/api/cancel-job';
 import { captureProgressPercent } from '@/lib/capture-progress';
 import { RESULTS_HREF } from '@/lib/clips/routes';
 import { stallNotice } from '@/lib/job-stall';
-import {
-  serverShellActivitySnapshot,
-  shellActivitySnapshot,
-  subscribeToShellActivity,
-  type ShellJob,
-  type ShellJobStage,
-} from '@/lib/shell-activity';
+import type { ShellJob, ShellJobStage } from '@/lib/shell-activity';
+import { toStudioApiError } from '@/lib/studio-query/api-error';
+import { useCancelJobMutation } from '@/lib/studio-query/use-demos';
+import { useCancelStreamMutation } from '@/lib/studio-query/use-streams';
 import { cn } from '@/lib/utils';
+import { useStudioActivity } from '@/components/providers/studio-activity-provider';
 import { Button, DS_FOCUS_RING } from '@/components/ds/button';
 import { ProgressBar } from '@/components/ds/progress-bar';
 
@@ -82,17 +79,13 @@ function StageIndicator({ stage }: { stage: ShellJobStage }): ReactElement {
 }
 
 export function DesktopJobPill(): ReactElement {
-  const activity = useSyncExternalStore(
-    subscribeToShellActivity,
-    shellActivitySnapshot,
-    serverShellActivitySnapshot,
-  );
+  const activity = useStudioActivity();
   const [open, setOpen] = useState(false);
   const now = useNow(open);
 
   const [top] = activity.jobs;
-  const activeCount = activity.jobs.filter((job) => job.stage !== 'queued').length;
-  const queuedCount = activity.jobs.length - activeCount;
+  const activeCount = activity.counts.total - activity.counts.queued;
+  const queuedCount = activity.counts.queued;
   const extraCount = activity.jobs.length - 1;
 
   return (
@@ -242,16 +235,19 @@ function StallCancelRow({
   jobId: string;
   kind?: 'job' | 'stream';
 }): ReactElement {
-  const [state, setState] = useState<'idle' | 'cancelling' | 'failed'>('idle');
+  const cancelJobMutation = useCancelJobMutation();
+  const cancelStreamMutation = useCancelStreamMutation();
   const [error, setError] = useState('');
+  const cancelling = cancelJobMutation.isPending || cancelStreamMutation.isPending;
 
   const cancel = async (): Promise<void> => {
-    setState('cancelling');
+    setError('');
     try {
-      await (kind === 'stream' ? cancelStream(jobId) : cancelJob(jobId));
+      await (kind === 'stream'
+        ? cancelStreamMutation.mutateAsync(jobId)
+        : cancelJobMutation.mutateAsync(jobId));
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : 'Studio no respondió');
-      setState('failed');
+      setError(toStudioApiError(err, { lead: 'No se pudo cancelar.' }).message);
     }
   };
 
@@ -263,13 +259,13 @@ function StallCancelRow({
           type="button"
           size="sm"
           variant="secondary"
-          disabled={state === 'cancelling'}
+          disabled={cancelling}
           onClick={() => void cancel()}
         >
-          {state === 'cancelling' ? 'Cancelando…' : 'Cancelar'}
+          {cancelling ? 'Cancelando…' : 'Cancelar'}
         </Button>
       </div>
-      {state === 'failed' ? (
+      {error !== '' ? (
         <span className="text-(--sp-ink-2)">
           No se pudo cancelar: {error}. Vuelve a intentarlo o reinicia Studio.
         </span>

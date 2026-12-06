@@ -12,6 +12,7 @@ import { DesktopNavigation } from '@/components/shell/desktop-navigation';
 import { TelemetryNotice } from '@/components/shell/telemetry-notice';
 import { SIDEBAR_COOKIE_NAME } from '@/components/shell/shell-cookies';
 import { DesktopShell } from '@/components/shell-desktop/desktop-shell';
+import { StudioProviders } from '@/components/providers/studio-activity-provider';
 import { currentEdition } from '@/lib/edition-routes';
 
 const SHELL_VARS: CSSProperties & { '--sidebar-width': string } = { '--sidebar-width': '224px' };
@@ -22,13 +23,14 @@ export default async function AppLayout({ children }: { children: ReactNode }): 
 
   if (currentEdition() === 'desktop') {
     return (
-      <RouteTitleProvider>
-        <ShellActivityMonitor />
-        <DesktopNavigation />
-        <TelemetryNotice />
-        <AppTour />
-        <DesktopShell defaultSidebarOpen={sidebarOpen}>{children}</DesktopShell>
-      </RouteTitleProvider>
+      <StudioProviders>
+        <RouteTitleProvider>
+          <DesktopNavigation />
+          <TelemetryNotice />
+          <AppTour />
+          <DesktopShell defaultSidebarOpen={sidebarOpen}>{children}</DesktopShell>
+        </RouteTitleProvider>
+      </StudioProviders>
     );
   }
 
