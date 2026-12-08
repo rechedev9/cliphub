@@ -102,6 +102,7 @@ generate_short and generate_shorts_batch overlay_language (list_short_options ov
 every text the Short burns in: es (default) or en, for a channel in English. It covers the hook and generated opening
 headline, play badges, win probability, stats card, player cards and vertical HUD; a custom intro_text or outro_text
 stays as written. It changes only the render, and horizontal_draft keeps it.
+generate_short hook picks the initial hook: none, best_kill (~2 s cold-open teaser of the best play's peak kill from the already-recorded clips, zero extra CS2 captures) or text (automatic hook title). Passing hook_variants (2 or 3 distinct modes, e.g. ["none","best_kill","text"], not with generate_shorts_batch) renders one MP4 per hook in the same revision without recording CS2 again so Mis vídeos and list_videos / list_video_versions show all variants side by side.
 A Full Demo (the whole match): choose_hud or list_hud_themes, plan_full_demo, then render_full_demo.
 Every custom HUD design also draws round facts from the demo: players alive per side, a win streak of 4 or more,
 3K/4K/ACE, the defuse bar with or without kit and the round MVP (list_hud_themes shows).

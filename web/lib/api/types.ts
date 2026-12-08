@@ -269,6 +269,31 @@ export function isOverlayTheme(value: unknown): value is OverlayTheme {
   return value === OVERLAY_THEME.faceitOrange || value === OVERLAY_THEME.neonViolet || value === OVERLAY_THEME.hud;
 }
 
+export const HOOK_MODES = ['none', 'best_kill', 'text'] as const;
+export type HookMode = (typeof HOOK_MODES)[number];
+
+export function isHookMode(value: unknown): value is HookMode {
+  return value === 'none' || value === 'best_kill' || value === 'text';
+}
+
+export const HOOK_MODE_LABEL: Record<HookMode, string> = {
+  none: 'Sin gancho',
+  best_kill: 'Mejor kill al inicio',
+  text: 'Título automático',
+};
+
+export type HookVariantStat = {
+  avgViewPercentage?: number;
+  viewCount?: number;
+};
+
+export type HookVariantOutput = {
+  mode: HookMode;
+  name: string;
+  url: string;
+  stats?: HookVariantStat;
+};
+
 export type EditConfig = {
   fullDemo?: FullDemoSnapshot;
   format: RenderFormat;
@@ -277,6 +302,8 @@ export type EditConfig = {
   intro: boolean;
   outro: boolean;
   hookText: boolean;
+  hook?: HookMode;
+  hookVariants?: HookMode[];
   killCounter: boolean;
   /** Short only: kill notices drawn by ClipHub, centered near the top. */
   centeredKillfeed?: boolean;
@@ -398,6 +425,7 @@ export type Video = {
   availableForSec?: number;
   thumbnailUrl?: string;
   downloadUrl?: string;
+  hookVariants?: HookVariantOutput[];
   failureReason?: string;
   /** Stable failure class from the orchestrator job when the job itself failed. */
   failureCode?: string;

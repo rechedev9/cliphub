@@ -6,17 +6,23 @@ import { isPlayerCardId } from '../player-cards.ts';
 import { coerceRadarOpacity, isRadarPosition, isRadarSize } from '../radar-overlay.ts';
 import {
   DEFAULT_PRE_ROLL_SECONDS,
+  HOOK_MODES,
   isAffiliateStyle,
   isCaptureHud,
   isDemoSource,
+  isHookMode,
   isKeyDropStyle,
   isOverlayTheme,
   isPreRollSeconds,
   isVictimReplaySpeed,
   normalizeAffiliateFamily,
   type EditConfig,
+  type HookMode,
+  type HookVariantOutput,
   type Video,
 } from './types.ts';
+import { dataPlane } from './dataplane.ts';
+import { pinRenderRevision } from './render-revision.ts';
 
 export type EffectiveRenderMusic =
   | { mode: 'clean' }
@@ -71,6 +77,17 @@ export function parseEffectiveEditConfig(value: unknown): EditConfig | undefined
   };
   if (edit.death_reel === true) parsed.deathReel = true;
   if (edit.separate_shorts === true) parsed.separateShorts = true;
+  if (!parsed.deathReel && !parsed.matchRecap) {
+    const rawVariants = edit.hook_variants;
+    if (Array.isArray(rawVariants)) {
+      const variants = HOOK_MODES.filter((mode) => rawVariants.includes(mode));
+      if (variants.length >= 2) parsed.hookVariants = variants;
+      else if (variants.length === 1) parsed.hook = variants[0];
+    }
+    if (!parsed.hookVariants && isHookMode(edit.hook)) {
+      parsed.hook = edit.hook;
+    }
+  }
   if (edit.victim_replay === true) parsed.victimReplay = true;
   if (parsed.victimReplay && isVictimReplaySpeed(edit.victim_replay_speed)) parsed.victimReplaySpeed = edit.victim_replay_speed;
   if (isPreRollSeconds(edit.pre_roll_seconds) && edit.pre_roll_seconds !== DEFAULT_PRE_ROLL_SECONDS) parsed.preRollSeconds = edit.pre_roll_seconds;
@@ -220,11 +237,44 @@ export function hydrateVideoFromIntent(video: Video, intent: ReelIntent): Video 
   return next;
 }
 
+export function hasHookVariants(edit?: Pick<EditConfig, 'hookVariants'>): boolean {
+  return (edit?.hookVariants?.length ?? 0) >= 2;
+}
+
+export function buildHookVariantOutputs({
+  jobId,
+  variant,
+  videoNames,
+  revision,
+}: {
+  jobId: string;
+  variant: string;
+  videoNames?: readonly string[];
+  revision?: string;
+}): HookVariantOutput[] | undefined {
+  if (!videoNames || videoNames.length < 2) return undefined;
+  const dp = dataPlane();
+  const byMode = new Map<HookMode, HookVariantOutput>();
+  for (const name of videoNames) {
+    if (!name.startsWith('hook-')) continue;
+    const mode = name.slice(5);
+    if (!isHookMode(mode)) continue;
+    byMode.set(mode, {
+      mode,
+      name,
+      url: pinRenderRevision(dp.videoUrl(jobId, variant, name), revision),
+    });
+  }
+  if (byMode.size < 2) return undefined;
+  return HOOK_MODES.map((mode) => byMode.get(mode)).filter((entry): entry is HookVariantOutput => entry !== undefined);
+}
+
 /** Removes URLs that belong to an older render revision. */
 export function clearVideoArtifactUrls(video: Video): Video {
   const next = { ...video };
   delete next.downloadUrl;
   delete next.thumbnailUrl;
   delete next.artifactRevision;
+  delete next.hookVariants;
   return next;
 }

@@ -1,6 +1,6 @@
 import { apiFetch } from './edition-fetch.ts';
 import { renderRevisionFromPrefix } from './render-revision.ts';
-import type { Video } from './types.ts';
+import type { HookVariantOutput, Video } from './types.ts';
 
 export type PublicationStatus = 'draft' | 'published';
 
@@ -207,6 +207,32 @@ export function findMatchingPublication(
         pub.segmentId === target.segmentId,
     ) ?? null
   );
+}
+
+export function enrichHookVariantsWithPublications({
+  video,
+  publications,
+}: {
+  video: Pick<Video, 'id' | 'jobId' | 'variant' | 'reviewArtifactPrefix' | 'hookVariants'>;
+  publications: readonly VideoPublication[];
+}): HookVariantOutput[] {
+  const variants = video.hookVariants ?? [];
+  if (variants.length === 0) return [];
+  const baseTarget = publicationTargetForVideo({ video });
+  return variants.map((entry) => {
+    const matched = findMatchingPublication(publications, { ...baseTarget, segmentId: entry.name });
+    if (matched === null || matched.status !== 'published') return entry;
+    const viewCount = matched.viewCount ?? entry.stats?.viewCount;
+    const avgViewPercentage = matched.avgViewPercentage ?? entry.stats?.avgViewPercentage;
+    if (viewCount === undefined && avgViewPercentage === undefined) return entry;
+    return {
+      ...entry,
+      stats: {
+        viewCount,
+        avgViewPercentage,
+      },
+    };
+  });
 }
 
 export function formatCompactCount(value: number): string {

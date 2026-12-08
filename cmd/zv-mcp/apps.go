@@ -95,7 +95,7 @@ func registerApps(server *mcp.Server, s *studio) {
 				return nil, chooseShortOut{}, toolError(err)
 			}
 			out := chooseShortOut{JobID: in.JobID, SegmentIDs: in.SegmentIDs, shortOptionsOut: shortOptionsOut{
-				Format: formatOptions, KillEffect: killEffectOptions, Transition: transitionOptions, Music: musicOptions(songs), Toggles: toggleOptions, ReplaySpeed: replaySpeedOptions, Banners: bannerFamilies,
+				Format: formatOptions, KillEffect: killEffectOptions, Transition: transitionOptions, Hook: hookOptions, Music: musicOptions(songs), Toggles: toggleOptions, ReplaySpeed: replaySpeedOptions, Banners: bannerFamilies,
 				PlayerCards: playerCardOptions(), OverlayLanguage: overlayLanguageOptions}}
 			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: describeShortChoices(out.shortOptionsOut)}}}, out, nil
 		})
@@ -191,6 +191,7 @@ func describeShortChoices(o shortOptionsOut) string {
 	list("Format", "format", o.Format)
 	list("Kill effect", "kill_effect", o.KillEffect)
 	list("Transition", "transition", o.Transition)
+	list("Initial hook (or pass hook_variants with 2 or 3 ids for A/B comparison)", "hook", o.Hook)
 	list("Language of the text the video burns in", "overlay_language", o.OverlayLanguage)
 	b.WriteString("\nMusic (music; default none):\n")
 	if len(o.Music) == 0 {

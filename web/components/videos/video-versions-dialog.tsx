@@ -3,11 +3,13 @@
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Download, Pencil, Play, Trash2 } from 'lucide-react';
+import { HOOK_MODES, isHookMode, type HookMode, type HookVariantOutput } from '@/lib/api/types';
 import { versionVideoUrl, type VideoVersion } from '@/lib/api/video-edit';
 import type { ProduceFormat } from '@/lib/clips/routes';
 import { editVideoHref } from '@/lib/clips/routes';
 import { versionDateLabel, versionOptionsLabel } from '@/lib/produce/edit-capture';
 import { useDeleteVideoVersionMutation, useVideoVersions } from '@/lib/studio-query/use-videos';
+import { HookVariantsCompare } from '@/components/clips-hub/hook-variants-compare';
 import { downloadMP4 } from '@/components/clips-hub/output-item';
 import { Badge } from '@/components/ds/badge';
 import { Button } from '@/components/ds/button';
@@ -101,6 +103,32 @@ export function VideoVersionsDialog({
   );
 }
 
+function buildVersionHookVariants({
+  jobId,
+  variant,
+  revision,
+  videos,
+}: {
+  jobId: string;
+  variant: string;
+  revision: string;
+  videos: readonly string[];
+}): HookVariantOutput[] {
+  const byMode = new Map<HookMode, HookVariantOutput>();
+  for (const videoName of videos) {
+    if (!videoName.startsWith('hook-')) continue;
+    const mode = videoName.slice(5);
+    if (!isHookMode(mode)) continue;
+    byMode.set(mode, {
+      mode,
+      name: videoName,
+      url: versionVideoUrl({ jobId, variant, revision, name: videoName }),
+    });
+  }
+  if (byMode.size < 2) return [];
+  return HOOK_MODES.map((mode) => byMode.get(mode)).filter((entry): entry is HookVariantOutput => entry !== undefined);
+}
+
 type VersionRowProps = {
   version: VideoVersion;
   title: string;
@@ -124,6 +152,7 @@ function VersionRow({
   const deleteMutation = useDeleteVideoVersionMutation();
   const name = version.videos[0];
   const url = name === undefined ? null : versionVideoUrl({ jobId, variant, revision: version.revision, name });
+  const hookVariants = buildVersionHookVariants({ jobId, variant, revision: version.revision, videos: version.videos });
   const date = versionDateLabel(version.createdAt);
 
   const confirmDelete = async (): Promise<void> => {
@@ -143,6 +172,7 @@ function VersionRow({
             <span className="flex items-center gap-2 text-[13px] font-semibold text-(--sp-ink-1)">
               {date}
               {version.current ? <Badge tone="success">En Mis vídeos</Badge> : null}
+              {hookVariants.length >= 2 ? <Badge tone="brand">{hookVariants.length} ganchos A/B</Badge> : null}
             </span>
             <span className="text-xs text-(--sp-ink-2)">{versionOptionsLabel(version)}</span>
           </div>
@@ -197,7 +227,10 @@ function VersionRow({
             )}
           </div>
         </div>
-        {playing && url ? (
+        {playing && hookVariants.length >= 2 ? (
+          <HookVariantsCompare variants={hookVariants} title={`${title} (${date})`} compact />
+        ) : null}
+        {playing && hookVariants.length < 2 && url ? (
           <video
             controls
             preload="metadata"

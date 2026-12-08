@@ -2352,6 +2352,7 @@ func (w *RenderWorker) writeEditorInputs(ctx context.Context, cfg RenderWorkerCo
 		"--intro=" + strconv.FormatBool(edit.Intro),
 		"--outro=" + strconv.FormatBool(edit.Outro),
 	}
+	args = append(args, hookArgs(edit)...)
 	args = append(args, shortOverlayArgs(edit)...)
 	args = append(args, explicitCoverArgs(loadout, edit)...)
 	args = append(args, compileSegmentsArgs(edit, recording.EditorialSegmentIDs(in.recordingResult))...)
@@ -3553,7 +3554,7 @@ func renderCoversRecordedSegments(store storage.Storage, id uuid.UUID, render ed
 	}
 	rendered := make(map[string]bool, len(render.Shorts))
 	for _, s := range render.Shorts {
-		if s.SegmentID == compilationSegmentID {
+		if s.SegmentID == compilationSegmentID || s.HookMode != "" {
 			return true, nil
 		}
 		rendered[s.SegmentID] = true

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  enrichHookVariantsWithPublications,
   extractYouTubeVideoId,
   findMatchingPublication,
   parseTagsText,
@@ -72,4 +73,42 @@ test('parseTagsText deduplicates case-insensitively and parseYouTubeStatus reads
   });
   assert.equal(status?.connected, true);
   assert.equal(status?.channelTitle, 'RecheCS');
+});
+
+test('enrichHookVariantsWithPublications attaches published YouTube views and retention per hook variant', () => {
+  const rev = '22222222-2222-4222-8222-222222222222';
+  const pubBestKill = parseVideoPublication({
+    id: 'pub-best-kill',
+    job_id: 'job-2',
+    variant: 'viral-60-clean',
+    revision: rev,
+    segment_id: 'hook-best_kill',
+    platform: 'youtube',
+    remote_id: 'dQw4w9WgXcQ',
+    url: 'https://www.youtube.com/shorts/dQw4w9WgXcQ',
+    title: 'Hook best kill',
+    description: '',
+    tags: [],
+    status: 'published',
+    view_count: 3400,
+    avg_view_percentage: 84.5,
+    created_at: '2026-12-08T18:00:00Z',
+    updated_at: '2026-12-08T18:05:00Z',
+  });
+  assert.ok(pubBestKill);
+  const enriched = enrichHookVariantsWithPublications({
+    video: {
+      id: 'job-2',
+      jobId: 'job-2',
+      variant: 'viral-60-clean',
+      reviewArtifactPrefix: `jobs/job-2/renders/viral-60-clean/revisions/${rev}`,
+      hookVariants: [
+        { mode: 'none', name: 'hook-none', url: '/none.mp4' },
+        { mode: 'best_kill', name: 'hook-best_kill', url: '/best.mp4' },
+      ],
+    },
+    publications: [pubBestKill],
+  });
+  assert.equal(enriched[0]?.stats, undefined);
+  assert.deepEqual(enriched[1]?.stats, { viewCount: 3400, avgViewPercentage: 84.5 });
 });

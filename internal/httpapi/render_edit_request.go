@@ -17,6 +17,8 @@ type renderEditRequest struct {
 	Intro               *bool               `json:"intro"`
 	Outro               *bool               `json:"outro"`
 	HookText            *bool               `json:"hook_text"`
+	HookMode            *string             `json:"hook"`
+	HookVariants        *[]string           `json:"hook_variants"`
 	KillCounter         *bool               `json:"kill_counter"`
 	MatchRecap          *bool               `json:"match_recap"`
 	DeathReel           *bool               `json:"death_reel"`
@@ -87,6 +89,15 @@ func (r renderEditRequest) merge(base renderplan.EditRequest) renderplan.EditReq
 	}
 	if r.HookText != nil {
 		base.HookText = *r.HookText
+	}
+	if r.HookMode != nil {
+		base.HookMode = *r.HookMode
+		if *r.HookMode == "" && r.HookText == nil {
+			base.HookText = false
+		}
+	}
+	if r.HookVariants != nil {
+		base.HookVariants = append([]string(nil), *r.HookVariants...)
 	}
 	if r.KillCounter != nil {
 		base.KillCounter = *r.KillCounter

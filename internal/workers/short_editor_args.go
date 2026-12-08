@@ -90,3 +90,14 @@ func compileSegmentsArgs(edit renderplan.EditRequest, segmentIDs []string) []str
 	}
 	return []string{"--compile-segments", "--segments", strings.Join(segmentIDs, ",")}
 }
+
+func hookArgs(edit renderplan.EditRequest) []string {
+	var args []string
+	if edit.HookMode != "" {
+		args = append(args, "--hook-mode", edit.HookMode)
+	}
+	if len(edit.HookVariants) >= 2 {
+		args = append(args, "--hook-variants", strings.Join(edit.HookVariants, ","))
+	}
+	return args
+}

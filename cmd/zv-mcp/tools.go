@@ -15,6 +15,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/rechedev9/cliphub/internal/renderplan"
 	"github.com/rechedev9/cliphub/internal/tuiclient"
 )
 
@@ -479,8 +480,11 @@ func registerTools(server *mcp.Server, s *studio) {
 			}
 			list, what := c.GetMoments, plural(len(in.SegmentIDs), "jugada", "jugadas")
 			if in.Deaths {
+				if body.Edit.HookMode == renderplan.HookModeBestKill || len(body.Edit.HookVariants) > 0 {
+					return nil, generateOut{}, errors.New("hook best_kill and hook_variants cannot be used with deaths")
+				}
 				list, what = c.GetDeaths, plural(len(in.SegmentIDs), "muerte", "muertes")
-				body.Edit.DeathReel, body.Edit.HookText, body.Edit.KillCounter, body.Edit.CenteredKillfeed, body.Edit.VerticalHUD, body.Edit.VerticalHUDTheme, body.Edit.PlayBadges, body.Edit.WinProbability = true, false, false, false, false, "", false, false
+				body.Edit.DeathReel, body.Edit.HookText, body.Edit.HookMode, body.Edit.KillCounter, body.Edit.CenteredKillfeed, body.Edit.VerticalHUD, body.Edit.VerticalHUDTheme, body.Edit.PlayBadges, body.Edit.WinProbability = true, false, "", false, false, false, "", false, false
 			}
 			doc, err := list(ctx, in.JobID)
 			if err != nil {

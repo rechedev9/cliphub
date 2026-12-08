@@ -377,3 +377,31 @@ test('a style that records CS2 HUD drops the radar from the sent edit and the br
   assert.equal(radar(edit), 'Arriba a la derecha · Grande · 60 %');
   assert.equal(radar(limited), 'No');
 });
+
+test('creative brief and constraints handle hook and hookVariants cleanly', () => {
+  const base: EditConfig = {
+    format: 'short-9x16',
+    killEffect: 'punch-in',
+    transition: 'flash',
+    hookText: false,
+    killCounter: false,
+    matchRecap: false,
+    voiceComms: false,
+    nativeHud: false,
+    coverStrategy: 'generated-gameplay',
+    intro: false,
+    outro: false,
+  };
+  const bestKill = reelCreativeBrief({ ...base, hook: 'best_kill' }, PRESET, { status: 'none' });
+  assert.equal(bestKill.find((item) => item.label === 'Título / contador')?.value, 'Mejor kill al inicio · Sin contador');
+
+  const compare = reelCreativeBrief({ ...base, hookVariants: ['none', 'best_kill', 'text'] }, PRESET, { status: 'none' });
+  assert.equal(
+    compare.find((item) => item.label === 'Título / contador')?.value,
+    'Comparar ganchos (Sin gancho / Mejor kill al inicio / Título automático) · Sin contador',
+  );
+
+  const death = constrainEditConfig({ ...base, deathReel: true, hook: 'best_kill', hookVariants: ['none', 'text'] });
+  assert.equal(death.hook, undefined);
+  assert.equal(death.hookVariants, undefined);
+});

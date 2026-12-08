@@ -195,3 +195,26 @@ test('an English Short sends overlay_language en, a Spanish one keeps it off the
   assert.ok(isFullDemoSnapshot(snapshot));
   assert.equal('overlay_language' in buildEditRequest({ ...FULL_DEMO_EDIT, fullDemo: snapshot, overlayLanguage: 'en' }), false);
 });
+
+test('buildEditRequest sends hook and hook_variants cleanly and keeps backward compat when unset', () => {
+  const legacy = buildEditRequest(edit({ hookText: true }));
+  assert.equal(legacy.hook_text, true);
+  assert.equal('hook' in legacy, false);
+  assert.equal('hook_variants' in legacy, false);
+
+  const bestKill = buildEditRequest(edit({ hook: 'best_kill', hookText: true }));
+  assert.equal(bestKill.hook, 'best_kill');
+  assert.equal(bestKill.hook_text, false);
+
+  const textHook = buildEditRequest(edit({ hook: 'text', hookText: false }));
+  assert.equal(textHook.hook, 'text');
+  assert.equal(textHook.hook_text, true);
+
+  const ab = buildEditRequest(edit({ hook: 'best_kill', hookVariants: ['text', 'none', 'best_kill'] }));
+  assert.deepEqual(ab.hook_variants, ['none', 'best_kill', 'text']);
+  assert.equal('hook' in ab, false);
+
+  const death = buildEditRequest(constrainEditConfig(edit({ deathReel: true, hook: 'best_kill', hookVariants: ['none', 'text'] })));
+  assert.equal('hook' in death, false);
+  assert.equal('hook_variants' in death, false);
+});

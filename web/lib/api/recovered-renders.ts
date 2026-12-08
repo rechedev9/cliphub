@@ -5,6 +5,7 @@ import { DEFAULT_EDIT_CONFIG, FULL_DEMO_REEL_SUFFIX } from './reel-store.ts';
 import { pinCoverRevision, pinRenderRevision, renderRevisionFromPrefix } from './render-revision.ts';
 import { dataPlane } from './dataplane.ts';
 import { autoShortsTitle, reelPlaysSuffix } from './reel-identity.ts';
+import { buildHookVariantOutputs } from './render-hydration.ts';
 import { isLandscapeHighlights } from '../reel-brief.ts';
 import { reelStyleLabel } from './reel-style-label.ts';
 
@@ -111,6 +112,8 @@ export function recoveredVideo(
     createdAt: Number.isFinite(created) ? created : 0,
     downloadUrl: pinRenderRevision(dp.videoUrl(job.jobId, variant, render.videoName), revision),
   };
+  const hookVariants = buildHookVariantOutputs({ jobId: job.jobId, variant, videoNames: render.videoNames, revision });
+  if (hookVariants) video.hookVariants = hookVariants;
   if (job.summary?.target?.name) video.targetName = job.summary.target.name;
   if (revision) video.artifactRevision = revision;
   if (cover) {

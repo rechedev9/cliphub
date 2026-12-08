@@ -24,6 +24,7 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { FORMAT_TONE } from '@/components/studio/format-tone';
 import { BrandKitOptions } from './brand-kit-options';
+import { HookOptions } from './hook-options';
 import { PlayerCardOptions } from './player-card-options';
 import { RadarOptions } from './radar-options';
 import { VerticalHudOptions } from './vertical-hud-options';
@@ -224,19 +225,29 @@ export function EditOptions({
           </OptionBlock>
         )}
 
+        {!value.deathReel && !showFullDemoDelivery ? (
+          <HookOptions value={value} onChange={onChange} disabled={disabled} />
+        ) : null}
+
         <OptionBlock label="Texto automático" choice="many">
           <ToggleGroup
             type="multiple"
             value={[value.hookText ? 'hook-text' : '', value.killCounter ? 'kill-counter' : '', value.playBadges ? 'play-badges' : '', value.winProbability ? 'win-probability' : ''].filter(Boolean)}
-            onValueChange={(items) =>
-              onChange({
+            onValueChange={(items) => {
+              const wantsText = items.includes('hook-text');
+              const next: EditConfig = {
                 ...value,
-                hookText: items.includes('hook-text'),
+                hookText: wantsText,
                 killCounter: items.includes('kill-counter'),
                 playBadges: items.includes('play-badges'),
                 winProbability: items.includes('win-probability'),
-              })
-            }
+              };
+              if (!next.hookVariants?.length && wantsText !== value.hookText) {
+                if (wantsText) next.hook = 'text';
+                else next.hook = value.hook === 'best_kill' ? 'best_kill' : 'none';
+              }
+              onChange(next);
+            }}
             disabled={disabled}
             variant="outline"
             spacing={CHIP_SPACING}

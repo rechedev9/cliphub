@@ -27,10 +27,12 @@ type ShortEdit struct {
 	Format        string `json:"format"`
 	KillEffect    string `json:"killEffect"`
 	Transition    string `json:"transition"`
-	Intro         bool   `json:"intro"`
-	Outro         bool   `json:"outro"`
-	HookText      bool   `json:"hook_text"`
-	KillCounter   bool   `json:"kill_counter"`
+	Intro         bool     `json:"intro"`
+	Outro         bool     `json:"outro"`
+	HookText      bool     `json:"hook_text"`
+	HookMode      string   `json:"hook,omitempty"`
+	HookVariants  []string `json:"hook_variants,omitempty"`
+	KillCounter   bool     `json:"kill_counter"`
 	VoiceComms    bool   `json:"voice_comms"`
 	NativeHUD     bool   `json:"native_hud"`
 	VictimReplay  bool   `json:"victim_replay,omitempty"`

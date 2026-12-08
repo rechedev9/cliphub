@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   applyEffectiveRenderMusic,
+  buildHookVariantOutputs,
   clearVideoArtifactUrls,
   hydrateVideoFromIntent,
   parseEffectiveEditConfig,
@@ -338,4 +339,28 @@ test('a Short with the radar reads back as the same request and drops unknown op
   assert.equal(parsed !== undefined && editConfigsEqual(parsed, sent), true);
   assert.equal(parseEffectiveEditConfig({ ...wire, radar_size: 'huge' })?.radarSize, undefined);
   assert.equal(parseEffectiveEditConfig({ ...wire, radar: false })?.radarPosition, undefined);
+});
+
+test('hook and hookVariants hydrate and build ordered MP4 variant outputs', () => {
+  const ab: EditConfig = { ...DEFAULT_EDIT_CONFIG, hookVariants: ['none', 'best_kill', 'text'] };
+  const wire = buildEditRequest(ab);
+  const parsed = parseEffectiveEditConfig(wire);
+  assert.deepEqual(parsed?.hookVariants, ['none', 'best_kill', 'text']);
+  assert.equal(parsed !== undefined && editConfigsEqual(parsed, ab), true);
+
+  const outputs = buildHookVariantOutputs({
+    jobId: 'job-1',
+    variant: 'viral-60-clean',
+    videoNames: ['hook-text', 'hook-none', 'hook-best_kill'],
+    revision: 'rev-1',
+  });
+  assert.deepEqual(
+    outputs?.map((item) => [item.mode, item.name]),
+    [
+      ['none', 'hook-none'],
+      ['best_kill', 'hook-best_kill'],
+      ['text', 'hook-text'],
+    ],
+  );
+  assert.equal(outputs?.[0]?.url.includes('hook-none'), true);
 });
