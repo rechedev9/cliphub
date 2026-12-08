@@ -173,6 +173,8 @@ type Handlers struct {
 	hudThemes                  HUDThemeRepository
 	brandKit                   BrandKitRepository
 	channelStyle               ChannelStyleRepository
+	publications               PublicationRepository
+	youtube                    YouTubeService
 	lineups                    lineups.Catalog
 	practiceGame               practice.Game
 	references                 referenceCaches

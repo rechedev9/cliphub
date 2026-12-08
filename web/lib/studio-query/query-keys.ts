@@ -64,6 +64,11 @@ export const studioQueryKeys = {
     publishAssistant: (videoId: string) => ['videos', 'detail', videoId, 'publish-assistant'] as const,
     songs: ['videos', 'songs'] as const,
     presets: ['videos', 'presets'] as const,
+    publications: ['videos', 'publications'] as const,
+    publicationsList: (filter?: { readonly jobId?: string; readonly variant?: string }) =>
+      filter === undefined
+        ? (['videos', 'publications', 'list'] as const)
+        : (['videos', 'publications', 'list', filter] as const),
   },
   streams: {
     all: ['streams'] as const,
@@ -93,6 +98,7 @@ export const studioQueryKeys = {
     all: ['settings'] as const,
     section: (section: SettingsSectionKey) => ['settings', section] as const,
     steamAccount: ['settings', 'steam'] as const,
+    youtubeAccount: ['settings', 'youtube'] as const,
     brandKit: ['settings', 'brand-kit'] as const,
     channelStyle: ['settings', 'channel-style'] as const,
     voicePlugin: ['settings', 'voice-plugin'] as const,

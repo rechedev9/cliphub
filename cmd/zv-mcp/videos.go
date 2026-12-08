@@ -172,6 +172,7 @@ func registerVideoTools(server *mcp.Server, s *studio) {
 		})
 
 	registerVideoThumbnailTools(server, s)
+	registerPublicationTools(server, s)
 }
 
 func renderReady(status string) bool {

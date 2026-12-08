@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { Activity, Bot, ChevronDown, Info, Mic, RefreshCw, ShieldCheck, Video } from 'lucide-react';
+import { Activity, BarChart2, Bot, ChevronDown, Info, Mic, RefreshCw, ShieldCheck, Video } from 'lucide-react';
 import type { CaptureStatus } from '@/lib/api/types';
 import { VOICE_SETTINGS_ANCHOR } from '@/lib/nav-groups';
 import { BRAND_NAME, PRODUCT_NAME } from '@/lib/product-name';
@@ -17,12 +17,14 @@ import { SteamAccount } from './steam-account';
 import { StudioInfo } from './studio-info';
 import { TeamSpeakSettings } from './teamspeak-settings';
 import { TelemetrySettings } from './telemetry-settings';
+import { YouTubeAccount } from './youtube-account';
 
 export type SettingsIndexEntry = { id: string; label: string };
 
 const DESKTOP_SECTION_IDS = [
   'capture',
   'steam',
+  'youtube',
   VOICE_SETTINGS_ANCHOR,
   'assistants',
   'telemetry-settings',
@@ -34,6 +36,7 @@ type DesktopSectionId = (typeof DESKTOP_SECTION_IDS)[number];
 const HASH_TO_SECTION: Record<string, DesktopSectionId> = {
   capture: 'capture',
   steam: 'steam',
+  youtube: 'youtube',
   [VOICE_SETTINGS_ANCHOR]: VOICE_SETTINGS_ANCHOR,
   assistants: 'assistants',
   'telemetry-settings': 'telemetry-settings',
@@ -120,6 +123,7 @@ export function DesktopSettings(): ReactNode {
       badge: <span aria-hidden className={`size-2 shrink-0 rounded-full ${dotClass(readinessTone)}`} />,
     },
     { id: 'steam', label: 'Cuenta Steam', icon: <ShieldCheck aria-hidden /> },
+    { id: 'youtube', label: 'YouTube', icon: <BarChart2 aria-hidden /> },
     { id: VOICE_SETTINGS_ANCHOR, label: 'TeamSpeak y voz', icon: <Mic aria-hidden /> },
     { id: 'assistants', label: 'Asistente IA', icon: <Bot aria-hidden /> },
     { id: 'telemetry-settings', label: 'Telemetría', icon: <Activity aria-hidden /> },
@@ -133,6 +137,9 @@ export function DesktopSettings(): ReactNode {
       break;
     case 'steam':
       panel = <SteamAccount />;
+      break;
+    case 'youtube':
+      panel = <YouTubeAccount />;
       break;
     case VOICE_SETTINGS_ANCHOR:
       panel = <TeamSpeakSettings />;

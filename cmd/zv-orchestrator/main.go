@@ -33,6 +33,7 @@ import (
 	"github.com/rechedev9/cliphub/internal/tasks"
 	"github.com/rechedev9/cliphub/internal/terminalstate"
 	"github.com/rechedev9/cliphub/internal/workers"
+	"github.com/rechedev9/cliphub/internal/youtubeoauth"
 	"github.com/rechedev9/cliphub/internal/youtubetrends"
 )
 
@@ -321,6 +322,14 @@ func run() error {
 	if err != nil {
 		log.Printf("lineup catalog: %v", err)
 	}
+	youtubeOAuth, err := youtubeoauth.NewService(youtubeoauth.Options{
+		StorePath:       filepath.Join(cfg.DataDir, "youtube-oauth.json"),
+		EnvClientID:     os.Getenv(youtubeoauth.ClientIDEnvVar),
+		EnvClientSecret: os.Getenv(youtubeoauth.ClientSecretEnvVar),
+	})
+	if err != nil {
+		return fmt.Errorf("youtube oauth: %w", err)
+	}
 	handlerOpts := []httpapi.Option{
 		httpapi.WithMutationToken(cfg.MutationToken),
 		httpapi.WithObservability(observability),
@@ -354,6 +363,8 @@ func run() error {
 		httpapi.WithHUDThemes(repos.HUDThemes),
 		httpapi.WithBrandKit(repos.BrandKit),
 		httpapi.WithChannelStyle(repos.ChannelStyle),
+		httpapi.WithPublications(repos.Publications),
+		httpapi.WithYouTubeOAuth(youtubeOAuth),
 		httpapi.WithLineupCatalog(lineupCatalog),
 		httpapi.WithPractice(practice.SteamGame{CS2Path: cfg.CS2Path}),
 		httpapi.WithCommunity(httpapi.OpenCommunity(cfg.DataDir, os.Getenv("ZV_COMMUNITY_URL"))),

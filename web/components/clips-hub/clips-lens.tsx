@@ -4,6 +4,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { AlertTriangle, LayoutGrid, List } from 'lucide-react';
 import { demoPlaybackItem, streamPlaybackItem, type MediaPlaybackItem } from '@/lib/api/playback';
 import type { StreamJob } from '@/lib/api/streams';
+import { useVideoPublications, useYouTubeStatus } from '@/lib/studio-query/use-publications';
 import { CLIP_SIZE, OUTPUT_STATE, type ClipSize, type HubModel } from '@/lib/clips/hub';
 import {
   LIBRARY_FILTER,
@@ -75,6 +76,10 @@ export function ClipsLens({
   const [activeId, setActiveId] = useState<string | null>(null);
   const [playerOpen, setPlayerOpen] = useState(false);
   const [returnFocus, setReturnFocus] = useState<HTMLElement | null>(null);
+  const publicationsQuery = useVideoPublications();
+  const youtubeStatusQuery = useYouTubeStatus();
+  const publications = publicationsQuery.data ?? [];
+  const youtubeConnected = youtubeStatusQuery.data?.connected === true;
 
   const streamItems = useMemo(
     () =>
@@ -258,6 +263,8 @@ export function ClipsLens({
                     clip={clip}
                     size={size}
                     viewMode={viewMode}
+                    publications={publications}
+                    youtubeConnected={youtubeConnected}
                     onChange={onChange}
                     onPlay={(item, button) => play(item.id, button)}
                     onOpenVisor={entryId === null ? null : () => onOpenVisor(entryId)}
@@ -270,6 +277,8 @@ export function ClipsLens({
                   item={item}
                   size={size}
                   viewMode={viewMode}
+                  publications={publications}
+                  youtubeConnected={youtubeConnected}
                   onChange={onChange}
                   onPlay={(button) => play(item.id, button)}
                   onOpenVisor={item.format === '9:16' ? () => onOpenVisor(item.id) : null}

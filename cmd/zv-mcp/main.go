@@ -179,6 +179,11 @@ again from its last finished version and change_video_music changes a Short's mu
 For YouTube thumbnails on any finished video (Shorts or Full Demo): list_thumbnail_frames lists each kill moment's frame with
 preview URLs, select_video_cover picks one (or a timestamp) and persists it as the active cover, and export_thumbnail writes
 the active cover (falling back to the rendered MP4 for Full Demo) as a 1280x720 JPEG under 2 MB to a local .jpg file.
+Studio never uploads videos to YouTube. To keep a local publication log and read YouTube stats:
+record_video_publication saves draft texts or marks a video as published with its pasted YouTube URL,
+list_video_publications reads saved publication records and stats, delete_video_publication removes a record,
+and youtube_status, connect_youtube, disconnect_youtube and refresh_publication_stats read views, likes, comments and retention
+from a read-only YouTube OAuth connection.
 Editing a finished video keeps every version: list_video_versions lists them with their options and MP4, and
 delete_video_version deletes an older one. To edit a Full Demo, call plan_full_demo with the changed options:
 needs_capture says whether render_full_demo opens CS2 (only missing_rounds are recorded) or only renders again; HUD
@@ -450,7 +455,7 @@ rescan_storage_files, reveal_storage_file, delete_storage_file, delete_captures 
 set_capture_retention for how many keep theirs.
 generate_short, generate_shorts_batch, render_full_demo, render_stream, render_stream_summary, delete_video, delete_stream,
 delete_stream_video, delete_imported_video, delete_demo, merge_teams, delete_storage_file, delete_captures, set_capture_retention, retry_video, cancel_job, cancel_stream,
-change_video_music, delete_video_version, delete_report, delete_team_document, delete_play, delete_lineup, delete_call, delete_pattern, delete_library_series, delete_playlist, delete_voice,
+change_video_music, delete_video_version, delete_video_publication, delete_report, delete_team_document, delete_play, delete_lineup, delete_call, delete_pattern, delete_library_series, delete_playlist, delete_voice,
 launch_practice, launch_bot_replay need the user's approval.
 Two switches in Studio, Ajustes, Asistentes, both off by default, skip that question: with Aprobar automáticamente grabaciones y renders on,
 generate_short, generate_shorts_batch, render_full_demo, record_round_pov, render_stream, render_stream_summary, retry_video and change_video_music
