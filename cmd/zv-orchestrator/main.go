@@ -17,6 +17,7 @@ import (
 	"github.com/rechedev9/cliphub/data/lineups"
 	"github.com/rechedev9/cliphub/internal/allowproto"
 	"github.com/rechedev9/cliphub/internal/autopilot"
+	"github.com/rechedev9/cliphub/internal/events"
 	"github.com/rechedev9/cliphub/internal/faceit"
 	"github.com/rechedev9/cliphub/internal/generateintent"
 	"github.com/rechedev9/cliphub/internal/httpapi"
@@ -168,9 +169,14 @@ func run() error {
 		return fmt.Errorf("unsupported ZV_DATABASE_URL %q: cliphub desktop only supports %q or %q", cfg.DatabaseURL, databaseURLMemory, databaseURLSQLite)
 	}
 	defer func() { _ = repos.Close() }()
-	repo := terminalstate.NewJobs(repos.Jobs, 200*time.Millisecond)
+	eventBroker := events.NewBroker()
+	var repo store.JobRepository = terminalstate.NewJobs(repos.Jobs, 200*time.Millisecond)
+	repo = wrapJobRepository(repo, eventBroker)
 	terminalFiles := terminalstate.NewFiles(200 * time.Millisecond)
-	streamRepo := repos.Streams
+	streamRepo := wrapStreamJobRepository(repos.Streams, eventBroker)
+	libraryRepo := wrapLibraryRepository(repos.Library, eventBroker)
+	publicationsRepo := wrapPublicationRepository(repos.Publications, eventBroker)
+	autopilotRepo := wrapAutopilotRepository(repos.Autopilot, eventBroker)
 	editorAssets := repos.EditorAssets
 	editorProjects := repos.EditorProjects
 
@@ -209,8 +215,9 @@ func run() error {
 	taskHandlers[tasks.TypeParseDemo] = parserWorker.HandleParseDemo
 	taskHandlers[tasks.TypeScanRoster] = parserWorker.HandleScanRoster
 	tacticalWorker := workers.NewTacticalWorker(repo, files)
+	tacticalWorker.UseEvents(eventBroker)
 	taskHandlers[tasks.TypeAnalyzeTactical] = tacticalWorker.HandleAnalyzeTactical
-	libraryWorker := workers.NewLibraryWorker(repos.Library, files)
+	libraryWorker := workers.NewLibraryWorker(libraryRepo, files)
 	if crashLogErr == nil {
 		libraryWorker.UseBoot(crashes.boot, crashes.crashed)
 	}
@@ -229,6 +236,7 @@ func run() error {
 			Timeout:      cfg.RecordTimeout,
 			HUDMode:      cfg.RecordHUD,
 		})
+		recordWorker.UseEvents(eventBroker)
 		taskHandlers[tasks.TypeRecordDemo] = recordWorker.HandleRecordDemo
 		log.Printf("worker: record enabled")
 	}
@@ -253,12 +261,13 @@ func run() error {
 			Timeout:     cfg.RenderTimeout,
 			MusicDir:    cfg.MusicDir,
 			Faceit:      faceitClient,
-			Library:     repos.Library,
+			Library:     libraryRepo,
 
 			KeepFullDemoCaptures: cfg.KeepDemoCaptures,
 		})
 		renderWorker.UseGenerateIntentStore(generateIntents)
 		renderWorker.UseTerminalFiles(terminalFiles)
+		renderWorker.UseEvents(eventBroker)
 		taskHandlers[tasks.TypeRenderVariant] = renderWorker.HandleRenderVariant
 		labBundles = renderWorker
 		log.Printf("worker: render enabled")
@@ -276,6 +285,7 @@ func run() error {
 			// stale or forged render and must never commit the canonical pointer.
 			RequireImmutableEditPlanIntent: true,
 		})
+		streamWorker.UseEvents(eventBroker)
 		taskHandlers[tasks.TypeRenderStreamClip] = streamWorker.HandleRenderStreamClip
 		log.Printf("worker: stream render enabled")
 	}
@@ -288,6 +298,7 @@ func run() error {
 			FFprobePath: cfg.FFprobePath,
 			Progress:    acquireProgress,
 		})
+		acquireWorker.UseEvents(eventBroker)
 		taskHandlers[tasks.TypeStreamAcquire] = acquireWorker.HandleStreamAcquire
 		log.Printf("worker: stream acquire enabled")
 	}
@@ -336,6 +347,7 @@ func run() error {
 		return fmt.Errorf("youtube oauth: %w", err)
 	}
 	handlerOpts := []httpapi.Option{
+		httpapi.WithEventBroker(eventBroker),
 		httpapi.WithMutationToken(cfg.MutationToken),
 		httpapi.WithObservability(observability),
 		httpapi.WithRequireReadAuth(true),
@@ -364,14 +376,14 @@ func run() error {
 		httpapi.WithSteamTransportFactory(steamFactory),
 		httpapi.WithSteamAccount(steamAccounts, steamresolve.NewHistoryClient(nil), steamresolve.NewFetcher(nil)),
 		httpapi.WithImportedVideos(imported),
-		httpapi.WithLibrary(repos.Library),
+		httpapi.WithLibrary(libraryRepo),
 		httpapi.WithHUDThemes(repos.HUDThemes),
 		httpapi.WithBrandKit(repos.BrandKit),
 		httpapi.WithChannelStyle(repos.ChannelStyle),
-		httpapi.WithPublications(repos.Publications),
+		httpapi.WithPublications(publicationsRepo),
 		httpapi.WithYouTubeOAuth(youtubeOAuth),
 		httpapi.WithPlayFeedback(repos.PlayFeedback),
-		httpapi.WithAutopilot(repos.Autopilot, autopilotSettings),
+		httpapi.WithAutopilot(autopilotRepo, autopilotSettings),
 		httpapi.WithLineupCatalog(lineupCatalog),
 		httpapi.WithPractice(practice.SteamGame{CS2Path: cfg.CS2Path}),
 		httpapi.WithCommunity(httpapi.OpenCommunity(cfg.DataDir, os.Getenv("ZV_COMMUNITY_URL"))),
@@ -391,7 +403,7 @@ func run() error {
 		clipmind, err := syncclient.New(syncclient.Config{
 			StatePath:  filepath.Join(cfg.DataDir, "clipmind-sync.json"),
 			DB:         repos.DB(),
-			Library:    repos.Library,
+			Library:    libraryRepo,
 			Files:      files,
 			VoiceFiles: voiceFiles,
 			DeviceName: "ClipHub Studio en " + device,
@@ -463,8 +475,8 @@ func run() error {
 	} else if resumed > 0 {
 		log.Printf("startup: resumed %d library scans", resumed)
 	}
-	if faceitClient != nil && repos.Library != nil {
-		go reconcileFaceitMatchDates(workerCtx, repos.Library, faceitClient)
+	if faceitClient != nil && libraryRepo != nil {
+		go reconcileFaceitMatchDates(workerCtx, libraryRepo, faceitClient)
 	}
 	log.Printf("queue: inline mode enabled (concurrency=%d)", cfg.WorkerConcurrency)
 	httpRuntime.Start()
@@ -480,6 +492,7 @@ func run() error {
 	// Stop accepting mutations before canceling workers. Any request already in
 	// flight can finish its atomic admission while the queue is still live;
 	// shutdown then compensates accepted work that remains pending.
+	eventBroker.Close()
 	httpShutdownCtx, cancelHTTPShutdown := context.WithTimeout(context.Background(), gracefulShutdownTimeout)
 	if err := httpRuntime.Shutdown(httpShutdownCtx); err != nil {
 		log.Printf("shutdown: HTTP drain failed: %v", err)

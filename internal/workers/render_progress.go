@@ -11,6 +11,7 @@ import (
 
 	"github.com/rechedev9/cliphub/internal/artifacts"
 	"github.com/rechedev9/cliphub/internal/editor"
+	"github.com/rechedev9/cliphub/internal/events"
 	"github.com/rechedev9/cliphub/internal/storage"
 )
 
@@ -21,6 +22,7 @@ type renderProgressReporter struct {
 	jobID        uuid.UUID
 	progressPath string
 	lastBody     []byte
+	events       events.Publisher
 }
 
 func newRenderProgressReporter(store storage.Storage, jobID uuid.UUID, progressPath string) *renderProgressReporter {
@@ -62,6 +64,7 @@ func (r *renderProgressReporter) report() error {
 		return err
 	}
 	r.lastBody = bytes.Clone(body)
+	publishWorkerEvent(r.events, events.TopicVideos, "render_progress", r.jobID.String())
 	return nil
 }
 

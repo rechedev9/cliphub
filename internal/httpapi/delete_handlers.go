@@ -13,6 +13,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
+	"github.com/rechedev9/cliphub/internal/events"
 	"github.com/rechedev9/cliphub/internal/mediaassets"
 	"github.com/rechedev9/cliphub/internal/renderplan"
 	"github.com/rechedev9/cliphub/internal/streamclips"
@@ -133,6 +134,8 @@ func (h *Handlers) DeleteStreamVideo(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	h.publishEvent(events.TopicStreams, "video_deleted", j.ID.String())
+	h.publishEvent(events.TopicVideos, "deleted", j.ID.String())
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -165,6 +168,8 @@ func (h *Handlers) finishCutStreamVideoDelete(w http.ResponseWriter, state strea
 			return
 		}
 	}
+	h.publishEvent(events.TopicStreams, "video_deleted", state.JobID.String())
+	h.publishEvent(events.TopicVideos, "deleted", state.JobID.String())
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -192,6 +197,8 @@ func (h *Handlers) deleteStreamRender(w http.ResponseWriter, r *http.Request, j 
 			return
 		}
 		if exists && state.HasPublishedRender() {
+			h.publishEvent(events.TopicStreams, "render_deleted", j.ID.String())
+			h.publishEvent(events.TopicVideos, "deleted", j.ID.String())
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
@@ -202,6 +209,8 @@ func (h *Handlers) deleteStreamRender(w http.ResponseWriter, r *http.Request, j 
 			return
 		}
 	}
+	h.publishEvent(events.TopicStreams, "render_deleted", j.ID.String())
+	h.publishEvent(events.TopicVideos, "deleted", j.ID.String())
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -367,5 +376,6 @@ func (h *Handlers) DeleteRenderVideo(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	h.publishEvent(events.TopicVideos, "deleted", j.ID.String())
 	w.WriteHeader(http.StatusNoContent)
 }

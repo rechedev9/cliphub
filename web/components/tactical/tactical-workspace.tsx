@@ -35,6 +35,7 @@ export function TacticalWorkspace({ jobId }: { jobId: string }): ReactNode {
       resolveTacticalPollInterval({
         windowActive: activity.windowActive,
         state: query.state.data?.state,
+        sseConnected: activity.sseConnected,
       }),
   });
 

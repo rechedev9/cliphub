@@ -57,6 +57,7 @@ test('edition: player analysis stays while Jugadores FACEIT is desktop only', ()
 
 test('edition: the desktop API prefixes hide with their nested paths', () => {
   const prefixes = [
+    '/api/events',
     '/api/editor',
     '/api/full-demo',
     '/api/streams',

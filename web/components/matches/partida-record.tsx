@@ -104,6 +104,7 @@ export function PartidaRecord({ id }: { id: string }): ReactNode {
       resolvePendingDemoPollInterval({
         windowActive: activity.windowActive,
         demo: query.state.data ?? (resolved.kind === 'pending' ? resolved.demo : undefined),
+        sseConnected: activity.sseConnected,
       }),
   });
 

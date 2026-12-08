@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -1040,21 +1039,6 @@ func (h *Handlers) streamStorageKeyWithCache(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	serveArtifactWithCache(w, r, contentType, rc, cacheControl)
-}
-
-func (h *Handlers) writeStreamRenderState(state streamclips.RenderState) error {
-	if err := streamclips.ValidateRenderStateArtifacts(state); err != nil {
-		return fmt.Errorf("validate stream render state artifacts: %w", err)
-	}
-	key, err := streamclips.RenderStateKey(state.JobID, state.Variant)
-	if err != nil {
-		return err
-	}
-	b, err := json.MarshalIndent(state, "", "  ")
-	if err != nil {
-		return err
-	}
-	return h.storage.Put(key, bytes.NewReader(append(b, '\n')))
 }
 
 func (h *Handlers) readStreamRenderState(id uuid.UUID, variant string) (streamclips.RenderState, bool, error) {

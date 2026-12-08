@@ -11,6 +11,7 @@ var routesWithoutMCPTool = map[Route]string{
 	get("/api/jobs/{id}/renders/{variant}/publish"):                                      noScreen,
 	get("/api/library/documents/{id}/content"):                                           mediaFile,
 	get("/api/voice-plugin/live"):                                                        notAFeature,
+	get("/api/events"):                                                                   notAFeature,
 	get("/api/full-demo/hud-themes/preview"):                                             mediaFile,
 	get("/api/full-demo/overlay-designs/preview"):                                        mediaFile,
 	get("/api/jobs/{id}/player-card/preview"):                                            mediaFile,

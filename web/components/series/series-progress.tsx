@@ -24,6 +24,7 @@ import { outputType } from '@/lib/clips/hub';
 import { flowHref, PRODUCE_FORMAT, produceHref, type ProduceFormat } from '@/lib/clips/routes';
 import { prettyMapName } from '@/lib/format';
 import { groupSeriesDemos, representativeSeriesStatus, type SeriesGroup } from '@/lib/series-grouping';
+import { STUDIO_POLL_INTERVALS } from '@/lib/studio-query/activity';
 import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import { useVideos } from '@/lib/studio-query/use-videos';
 import { cn } from '@/lib/utils';
@@ -134,6 +135,7 @@ export function SeriesProgress({ id, format }: { id: string; format: ProduceForm
         list.some((d) => seriesStatusIsPending(d.status)) ||
         Array.from(reels.values()).some((v) => seriesReelIsActive(v.status));
       if (!pending) return false;
+      if (activity.sseConnected) return STUDIO_POLL_INTERVALS.sseFallbackMs;
       return activity.captureActive ? CAPTURE_MS : FAST_MS;
     },
   });

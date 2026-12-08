@@ -286,6 +286,7 @@ function MatchLibraryTable({ search }: { search: URLSearchParams }): ReactNode {
       resolveLibraryPollInterval({
         windowActive: activity.windowActive,
         hasPending: query.state.data?.rows.some(isPending) ?? false,
+        sseConnected: activity.sseConnected,
       }),
   });
 

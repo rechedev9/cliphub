@@ -25,6 +25,7 @@ import (
 	"github.com/rechedev9/cliphub/internal/composition"
 	"github.com/rechedev9/cliphub/internal/demooverlay"
 	"github.com/rechedev9/cliphub/internal/editor"
+	"github.com/rechedev9/cliphub/internal/events"
 	"github.com/rechedev9/cliphub/internal/faceit"
 	"github.com/rechedev9/cliphub/internal/generateintent"
 	"github.com/rechedev9/cliphub/internal/job"
@@ -271,6 +272,7 @@ type RecordWorker struct {
 	runner          commandRunner
 	enqueuer        Enqueuer
 	terminal        *terminalstate.Files
+	events          events.Publisher
 	// jobLocks serializes recording per job so two reels for the same job (each a
 	// distinct, non-deduped task with different segment ids) never launch the
 	// recorder concurrently or race on the job-level recording result. The
@@ -731,6 +733,7 @@ func (w *RecordWorker) record(ctx context.Context, j job.Job, req recordRequest)
 		progress.outDir = attemptOutDir
 		progress.tickrate = recordPlan.Demo.Tickrate
 		progress.ticks = segmentTickWeights(recordPlan)
+		progress.events = w.events
 		go func() {
 			defer close(progressDone)
 			progress.watch(progressCtx)
@@ -1067,6 +1070,7 @@ type RenderWorker struct {
 	voiceExtract    voiceExtractFunc
 	subtitles       subtitleReader
 	terminal        *terminalstate.Files
+	events          events.Publisher
 }
 
 func NewRenderWorker(repo StatusRepository, store storage.Storage, cfg RenderWorkerConfig) *RenderWorker {
@@ -1093,6 +1097,7 @@ type StreamRenderWorker struct {
 	runner    commandRunner
 	jobLocks  *streamclips.JobLocks
 	subtitles StreamSubtitleSource
+	events    events.Publisher
 }
 
 func NewStreamRenderWorker(repo StreamRenderRepository, store storage.Storage, cfg StreamRenderWorkerConfig) *StreamRenderWorker {
@@ -1664,7 +1669,14 @@ func (w *StreamRenderWorker) writeStreamRenderState(state streamclips.RenderStat
 	if err != nil {
 		return err
 	}
-	return putJSONToStorage(w.storage, key, state)
+	if err := putJSONToStorage(w.storage, key, state); err != nil {
+		return err
+	}
+	publishWorkerEvent(w.events, events.TopicStreams, "render_"+string(state.Status), id.String())
+	if state.Status == streamclips.StatusRendered {
+		publishWorkerEvent(w.events, events.TopicVideos, "rendered", id.String())
+	}
+	return nil
 }
 
 // deleteStreamRenderRevision removes only a validated immutable revision
@@ -1904,6 +1916,7 @@ func (w *RenderWorker) render(ctx context.Context, j job.Job, variant, musicKey 
 	progressCtx, progressCancel := context.WithCancel(ctx)
 	progressDone := make(chan struct{})
 	reporter := newRenderProgressReporter(w.storage, j.ID, progressPath)
+	reporter.events = w.events
 	// Own the watcher the way the capture path does: cancelling only asks it to
 	// stop, so without the join it can still be writing the progress artifact
 	// after this function returns and the work dir is being torn down.

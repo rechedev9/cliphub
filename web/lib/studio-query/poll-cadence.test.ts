@@ -2,14 +2,17 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { TACTICAL_STATES } from '../api/tactical.ts';
 import {
+  AUTOPILOT_POLL_MS,
   CLIPMIND_SYNC_POLL_MS,
   LIBRARY_POLL_MS,
   MATCH_VIDEOS_POLL_MS,
+  MATCH_VIDEOS_SSE_FALLBACK_MS,
   PENDING_DEMO_POLL_MS,
   PRO_MATCHES_POLL_MS,
   SHELL_MONITOR_POLL_MS,
   TACTICAL_POLL_MS,
   isTacticalSettled,
+  resolveAutopilotPollInterval,
   resolveClipMindAccountPollInterval,
   resolveLibraryPollInterval,
   resolveMatchVideosPollInterval,
@@ -133,4 +136,57 @@ test('resolveTacticalPollInterval polls fast during queued/running, idles on non
 test('resolveClipMindAccountPollInterval polls every 2s only while syncing', () => {
   assert.equal(resolveClipMindAccountPollInterval({ syncing: true }), CLIPMIND_SYNC_POLL_MS);
   assert.equal(resolveClipMindAccountPollInterval({ syncing: false }), false);
+});
+
+test('poll-cadence helpers space out background polling when sseConnected is true and restore fallback when false', () => {
+  assert.equal(
+    resolveShellMonitorInterval({
+      windowActive: true,
+      allRejected: false,
+      hasJobs: true,
+      now: 10_000,
+      fastUntil: 0,
+      sseConnected: true,
+    }),
+    SHELL_MONITOR_POLL_MS.sseFallbackMs,
+  );
+  assert.equal(
+    resolveShellMonitorInterval({
+      windowActive: true,
+      allRejected: true,
+      hasJobs: true,
+      now: 10_000,
+      fastUntil: 0,
+      sseConnected: true,
+    }),
+    SHELL_MONITOR_POLL_MS.fastMs,
+  );
+  assert.equal(
+    resolveLibraryPollInterval({ windowActive: true, hasPending: true, sseConnected: true }),
+    LIBRARY_POLL_MS.sseFallbackMs,
+  );
+  assert.equal(
+    resolveMatchVideosPollInterval({ windowActive: true, working: true, sseConnected: true }),
+    MATCH_VIDEOS_SSE_FALLBACK_MS,
+  );
+  assert.equal(
+    resolvePendingDemoPollInterval({ windowActive: true, demo: { state: 'parsing' }, sseConnected: true }),
+    PENDING_DEMO_POLL_MS.sseFallbackMs,
+  );
+  assert.equal(
+    resolveTacticalPollInterval({ windowActive: true, state: TACTICAL_STATES.running, sseConnected: true }),
+    TACTICAL_POLL_MS.sseFallbackMs,
+  );
+  assert.equal(
+    resolveAutopilotPollInterval({ windowActive: true, hasInFlight: true, sseConnected: false }),
+    AUTOPILOT_POLL_MS.activeMs,
+  );
+  assert.equal(
+    resolveAutopilotPollInterval({ windowActive: true, hasInFlight: true, sseConnected: true }),
+    AUTOPILOT_POLL_MS.sseFallbackMs,
+  );
+  assert.equal(
+    resolveAutopilotPollInterval({ windowActive: true, hasInFlight: false, sseConnected: false }),
+    false,
+  );
 });

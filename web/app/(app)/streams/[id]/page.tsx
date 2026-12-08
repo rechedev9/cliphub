@@ -79,7 +79,7 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
   const { id } = use(params);
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { windowActive, captureActive } = useStudioActivity();
+  const { windowActive, captureActive, sseConnected } = useStudioActivity();
   const savePlanMutation = useSaveStreamEditPlanMutation();
   const startRenderMutation = useStartStreamRenderMutation();
 
@@ -161,6 +161,7 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
     queryFn: () => streamsApi.getJob(id),
     refetchInterval: (query) => {
       if (!windowActive || query.state.data?.status !== 'acquiring') return false;
+      if (sseConnected) return STUDIO_POLL_INTERVALS.sseFallbackMs;
       return captureActive ? STUDIO_POLL_INTERVALS.captureActiveMs : 1200;
     },
   });
@@ -236,6 +237,7 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
       if (!renderPollTarget || !windowActive) return false;
       const status = query.state.data?.status;
       if (status === 'rendered' || status === 'failed') return false;
+      if (sseConnected) return STUDIO_POLL_INTERVALS.sseFallbackMs;
       return captureActive ? STUDIO_POLL_INTERVALS.captureActiveMs : 1500;
     },
   });

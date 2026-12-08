@@ -39,6 +39,7 @@ import {
 import { CREATE_FLOW } from '@/lib/produce/create-flow';
 import { LONG_VIDEO_KIND, longVideoKind, longVideoKindHref, longVideoKinds, parseHorizontalParam } from '@/lib/produce/long-video-kind';
 import { isSeriesId } from '@/lib/series-status';
+import { STUDIO_POLL_INTERVALS } from '@/lib/studio-query/activity';
 import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import { useClips, useDeathClips } from '@/lib/studio-query/use-demos';
 import { useHorizontalDraft } from '@/hooks/use-horizontal-draft';
@@ -104,6 +105,7 @@ export function ProducePage({
       if (!activity.windowActive) return false;
       const m = q.state.data;
       if (m && matchRowStage(m.status) === HUB_ROW_STAGE.parsing) {
+        if (activity.sseConnected) return STUDIO_POLL_INTERVALS.sseFallbackMs;
         return activity.captureActive ? CAPTURE_POLL_MS : FAST_POLL_MS;
       }
       return false;
@@ -124,6 +126,7 @@ export function ProducePage({
       if (format !== PRODUCE_FORMAT.full || povCount >= 2) return false;
       const rounds = q.state.data;
       if (rounds !== undefined && rounds.length === 0) {
+        if (activity.sseConnected) return STUDIO_POLL_INTERVALS.sseFallbackMs;
         return activity.captureActive ? CAPTURE_POLL_MS : FAST_POLL_MS;
       }
       return false;

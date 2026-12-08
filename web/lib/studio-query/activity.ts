@@ -8,6 +8,7 @@ export const STUDIO_POLL_INTERVALS = {
   activeMs: 1500,
   captureActiveMs: 4000,
   idleMs: 15000,
+  sseFallbackMs: 60_000,
 } as const;
 
 export const INITIAL_DOM_ACTIVITY_STATE = {
@@ -28,10 +29,12 @@ export type ActivityPollInput = {
   readonly windowActivity: string | null | undefined;
   readonly captureActiveAttr: boolean;
   readonly hasActiveJobs: boolean;
+  readonly sseConnected?: boolean;
 };
 
 export function resolveActivityPollInterval(input: ActivityPollInput): number | false {
   if (input.isDocumentHidden || input.windowActivity === 'inactive') return false;
+  if (input.sseConnected === true) return STUDIO_POLL_INTERVALS.sseFallbackMs;
   if (input.captureActiveAttr) return STUDIO_POLL_INTERVALS.captureActiveMs;
   if (input.hasActiveJobs) return STUDIO_POLL_INTERVALS.activeMs;
   return STUDIO_POLL_INTERVALS.idleMs;

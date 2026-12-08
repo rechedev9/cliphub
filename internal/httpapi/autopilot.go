@@ -19,6 +19,7 @@ import (
 
 	"github.com/rechedev9/cliphub/internal/autopilot"
 	"github.com/rechedev9/cliphub/internal/demozstd"
+	"github.com/rechedev9/cliphub/internal/events"
 	"github.com/rechedev9/cliphub/internal/moments"
 	"github.com/rechedev9/cliphub/internal/parser"
 	"github.com/rechedev9/cliphub/internal/rules"
@@ -218,6 +219,7 @@ func (h *Handlers) PutAutopilotSettings(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	h.wakeAutopilot()
+	h.publishEvent(events.TopicAutopilot, "settings", "")
 	writeJSON(w, http.StatusOK, saved)
 }
 
@@ -266,6 +268,9 @@ func (h *Handlers) scanAutopilot(ctx context.Context) (autopilotScanResult, erro
 	out.Matches = make([]autopilotMatchView, 0, len(rows))
 	for _, m := range rows {
 		out.Matches = append(out.Matches, h.buildAutopilotMatchView(ctx, m))
+	}
+	if out.NewCount > 0 {
+		h.publishEvent(events.TopicAutopilot, "discovered", "")
 	}
 	return out, nil
 }

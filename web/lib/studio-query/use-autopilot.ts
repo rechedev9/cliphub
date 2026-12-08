@@ -22,6 +22,8 @@ import {
 import { apiFetch } from '../api/edition-fetch.ts';
 import { parseAutopilotProposedMoment, type AutopilotProposedMoment } from '../api/autopilot.ts';
 import { currentEdition } from '../edition-routes.ts';
+import { getSseConnectedSnapshot, useSseConnected } from './events.ts';
+import { resolveAutopilotPollInterval } from './poll-cadence.ts';
 import { studioQueryKeys } from './query-keys.ts';
 
 function isDesktop(): boolean {
@@ -31,6 +33,7 @@ function isDesktop(): boolean {
 const ACTIVE_JOB_STATUSES: ReadonlySet<string> = new Set(['queued', 'scanning', 'parsing']);
 
 export function useAutopilotMatches(options?: { readonly enabled?: boolean }) {
+  useSseConnected();
   return useQuery<AutopilotMatchesList>({
     queryKey: studioQueryKeys.autopilot.matches,
     queryFn: ({ signal }) => listAutopilotMatches({ signal }),
@@ -41,7 +44,11 @@ export function useAutopilotMatches(options?: { readonly enabled?: boolean }) {
       const hasInFlight = data.matches.some(
         (m) => m.status === 'imported' && m.jobStatus !== undefined && ACTIVE_JOB_STATUSES.has(m.jobStatus),
       );
-      return hasInFlight ? 3000 : false;
+      return resolveAutopilotPollInterval({
+        windowActive: true,
+        hasInFlight,
+        sseConnected: getSseConnectedSnapshot(),
+      });
     },
   });
 }

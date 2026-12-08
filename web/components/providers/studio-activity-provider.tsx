@@ -38,6 +38,7 @@ import {
   type StudioActivityCounts,
 } from '@/lib/studio-query/activity';
 import { toStudioApiError, type StudioApiError } from '@/lib/studio-query/api-error';
+import { connectStudioEvents, getSseConnectedSnapshot, useSseConnected } from '@/lib/studio-query/events';
 import { getSharedStudioQueryClient } from '@/lib/studio-query/query-client';
 import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 
@@ -68,6 +69,7 @@ export type StudioActivityValue = {
   readonly hlaeReady: boolean;
   readonly recorderReady: boolean;
   readonly pollIntervalMs: number | false;
+  readonly sseConnected: boolean;
   readonly lastUpdatedAt: number;
   readonly progressSince: ReadonlyMap<string, number>;
   readonly error: StudioApiError | null;
@@ -89,6 +91,7 @@ const DEFAULT_ACTIVITY_VALUE: StudioActivityValue = {
   hlaeReady: false,
   recorderReady: false,
   pollIntervalMs: false,
+  sseConnected: false,
   lastUpdatedAt: 0,
   progressSince: EMPTY_PROGRESS_SINCE,
   error: null,
@@ -177,11 +180,17 @@ export function StudioActivityProvider({ children }: { readonly children: ReactN
   const [domState, setDomState] = useState<DomActivityState>(INITIAL_DOM_ACTIVITY_STATE);
   const wasActiveRef = useRef(INITIAL_DOM_ACTIVITY_STATE.windowActive && !INITIAL_DOM_ACTIVITY_STATE.isDocumentHidden);
   const lastProgressSinceRef = useRef<ReadonlyMap<string, number>>(EMPTY_PROGRESS_SINCE);
+  const sseConnected = useSseConnected();
   const queriesEnabled = isStudioActivityQueryEnabled({ isDesktop, hydrated });
 
   useEffect(() => {
     setHydrated(true);
   }, []);
+
+  useEffect(() => {
+    if (!queriesEnabled) return undefined;
+    return connectStudioEvents({ queryClient });
+  }, [queriesEnabled, queryClient]);
 
   const activityQuery = useQuery<ActivityQueryState, StudioApiError>({
     queryKey: studioQueryKeys.activity,
@@ -267,6 +276,7 @@ export function StudioActivityProvider({ children }: { readonly children: ReactN
         windowActivity: state.windowActive ? 'active' : 'inactive',
         captureActiveAttr: state.captureActiveAttr || Boolean(data?.capturing),
         hasActiveJobs,
+        sseConnected: getSseConnectedSnapshot(),
       });
     },
   });
@@ -370,6 +380,7 @@ export function StudioActivityProvider({ children }: { readonly children: ReactN
       windowActivity: domState.windowActive ? 'active' : 'inactive',
       captureActiveAttr: captureActive,
       hasActiveJobs: jobs.length > 0 || mutationFastActive,
+      sseConnected,
     });
 
     return {
@@ -385,6 +396,7 @@ export function StudioActivityProvider({ children }: { readonly children: ReactN
       hlaeReady: readinessInfo.hlaeReady,
       recorderReady: readinessInfo.recorderReady,
       pollIntervalMs,
+      sseConnected,
       lastUpdatedAt: activityQuery.data?.updatedAt ?? 0,
       progressSince: activityQuery.data?.progressSince ?? EMPTY_PROGRESS_SINCE,
       error: normalizedError,
@@ -402,6 +414,7 @@ export function StudioActivityProvider({ children }: { readonly children: ReactN
     mutationFastActive,
     readinessQuery.data,
     refresh,
+    sseConnected,
   ]);
 
   return (

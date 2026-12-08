@@ -185,6 +185,7 @@ export function MatchVideos({ matchId, videos, onVideosChange, demo, onOpenRound
       resolveMatchVideosPollInterval({
         windowActive: activity.windowActive,
         working,
+        sseConnected: activity.sseConnected,
       }),
   });
 

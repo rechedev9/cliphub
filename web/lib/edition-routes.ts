@@ -17,6 +17,7 @@ const DESKTOP_PAGE_ROUTES = [
 ] as const;
 
 const DESKTOP_API_PREFIXES = [
+  '/api/events',
   '/api/capture/preflight',
   '/api/editor',
   '/api/full-demo',

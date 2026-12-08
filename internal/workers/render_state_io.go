@@ -9,6 +9,7 @@ import (
 	"github.com/hibiken/asynq"
 
 	"github.com/rechedev9/cliphub/internal/editor"
+	"github.com/rechedev9/cliphub/internal/events"
 	"github.com/rechedev9/cliphub/internal/job"
 	"github.com/rechedev9/cliphub/internal/obs"
 	"github.com/rechedev9/cliphub/internal/recapplan"
@@ -30,7 +31,12 @@ func (w *RenderWorker) readRenderVariantState(id uuid.UUID, variant string) (*re
 }
 
 func (w *RenderWorker) writeRenderVariantState(state renderplan.RenderVariantState) error {
-	return terminalstate.WriteRenderState(w.storage, w.terminal, state)
+	if err := terminalstate.WriteRenderState(w.storage, w.terminal, state); err != nil {
+		return err
+	}
+	publishWorkerEvent(w.events, events.TopicVideos, string(state.Status), state.JobID.String())
+	publishWorkerEvent(w.events, events.TopicJobs, "render_"+string(state.Status), state.JobID.String())
+	return nil
 }
 
 func (w *RenderWorker) failRenderWithoutJob(id uuid.UUID, variant string, edit renderplan.EditRequest, err error) error {
@@ -95,7 +101,12 @@ func (w *RecordWorker) writeVariantState(id uuid.UUID, variant, status, message 
 	if len(fullDemo) != 0 {
 		state.FullDemo = fullDemo[0]
 	}
-	return terminalstate.WriteRenderState(w.storage, w.terminal, state)
+	if err := terminalstate.WriteRenderState(w.storage, w.terminal, state); err != nil {
+		return err
+	}
+	publishWorkerEvent(w.events, events.TopicVideos, status, id.String())
+	publishWorkerEvent(w.events, events.TopicJobs, "render_"+status, id.String())
+	return nil
 }
 
 func (w *RecordWorker) chainRecapRender(id uuid.UUID, demoSource string) {

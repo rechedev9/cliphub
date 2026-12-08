@@ -16,6 +16,10 @@ import {
   subscribeToShellActivity,
 } from '@/lib/shell-activity';
 import {
+  getSseConnectedSnapshot,
+  useSseConnected,
+} from '@/lib/studio-query/events';
+import {
   SHELL_MONITOR_POLL_MS,
   resolveShellMonitorInterval,
 } from '@/lib/studio-query/poll-cadence';
@@ -34,6 +38,7 @@ function settled<T>(result: PromiseSettledResult<T[]>): T[] {
 export function ShellActivityMonitor(): null {
   const isDesktop = currentEdition() === 'desktop';
   const queryClient = useQueryClient();
+  useSseConnected();
   const fastUntilRef = useRef(0);
   const changedRef = useRef(false);
   const refreshedAtRef = useRef(Number.NEGATIVE_INFINITY);
@@ -85,6 +90,7 @@ export function ShellActivityMonitor(): null {
         hasJobs: query.state.data?.hasJobs ?? shellActivitySnapshot().jobs.length > 0,
         now: Date.now(),
         fastUntil: fastUntilRef.current,
+        sseConnected: getSseConnectedSnapshot(),
       });
     },
   });

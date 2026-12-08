@@ -33,6 +33,7 @@ import (
 	"github.com/rechedev9/cliphub/internal/deathplan"
 	"github.com/rechedev9/cliphub/internal/demozstd"
 	"github.com/rechedev9/cliphub/internal/editor"
+	"github.com/rechedev9/cliphub/internal/events"
 	"github.com/rechedev9/cliphub/internal/faceit"
 	"github.com/rechedev9/cliphub/internal/generateintent"
 	"github.com/rechedev9/cliphub/internal/job"
@@ -191,6 +192,7 @@ type Handlers struct {
 	replayVideo                *ReplayVideoDeps
 	syncLog                    *store.SyncLog
 	observability              *obs.Recorder
+	events                     *events.Broker
 	clipmind                   clipmindOptions
 	// labBundleMu serializes bundle writes: bundles of one job share a directory.
 	labBundleMu sync.Mutex
@@ -280,6 +282,9 @@ func NewHandlers(repo JobRepository, store storage.Storage, queue Enqueuer, opts
 	}
 	for _, opt := range opts {
 		opt(h)
+	}
+	if h.events == nil {
+		h.events = events.NewBroker()
 	}
 	return h
 }

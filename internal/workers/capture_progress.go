@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/rechedev9/cliphub/internal/artifacts"
+	"github.com/rechedev9/cliphub/internal/events"
 	"github.com/rechedev9/cliphub/internal/recording"
 	"github.com/rechedev9/cliphub/internal/storage"
 )
@@ -35,6 +36,7 @@ type captureProgressReporter struct {
 	takeSeen   map[string]time.Time
 	now        func() time.Time
 	lastKey    string
+	events     events.Publisher
 }
 
 func newCaptureProgressReporter(store storage.Storage, jobID, attemptID uuid.UUID, segmentDir string, segmentIDs []string) *captureProgressReporter {
@@ -103,6 +105,7 @@ func (r *captureProgressReporter) write(completed []string) error {
 		return err
 	}
 	r.lastKey = key
+	publishWorkerEvent(r.events, events.TopicJobs, "capture_progress", r.jobID.String())
 	return nil
 }
 

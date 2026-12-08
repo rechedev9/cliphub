@@ -5,6 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/rechedev9/cliphub/internal/events"
 	"github.com/rechedev9/cliphub/internal/renderplan"
 	"github.com/rechedev9/cliphub/internal/terminalstate"
 )
@@ -27,5 +28,10 @@ func (h *Handlers) readRenderVariantState(id uuid.UUID, variant string) (*render
 }
 
 func (h *Handlers) writeRenderVariantState(state renderplan.RenderVariantState) error {
-	return terminalstate.WriteRenderState(h.storage, h.terminal, state)
+	if err := terminalstate.WriteRenderState(h.storage, h.terminal, state); err != nil {
+		return err
+	}
+	h.publishEvent(events.TopicVideos, string(state.Status), state.JobID.String())
+	h.publishEvent(events.TopicJobs, "render_"+string(state.Status), state.JobID.String())
+	return nil
 }
