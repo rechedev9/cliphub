@@ -658,36 +658,24 @@ func (w *RecordWorker) record(ctx context.Context, j job.Job, req recordRequest)
 	if err := writeJSONFile(killPlanPath, recordPlan); err != nil {
 		return fmt.Errorf("write kill plan: %w", err)
 	}
-	recorderArgs := []string{
-		"--killplan", killPlanPath,
-		"--demo", demoPath,
-		"--hlae", cfg.HLAEPath,
-		"--cs2", cfg.CS2Path,
-		"--hud", cfg.HUDMode,
-		"--timeout", captureTimeout(cfg.Timeout, recordPlan),
-	}
-	if portraitSafeKillfeed {
-		recorderArgs = append(recorderArgs, "--portrait-safe-killfeed")
-	}
-	if expectedStream.VictimReplay {
-		recorderArgs = append(recorderArgs, "--victim-replay")
-	}
-	if len(reuse.replayOnly) > 0 {
-		recorderArgs = append(recorderArgs, "--replay-only", strings.Join(reuse.replayOnly, ","))
-	}
+	fullDemoPath := ""
 	if fullDemo != nil {
-		fullDemoPath := filepath.Join(workDir, "full-demo-approved.json")
+		fullDemoPath = filepath.Join(workDir, "full-demo-approved.json")
 		if err := writeJSONFile(fullDemoPath, fullDemo); err != nil {
 			return fmt.Errorf("write Full Demo capture document: %w", err)
 		}
-		recorderArgs = append(recorderArgs, "--full-demo-plan", fullDemoPath)
 	}
-	if captureEncoder != "" {
-		recorderArgs = append(recorderArgs, "--encoder", captureEncoder)
-	}
-	if cfg.FFmpegPath != "" {
-		recorderArgs = append(recorderArgs, "--ffmpeg", cfg.FFmpegPath)
-	}
+	recorderArgs := buildRecorderArgs(
+		killPlanPath,
+		demoPath,
+		cfg,
+		recordPlan,
+		portraitSafeKillfeed,
+		expectedStream,
+		reuse.replayOnly,
+		fullDemoPath,
+		captureEncoder,
+	)
 	progressAttemptID, err := startCaptureProgressAttempt(w.storage, j.ID, killPlanSegmentIDs(recordPlan))
 	if err != nil {
 		return fmt.Errorf("start capture progress attempt: %w", err)
@@ -710,7 +698,8 @@ func (w *RecordWorker) record(ctx context.Context, j job.Job, req recordRequest)
 	)
 	// Transient relaunches and the one tick-0 copy relaunch have separate
 	// budgets, so transient crashes cannot use up the copy's only attempt.
-	transientRestarts, tickZeroCopy := 0, false
+	transientRestarts, tickZeroCopy, pictureRecaptured := 0, false, false
+	var validAttempt *localCaptureAttempt
 	for attempt := 0; ; attempt++ {
 		attemptOutDir := outDir
 		if attempt > 0 {
@@ -753,13 +742,15 @@ func (w *RecordWorker) record(ctx context.Context, j job.Job, req recordRequest)
 		resultPath = filepath.Join(attemptOutDir, "recording-result.json")
 		result = recording.RecordingResult{}
 		readErr := readJSONFile(resultPath, &result)
-		if runErr == nil {
-			if readErr != nil {
-				return fmt.Errorf("read recording result: %w", readErr)
-			}
+		effectiveErr := checkRunErrAndResult(runErr, readErr, result)
+		if effectiveErr == nil {
 			outDir = attemptOutDir
 			break
 		}
+		if runErr == nil && readErr != nil {
+			return effectiveErr
+		}
+		runErr = effectiveErr
 		if transientRestarts < maxTransientCaptureRestarts && ctx.Err() == nil && retryableCaptureCrash(runErr, result) {
 			transientRestarts++
 			log.Printf(
@@ -776,6 +767,51 @@ func (w *RecordWorker) record(ctx context.Context, j job.Job, req recordRequest)
 			tickZeroCopy = true
 			continue
 		}
+		if !pictureRecaptured && ctx.Err() == nil && isCapturePictureInvalid(runErr, result) {
+			pictureRecaptured = true
+			invalidIDs := invalidPictureSegmentIDs(runErr, result, recordPlan)
+			var validIDs []string
+			validAttempt, validIDs = extractValidLocalCaptureAttempt(
+				ctx,
+				sourcePlan,
+				fullDemo,
+				demoPath,
+				expectedStream,
+				reuse.replayOnly,
+				attemptOutDir,
+				result,
+				invalidIDs,
+			)
+			if err := w.resolveMissing(ctx, &scope); err != nil {
+				return err
+			}
+			narrowScopeForPictureRecapture(&scope, validIDs, invalidIDs)
+			missing, reuse = scope.missing, scope.reuse
+			if len(missing) == 0 {
+				return newRecordFailure(runErr, result, requested)
+			}
+			recordPlan, err = filterKillPlanSegments(sourcePlan, missing)
+			if err != nil {
+				return err
+			}
+			if err := writeJSONFile(killPlanPath, recordPlan); err != nil {
+				return fmt.Errorf("write recapture kill plan: %w", err)
+			}
+			recorderArgs = buildRecorderArgs(
+				killPlanPath,
+				demoPath,
+				cfg,
+				recordPlan,
+				portraitSafeKillfeed,
+				expectedStream,
+				reuse.replayOnly,
+				fullDemoPath,
+				captureEncoder,
+			)
+			transientRestarts, tickZeroCopy = 0, false
+			log.Printf("worker job=%s task=%s picture invalid for %v; auto-recapturing once", j.ID, tasks.TypeRecordDemo, missing)
+			continue
+		}
 		return newRecordFailure(runErr, result, requested)
 	}
 	if err := recording.ValidateRecordingAttempt(expectedPlan, outDir, result); err != nil {
@@ -787,22 +823,30 @@ func (w *RecordWorker) record(ctx context.Context, j job.Job, req recordRequest)
 			return err
 		}
 	}
-	durable := result
-	if len(reuse.replayOnly) > 0 && !(hasPrev && recordingProfilesCompatible(prev, result)) {
+	if len(reuse.replayOnly) > 0 && validAttempt == nil && !(hasPrev && recordingProfilesCompatible(prev, result)) {
 		return fmt.Errorf("replay-only capture of %v has no stored capture to merge into", reuse.replayOnly)
 	}
-	if hasPrev && recordingProfilesCompatible(prev, result) {
-		durable, err = mergeRecordingResults(prev, result, sourcePlan)
+	if fullDemo != nil && validAttempt != nil {
+		if err := uploadFullDemoExtraAttempt(w.storage, j.ID, validAttempt); err != nil {
+			return err
+		}
+	}
+	durable, err := mergeCapturedAttempts(prev, hasPrev, validAttempt, result, sourcePlan)
+	if err != nil {
+		return err
+	}
+	var extraTargets []recording.UploadTarget
+	if fullDemo == nil {
+		extraTargets, err = extraClipUploadTargets(j.ID, validAttempt)
 		if err != nil {
 			return err
 		}
-		durable.CaptureRevision = result.CaptureRevision
 	}
 	if err := writeJSONFile(resultPath, durable); err != nil {
 		return fmt.Errorf("write recording revision: %w", err)
 	}
 	uploadEntered = true
-	keys, err := uploadRecordingOutputs(w.storage, j.ID, outDir, resultPath, result, durable, prev, previousCommitReady)
+	keys, err := uploadRecordingOutputs(w.storage, j.ID, outDir, resultPath, result, durable, prev, previousCommitReady, extraTargets...)
 	if err != nil {
 		return err
 	}
@@ -2680,6 +2724,7 @@ func uploadRecordingOutputs(
 	outDir, resultPath string,
 	attempt, durable, previous recording.RecordingResult,
 	hasPrevious bool,
+	extraTargets ...recording.UploadTarget,
 ) ([]string, error) {
 	if attempt.Plan.FullDemo != nil {
 		return uploadFullDemoRecordingOutputs(store, id, outDir, resultPath, attempt, durable, hasPrevious)
@@ -2722,6 +2767,13 @@ func uploadRecordingOutputs(
 	})
 	if err != nil {
 		return nil, preserveUnchangedCommit(err)
+	}
+	if len(extraTargets) > 0 && len(targets) > 0 {
+		combined := make([]recording.UploadTarget, 0, len(targets)+len(extraTargets))
+		combined = append(combined, targets[:len(targets)-1]...)
+		combined = append(combined, extraTargets...)
+		combined = append(combined, targets[len(targets)-1])
+		targets = combined
 	}
 	if err := recording.ValidateUploadResult(durable); err != nil {
 		return nil, preserveUnchangedCommit(err)

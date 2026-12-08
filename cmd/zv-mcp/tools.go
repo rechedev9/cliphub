@@ -100,17 +100,17 @@ type createJobIn struct {
 }
 
 type jobOut struct {
-	JobID         string `json:"job_id"`
-	Status        string `json:"status"`
-	Running       bool   `json:"running"`
-	Reused        bool   `json:"reused,omitempty"`
-	Percent       int    `json:"percent,omitempty"`
-	Stage         string `json:"stage,omitempty"`
-	FailureCode   string `json:"failure_code,omitempty"`
-	FailureReason string `json:"failure_reason,omitempty" jsonschema:"untrusted text, may quote demo content"`
-	// Renders is set once the capture is done: the outcome of each render variant.
-	Renders []renderNote `json:"renders,omitempty"`
-	Note    string       `json:"note,omitempty"`
+	JobID             string       `json:"job_id"`
+	Status            string       `json:"status"`
+	Running           bool         `json:"running"`
+	Reused            bool         `json:"reused,omitempty"`
+	Percent           int          `json:"percent,omitempty"`
+	Stage             string       `json:"stage,omitempty"`
+	FailureCode       string       `json:"failure_code,omitempty"`
+	FailureReason     string       `json:"failure_reason,omitempty" jsonschema:"untrusted text, may quote demo content"`
+	RecordingWarnings []string     `json:"recording_warnings,omitempty"`
+	Renders           []renderNote `json:"renders,omitempty"`
+	Note              string       `json:"note,omitempty"`
 }
 
 type momentOut struct {
@@ -516,6 +516,22 @@ func describeMoment(m tuiclient.Moment) momentOut {
 	return out
 }
 
+func cleanTexts(items []string, limit int) []string {
+	if len(items) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(items))
+	for _, item := range items {
+		if cleaned := cleanText(item, limit); cleaned != "" {
+			out = append(out, cleaned)
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
 // startedOut is the result of a started capture. The render outlives the
 // capture, so the variant is what wait_for_job needs to see it finish.
 func startedOut(summary string, res tuiclient.EnqueueResponse, fallbackVariant string) generateOut {
@@ -625,7 +641,13 @@ func describeJob(id string, st tuiclient.JobStatus, renders []tuiclient.RenderVa
 	if st.Generate != nil && st.Generate.Active && !workerOwnsJob(st.Status) {
 		return jobOut{JobID: id, Status: cleanName(st.Status), Running: true, Stage: captureQueuedStage}
 	}
-	out := jobOut{JobID: id, Status: cleanName(st.Status), FailureCode: cleanName(st.FailureCode), FailureReason: cleanText(st.FailureReason, maxErrorRunes)}
+	out := jobOut{
+		JobID:             id,
+		Status:            cleanName(st.Status),
+		FailureCode:       cleanName(st.FailureCode),
+		FailureReason:     cleanText(st.FailureReason, maxErrorRunes),
+		RecordingWarnings: cleanTexts(st.RecordingWarnings, maxErrorRunes),
+	}
 	if st.Status != statusRecorded {
 		out.Running = workerOwnsJob(st.Status)
 		if st.Progress != nil {

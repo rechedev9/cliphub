@@ -176,3 +176,26 @@ func readCaptureSelection(store storage.Storage, id uuid.UUID) (ids []string, ha
 	}
 	return ids, true, nil
 }
+
+func readRecordingWarnings(store storage.Storage, id uuid.UUID, status job.Status) []string {
+	if store == nil {
+		return nil
+	}
+	switch status {
+	case job.StatusRecorded, job.StatusComposing, job.StatusComposed, job.StatusReviewRequired, job.StatusDone, job.StatusFailed:
+	default:
+		return nil
+	}
+	rc, err := store.Open(recording.ResultArtifactKey(id))
+	if err != nil {
+		return nil
+	}
+	defer rc.Close()
+	var doc struct {
+		Warnings []string `json:"warnings"`
+	}
+	if err := json.NewDecoder(rc).Decode(&doc); err != nil || len(doc.Warnings) == 0 {
+		return nil
+	}
+	return doc.Warnings
+}

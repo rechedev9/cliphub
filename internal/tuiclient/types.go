@@ -15,10 +15,12 @@ import (
 
 // Job is a demo-to-reel job (internal/job.Job).
 type Job struct {
-	ID            string          `json:"id"`
-	Status        string          `json:"status"`
-	FailureReason string          `json:"failure_reason,omitempty"`
-	DemoPath      string          `json:"demo_path"`
+	ID                string          `json:"id"`
+	Status            string          `json:"status"`
+	FailureReason     string          `json:"failure_reason,omitempty"`
+	FailureCode       string          `json:"failure_code,omitempty"`
+	RecordingWarnings []string        `json:"recording_warnings,omitempty"`
+	DemoPath          string          `json:"demo_path"`
 	DemoSHA256    string          `json:"demo_sha256"`
 	TargetSteamID string          `json:"target_steamid"`
 	Rules         json.RawMessage `json:"rules,omitempty"`

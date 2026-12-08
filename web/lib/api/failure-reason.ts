@@ -18,6 +18,7 @@ const RENDER_TIMEOUT_PREFIX = 'render_timeout:' as const;
 const CANCELLED_PREFIX = 'cancelled:' as const;
 const INTERRUPTED_PREFIX = 'interrupted:' as const;
 const CAPTURE_INCOMPATIBLE_PREFIX = 'capture_incompatible:' as const;
+const CAPTURE_PICTURE_INVALID_PREFIX = 'capture_picture_invalid:' as const;
 const HLAE_HOOK_MODULE = 'AfxHookSource2' as const;
 
 /** Parser marker for a client-recorded demo; scan and parse failures carry it after a wrap prefix. */
@@ -89,6 +90,7 @@ export type FailureReason = {
     | 'cancelled'
     | 'interrupted'
     | 'capture-incompatible'
+    | 'capture-picture-invalid'
     | 'render-mismatch'
     | 'studio-session'
     | 'generic';
@@ -159,6 +161,16 @@ const JOB_INTERRUPTED_TITLE = 'Studio se cerró a mitad del trabajo';
 
 const CAPTURE_INCOMPATIBLE_MESSAGE = 'CS2 se actualizó. Reinicia Studio para descargar HLAE nuevo.';
 
+const CAPTURE_PICTURE_INVALID_MESSAGE =
+  'CS2 grabó una imagen en negro o congelada en una o más jugadas tras reintentarlo. ' +
+  'Cierra superposiciones externas (overlay de Discord, GeForce Experience o RivaTuner) y reintenta; ' +
+  'si se repite, comparte el diagnóstico desde Ajustes.';
+
+export const JOB_CAPTURE_PICTURE_INVALID_MESSAGE =
+  'CS2 grabó una imagen en negro o congelada durante la captura; la demo está bien. ' +
+  'Cierra superposiciones externas (Discord, GeForce Experience o RivaTuner), borra esta partida y vuelve a subir la demo para grabarla de nuevo; ' +
+  'si se repite, comparte el diagnóstico desde Ajustes.';
+
 const CAPTURE_KINDS: ReadonlySet<FailureReason['kind']> = new Set([
   'pov-verification',
   'pov-acquisition',
@@ -168,6 +180,7 @@ const CAPTURE_KINDS: ReadonlySet<FailureReason['kind']> = new Set([
   'recording-not-reusable',
   'silent-capture',
   'capture-incompatible',
+  'capture-picture-invalid',
 ]);
 
 const DEMO_INCOMPATIBLE_MESSAGE =
@@ -257,6 +270,7 @@ export function parseFailureReason(reason: string | undefined, context: FailureC
     else if (failure.kind === 'capture-stalled') message = JOB_CAPTURE_STALLED_MESSAGE;
     else if (failure.kind === 'cancelled') message = JOB_CANCELLED_MESSAGE;
     else if (failure.kind === 'interrupted') message = JOB_INTERRUPTED_MESSAGE;
+    else if (failure.kind === 'capture-picture-invalid') message = JOB_CAPTURE_PICTURE_INVALID_MESSAGE;
     return { ...failure, message, retryCanHelp: false };
   }
   return failure;
@@ -285,6 +299,10 @@ function classifyFailureReason(reason: string | undefined, context: FailureConte
 
   if (reason.startsWith(CAPTURE_INCOMPATIBLE_PREFIX) || reason.includes(HLAE_HOOK_MODULE)) {
     return { kind: 'capture-incompatible', message: CAPTURE_INCOMPATIBLE_MESSAGE, retryCanHelp: false };
+  }
+
+  if (reason.startsWith(CAPTURE_PICTURE_INVALID_PREFIX)) {
+    return { kind: 'capture-picture-invalid', message: CAPTURE_PICTURE_INVALID_MESSAGE, retryCanHelp: true };
   }
 
   if (reason.startsWith(UNPLAYABLE_START_PREFIX)) {

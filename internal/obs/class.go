@@ -15,12 +15,14 @@ const (
 	ClassInterrupted            = "interrupted"
 	ClassTargetNotFound         = "target_not_found"
 	ClassCaptureIncompatible    = "capture_incompatible"
+	ClassCapturePictureInvalid  = "capture_picture_invalid"
 	ClassWorkerJobUnavailable   = "worker_job_unavailable"
 	ClassHolderJobUnavailable   = "holder_job_unavailable"
 	ClassCancelled              = "cancelled"
 	ClassParseTimeout           = "parse_timeout"
 	PrefixCancelled             = "cancelled:"
 	PrefixCaptureIncompatible   = "capture_incompatible:"
+	PrefixCapturePictureInvalid = "capture_picture_invalid:"
 	PrefixParseTimeout          = "parse_timeout:"
 	prefixDemoIncompatible      = "demo_incompatible:"
 	prefixPOVDemo               = "pov_demo:"
@@ -62,6 +64,8 @@ func ClassOf(message string) string {
 	// The recorder names the HLAE hook module when a CS2 update breaks it.
 	case strings.HasPrefix(message, PrefixCaptureIncompatible) || strings.Contains(message, PhraseHLAEHook):
 		return ClassCaptureIncompatible
+	case strings.HasPrefix(message, PrefixCapturePictureInvalid) || strings.Contains(message, ": "+PrefixCapturePictureInvalid):
+		return ClassCapturePictureInvalid
 	case strings.HasPrefix(message, PrefixParseTimeout):
 		return ClassParseTimeout
 	case strings.Contains(message, phrasePlateMissing):

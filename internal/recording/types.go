@@ -243,6 +243,7 @@ type RecordingArtifact struct {
 	Codec           string  `json:"codec,omitempty"`
 	Width           int     `json:"width,omitempty"`
 	Height          int     `json:"height,omitempty"`
+	BitsPerPixel    float64 `json:"bits_per_pixel,omitempty"`
 	SampleRate      int     `json:"sample_rate,omitempty"`
 	Channels        int     `json:"channels,omitempty"`
 	ProbeError      string  `json:"probe_error,omitempty"`
@@ -263,6 +264,7 @@ type RecordingResult struct {
 	CaptureRevision         string                   `json:"capture_revision,omitempty"`
 	PublicationPending      bool                     `json:"publication_pending,omitempty"`
 	Warnings                []string                 `json:"warnings,omitempty"`
+	InvalidSegmentIDs       []string                 `json:"invalid_segment_ids,omitempty"`
 	Error                   string                   `json:"error,omitempty"`
 }
 

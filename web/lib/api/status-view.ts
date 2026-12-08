@@ -10,6 +10,7 @@ export type RawStatusView = {
   failure_code?: string;
   progress?: { done?: number; total?: number; percent?: number; stage?: string };
   generate?: { variant: string; active: boolean; failure_reason?: string; failure_code?: string; failed_at?: string };
+  recording_warnings?: unknown;
 };
 
 /** `/renders/{variant}` and batch-status render half. */
@@ -68,6 +69,10 @@ export function parseStatusView(data: RawStatusView): JobStatusView {
   if (run?.active) full.generateRun = { variant: run.variant, active: true };
   else if (run?.failure_reason) {
     full.generateRun = { variant: run.variant, active: false, reason: run.failure_reason, code: run.failure_code, failedAt: run.failed_at };
+  }
+  if (Array.isArray(data.recording_warnings)) {
+    const warnings = data.recording_warnings.filter((w): w is string => typeof w === 'string' && w.length > 0);
+    if (warnings.length > 0) full.recordingWarnings = warnings;
   }
   return full;
 }

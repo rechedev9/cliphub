@@ -403,17 +403,30 @@ func run() (retErr error) {
 		_ = writeResult(plan.OutputDir, result)
 		return err
 	}
-	// Frame counts cannot see a frozen picture: HLAE can repeat one frame while the demo keeps playing.
-	result.Warnings = append(result.Warnings, recording.FrozenPictureWarnings(postCtx, ffmpegPath, result.Artifacts)...)
+	pictureReport := recording.EvaluatePictureQuality(postCtx, ffmpegPath, result.Artifacts)
+	result.Warnings = append(result.Warnings, pictureReport.Warnings...)
 	perfRun.ValidationMS = elapsedMilliseconds(validationStarted)
-	finalizePerformance()
 	if plan.FullDemo != nil {
 		if err := result.DigestSegmentFiles(postCtx); err != nil {
+			finalizePerformance()
 			result.Error = err.Error()
 			_ = writeResult(plan.OutputDir, result)
 			return err
 		}
 	}
+	if len(pictureReport.Invalid) > 0 {
+		invalidIDs := make([]string, len(pictureReport.Invalid))
+		for i, item := range pictureReport.Invalid {
+			invalidIDs[i] = item.SegmentID
+		}
+		result.InvalidSegmentIDs = invalidIDs
+		picErr := recording.FormatPictureInvalidError(pictureReport.Invalid)
+		result.Error = picErr.Error()
+		finalizePerformance()
+		_ = writeResult(plan.OutputDir, result)
+		return picErr
+	}
+	finalizePerformance()
 	return writeResultAndReport(plan.OutputDir, result, false, *format, os.Stdout)
 }
 

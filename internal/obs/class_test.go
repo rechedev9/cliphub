@@ -53,6 +53,11 @@ func TestClassOfCaptureIncompatible(t *testing.T) {
 			message: "scan roster: parsing demo: truncated_demo: the demo file is incomplete: the demo stream ends before the first round",
 			want:    ClassTruncatedDemo,
 		},
+		{
+			name:    "invalid picture captured by recorder",
+			message: "capture_picture_invalid: seg-002 (black picture (mean luma 16.0)); disable overlays or check CS2 video settings and retry",
+			want:    ClassCapturePictureInvalid,
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -164,8 +164,10 @@ stops it and marks it failed (Cancelar next to Sin progreso desde hace X min in 
 When a stream render has shown the same clip for 20 min, cancel_stream does the same for that stream (Cancelar in Trabajos); import the stream again afterwards.
 A failed job's failure_code names the cause and the next step to tell the user: interrupted (Studio closed mid-work; the
 demo is fine and a retry helps), capture_incompatible (a CS2 update broke HLAE; the user restarts Studio so it fetches the
-newest HLAE, and a retry before that fails again), parse_timeout (the scan or analysis ran out of time twice on a slow PC;
-close heavy programs and import again), demo_incompatible, pov_demo and truncated_demo (the demo itself: use another one).
+newest HLAE, and a retry before that fails again), capture_picture_invalid (CS2 captured a black or frozen picture even
+after one automatic recapture of the affected segments; close external overlays like Discord or RivaTuner and retry),
+parse_timeout (the scan or analysis ran out of time twice on a slow PC; close heavy programs and import again),
+demo_incompatible, pov_demo and truncated_demo (the demo itself: use another one).
 list_all_videos lists the videos of every recent job and stream (Mis vídeos) and the Shorts imported from the old cloud
 (delete_imported_video removes one); retry_video renders a failed Short
 again from its last finished version and change_video_music changes a Short's music, both without a new capture.
