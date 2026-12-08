@@ -161,6 +161,7 @@ type Moment struct {
 	ClutchWon       *bool            `json:"clutch_won,omitempty"`
 	WinProbSwing    float64          `json:"win_prob_swing,omitempty"`
 	TickStart       int              `json:"tick_start"`
+	TickEnd         int              `json:"tick_end"`
 	DurationSeconds float64          `json:"duration_seconds"`
 	KillSpanSeconds float64          `json:"kill_span_seconds,omitempty"`
 	Score           float64          `json:"score"`

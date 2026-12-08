@@ -1,6 +1,11 @@
 'use client';
 
+import Link from 'next/link';
+import { Radar } from 'lucide-react';
 import type { Play, PlaySide } from '@/lib/api/types';
+import { canPreviewPlay2D, playReplayHref } from '@/lib/analysis/replay-link';
+import { currentEdition } from '@/lib/edition-routes';
+import { Button } from '@/components/ui/button';
 import { PlayThumbnail } from './play-thumbnail';
 import { playDescription, playSourceRange } from '@/lib/produce/play-details';
 import { estimatedPlaySeconds } from '@/lib/produce/short-selection';
@@ -38,16 +43,18 @@ export type PlayRowProps = {
   /** The format colour of the flow: it marks the selected card. */
   tone?: FormatTone;
   onToggle: () => void;
+  onPreview2D?: () => void;
 };
 
 /** A selectable play card; each selected card shows its output position. */
-export function PlayRow({ play, selected, reelPosition, ordinal, clashWith, note, tone = 'short', onToggle }: PlayRowProps) {
+export function PlayRow({ play, selected, reelPosition, ordinal, clashWith, note, tone = 'short', onToggle, onPreview2D }: PlayRowProps) {
   const blocked = !selected && clashWith !== undefined;
   const toneClasses = FORMAT_TONE[tone];
+  const canPreview = currentEdition() === 'desktop' && canPreviewPlay2D(play);
   return (
     <div
       className={cn(
-        'group/play relative flex w-full items-center gap-2 overflow-hidden rounded-lg border pr-3',
+        'group/play relative flex w-full items-center gap-1 overflow-hidden rounded-lg border pr-2',
         'transition-colors duration-(--dur-fast) ease-standard',
         selected ? 'border-border-strong bg-surface-3' : 'border-border-subtle bg-surface-2 hover:bg-surface-3',
         blocked && 'opacity-70 hover:bg-surface-2',
@@ -61,7 +68,7 @@ export function PlayRow({ play, selected, reelPosition, ordinal, clashWith, note
         disabled={blocked}
         className={cn(
           'flex min-w-0 flex-1 items-center gap-3 rounded-lg py-2.5 pl-3 text-left',
-          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+          'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring',
           blocked && 'cursor-not-allowed',
         )}
       >
@@ -102,6 +109,27 @@ export function PlayRow({ play, selected, reelPosition, ordinal, clashWith, note
         </span>
       </button>
       {play.score !== undefined ? <PlayScorePopover play={play} /> : null}
+      {canPreview && onPreview2D !== undefined ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          onClick={onPreview2D}
+          title="Ver jugada en 2D"
+          className="shrink-0 text-fg-2 hover:text-fg-1"
+        >
+          <Radar aria-hidden />
+          Ver en 2D
+        </Button>
+      ) : null}
+      {canPreview && onPreview2D === undefined ? (
+        <Button asChild variant="ghost" size="xs" title="Ver jugada en 2D" className="shrink-0 text-fg-2 hover:text-fg-1">
+          <Link href={playReplayHref(play)}>
+            <Radar aria-hidden />
+            Ver en 2D
+          </Link>
+        </Button>
+      ) : null}
     </div>
   );
 }

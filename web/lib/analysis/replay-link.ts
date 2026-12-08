@@ -1,7 +1,16 @@
-import { writeTeamFocus } from '../replay/player-focus.ts';
+import type { Play } from '../api/types.ts';
+import { TEAM_FOCUS_QUERY, teamFocusFromQuery, writeTeamFocus } from '../replay/player-focus.ts';
 import { writeTramo } from '../replay/tramo.ts';
 import type { Tramo } from '../replay/tramo.ts';
 import { ZONE_MARKS_MAX, ZONE_QUERY } from '../replay/zone-marks.ts';
+
+export type JobReplayTarget = {
+  jobId: string;
+  round: number;
+  fromTick?: number;
+  toTick?: number;
+  steamId?: string;
+};
 
 /** One round to replay, optionally starting at a tick. */
 export type ReplayRef = { matchId: string; round: number; tick?: number };
@@ -53,4 +62,62 @@ export function parseReplayRefs(query: Pick<URLSearchParams, 'getAll'>): ReplayR
     out.push(tick !== undefined && Number.isInteger(tick) && tick >= 0 ? { matchId, round, tick } : { matchId, round });
   }
   return out;
+}
+
+const STEAMID64 = /^\d{17}$/;
+
+export function canPreviewPlay2D(play: Pick<Play, 'matchId' | 'round'>): boolean {
+  return UUID.test(play.matchId) && Number.isInteger(play.round) && play.round >= 1;
+}
+
+export function playReplayHref(
+  play: Pick<Play, 'matchId' | 'round' | 'tickStart' | 'tickEnd' | 'player' | 'focusSteamId'>,
+): string {
+  const params = new URLSearchParams({
+    jobId: play.matchId,
+    round: String(play.round),
+  });
+  if (play.tickStart !== undefined && Number.isInteger(play.tickStart) && play.tickStart >= 0) {
+    params.set('fromTick', String(play.tickStart));
+  }
+  if (play.tickEnd !== undefined && Number.isInteger(play.tickEnd) && play.tickEnd >= 0) {
+    params.set('toTick', String(play.tickEnd));
+  }
+  const steamId = play.player?.steamId ?? play.focusSteamId;
+  if (steamId !== undefined && STEAMID64.test(steamId)) {
+    params.set(TEAM_FOCUS_QUERY, steamId);
+  }
+  return `/replay?${params.toString()}`;
+}
+
+function nonNegativeIntParam(raw: string | null): number | undefined {
+  if (raw === null || !/^\d{1,9}$/.test(raw)) return undefined;
+  const value = Number(raw);
+  return Number.isInteger(value) && value >= 0 ? value : undefined;
+}
+
+export function parseJobReplayQuery(
+  query: Pick<URLSearchParams, 'get' | 'getAll'>,
+): JobReplayTarget | null {
+  const jobId = query.get('jobId');
+  if (jobId === null || !UUID.test(jobId)) return null;
+  const roundRaw = query.get('round');
+  let round = 1;
+  if (roundRaw !== null) {
+    const parsed = Number(roundRaw);
+    if (!Number.isInteger(parsed) || parsed < 1) return null;
+    round = parsed;
+  }
+  const fromTick = nonNegativeIntParam(query.get('fromTick') ?? query.get('tick'));
+  const toTick = nonNegativeIntParam(query.get('toTick'));
+  const focus = teamFocusFromQuery(query);
+  const playerParam = query.get('player') ?? query.get('steamId');
+  const steamId = focus[0] ?? (playerParam !== null && STEAMID64.test(playerParam) ? playerParam : undefined);
+  return {
+    jobId,
+    round,
+    ...(fromTick !== undefined ? { fromTick } : {}),
+    ...(toTick !== undefined ? { toTick } : {}),
+    ...(steamId !== undefined ? { steamId } : {}),
+  };
 }

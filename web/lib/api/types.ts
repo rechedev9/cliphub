@@ -43,6 +43,7 @@ export type Play = {
   weapon?: string; thumbnailUrl?: string;
   /** Source-demo clock, only present when its tick rate and range are known. */
   startSeconds?: number; endSeconds?: number; headshots?: number;
+  tickStart?: number; tickEnd?: number; focusSteamId?: string;
   /** Source-demo second of the first kill, where a pre-roll is measured from. */
   firstKillSeconds?: number;
   /** Engine ids of every kill's weapon ("awp"), the side the player was on, and the enemies of a clutch. */

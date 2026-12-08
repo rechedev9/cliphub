@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ListVideo } from 'lucide-react';
-import { parseReplayRefs } from '@/lib/analysis/replay-link';
+import { parseJobReplayQuery, parseReplayRefs } from '@/lib/analysis/replay-link';
 import { listLibraryMatches } from '@/lib/api/library';
 import type { LibraryMatch } from '@/lib/api/library';
 import { formatShortDate, prettyMapName } from '@/lib/format';
@@ -18,6 +18,7 @@ import { EmptyState } from '@/components/records/empty-state';
 import { useDocumentTitle, useRouteTitle } from '@/components/shell/route-title';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { JobPlayReplay } from './job-play-replay';
 import { LazyReplayWorkspace } from './lazy-replay-workspace';
 import { PlaylistRoundCard } from './playlist-round-card';
 import { TeamReplayHome } from './team-replay-home';
@@ -69,6 +70,15 @@ export function PlaylistReplay(): ReactNode {
   const search = useSearchParams();
   const saved = search.get(PLAYLIST_QUERY);
   if (isPlaylistId(saved)) return <SavedPlaylistReplay key={saved} id={saved} />;
+  const jobTarget = parseJobReplayQuery(search);
+  if (jobTarget !== null) {
+    return (
+      <JobPlayReplay
+        key={`${jobTarget.jobId}:${jobTarget.round}:${jobTarget.fromTick ?? ''}`}
+        target={jobTarget}
+      />
+    );
+  }
   return <PassingPlaylistReplay />;
 }
 

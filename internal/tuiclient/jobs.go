@@ -10,6 +10,9 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+
+	"github.com/rechedev9/cliphub/internal/artifacts"
+	"github.com/rechedev9/cliphub/internal/tacticalplan"
 )
 
 // CreateJobResponse is the body of POST /api/jobs and /parse.
@@ -268,4 +271,28 @@ func (c *Client) uploadMultipart(ctx context.Context, u upload, out any) error {
 // jobPath is the escaped URL path of one job.
 func jobPath(id string) string {
 	return "/api/jobs/" + url.PathEscape(id)
+}
+
+func (c *Client) JobTacticalStatus(ctx context.Context, id string) (artifacts.TacticalStatus, error) {
+	var out artifacts.TacticalStatus
+	err := c.getJSON(ctx, jobPath(id)+"/tactical/status", &out)
+	return out, err
+}
+
+func (c *Client) StartJobTactical(ctx context.Context, id string) (artifacts.TacticalStatus, error) {
+	var out artifacts.TacticalStatus
+	err := c.doJSON(ctx, http.MethodPost, jobPath(id)+"/tactical", nil, &out)
+	return out, err
+}
+
+func (c *Client) JobTacticalPlan(ctx context.Context, id string) (tacticalplan.Document, error) {
+	var out tacticalplan.Document
+	err := c.getJSON(ctx, jobPath(id)+"/tactical", &out)
+	return out, err
+}
+
+func (c *Client) JobTacticalRound(ctx context.Context, id string, round int) (TacticalRoundFrames, error) {
+	var out TacticalRoundFrames
+	err := c.getJSON(ctx, jobPath(id)+"/tactical/rounds/"+strconv.Itoa(round), &out)
+	return out, err
 }
