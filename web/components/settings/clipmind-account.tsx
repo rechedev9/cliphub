@@ -1,12 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { StatusTag } from '@/components/studio/status-tag';
 import { SettingsSection } from './settings-section';
 import { apiFetch } from '@/lib/api/edition-fetch';
+import { currentEdition } from '@/lib/edition-routes';
+import { resolveClipMindAccountPollInterval } from '@/lib/studio-query/poll-cadence';
+import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 
 interface Status {
   connected: boolean;
@@ -63,44 +67,46 @@ async function call(path: string, method: string, body?: unknown): Promise<{ sta
   }
 }
 
+async function fetchAccountStatus(): Promise<Status> {
+  const result = await call('account', 'GET');
+  if (result.status === undefined) {
+    throw new Error(result.error ?? 'No se pudo leer la cuenta de ClipMind.');
+  }
+  return result.status;
+}
+
 function lastSync(status: Status): string {
   if (status.syncing) return 'Sincronizando…';
   if (status.lastSyncAt === 0) return 'Aún sin sincronizar';
   return `Última sincronización: ${new Date(status.lastSyncAt).toLocaleString('es-ES')}`;
 }
 
-/** Ajustes > Cuenta ClipMind: link this library to a ClipMind account so the team sees it on the web. */
 export function ClipMindAccount(): ReactNode {
-  const [status, setStatus] = useState<Status | undefined>();
+  const queryClient = useQueryClient();
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const [server, setServer] = useState(DEFAULT_SERVER);
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
 
-  const refresh = useCallback(async (): Promise<Status | undefined> => {
-    const result = await call('account', 'GET');
-    if (result.status !== undefined) setStatus(result.status);
-    return result.status;
-  }, []);
+  const accountQuery = useQuery<Status>({
+    queryKey: studioQueryKeys.clipmind.account,
+    queryFn: fetchAccountStatus,
+    enabled: currentEdition() === 'desktop',
+    refetchInterval: (query) =>
+      resolveClipMindAccountPollInterval({ syncing: Boolean(query.state.data?.syncing) }),
+  });
 
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
-  // While the first sync runs, keep reading the status until it settles.
-  const syncing = status?.syncing === true;
-  useEffect(() => {
-    if (!syncing) return;
-    const timer = window.setInterval(() => void refresh(), 2000);
-    return () => window.clearInterval(timer);
-  }, [syncing, refresh]);
+  const status = accountQuery.data;
 
   async function act(path: string, method: string, body?: unknown): Promise<void> {
     setBusy(true);
     setError(undefined);
     const result = await call(path, method, body);
-    if (result.status !== undefined) setStatus(result.status);
+    if (result.status !== undefined) {
+      queryClient.setQueryData(studioQueryKeys.clipmind.account, result.status);
+      void queryClient.invalidateQueries({ queryKey: studioQueryKeys.clipmind.account });
+    }
     if (result.error !== undefined) setError(result.error);
     setBusy(false);
   }

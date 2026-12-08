@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { currentEdition } from '@/lib/edition-routes';
 import { Link2, MonitorPlay, Swords, TriangleAlert } from 'lucide-react';
 import {
@@ -59,10 +60,12 @@ import { loadPovJobs } from '@/lib/library/pov-jobs';
 import { voiceIndex, type VoiceByMatch } from '@/lib/library/voice-summary';
 import type { CountNoun } from '@/lib/records/selection';
 import { FILTER_ANY, SEARCH_FILTER, filterRows, type TableViewState } from '@/lib/records/table-view';
-import { startPollLoop } from '@/lib/poll-loop';
+import { resolveLibraryPollInterval } from '@/lib/studio-query/poll-cadence';
+import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import { settleEach, withoutKeys } from '@/lib/settle-each';
 import { cn } from '@/lib/utils';
 import { offlineTitle } from '@/lib/load-error';
+import { useStudioActivity } from '@/components/providers/studio-activity-provider';
 import { DataTable, type DataTableColumn } from '@/components/records/data-table';
 import { DeleteChosenButton } from '@/components/records/delete-chosen-button';
 import { EmptyState } from '@/components/records/empty-state';
@@ -95,10 +98,9 @@ function toggled(current: ReadonlySet<string>, key: string): Set<string> {
   return next;
 }
 
-const FAST_POLL_MS = 3_000;
-const IDLE_POLL_MS = 30_000;
+const EMPTY_POV_JOBS: ReadonlySet<string> = new Set();
+const EMPTY_LOADED: Loaded = { rows: [], series: [], unlinkedJobs: 0, voices: [] };
 
-// Radix refuses an empty item value, so "every map" travels as this sentinel inside the chips only.
 const ALL_MAPS = '__all__';
 
 type VoiceColumn = { byMatch: VoiceByMatch; onResynced: () => void };
@@ -268,118 +270,107 @@ export function MatchLibrary(): ReactNode {
 }
 
 function MatchLibraryTable({ search }: { search: URLSearchParams }): ReactNode {
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
-  // Why the last library read failed: the service is absent, or it answered with an error.
-  const [readError, setReadError] = useState<'offline' | 'error' | null>(null);
+  const queryClient = useQueryClient();
+  const activity = useStudioActivity();
   const [linking, setLinking] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [deleting, setDeleting] = useState(false);
   const view = useTableView('partidas', initialView(search));
   const [listView, setListView] = useState<LibraryListView>(() => parseListView(search));
-  const [povJobs, setPovJobs] = useState<ReadonlySet<string>>(new Set());
-  const [ownTeamMark, setOwnTeamMark] = useState<string | null>(null);
-  const [ownTeamRead, setOwnTeamRead] = useState<{ attempt: number; failed: boolean }>({ attempt: 0, failed: false });
-  const pendingRef = useRef(false);
-  const pollRef = useRef<() => void>(() => {});
-  // Only the newest read may land, so a slow poll that began before an edit cannot undo it.
-  const readRef = useRef(0);
 
-  const load = useCallback(async () => {
-    const read = ++readRef.current;
-    try {
-      const next = await loadLibrary();
-      if (read !== readRef.current) return;
-      setLoaded(next);
-      setReadError(null);
-      pendingRef.current = next.rows.some(isPending);
-    } catch (error) {
-      if (read !== readRef.current) return;
-      setReadError(isLibraryOffline(error) ? 'offline' : 'error');
-      setLoaded((current) => current ?? { rows: [], series: [], unlinkedJobs: 0, voices: [] });
-    }
-  }, []);
+  const libraryQuery = useQuery<Loaded>({
+    queryKey: studioQueryKeys.library.list,
+    queryFn: loadLibrary,
+    refetchInterval: (query) =>
+      resolveLibraryPollInterval({
+        windowActive: activity.windowActive,
+        hasPending: query.state.data?.rows.some(isPending) ?? false,
+      }),
+  });
 
-  // Mi equipo is read once, not on every poll; without it the scrims guess the team.
-  useEffect(() => {
-    let active = true;
-    void listLibraryTeams()
-      .then((teams) => {
-        if (!active) return;
-        setOwnTeamMark(teams.find((team) => team.own === true)?.id ?? null);
-        setOwnTeamRead((read) => ({ ...read, failed: false }));
-      })
-      .catch(() => {
-        if (active) setOwnTeamRead((read) => ({ ...read, failed: true }));
-      });
-    return () => {
-      active = false;
-    };
-  }, [ownTeamRead.attempt]);
+  const teamsQuery = useQuery<string | null>({
+    queryKey: studioQueryKeys.library.teams,
+    queryFn: async () => {
+      const teams = await listLibraryTeams();
+      return teams.find((team) => team.own === true)?.id ?? null;
+    },
+    staleTime: 60_000,
+  });
 
-  // The jobs of every demo, joined: the POV read repeats only when the set of jobs changes, not on each poll.
+  const loadedData = libraryQuery.data;
+  let loaded: Loaded | null = null;
+  if (loadedData !== undefined) loaded = loadedData;
+  else if (libraryQuery.isError) loaded = EMPTY_LOADED;
+
+  let readError: 'offline' | 'error' | null = null;
+  if (libraryQuery.error !== null) {
+    readError = isLibraryOffline(libraryQuery.error) ? 'offline' : 'error';
+  }
+
   const jobKey = loaded === null ? '' : loaded.rows.flatMap(({ demo }) => demo.job_ids).sort().join(',');
-  useEffect(() => {
-    // Videos exist only in the desktop edition; its presets and render status are desktop-only APIs.
-    if (currentEdition() === 'web') return undefined;
-    let active = true;
-    void loadPovJobs(jobKey === '' ? [] : jobKey.split(',')).then((jobs) => {
-      if (active) setPovJobs(jobs);
-    });
-    return () => {
-      active = false;
-    };
-  }, [jobKey]);
+  const povJobsQuery = useQuery<ReadonlySet<string>>({
+    queryKey: studioQueryKeys.library.povJobs(jobKey),
+    queryFn: () => loadPovJobs(jobKey === '' ? [] : jobKey.split(',')),
+    enabled: currentEdition() !== 'web' && loaded !== null,
+  });
+  const povJobs = povJobsQuery.data ?? EMPTY_POV_JOBS;
+  const ownTeamMark = teamsQuery.data ?? null;
 
-  // The list view lives in the address, so a reload or a shared link keeps it; the history entry is replaced, not added.
+  const refreshLibrary = useCallback(async () => {
+    await queryClient.invalidateQueries({ queryKey: studioQueryKeys.library.list });
+  }, [queryClient]);
+
   function changeListView(next: LibraryListView): void {
     setListView(next);
     const query = withListView(new URLSearchParams(window.location.search), next);
     window.history.replaceState(null, '', query === '' ? window.location.pathname : `${window.location.pathname}?${query}`);
   }
 
-  const changeTitle = useCallback((saved: LibraryDemo) => {
-    setLoaded((current) =>
-      current === null ? current : { ...current, rows: current.rows.map((row) => (row.demo.id === saved.id ? { ...row, demo: saved } : row)) },
-    );
-    pollRef.current();
-  }, []);
+  const changeTitle = useCallback(
+    (saved: LibraryDemo) => {
+      void queryClient.cancelQueries({ queryKey: studioQueryKeys.library.list });
+      queryClient.setQueryData<Loaded>(studioQueryKeys.library.list, (current) =>
+        current === undefined
+          ? current
+          : { ...current, rows: current.rows.map((row) => (row.demo.id === saved.id ? { ...row, demo: saved } : row)) },
+      );
+      void queryClient.invalidateQueries({ queryKey: studioQueryKeys.library.list });
+    },
+    [queryClient],
+  );
 
-  const changeTags = useCallback((demoId: string, tags: string[]) => {
-    setLoaded((current) =>
-      current === null ? current : { ...current, rows: current.rows.map((row) => (row.demo.id === demoId ? { ...row, demo: { ...row.demo, tags } } : row)) },
-    );
-    pollRef.current();
-  }, []);
+  const changeTags = useCallback(
+    (demoId: string, tags: string[]) => {
+      void queryClient.cancelQueries({ queryKey: studioQueryKeys.library.list });
+      queryClient.setQueryData<Loaded>(studioQueryKeys.library.list, (current) =>
+        current === undefined
+          ? current
+          : { ...current, rows: current.rows.map((row) => (row.demo.id === demoId ? { ...row, demo: { ...row.demo, tags } } : row)) },
+      );
+      void queryClient.invalidateQueries({ queryKey: studioQueryKeys.library.list });
+    },
+    [queryClient],
+  );
 
   async function changeSources(demoIds: readonly string[], source: LibrarySource): Promise<boolean> {
     const { failed } = await settleEach(demoIds, (demoId) => patchLibraryDemo(demoId, { source }));
     setNotice(failed.length > 0 ? 'No se pudo cambiar la fuente de alguna partida.' : null);
-    pollRef.current();
+    await refreshLibrary();
     return failed.length === 0;
   }
 
-  useEffect(() => {
-    const stop = startPollLoop({
-      tick: async () => {
-        await load();
-        return pendingRef.current ? 'fast' : 'idle';
-      },
-      fastMs: FAST_POLL_MS,
-      idleMs: IDLE_POLL_MS,
-    });
-    pollRef.current = () => void load();
-    return stop;
-  }, [load]);
-
-  const retry = useCallback(async (demoId: string) => {
-    try {
-      await analyzeLibraryDemo(demoId);
-    } catch {
-      setNotice('No se pudo volver a poner la demo en cola.');
-    }
-    pollRef.current();
-  }, []);
+  const retry = useCallback(
+    async (demoId: string) => {
+      try {
+        await analyzeLibraryDemo(demoId);
+      } catch {
+        setNotice('No se pudo volver a poner la demo en cola.');
+      }
+      await refreshLibrary();
+    },
+    [refreshLibrary],
+  );
 
   async function deleteChosen(ids: readonly string[]): Promise<void> {
     setDeleting(true);
@@ -392,10 +383,9 @@ function MatchLibraryTable({ search }: { search: URLSearchParams }): ReactNode {
         reason: failed[0] ? deleteErrorMessage(failed[0].error) : undefined,
       }),
     );
-    // Failures and rows picked during the delete stay chosen.
     setSelected((current) => withoutKeys(current, done.map(({ item }) => item)));
     setDeleting(false);
-    pollRef.current();
+    await refreshLibrary();
   }
 
   async function linkCrearDemos(): Promise<void> {
@@ -407,14 +397,13 @@ function MatchLibraryTable({ search }: { search: URLSearchParams }): ReactNode {
       setNotice('No se pudieron añadir las demos de Crear. Vuelve a intentarlo.');
     } finally {
       setLinking(false);
-      pollRef.current();
+      await refreshLibrary();
     }
   }
 
   const webEdition = currentEdition() === 'web';
-  // The frame is the root in every branch, so the importer keeps its open dialog when the first demo fills the table.
   const frame = (children: ReactNode): ReactNode => (
-    <PartidasFrame importer={webEdition ? <WebImportLink /> : <DemoImport onImported={() => pollRef.current()} />}>{children}</PartidasFrame>
+    <PartidasFrame importer={webEdition ? <WebImportLink /> : <DemoImport onImported={() => void refreshLibrary()} />}>{children}</PartidasFrame>
   );
 
   if (loaded === null) return frame(<LibrarySkeleton />);
@@ -426,7 +415,7 @@ function MatchLibraryTable({ search }: { search: URLSearchParams }): ReactNode {
   if (rows.length === 0) {
     let empty: ReactNode;
     if (readError !== null) {
-      empty = <LoadErrorState kind={readError} title="No se pudo leer la biblioteca de partidas" onRetry={() => pollRef.current()} />;
+      empty = <LoadErrorState kind={readError} title="No se pudo leer la biblioteca de partidas" onRetry={() => void refreshLibrary()} />;
     } else {
       empty = (
         <div className="flex flex-col gap-3">
@@ -496,7 +485,7 @@ function MatchLibraryTable({ search }: { search: URLSearchParams }): ReactNode {
   const shown = selectedMap === FILTER_ANY ? facet : facet.filter(({ match }) => match?.map === selectedMap);
   const chips = mapChips({ library: rows.map(({ match }) => match), listed: facet.map(({ match }) => match), selected: selectedMap });
   const pending = rows.filter(isPending).length;
-  const handlers: RowHandlers = { onRetry: webEdition ? undefined : (demoId) => void retry(demoId), onRemoved: () => pollRef.current() };
+  const handlers: RowHandlers = { onRetry: webEdition ? undefined : (demoId) => void retry(demoId), onRemoved: () => void refreshLibrary() };
   // Only rows the filters show count as chosen, so a bulk delete never reaches a hidden one.
   const chosenIds = shown.map((row) => row.demo.id).filter((demoId) => selected.has(demoId));
   const markScrimButton = (
@@ -540,12 +529,12 @@ function MatchLibraryTable({ search }: { search: URLSearchParams }): ReactNode {
         {readError !== null ? (
           <p role="alert" className="text-body-sm text-destructive">
             {readError === 'offline' ? offlineTitle() : 'No se pudo actualizar la lista'}. La tabla muestra la última lectura.{' '}
-            <Button type="button" variant="link" size="xs" className="h-auto p-0" onClick={() => pollRef.current()}>
+            <Button type="button" variant="link" size="xs" className="h-auto p-0" onClick={() => void refreshLibrary()}>
               Reintentar
             </Button>
           </p>
         ) : null}
-        {ownTeamRead.failed ? (
+        {teamsQuery.isError ? (
           <p role="status" className="text-body-sm text-fg-2">
             No se pudo leer cuál es Mi equipo, así que se adivina por tus scrims.{' '}
             <Button
@@ -553,7 +542,7 @@ function MatchLibraryTable({ search }: { search: URLSearchParams }): ReactNode {
               variant="link"
               size="xs"
               className="h-auto p-0"
-              onClick={() => setOwnTeamRead((read) => ({ attempt: read.attempt + 1, failed: false }))}
+              onClick={() => void teamsQuery.refetch()}
             >
               Reintentar
             </Button>
@@ -574,7 +563,7 @@ function MatchLibraryTable({ search }: { search: URLSearchParams }): ReactNode {
                 showDay: listView.sort !== 'played',
                 povJobs,
                 voices,
-                onVoiceResynced: () => pollRef.current(),
+                onVoiceResynced: () => void refreshLibrary(),
                 allTags: libraryTags(rows),
                 handlers,
                 selected,
@@ -618,7 +607,7 @@ function MatchLibraryTable({ search }: { search: URLSearchParams }): ReactNode {
               </>
             ),
           }}
-          columns={columns({ handlers, voice: { byMatch: voices, onResynced: () => pollRef.current() }, ownTeam })}
+          columns={columns({ handlers, voice: { byMatch: voices, onResynced: () => void refreshLibrary() }, ownTeam })}
           rowKey={(row) => row.demo.id}
           rowLabel={({ match, demo }) => (match ? [prettyMapName(match.map), demo.title].filter(Boolean).join(' ') : demo.file_name)}
           rowHref={(row) => (row.match ? matchHref(row.match.id) : undefined)}

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CloudOff, Trophy, X } from 'lucide-react';
 import { LibraryApiError, isLibraryOffline } from '@/lib/api/library';
 import {
@@ -20,8 +21,10 @@ import {
   type ProMatchTeam,
   type ProMatchesPage,
 } from '@/lib/api/pro-matches';
-import { startPollLoop } from '@/lib/poll-loop';
+import { PRO_MATCHES_POLL_MS, resolveProMatchesPollInterval } from '@/lib/studio-query/poll-cadence';
+import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import { DayHeading } from '@/components/matches/series-block';
+import { useStudioActivity } from '@/components/providers/studio-activity-provider';
 import { EmptyState } from '@/components/records/empty-state';
 import { LoadErrorState } from '@/components/records/load-error-state';
 import { TableSkeleton } from '@/components/records/table-skeleton';
@@ -32,14 +35,6 @@ import { BRAND_NAME } from '@/lib/product-name';
 
 /** The address key of the second team of "VS."; the catalog filters one team, so this one narrows the page read. */
 const RIVAL_KEY = 'contra';
-
-const PRO_REFRESH_MS = 10 * 60_000;
-/** While the local service is not answering yet, such as right after Studio starts. */
-const PRO_RETRY_MS = 15_000;
-/** Switching windows often reads the catalog at most once a minute. */
-const PRO_REFRESH_GAP_MS = 60_000;
-
-type Load ={ kind: 'loading' } | { kind: 'offline' } | { kind: 'page'; page: ProMatchesPage };
 
 const IMPORT_ERROR: Record<string, string> = {
   no_pro_map: `El servidor de ${BRAND_NAME} ya no tiene el análisis de este mapa.`,
@@ -58,15 +53,14 @@ function importErrorText(error: unknown): string {
 export function ProMatchList(): ReactNode {
   const router = useRouter();
   const search = useSearchParams();
+  const queryClient = useQueryClient();
+  const activity = useStudioActivity();
   const [query, setQuery] = useState<ProMatchQuery>(() => parseProQuery(search));
   const [rival, setRival] = useState(() => (search.get(RIVAL_KEY) ?? '').trim().slice(0, 20));
-  const [load, setLoad] = useState<Load>({ kind: 'loading' });
-  const [attempt, setAttempt] = useState(0);
   const [importing, setImporting] = useState<string | null>(null);
   const [following, setFollowing] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // The filters live in the address, so Back from the Replay keeps them; the entry is replaced, not added.
   useEffect(() => {
     const params = new URLSearchParams(proQueryAddress(query));
     if (rival !== '' && query.team !== '') params.set(RIVAL_KEY, rival);
@@ -74,36 +68,23 @@ export function ProMatchList(): ReactNode {
     window.history.replaceState(null, '', address === '' ? window.location.pathname : `${window.location.pathname}?${address}`);
   }, [query, rival]);
 
-  // The server adds matches every day and the follow sync imports maps: read again on a timer and when the window comes back.
-  useEffect(() => {
-    let active = true;
-    let first = true;
-    let readAt = 0;
-    const stop = startPollLoop({
-      tick: async () => {
-        if (Date.now() - readAt < PRO_REFRESH_GAP_MS) return 'idle';
-        const shown = first;
-        first = false;
-        try {
-          const page = await listProMatches(query);
-          if (active) setLoad((prev) => ({ kind: 'page', page: refreshedProPage(prev.kind === 'page' ? prev.page : null, page) }));
-          // A server that did not answer is asked again on the next focus, not every few seconds.
-          if (page.status !== 'unavailable') readAt = Date.now();
-          return 'idle';
-        } catch (err: unknown) {
-          // A failed refresh keeps what is on screen; only the first read shows the error.
-          if (active && shown) setLoad(isLibraryOffline(err) ? { kind: 'offline' } : { kind: 'page', page: unavailablePage(query) });
-          return 'fast';
-        }
-      },
-      fastMs: PRO_RETRY_MS,
-      idleMs: PRO_REFRESH_MS,
-    });
-    return () => {
-      active = false;
-      stop();
-    };
-  }, [query, attempt]);
+  const queryKey = studioQueryKeys.proMatches.page(query);
+  const proQuery = useQuery<ProMatchesPage>({
+    queryKey,
+    queryFn: async () => {
+      const next = await listProMatches(query);
+      const current = queryClient.getQueryData<ProMatchesPage>(queryKey);
+      return refreshedProPage(current ?? null, next);
+    },
+    placeholderData: keepPreviousData,
+    staleTime: (q) => (q.state.data?.status === 'unavailable' ? 0 : PRO_MATCHES_POLL_MS.refreshGapMs),
+    refetchOnWindowFocus: true,
+    refetchInterval: (q) =>
+      resolveProMatchesPollInterval({
+        windowActive: activity.windowActive,
+        hasError: q.state.error !== null,
+      }),
+  });
 
   const change = (patch: Partial<ProMatchQuery>): void => {
     setQuery((q) => ({ ...q, page: 1, ...patch }));
@@ -128,7 +109,7 @@ export function ProMatchList(): ReactNode {
     try {
       if (team.followed) await unfollowProTeam(team.id);
       else await followProTeam(team.id, team.name);
-      setAttempt((n) => n + 1);
+      await queryClient.invalidateQueries({ queryKey: studioQueryKeys.proMatches.all });
     } catch {
       setError(team.followed ? `No se pudo dejar de seguir a ${team.name}.` : `No se pudo seguir a ${team.name}.`);
     } finally {
@@ -136,19 +117,27 @@ export function ProMatchList(): ReactNode {
     }
   }
 
-  if (load.kind === 'loading') return <TableSkeleton label="Cargando partidas pro" columns={3} />;
-  if (load.kind === 'offline') {
-    return (
-      <LoadErrorState kind="offline" title="No se pudieron leer las partidas pro" onRetry={() => setAttempt((n) => n + 1)} />
-    );
+  if (proQuery.data === undefined) {
+    if (proQuery.isError && isLibraryOffline(proQuery.error)) {
+      return (
+        <LoadErrorState
+          kind="offline"
+          title="No se pudieron leer las partidas pro"
+          onRetry={() => void proQuery.refetch()}
+        />
+      );
+    }
+    if (!proQuery.isError) {
+      return <TableSkeleton label="Cargando partidas pro" columns={3} />;
+    }
   }
-  const { page } = load;
+  const page = proQuery.data ?? unavailablePage(query);
   const matches = rival === '' || query.team === '' ? page.matches : page.matches.filter((m) => m.teams.some((team) => String(team.id) === rival));
   const notice = proCatalogNotice(page.status);
   if (notice) {
     return (
       <EmptyState icon={CloudOff} title={notice.title} description={notice.description}
-        actions={page.status === 'unavailable' ? <RetryButton onClick={() => setAttempt((n) => n + 1)} /> : undefined} />
+        actions={page.status === 'unavailable' ? <RetryButton onClick={() => void proQuery.refetch()} /> : undefined} />
     );
   }
   return (

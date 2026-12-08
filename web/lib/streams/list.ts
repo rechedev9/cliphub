@@ -1,7 +1,8 @@
 import type { StreamJob } from '../api/streams.ts';
-import type { PollCadence } from '../poll-loop.ts';
 import { streamPlanShorts } from './groups.ts';
 import { streamFailureKind } from './plan.ts';
+
+export type PollCadence = 'fast' | 'idle';
 
 export type StreamJobTagTone = 'neutral' | 'success' | 'stream' | 'danger';
 
