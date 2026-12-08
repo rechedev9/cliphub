@@ -27,6 +27,14 @@
     "appId": "com.cliphub.studio",
     "npmRebuild": false,
     "productName": "ClipHub Studio",
+    "protocols": [
+      {
+        "name": "SocialPro Studio",
+        "schemes": [
+          "socialpro"
+        ]
+      }
+    ],
     "artifactName": "ClipHub.Studio.Setup.${version}.${ext}",
     "directories": {
       "output": "dist-installer"

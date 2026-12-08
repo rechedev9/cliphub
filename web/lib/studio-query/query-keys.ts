@@ -90,6 +90,7 @@ export const studioQueryKeys = {
     ranking: (scope: FaceitRankingScope) => ['faceit', 'ranking', scope] as const,
     player: (nickname: string) => ['faceit', 'player', nickname] as const,
     matches: (playerId: string, limit = 20) => ['faceit', 'matches', playerId, limit] as const,
+    match: (roomId: string) => ['faceit', 'match', roomId] as const,
   },
   storage: {
     all: ['storage'] as const,

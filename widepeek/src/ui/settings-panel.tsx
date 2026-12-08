@@ -107,6 +107,12 @@ const MATCHROOM_SECTIONS: readonly ToggleSection[] = [
         label: 'Focus Mode',
         description: 'Hides teams, Elo, stats, and banners in live matches to stay focused.',
       },
+      {
+        key: 'studioBridgeEnabled',
+        label: "Show 'Create Short in Studio' on finished matches",
+        description: 'Opens a local socialpro:// link on finished CS2 matches. Sends zero telemetry.',
+        badge: 'opt-in',
+      },
     ],
   },
 ];

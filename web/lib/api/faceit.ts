@@ -84,6 +84,43 @@ export type FaceitMatch = {
   stats?: FaceitMatchStats;
 };
 
+export type FaceitMatchRoomPlayer = {
+  player_id: string;
+  nickname: string;
+  steam_id64?: string;
+  avatar?: string;
+  skill_level?: number;
+  kills?: number;
+  deaths?: number;
+  assists?: number;
+  adr?: number;
+  kd?: number;
+  hs_pct?: number;
+};
+
+export type FaceitMatchRoomTeam = {
+  key: string;
+  name: string;
+  score?: number;
+  won?: boolean;
+  players: FaceitMatchRoomPlayer[];
+};
+
+export type FaceitMatchRoom = {
+  id: string;
+  room_url: string;
+  game?: string;
+  region?: string;
+  competition?: string;
+  status?: string;
+  map?: string;
+  started_at?: string;
+  finished_at?: string;
+  demo_url?: string;
+  demo_resource_urls: string[];
+  teams: FaceitMatchRoomTeam[];
+};
+
 export type FaceitFollowedList = {
   enabled: boolean;
   players: FaceitFollowedPlayer[];
@@ -112,6 +149,15 @@ export async function listFaceitMatches(playerID: string, limit = 20): Promise<F
   const res = await request(url);
   if (!res.ok) throw await serviceError(res);
   return parseMatches((await res.json()) as unknown);
+}
+
+export async function getFaceitMatch(roomId: string): Promise<FaceitMatchRoom> {
+  if (!isFaceitPlayerID(roomId)) {
+    throw new FaceitServiceError('FACEIT match id is invalid', 'invalid_match_id', 400);
+  }
+  const res = await request(`/api/faceit/matches/${encodeURIComponent(roomId)}`);
+  if (!res.ok) throw await serviceError(res);
+  return parseMatchRoom(await res.json());
 }
 
 export async function listFollowedFaceitPlayers(): Promise<FaceitFollowedList> {
@@ -319,4 +365,79 @@ function parseMatches(raw: unknown): FaceitMatch[] {
     throw new FaceitServiceError('FACEIT match list is invalid', FACEIT_CODES.invalidResponse, 502);
   }
   return matches.map(parseMatch);
+}
+
+function isObjectRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function parseRoomPlayer(raw: unknown): FaceitMatchRoomPlayer {
+  if (!isObjectRecord(raw)) {
+    throw new FaceitServiceError('FACEIT match player is invalid', FACEIT_CODES.invalidResponse, 502);
+  }
+  const playerId = optionalString(raw.player_id);
+  const nickname = optionalString(raw.nickname);
+  if (playerId === undefined || nickname === undefined) {
+    throw new FaceitServiceError('FACEIT match player is invalid', FACEIT_CODES.invalidResponse, 502);
+  }
+  return {
+    player_id: playerId,
+    nickname,
+    steam_id64: optionalString(raw.steam_id64),
+    avatar: optionalString(raw.avatar),
+    skill_level: optionalNumber(raw.skill_level),
+    kills: optionalNumber(raw.kills),
+    deaths: optionalNumber(raw.deaths),
+    assists: optionalNumber(raw.assists),
+    adr: optionalNumber(raw.adr),
+    kd: optionalNumber(raw.kd),
+    hs_pct: optionalNumber(raw.hs_pct),
+  };
+}
+
+function parseRoomTeam(raw: unknown): FaceitMatchRoomTeam {
+  if (!isObjectRecord(raw) || !Array.isArray(raw.players)) {
+    throw new FaceitServiceError('FACEIT match team is invalid', FACEIT_CODES.invalidResponse, 502);
+  }
+  const key = optionalString(raw.key);
+  const name = optionalString(raw.name);
+  if (key === undefined || name === undefined) {
+    throw new FaceitServiceError('FACEIT match team is invalid', FACEIT_CODES.invalidResponse, 502);
+  }
+  return {
+    key,
+    name,
+    score: optionalNumber(raw.score),
+    won: raw.won === true ? true : undefined,
+    players: raw.players.map(parseRoomPlayer),
+  };
+}
+
+function parseMatchRoom(raw: unknown): FaceitMatchRoom {
+  if (!isObjectRecord(raw) || !isObjectRecord(raw.match)) {
+    throw new FaceitServiceError('FACEIT match response is invalid', FACEIT_CODES.invalidResponse, 502);
+  }
+  const match = raw.match;
+  const id = optionalString(match.id);
+  const roomUrl = optionalString(match.room_url);
+  if (id === undefined || roomUrl === undefined || !Array.isArray(match.teams)) {
+    throw new FaceitServiceError('FACEIT match response is invalid', FACEIT_CODES.invalidResponse, 502);
+  }
+  const demoUrls = Array.isArray(match.demo_resource_urls)
+    ? match.demo_resource_urls.filter((entry): entry is string => typeof entry === 'string' && entry !== '')
+    : [];
+  return {
+    id,
+    room_url: roomUrl,
+    game: optionalString(match.game),
+    region: optionalString(match.region),
+    competition: optionalString(match.competition),
+    status: optionalString(match.status),
+    map: optionalString(match.map),
+    started_at: optionalString(match.started_at),
+    finished_at: optionalString(match.finished_at),
+    demo_url: optionalString(match.demo_url),
+    demo_resource_urls: demoUrls,
+    teams: match.teams.map(parseRoomTeam),
+  };
 }

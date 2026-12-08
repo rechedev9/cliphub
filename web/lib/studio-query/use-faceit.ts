@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   followFaceitPlayer,
+  getFaceitMatch,
   getFaceitRanking,
   listFaceitCountries,
   listFaceitMatches,
@@ -10,6 +11,7 @@ import {
   type FaceitFollowedList,
   type FaceitFollowedPlayer,
   type FaceitMatch,
+  type FaceitMatchRoom,
   type FaceitPlayer,
   type FaceitRanking,
 } from '../api/faceit.ts';
@@ -77,6 +79,19 @@ export function useFaceitMatches(
     queryKey: studioQueryKeys.faceit.matches(playerId ?? '', limit),
     queryFn: () => listFaceitMatches(playerId ?? '', limit),
     enabled: isDesktop() && Boolean(playerId) && (options?.enabled ?? true),
+    staleTime: 30_000,
+  });
+}
+
+export function useFaceitMatch(
+  roomId: string | null | undefined,
+  options?: { readonly enabled?: boolean },
+) {
+  const trimmed = (roomId ?? '').trim();
+  return useQuery<FaceitMatchRoom>({
+    queryKey: studioQueryKeys.faceit.match(trimmed),
+    queryFn: () => getFaceitMatch(trimmed),
+    enabled: isDesktop() && trimmed !== '' && (options?.enabled ?? true),
     staleTime: 30_000,
   });
 }

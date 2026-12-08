@@ -37,6 +37,7 @@ type faceitResponseCache struct {
 	avatars map[string]string
 	// scoreboards is keyed by match id and map; see GetFaceitScoreboard.
 	scoreboards map[string]cachedFaceitScoreboard
+	matchRooms  map[string]cachedFaceitMatchRoom
 }
 
 type cachedFaceitPlayer struct {
@@ -246,6 +247,8 @@ func writeFaceitError(w http.ResponseWriter, err error) {
 		writeCodedError(w, http.StatusServiceUnavailable, faceitNotConfigured, "FACEIT Data API is not configured; set FACEIT_API_KEY and restart the orchestrator")
 	case errors.Is(err, faceit.ErrPlayerNotFound):
 		writeError(w, http.StatusNotFound, "FACEIT player not found")
+	case errors.Is(err, faceit.ErrMatchNotFound):
+		writeCodedError(w, http.StatusNotFound, "faceit_match_not_found", "FACEIT match not found")
 	case errors.Is(err, faceit.ErrFollowLimit):
 		writeError(w, http.StatusConflict, "followed player limit reached")
 	case errors.Is(err, faceit.ErrUnauthorized):

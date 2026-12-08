@@ -67,7 +67,8 @@ import { parseClipboardWriteRequest, STUDIO_CLIPBOARD_CHANNEL } from './clipboar
 import { registerReportPdfIPC } from './report-pdf-window';
 import { registerReplayGifIPC } from './replay-gif-window';
 import { denyPopups, registerMatchModeIPC } from './match-mode-window';
-import { bringForward, ipcRouter, watchOpenRequests } from './studio-raise';
+import { ipcRouter, watchOpenRequests } from './studio-raise';
+import { createDeepLinkCoordinator } from './deep-link';
 import { AppUpdateController, createDefaultAppUpdateHost, spawnVerifiedInstaller } from './app-update';
 import { installLockFiles, installerCopyingFiles } from './update-install-guard';
 import {
@@ -479,7 +480,7 @@ async function loadStudio(webPort: number, proxyMutationCapability: string): Pro
     webOrigin,
     proxyMutationCapability,
   );
-  const requestedURL = `${webOrigin}/inicio`;
+  const requestedURL = `${webOrigin}${deepLinks.consumeInitialPath()}`;
   let observedReplacement: SuccessfulNavigationEvidence | null = null;
   let resolveReplacement: ((evidence: SuccessfulNavigationEvidence) => void) | undefined;
   const replacementCompleted = new Promise<SuccessfulNavigationEvidence>((resolve) => {
@@ -912,8 +913,7 @@ function shutdown(): void {
   stopActiveBootAttempt();
 }
 
-app.on('second-instance', () => bringForward(aliveWindow()));
-
+const deepLinks = createDeepLinkCoordinator({ app, initialArgv: process.argv, window: aliveWindow, webOrigin: () => activeWebOrigin, isReady: () => !loadingScreenShowing, log: logLine });
 app.whenReady().then(() => {
   const downloads = new StreamDownloads();
   session.defaultSession.on('will-download', (_event, item, contents) => {
@@ -977,6 +977,7 @@ app.whenReady().then(() => {
   registerMatchModeIPC({ isTrustedSender: trustedSettingsSender, webOrigin: () => activeWebOrigin, isLoopbackOrigin, backgroundColor: BOOT_SURFACE });
   const studioShown = (): string | null => (loadingScreenShowing || !readAgentAccess(agentAccessFile).enabled ? null : activeWebOrigin);
   const routeInApp = ipcRouter({ ipc: ipcMain, window: aliveWindow });
+  deepLinks.wireReady(routeInApp, app, { defaultApp: process.defaultApp, execPath: process.execPath, argv: process.argv });
   watchOpenRequests({ userData: app.getPath('userData'), window: aliveWindow, webOrigin: studioShown, log: logLine, routeInApp });
   telemetryClient.start();
   telemetryJournal.start();
