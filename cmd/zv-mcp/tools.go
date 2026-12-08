@@ -252,6 +252,7 @@ func registerTools(server *mcp.Server, s *studio) {
 	registerStorageTools(server, s)
 	registerSteamTools(server, s)
 	registerDemoURLTools(server, s)
+	registerAutopilotTools(server, s)
 	registerFaceitRoomTools(server, s)
 	registerClipMindTools(server, s)
 	registerCapturePreflightTool(server, s)

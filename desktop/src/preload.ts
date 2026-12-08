@@ -41,6 +41,11 @@ contextBridge.exposeInMainWorld('cliphubSettings', {
     if (!userIsActive()) return Promise.resolve({ ok: false, error: 'El plugin se instala desde un clic.' });
     return ipcRenderer.invoke(STUDIO_SETTINGS_CHANNEL, { action: 'teamspeak-plugin-install' });
   },
+  getStartupSettings: (): Promise<unknown> => ipcRenderer.invoke(STUDIO_SETTINGS_CHANNEL, { action: 'startup-status' }),
+  updateStartupSettings: (update: unknown): Promise<unknown> => {
+    if (!userIsActive()) return Promise.resolve({ ok: false, error: 'Los ajustes de inicio se cambian desde un clic.' });
+    return ipcRenderer.invoke(STUDIO_SETTINGS_CHANNEL, startupUpdateMessage(update));
+  },
 });
 
 contextBridge.exposeInMainWorld('cliphubDownloads', {
@@ -116,6 +121,15 @@ function assistantUpdateMessage(update: unknown): Record<string, unknown> {
   if (typeof update === 'boolean') return { ...message, enabled: update };
   if (typeof update !== 'object' || update === null) return message;
   for (const key of ['enabled', 'autoApproveStarts', 'autoApproveDeletes']) {
+    if (Object.hasOwn(update, key)) message[key] = Reflect.get(update, key);
+  }
+  return message;
+}
+
+function startupUpdateMessage(update: unknown): Record<string, unknown> {
+  const message: Record<string, unknown> = { action: 'startup-update' };
+  if (typeof update !== 'object' || update === null) return message;
+  for (const key of ['closeToTray', 'launchAtLogin', 'notificationsEnabled']) {
     if (Object.hasOwn(update, key)) message[key] = Reflect.get(update, key);
   }
   return message;

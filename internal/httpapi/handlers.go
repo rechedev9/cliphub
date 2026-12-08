@@ -27,6 +27,7 @@ import (
 	"github.com/hibiken/asynq"
 
 	"github.com/rechedev9/cliphub/internal/artifacts"
+	"github.com/rechedev9/cliphub/internal/autopilot"
 	"github.com/rechedev9/cliphub/internal/capturepreflight"
 	"github.com/rechedev9/cliphub/internal/composition"
 	"github.com/rechedev9/cliphub/internal/deathplan"
@@ -179,6 +180,10 @@ type Handlers struct {
 	publications               PublicationRepository
 	youtube                    YouTubeService
 	playFeedback               PlayFeedbackRepository
+	autopilotRepo              AutopilotRepository
+	autopilotSettings          *autopilot.SettingsStore
+	autopilotDownloadsDir      string
+	autopilotWake              chan struct{}
 	lineups                    lineups.Catalog
 	practiceGame               practice.Game
 	references                 referenceCaches

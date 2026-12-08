@@ -18,6 +18,7 @@ import { expandDemoUploads } from '@/lib/upload/expand-archives';
 import { Button } from '@/components/ds/button';
 import { HubLayout } from '@/components/ds/hub-layout';
 import { ActiveJobsBand } from './active-jobs-band';
+import { AutopilotMatchesBand } from './autopilot-matches-band';
 import {
   classifyEntryFiles,
   detectDragPayloadKind,
@@ -352,6 +353,8 @@ export function InicioWorkbench(): ReactElement {
         />
 
         <ActiveJobsBand />
+
+        <AutopilotMatchesBand />
 
         <RecentItemsBand />
       </div>

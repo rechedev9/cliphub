@@ -450,7 +450,8 @@ tags (add_tags and remove_tags for single ones) or title (Título: one line of u
 analyses it again (a match still dated by its import day takes the demo's or the FACEIT room's date), then wait_for_demo; delete_demo removes it from the library (videos stay), or several with ids.
 Steam: steam_matches lists recent matches (sync_steam_matches looks for new ones); import_share_code
 downloads one by share code and makes a job: wait_for_job, and on "scanned" job_players then
-pick_player; check_only only checks the code. import_demo_url downloads a .dem or .dem.zst from a public HTTPS URL (such as demo_url from get_faceit_match) and creates a job with the same wait_for_job / job_players / pick_player flow. Steam sign-in stays in Studio's UI. import_share_package imports a
+pick_player; check_only only checks the code. import_demo_url downloads a .dem or .dem.zst from a public HTTPS URL (such as demo_url from get_faceit_match) and creates a job with the same wait_for_job / job_players / pick_player flow. Steam sign-in stays in Studio's UI.
+Autopilot (Partidas nuevas on Inicio): list_autopilot_matches lists matches discovered periodically from Steam history and followed FACEIT players without downloading demos or opening CS2; scan_autopilot_matches checks now; import_autopilot_match imports one (Steam prompts in Studio UI when not signed in; FACEIT picks up the .dem from Downloads or demo_path) and proposes Auto-Shorts plays once parsed; dismiss_autopilot_match hides one; autopilot_settings reads or toggles background discovery. Generating a Short still waits for explicit generate_short or UI click. import_share_package imports a
 .cliphub package a teammate shared. Storage: storage_usage (also the free disk and, with capture_seconds or
 render_seconds, whether that work fits), list_storage_files,
 rescan_storage_files, reveal_storage_file, delete_storage_file, delete_captures for Full Demo captures and

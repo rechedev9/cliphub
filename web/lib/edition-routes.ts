@@ -33,6 +33,7 @@ const DESKTOP_API_PREFIXES = [
   '/api/videos',
   '/api/youtube',
   '/api/clipmind',
+  '/api/autopilot',
 ] as const;
 
 function matchesPrefix(pathname: string, prefix: string): boolean {

@@ -1,14 +1,4 @@
-import {
-  app,
-  BrowserWindow,
-  clipboard,
-  ipcMain,
-  screen,
-  shell,
-  session,
-  type IpcMainInvokeEvent,
-  type Event as ElectronEvent,
-} from 'electron';
+import { app, BrowserWindow, clipboard, ipcMain, screen, shell, session, type IpcMainInvokeEvent, type Event as ElectronEvent } from 'electron';
 import { randomUUID } from 'node:crypto';
 import * as path from 'node:path';
 import * as fs from 'node:fs';
@@ -89,6 +79,8 @@ import {
 import { readPlaybackInfo, type PlaybackInfoCache } from './playback-diagnostics';
 import { isAllowedStudioPermission } from './studio-permission-policy';
 import { PRODUCT_NAME } from './product-name';
+import { handleStartupSettingsAction } from './startup-settings';
+import { createAutopilotDesktopRuntime, type AutopilotDesktopRuntime } from './autopilot-desktop';
 
 delete process.env.XAI_API_KEY;
 
@@ -236,6 +228,7 @@ let activeAgentSession: AgentSessionTarget | null = null;
 // Same per-launch capability the web child holds; re-seeded whenever the window regains focus.
 let activeProxyCapability: string | null = null;
 let appUpdate: AppUpdateController | null = null;
+let autopilotRuntime: AutopilotDesktopRuntime | null = null;
 let appUpdateCheckTimer: NodeJS.Timeout | null = null;
 let appUpdateIntervalTimer: NodeJS.Timeout | null = null;
 
@@ -355,6 +348,7 @@ function createWindow(): BrowserWindow {
   guardStudioClose(win, {
     quitting: () => quitting,
     orchestrator: () => activeAgentSession,
+    shouldHideToTray: () => autopilotRuntime?.shouldHideToTray() ?? false,
     reportError: (error) => {
       logLine(`[close] could not read running work: ${error}\n`);
       telemetryClient.recordError({ component: 'electron', name: 'close.work_unreadable', stage: 'shutdown', class: 'orchestrator_unreachable', message: error });
@@ -781,12 +775,11 @@ function registerStudioSettingsIPC(): void {
       return settingsFailure('Solicitud de Ajustes no válida.');
     }
     if (request.action === 'telemetry-status' || request.action === 'telemetry-update') {
-      return handleTelemetrySettingsAction(request, {
-        client: telemetryClient,
-        journal: telemetryJournal,
-        diagnosticLogs,
-        log: logLine,
-      });
+      return handleTelemetrySettingsAction(request, { client: telemetryClient, journal: telemetryJournal, diagnosticLogs, log: logLine });
+    }
+    if (request.action === 'startup-status' || request.action === 'startup-update') {
+      if (autopilotRuntime === null) return settingsFailure('Ajustes de inicio no disponibles.');
+      return handleStartupSettingsAction(request, autopilotRuntime.startupSettings);
     }
     if (request.action === 'assistant-status') {
       return { ...readAgentAccess(agentAccessFile), mcpPath: assistantMcpPath };
@@ -978,6 +971,7 @@ app.whenReady().then(() => {
   const studioShown = (): string | null => (loadingScreenShowing || !readAgentAccess(agentAccessFile).enabled ? null : activeWebOrigin);
   const routeInApp = ipcRouter({ ipc: ipcMain, window: aliveWindow });
   deepLinks.wireReady(routeInApp, app, { defaultApp: process.defaultApp, execPath: process.execPath, argv: process.argv });
+  autopilotRuntime = createAutopilotDesktopRuntime({ userData: app.getPath('userData'), appRoot, resourcePath, aliveWindow, webOrigin: () => activeWebOrigin, orchestrator: () => activeAgentSession, quitting: () => quitting, quitApp: () => app.quit(), routeInApp, logLine });
   watchOpenRequests({ userData: app.getPath('userData'), window: aliveWindow, webOrigin: studioShown, log: logLine, routeInApp });
   telemetryClient.start();
   telemetryJournal.start();
@@ -986,9 +980,13 @@ app.whenReady().then(() => {
   runBoot();
 });
 
-app.on('window-all-closed', () => app.quit());
+app.on('window-all-closed', () => {
+  if (autopilotRuntime?.shouldQuitOnAllClosed() ?? true) app.quit();
+});
 app.on('before-quit', () => {
   quitting = true;
+  autopilotRuntime?.dispose();
+  autopilotRuntime = null;
   telemetryJournal.stop();
   telemetryClient.stop();
   diagnosticLogs?.record({ event: 'desktop.stopping', message: 'Studio shutdown requested' });

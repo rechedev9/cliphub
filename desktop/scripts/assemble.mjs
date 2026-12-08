@@ -108,6 +108,7 @@ cpSync(zvOrchestrator, join(out, 'bin', 'zv-orchestrator.exe'));
 cpSync(zvEditor, join(out, 'bin', 'zv-editor.exe'));
 cpSync(zvRecorder, join(out, 'bin', 'zv-recorder.exe'));
 cpSync(zvMcp, join(out, 'bin', 'zv-mcp.exe'));
+cpSync(iconFile, join(out, 'icon.ico'));
 if (shipsTeamspeak) cpSync(teamspeakPlugin, join(out, 'bin', 'cliphub_teamspeak.ts3_plugin'));
 
 // HLAE: ship the exact pinned archive in the installer. Both this staging

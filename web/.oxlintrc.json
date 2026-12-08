@@ -143,6 +143,7 @@
         "components/players/ranking-panel.tsx",
         "components/players/ranking-picker.tsx",
         "components/settings/assistant-settings.tsx",
+        "components/settings/autopilot-settings.tsx",
         "components/settings/playback-diagnostics.tsx",
         "components/settings/settings-index.tsx",
         "components/settings/settings-section.tsx",
