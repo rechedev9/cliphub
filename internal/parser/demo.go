@@ -96,6 +96,7 @@ func RunWithOptions(p demoinfocs.Parser, target string, r rules.Rules, m PlanMet
 // RunDualWithOptions is RunWithOptions plus the optional recap sidecar.
 func RunDualWithOptions(p demoinfocs.Parser, target string, r rules.Rules, m PlanMeta, opts RunOptions) (DualPlan, error) {
 	watch := TrackFirstPacketTick(p)
+	headerWatch := TrackDemoHeader(p)
 	var dual DualPlan
 	var err error
 	switch opts.SegmentMode {
@@ -122,7 +123,25 @@ func RunDualWithOptions(p demoinfocs.Parser, target string, r rules.Rules, m Pla
 			dual.Recap.Demo.FirstFullPacketTick = &tick
 		}
 	}
+	if header, ok := headerWatch.Header(); ok {
+		applyDemoHeader(&dual.Kills.Demo, header)
+		if len(dual.Recap.Segments) > 0 || dual.Recap.Demo.Tickrate > 0 {
+			applyDemoHeader(&dual.Recap.Demo, header)
+		}
+		if len(dual.Deaths.Segments) > 0 || dual.Deaths.Demo.Tickrate > 0 {
+			applyDemoHeader(&dual.Deaths.Demo, header)
+		}
+	}
 	return dual, nil
+}
+
+func applyDemoHeader(demo *killplan.Demo, header DemoHeader) {
+	if demo.CS2Build == 0 {
+		demo.CS2Build = header.BuildNum
+	}
+	if demo.PatchVersion == 0 {
+		demo.PatchVersion = header.PatchVersion
+	}
 }
 
 // RunKillsAndRecapWithContext parses once and returns kill bursts plus recap rounds.

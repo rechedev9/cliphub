@@ -62,6 +62,10 @@ func HLAEStreamFFmpeg(hlaeExe, configured string) string {
 // (recording.FindFFmpeg / whatever zr-recorder forwards through HLAE's
 // ffmpeg.ini), not the encoder's feature flag on the host GPU.
 func CheckEncoderSupported(ffmpegPath, encoder string) error {
+	return checkEncoderSupportedContext(context.Background(), ffmpegPath, encoder)
+}
+
+func checkEncoderSupportedContext(ctx context.Context, ffmpegPath, encoder string) error {
 	if encoder == "" || encoder == EncoderLibx264 {
 		return nil
 	}
@@ -75,8 +79,7 @@ func CheckEncoderSupported(ffmpegPath, encoder string) error {
 	if want == "libx264" {
 		return nil
 	}
-	// #nosec G204 -- ffmpegPath is a locally resolved tool path and args are fixed.
-	out, err := exec.Command(ffmpegPath, "-hide_banner", "-encoders").Output()
+	out, err := exec.CommandContext(ctx, ffmpegPath, "-hide_banner", "-encoders").Output()
 	if err != nil {
 		return fmt.Errorf("query encoders from %q: %w", ffmpegPath, err)
 	}
@@ -88,21 +91,20 @@ func CheckEncoderSupported(ffmpegPath, encoder string) error {
 	return fmt.Errorf("capture encoder %q requires %s, which %q does not provide (check the resolved HLAE ffmpeg and its ffmpeg.ini)", encoder, want, ffmpegPath)
 }
 
-// CheckEncoderUsable verifies that ffmpegPath can really encode with the
-// encoder on this machine. A build lists h264_nvenc whatever the GPU driver
-// is, and an older driver then refuses to open it, so a hardware encoder must
-// also get through a two-frame trial encode.
 func CheckEncoderUsable(ffmpegPath, encoder string) error {
-	if err := CheckEncoderSupported(ffmpegPath, encoder); err != nil {
+	ctx, cancel := context.WithTimeout(context.Background(), encoderTrialTimeout)
+	defer cancel()
+	return CheckEncoderUsableContext(ctx, ffmpegPath, encoder)
+}
+
+func CheckEncoderUsableContext(ctx context.Context, ffmpegPath, encoder string) error {
+	if err := checkEncoderSupportedContext(ctx, ffmpegPath, encoder); err != nil {
 		return err
 	}
 	codec := EncoderFFmpegCodec(encoder)
 	if codec == "libx264" {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), encoderTrialTimeout)
-	defer cancel()
-	// #nosec G204 -- ffmpegPath is a locally resolved tool path and args are fixed.
 	out, err := exec.CommandContext(ctx, ffmpegPath, "-hide_banner", "-loglevel", "error",
 		"-f", "lavfi", "-i", "color=c=black:s=256x256:r=30", "-frames:v", "2", "-c:v", codec, "-f", "null", "-").CombinedOutput()
 	if err != nil {

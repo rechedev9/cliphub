@@ -28,6 +28,7 @@ func Routes(h *Handlers) chi.Router {
 	r.Post("/ui/jobs/{id}/render", h.WorkbenchStartRender)
 	r.Post("/ui/jobs/{id}/generate", h.WorkbenchStartGenerate)
 	r.Get("/api/capabilities", h.GetCapabilities)
+	r.Get("/api/capture/preflight", h.GetCapturePreflight)
 	r.Get("/api/faceit/players", h.LookupFaceitPlayer)
 	r.Get("/api/faceit/players/{playerID}/avatar", h.ProxyFaceitAvatar)
 	r.Get("/api/faceit/players/{playerID}/matches", h.ListFaceitMatches)

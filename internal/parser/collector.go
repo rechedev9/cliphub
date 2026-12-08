@@ -50,6 +50,8 @@ type PlanMeta struct {
 	Map           string
 	Tickrate      int
 	DurationTicks int
+	CS2Build      int
+	PatchVersion  int
 }
 
 // NewCollector returns a Collector configured for the given target SteamID64
@@ -209,6 +211,8 @@ func (c *Collector) build(m PlanMeta, mode SegmentMode) (killplan.Plan, error) {
 		Map:           m.Map,
 		Tickrate:      m.Tickrate,
 		DurationTicks: m.DurationTicks,
+		CS2Build:      m.CS2Build,
+		PatchVersion:  m.PatchVersion,
 	}
 	plan.Target = killplan.Target{
 		SteamID64:   c.target,

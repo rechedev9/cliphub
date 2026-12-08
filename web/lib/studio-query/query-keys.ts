@@ -38,6 +38,10 @@ export const studioQueryKeys = {
   status: {
     all: ['status'] as const,
     captureReadiness: ['status', 'capture-readiness'] as const,
+    capturePreflight: (jobId?: string) =>
+      jobId !== undefined && jobId !== ''
+        ? (['status', 'capture-preflight', jobId] as const)
+        : (['status', 'capture-preflight'] as const),
     job: (jobId: string) => ['status', 'job', jobId] as const,
   },
   demos: {

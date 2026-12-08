@@ -27,6 +27,7 @@ import (
 	"github.com/hibiken/asynq"
 
 	"github.com/rechedev9/cliphub/internal/artifacts"
+	"github.com/rechedev9/cliphub/internal/capturepreflight"
 	"github.com/rechedev9/cliphub/internal/composition"
 	"github.com/rechedev9/cliphub/internal/deathplan"
 	"github.com/rechedev9/cliphub/internal/demozstd"
@@ -151,6 +152,8 @@ type Handlers struct {
 	summaries                  streamSummaries
 	musicDir                   string
 	capabilities               Capabilities
+	preflightMu                sync.Mutex
+	preflight                  *capturepreflight.Checker
 	youtubeTrends              YouTubeTrends
 	publishAssistant           *publishAssistantCache
 	faceit                     *faceit.Client
@@ -239,6 +242,7 @@ func WithGenerateIntentStore(store *generateintent.Store) Option {
 func WithCapabilities(c Capabilities) Option {
 	return func(h *Handlers) {
 		h.capabilities = c
+		h.preflight = newCapturePreflightChecker(c, h.dataDiskFree)
 	}
 }
 

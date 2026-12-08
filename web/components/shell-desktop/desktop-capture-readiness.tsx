@@ -2,8 +2,10 @@
 
 import { useState, type ReactElement } from 'react';
 import { ChevronDown, RefreshCw } from 'lucide-react';
+import type { CapturePreflightReport } from '@/lib/api/capture-preflight';
 import type { CaptureStatus } from '@/lib/api/types';
 import { BRAND_NAME, PRODUCT_NAME } from '@/lib/product-name';
+import { useCapturePreflight } from '@/lib/studio-query/use-capture-preflight';
 import { cn } from '@/lib/utils';
 import { useStudioActivity } from '@/components/providers/studio-activity-provider';
 import { Badge } from '@/components/ds/badge';
@@ -75,20 +77,90 @@ function truncate(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
+function formatGB(bytes: number): string {
+  return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+}
+
+function preflightPillMeta(preflight: CapturePreflightReport): {
+  readonly text: string;
+  readonly label: string;
+  readonly tone: string;
+  readonly dot: string;
+} | null {
+  if (preflight.status === 'ready') return null;
+  const firstCode = preflight.findings[0]?.code;
+  if (preflight.status === 'blocked') {
+    let text = 'Captura bloqueada';
+    if (firstCode === 'cs2_running') text = 'CS2 abierto';
+    else if (firstCode === 'steam_not_running') text = 'Steam cerrado';
+    else if (firstCode === 'hlae_hook_missing') text = 'Falta hook HLAE';
+    return {
+      text,
+      label: text,
+      tone: 'border-(--sp-danger)/40 text-(--sp-danger)',
+      dot: 'bg-(--sp-danger)',
+    };
+  }
+  let text = 'Aviso de captura';
+  if (firstCode === 'cs2_updated_since_boot') text = 'Reiniciar Studio';
+  else if (firstCode === 'low_disk_space') text = 'Poco espacio';
+  return {
+    text,
+    label: text,
+    tone: 'border-(--sp-warning)/40 text-(--sp-warning)',
+    dot: 'bg-(--sp-warning)',
+  };
+}
+
+function encoderSummary(preflight: CapturePreflightReport): {
+  readonly badge: 'success' | 'warning' | 'danger' | 'neutral';
+  readonly label: string;
+  readonly detail: string;
+} {
+  if (preflight.encoder.probing) {
+    return {
+      badge: 'neutral',
+      label: 'Comprobando…',
+      detail: 'Comprobando aceleración por hardware en segundo plano.',
+    };
+  }
+  if (!preflight.encoder.ffmpeg_available || !preflight.encoder.ready) {
+    return {
+      badge: 'danger',
+      label: 'No disponible',
+      detail: preflight.encoder.detail ?? 'No se encontró FFmpeg para HLAE.',
+    };
+  }
+  if (preflight.encoder.hardware_accelerated) {
+    return {
+      badge: 'success',
+      label: 'NVENC',
+      detail: 'Aceleración por hardware lista (nvenc-h264).',
+    };
+  }
+  return {
+    badge: 'success',
+    label: 'x264',
+    detail: 'Codificador por software listo (libx264).',
+  };
+}
+
 export function DesktopCaptureReadiness({ collapsed = false }: { collapsed?: boolean }): ReactElement {
   const activity = useStudioActivity();
+  const preflightQuery = useCapturePreflight();
   const [loading, setLoading] = useState(false);
 
   const refresh = async (): Promise<void> => {
     setLoading(true);
     try {
-      await activity.refresh();
+      await Promise.all([activity.refresh(), preflightQuery.refetch()]);
     } finally {
       setLoading(false);
     }
   };
 
   const data = activity.readiness;
+  const preflight = preflightQuery.data ?? null;
   const status: CaptureStatus = data?.status ?? 'offline';
   const meta = STATUS_META[status];
   const recording = activity.recordingJob ?? undefined;
@@ -108,6 +180,14 @@ export function DesktopCaptureReadiness({ collapsed = false }: { collapsed?: boo
     label = `Grabando ${recording.title}`;
     pillTone = 'border-(--sp-brand-pulse)/45 bg-(--sp-brand-pulse)/10 text-(--sp-ink-1)';
     pillDot = 'live-pulse bg-(--sp-brand-pulse)';
+  } else if (status === 'ready' && preflight !== null) {
+    const pfMeta = preflightPillMeta(preflight);
+    if (pfMeta !== null) {
+      pillText = pfMeta.text;
+      label = pfMeta.label;
+      pillTone = pfMeta.tone;
+      pillDot = pfMeta.dot;
+    }
   }
 
   return (
@@ -171,6 +251,8 @@ export function DesktopCaptureReadiness({ collapsed = false }: { collapsed?: boo
           })}
         </div>
 
+        {preflight !== null ? <PreflightSection preflight={preflight} /> : null}
+
         <p className="text-xs text-(--sp-ink-2)">
           Los clips de stream parten de un vídeo ya grabado y no necesitan CS2 ni HLAE.
         </p>
@@ -208,5 +290,97 @@ export function DesktopCaptureReadiness({ collapsed = false }: { collapsed?: boo
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function PreflightSection({ preflight }: { readonly preflight: CapturePreflightReport }): ReactElement {
+  const enc = encoderSummary(preflight);
+  const cs2Version = preflight.cs2.installed_build?.patch_version ?? preflight.cs2.installed_build?.client_version;
+  const cs2BuildId = preflight.cs2.installed_build?.build_id;
+  let cs2Detail = 'cs2.exe cerrado y listo para capturar.';
+  if (preflight.cs2.running) {
+    cs2Detail = 'cs2.exe está abierto ahora; ciérralo antes de grabar.';
+  } else if (preflight.cs2.updated_since_boot) {
+    cs2Detail = 'CS2 se actualizó desde que abriste Studio. Reinicia Studio antes de grabar.';
+  } else if (cs2Version) {
+    cs2Detail = cs2BuildId ? `Versión ${cs2Version} (build ${cs2BuildId}).` : `Versión ${cs2Version}.`;
+  }
+
+  let cs2Tone: 'success' | 'warning' | 'danger' = 'success';
+  let cs2Badge = 'Listo';
+  if (!preflight.cs2.accessible) {
+    cs2Tone = 'danger';
+    cs2Badge = 'No encontrado';
+  } else if (preflight.cs2.running) {
+    cs2Tone = 'danger';
+    cs2Badge = 'Abierto';
+  } else if (preflight.cs2.updated_since_boot) {
+    cs2Tone = 'warning';
+    cs2Badge = 'Actualizado';
+  }
+
+  let hlaeHookTone: 'success' | 'danger' = preflight.hlae.hook_dll_present ? 'success' : 'danger';
+  let hlaeHookBadge = preflight.hlae.hook_dll_present ? 'Listo' : 'Falta hook';
+  const hlaeLabel = preflight.hlae.version ? `HLAE ${preflight.hlae.version}` : 'Hook de HLAE';
+  const hlaeDetail = preflight.hlae.hook_dll_present
+    ? 'AfxHookSource2.dll presente.'
+    : 'No se encontró AfxHookSource2.dll junto a HLAE.exe ni en x64.';
+
+  return (
+    <Surface level="z2" className="flex flex-col gap-2.5 p-3.5">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-[13px] font-semibold text-(--sp-ink-1)">Comprobación previa en vivo</span>
+        <Badge tone={preflight.can_launch_capture ? 'success' : 'danger'}>
+          {preflight.can_launch_capture ? 'Puede capturar' : 'Bloqueado'}
+        </Badge>
+      </div>
+
+      <div className="flex flex-col gap-2 text-xs">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-(--sp-ink-2)">CS2 · {cs2Detail}</span>
+          <Badge tone={cs2Tone} size="sm">
+            {cs2Badge}
+          </Badge>
+        </div>
+
+        {preflight.steam.supported ? (
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-(--sp-ink-2)">
+              {preflight.steam.running ? 'Steam está abierto en este PC.' : 'Steam está cerrado; ábrelo antes de capturar.'}
+            </span>
+            <Badge tone={preflight.steam.running ? 'success' : 'danger'} size="sm">
+              {preflight.steam.running ? 'Abierto' : 'Cerrado'}
+            </Badge>
+          </div>
+        ) : null}
+
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-(--sp-ink-2)">
+            {hlaeLabel} · {hlaeDetail}
+          </span>
+          <Badge tone={hlaeHookTone} size="sm">
+            {hlaeHookBadge}
+          </Badge>
+        </div>
+
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-(--sp-ink-2)">Codificador · {enc.detail}</span>
+          <Badge tone={enc.badge} size="sm">
+            {enc.label}
+          </Badge>
+        </div>
+
+        {preflight.disk.known && preflight.disk.free_bytes !== undefined ? (
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-(--sp-ink-2)">
+              Disco libre: {formatGB(preflight.disk.free_bytes)} (mínimo recomendado {formatGB(preflight.disk.required_bytes)}).
+            </span>
+            <Badge tone={preflight.disk.low ? 'warning' : 'success'} size="sm">
+              {preflight.disk.low ? 'Bajo' : 'OK'}
+            </Badge>
+          </div>
+        ) : null}
+      </div>
+    </Surface>
   );
 }

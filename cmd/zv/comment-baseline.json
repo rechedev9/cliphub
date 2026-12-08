@@ -883,7 +883,7 @@
   "internal/recording/capture_flow_test.go": 37,
   "internal/recording/capture_progress.go": 8,
   "internal/recording/capture_retention.go": 4,
-  "internal/recording/encoder_probe.go": 25,
+  "internal/recording/encoder_probe.go": 19,
   "internal/recording/encoder_probe_test.go": 8,
   "internal/recording/frozen_picture.go": 12,
   "internal/recording/frozen_picture_test.go": 7,

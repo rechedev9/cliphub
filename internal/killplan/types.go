@@ -40,6 +40,8 @@ type Demo struct {
 	Map           string `json:"map"`
 	Tickrate      int    `json:"tickrate"`
 	DurationTicks int    `json:"duration_ticks"`
+	CS2Build      int    `json:"cs2_build,omitempty"`
+	PatchVersion  int    `json:"patch_version,omitempty"`
 	// FirstFullPacketTick is the first full-snapshot tick (diagnostic).
 	// It is not a playability class; zv demo probe owns that verdict.
 	FirstFullPacketTick *int `json:"first_full_packet_tick,omitempty"`
