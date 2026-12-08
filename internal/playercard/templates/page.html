@@ -6,23 +6,42 @@
 <title>{{.Text.Title}}</title>
 <style>
 {{range .Fonts}}@font-face{font-family:'{{.Family}}';src:url('{{.URL}}') format('truetype');font-weight:{{.Weight}};font-display:block}
-{{end}}*{box-sizing:border-box}html,body{width:1080px;height:1920px;margin:0;overflow:hidden;background:transparent}
+{{end}}*{box-sizing:border-box}html,body{width:{{.Width}}px;height:{{.Height}}px;margin:0;overflow:hidden;background:transparent}
 body{font-family:'Card Sans',Arial,sans-serif;color:#F5F7FB;-webkit-font-smoothing:antialiased}
+body.size-social-4x5,body.size-square{display:flex;align-items:center;justify-content:center;padding:44px;background:radial-gradient(circle at 20% 15%,#1E2A4A 0%,#090D18 75%)}
+body.size-square{padding:28px}
 .card{position:absolute;left:110px;top:290px;width:820px;padding:56px 60px 60px;border-radius:40px;background:linear-gradient(165deg,#18213A 0%,#0C111E 72%);border:2px solid #FFFFFF14;box-shadow:0 36px 90px #000000B3;overflow:hidden}
+body.size-social-4x5 .card,body.size-square .card{position:relative;left:auto;top:auto;width:960px}
+body.size-square .card{padding:38px 46px 42px}
 .card::before{content:'';position:absolute;left:0;top:0;right:0;height:10px;background:linear-gradient(90deg,#FFC83D,#FF8A3D)}
 .photo,.initials{display:block;object-fit:cover;background:#26304A}
 .initials{display:flex;align-items:center;justify-content:center;font-family:'Card Display',Arial,sans-serif;font-weight:800;color:#FFC83D}
 .name{font-family:'Card Display',Arial,sans-serif;font-weight:800;font-size:74px;line-height:1.05;overflow-wrap:anywhere;margin-top:28px}
+body.size-square .name{font-size:60px;margin-top:20px}
 .team{font-size:36px;font-weight:600;color:#A9BACD;margin-top:8px;text-transform:uppercase;letter-spacing:2px}
+body.size-square .team{font-size:30px}
 .role{display:inline-block;padding:10px 22px;border-radius:999px;background:#FFC83D;color:#10131C;font-weight:700;font-size:30px;letter-spacing:3px}
 .faceit{display:flex;gap:14px;margin-top:20px}
+body.size-square .faceit{margin-top:14px}
 .faceit span{padding:8px 18px;border-radius:12px;background:#FF550022;border:2px solid #FF5500;color:#FFB08A;font-weight:700;font-size:28px;letter-spacing:1px}
 .label{display:block;font-size:26px;font-weight:600;letter-spacing:3px;color:#A9BACD}
 .value{display:block;font-family:'Card Display',Arial,sans-serif;font-weight:800}
+body.size-square .ficha{padding:0 0 36px}
+body.size-square .ficha .photo,body.size-square .ficha .initials{height:350px;font-size:160px}
+body.size-square .ficha .row{margin-top:24px}
+body.size-square .carta .photo,body.size-square .carta .initials{width:180px;height:180px;font-size:72px}
+body.size-square .carta .rating .value{font-size:120px}
+body.size-square .carta .grid{margin-top:28px;gap:14px}
+body.size-square .carta .stat{padding:16px 20px}
+body.size-square .carta .stat .value{font-size:48px}
+body.size-square .mvp .title{font-size:112px}
+body.size-square .mvp .photo,body.size-square .mvp .initials{width:170px;height:170px;margin-top:20px;font-size:68px}
+body.size-square .mvp .best{margin-top:22px;padding:18px}
+body.size-square .mvp .best .value{font-size:92px}
 {{template "style" .}}
 </style>
 </head>
-<body>{{template "card" .}}</body>
+<body class="size-{{.SizeClass}}">{{template "card" .}}</body>
 </html>{{end}}
 {{define "portrait"}}{{if .Image}}<img class="photo" src="{{.Image}}" alt=""/>{{else}}<div class="initials">{{.Initials}}</div>{{end}}{{end}}
 {{define "faceit"}}{{if or .Level .ELO}}<div class="faceit">{{if .Level}}<span>{{.Text.Level}} {{.Level}}</span>{{end}}{{if .ELO}}<span>{{.ELO}} ELO</span>{{end}}</div>{{end}}{{end}}

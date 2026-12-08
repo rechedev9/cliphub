@@ -23,8 +23,10 @@ type Size struct {
 // Landscape is the Full Demo frame and Portrait the 9:16 Short frame; the
 // renderer (desktop/src/overlay-render-request.ts) admits only these two.
 var (
-	Landscape = Size{Width: 1920, Height: 1080}
-	Portrait  = Size{Width: 1080, Height: 1920}
+	Landscape      = Size{Width: 1920, Height: 1080}
+	Portrait       = Size{Width: 1080, Height: 1920}
+	SocialPortrait = Size{Width: 1080, Height: 1350}
+	Square         = Size{Width: 1080, Height: 1080}
 )
 
 // Render writes the page as a PNG of exactly size through the renderer named by ZV_OVERLAY_RENDERER_PATH.

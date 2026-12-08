@@ -27,6 +27,7 @@ var Templates = []Template{
 	{ID: "carta", Name: "Carta", Description: "La valoración en grande, el rol y seis estadísticas de la partida.", Needs: []string{NeedRating, NeedRole, NeedStats, NeedImage}},
 	{ID: "ficha", Name: "Ficha", Description: "La foto en grande, el nombre, el equipo y tres datos de la partida.", Needs: []string{NeedImage, NeedTeam, NeedStats}},
 	{ID: "mvp", Name: "MVP", Description: "El resultado de la partida y la mejor estadística del jugador.", Needs: []string{NeedResult, NeedStats, NeedImage}},
+	{ID: "resumen", Name: "Resumen", Description: "Resumen post-partida con aperturas, utilidad, mejor ronda y kit de marca.", Needs: []string{NeedResult, NeedStats, NeedImage}},
 }
 
 // Lookup returns the catalog template with this id.

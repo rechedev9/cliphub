@@ -1,7 +1,12 @@
 import * as path from 'node:path';
 
 /** The landscape Full Demo still and the 9:16 Short still: the only frames the renderer draws. */
-const OVERLAY_SIZES = [{ width: 1920, height: 1080 }, { width: 1080, height: 1920 }] as const;
+const OVERLAY_SIZES = [
+  { width: 1920, height: 1080 },
+  { width: 1080, height: 1920 },
+  { width: 1080, height: 1350 },
+  { width: 1080, height: 1080 },
+] as const;
 
 export interface OverlayRenderRequest {
   html_path: string;
@@ -22,7 +27,7 @@ export function parseOverlayRenderRequest(value: unknown): OverlayRenderRequest 
   const height: unknown = Reflect.get(value, 'height');
   const size = OVERLAY_SIZES.find((candidate) => candidate.width === width && candidate.height === height);
   if (!size || !absoluteFile(htmlPath, '.html') || !absoluteFile(outputPath, '.png')) {
-    throw new Error('Overlay requires absolute HTML/PNG paths and a 1920x1080 or 1080x1920 viewport');
+    throw new Error('Overlay requires absolute HTML/PNG paths and a 1920x1080, 1080x1920, 1080x1350 or 1080x1080 viewport');
   }
   return { html_path: htmlPath, output_path: outputPath, width: size.width, height: size.height };
 }

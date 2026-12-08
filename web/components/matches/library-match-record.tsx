@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Swords } from 'lucide-react';
+import { IdCard, Swords } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { Video } from '@/lib/api/types';
 import type { LibraryDemo, LibraryMatch } from '@/lib/api/library';
@@ -21,8 +21,10 @@ import { MatchVideos } from '@/components/matches/match-record';
 import { MatchMetrics } from '@/components/metrics/match-metrics';
 import { MatchRounds } from '@/components/matches/match-rounds';
 import { MatchSummary } from '@/components/matches/match-summary';
+import { PostMatchCardDialog } from '@/components/matches/post-match-card-dialog';
 import { TacticalAnalysis } from '@/components/tactical/tactical-analysis';
 import { MatchTendencies } from '@/components/metrics/match-tendencies';
+import { Button } from '@/components/ui/button';
 import { BRAND_NAME } from '@/lib/product-name';
 
 const TABS = [MATCH_SUMMARY_TAB, 'rondas', MATCH_REPLAY_TAB, 'metricas', 'videos'] as const;
@@ -83,6 +85,8 @@ export function LibraryMatchRecord({ match: loadedMatch, demo: loadedDemo }: { m
   const tab = tabFromQuery(tabValue, canVideo) ?? MATCH_SUMMARY_TAB;
   // `undefined` while loading, `null` when the list could not be read.
   const [videos, setVideos] = useState<Video[] | null | undefined>(undefined);
+  const [cardOpen, setCardOpen] = useState(false);
+  const [cardSteamId, setCardSteamId] = useState<string | undefined>(undefined);
   const jobKey = demo.job_ids.join(',');
 
   useEffect(() => {
@@ -117,6 +121,18 @@ export function LibraryMatchRecord({ match: loadedMatch, demo: loadedDemo }: { m
         subtitle={matchMeta(match, demo)}
         actions={
           <>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setCardSteamId(undefined);
+                setCardOpen(true);
+              }}
+            >
+              <IdCard aria-hidden />
+              Tarjeta de partida
+            </Button>
             <CreateFromDemo demo={demo} />
           </>
         }
@@ -136,6 +152,10 @@ export function LibraryMatchRecord({ match: loadedMatch, demo: loadedDemo }: { m
                 onMatchChange={setMatch}
                 onDemoChange={setDemo}
                 onOpenReplay={openReplay}
+                onOpenCard={(steamId) => {
+                  setCardSteamId(steamId);
+                  setCardOpen(true);
+                }}
               />
             ),
           },
@@ -179,6 +199,11 @@ export function LibraryMatchRecord({ match: loadedMatch, demo: loadedDemo }: { m
               ]
             : []),
         ]}
+      />
+      <PostMatchCardDialog
+        open={cardOpen}
+        onOpenChange={setCardOpen}
+        source={{ kind: 'library', matchId: match.id, initialSteamId: cardSteamId }}
       />
     </div>
   );

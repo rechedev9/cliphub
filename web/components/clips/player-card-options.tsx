@@ -1,14 +1,17 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Upload } from 'lucide-react';
+import { Download, Upload } from 'lucide-react';
 import type { EditConfig } from '@/lib/api/types';
 import { humanErrorText } from '@/lib/human-error';
 import {
   PLAYER_CARD_SLOTS,
   fetchPlayerCardInfo,
+  fetchPlayerCardPngBlob,
+  playerCardPngUrl,
   playerCardPreviewUrl,
   removePlayerCardImage,
+  triggerPngDownload,
   uploadPlayerCardImage,
   withPlayerCard,
   type PlayerCardImage,
@@ -127,6 +130,26 @@ export function PlayerCardOptions({ value, onChange, disabled = false, jobId, bl
             {player.image === 'upload' ? (
               <Button type="button" variant="ghost" disabled={off} onClick={() => void changeImage(() => removePlayerCardImage(jobId))}>Quitar</Button>
             ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={off}
+              onClick={() => {
+                const templateId = value.openingCard ?? value.endCard ?? value.coverCard ?? 'resumen';
+                void changeImage(async () => {
+                  const res = await fetchPlayerCardPngBlob({
+                    url: playerCardPngUrl({ jobId, templateId, size: 'portrait', language: value.overlayLanguage }),
+                  });
+                  if (res.status === 'renderer_unavailable') {
+                    throw new Error('El renderizador Chromium de Studio no está disponible en este entorno.');
+                  }
+                  triggerPngDownload({ blob: res.blob, filename: `tarjeta-${templateId}-portrait.png` });
+                });
+              }}
+            >
+              <Download aria-hidden />
+              Descargar tarjeta PNG
+            </Button>
           </div>
           <p className="text-body-sm text-fg-3">PNG o JPG, hasta 10 MB. Se guarda para este jugador y sus próximas cartas la usan. Sin imagen, la carta usa su avatar de FACEIT o sus iniciales.</p>
         </div>

@@ -6,10 +6,12 @@ import (
 	"encoding/base64"
 	"fmt"
 	"html/template"
+	"math"
 	"net/http"
 	"strings"
 	"unicode"
 
+	"github.com/rechedev9/cliphub/internal/htmlstill"
 	"github.com/rechedev9/cliphub/internal/mediafont"
 	"github.com/rechedev9/cliphub/internal/overlaylang"
 )
@@ -31,19 +33,56 @@ type fontFace struct {
 type view struct {
 	Text                       cardText
 	Fonts                      []fontFace
+	Width, Height              int
+	SizeClass                  string
 	Name, Team, Role, Initials string
 	Image                      template.URL
 	Rating, Level, ELO         string
 	Result, Outcome, Map       string
 	Stats                      []stat
 	Best                       *stat
+	BestRound                  string
+	BrandChannel, StudioMark   string
+	BrandLogo                  template.URL
+}
+
+type Brand struct {
+	ChannelName string
+	Logo        []byte
 }
 
 type Page struct {
-	Template string
-	Card     Card
-	Image    []byte
-	Language overlaylang.Language
+	Template   string
+	Card       Card
+	Image      []byte
+	Language   overlaylang.Language
+	Size       htmlstill.Size
+	Brand      *Brand
+	StudioMark string
+}
+
+func ParseSize(raw string) (string, htmlstill.Size, error) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "", "portrait":
+		return "portrait", htmlstill.Portrait, nil
+	case "social-4x5":
+		return "social-4x5", htmlstill.SocialPortrait, nil
+	case "square":
+		return "square", htmlstill.Square, nil
+	default:
+		return "", htmlstill.Size{}, fmt.Errorf("size must be portrait, social-4x5 or square")
+	}
+}
+
+func sizeClass(size htmlstill.Size) (htmlstill.Size, string) {
+	switch size {
+	case htmlstill.SocialPortrait:
+		return htmlstill.SocialPortrait, "social-4x5"
+	case htmlstill.Square:
+		return htmlstill.Square, "square"
+	default:
+		return htmlstill.Portrait, "portrait"
+	}
 }
 
 // HTML is the page the overlay renderer draws for one template: the card over a
@@ -57,7 +96,7 @@ func HTML(page Page) ([]byte, error) {
 		return nil, err
 	}
 	switch page.Template {
-	case "carta":
+	case "carta", "resumen":
 		v.Stats = v.Text.matchStats(page.Card, statKD, statADR, statKAST, statHS, statEntries, statUtility)
 	case "ficha":
 		v.Stats = firstStats(v.Text.matchStats(page.Card, statRating, statKD, statADR, statKAST, statHS), 3)
@@ -81,7 +120,23 @@ func newView(page Page) (view, error) {
 		return view{}, err
 	}
 	card, text := page.Card, cardTexts(page.Language)
-	v := view{Text: text, Name: strings.TrimSpace(card.Name), Team: strings.TrimSpace(card.Team), Role: text.roles[card.Role], Initials: initials(card.Name), Image: imageURL(page.Image)}
+	frame, class := sizeClass(page.Size)
+	studioMark := strings.TrimSpace(page.StudioMark)
+	if studioMark == "" {
+		studioMark = text.StudioMark
+	}
+	v := view{
+		Text: text, Width: frame.Width, Height: frame.Height, SizeClass: class,
+		Name: strings.TrimSpace(card.Name), Team: strings.TrimSpace(card.Team), Role: text.roles[card.Role],
+		Initials: initials(card.Name), Image: imageURL(page.Image), StudioMark: studioMark,
+	}
+	if page.Brand != nil {
+		v.BrandChannel = strings.TrimSpace(page.Brand.ChannelName)
+		v.BrandLogo = imageURL(page.Brand.Logo)
+	}
+	if card.BestRound != nil && card.BestRound.Round > 0 {
+		v.BestRound = fmt.Sprintf(text.bestRoundFmt, card.BestRound.Round, int(math.Round(card.BestRound.Delta*100)))
+	}
 	for _, face := range faces {
 		family := "Card Sans"
 		if face.Weight >= 800 {
