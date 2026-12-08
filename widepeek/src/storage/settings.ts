@@ -26,6 +26,7 @@ export interface WidepeekFeatureFlags {
   levelProgress: boolean;
   profileExtendedStats: boolean;
   floatingSettingsButton: boolean;
+  studioBridgeEnabled: boolean;
 }
 
 export interface WidepeekSettings {
@@ -75,6 +76,7 @@ export const DEFAULT_FEATURE_FLAGS: WidepeekFeatureFlags = {
   levelProgress: true,
   profileExtendedStats: true,
   floatingSettingsButton: true,
+  studioBridgeEnabled: false,
 };
 
 export const DEFAULT_SETTINGS: WidepeekSettings = {

@@ -27,6 +27,8 @@ import { mountShadowWidget, type MountedShadowWidget } from '../ui/shadow-mount.
 import { AutomationRunner } from './automation/automation-runner.tsx';
 import { applyFocusMode } from './focus-mode/focus-mode.tsx';
 import { PlayerBadgeStrip } from './matchroom/player-badge-strip.tsx';
+import { buildStudioMatchUrl, shouldShowStudioBridge } from './matchroom/studio-bridge.ts';
+import { StudioBridgeBar } from './matchroom/studio-bridge-bar.tsx';
 import { TeamEloBanner } from './matchroom/team-elo-banner.tsx';
 import { PartyInviteBadge } from './party/party-invite-badge.tsx';
 import { clearHistoryEnhancements, enhanceMatchHistoryRows } from './profile/history-enhancer.ts';
@@ -549,6 +551,31 @@ export class FeatureCoordinator {
       }
       this.mountedWidgets.get('widepeek-map-veto')?.unmount();
       this.mountedWidgets.delete('widepeek-map-veto');
+
+      const studioUrl = shouldShowStudioBridge({ match, settings })
+        ? buildStudioMatchUrl(match.id)
+        : null;
+      if (studioUrl !== null) {
+        const bridgeNode = <StudioBridgeBar studioUrl={studioUrl} maxWidth={bannerMaxWidth} />;
+        const existingBridge = this.mountedWidgets.get('widepeek-studio-bridge');
+        if (existingBridge && document.contains(existingBridge.host)) {
+          existingBridge.update(bridgeNode);
+        } else {
+          existingBridge?.unmount();
+          this.mountedWidgets.set(
+            'widepeek-studio-bridge',
+            mountShadowWidget(
+              'widepeek-studio-bridge',
+              headerAnchor.element,
+              headerAnchor.position,
+              bridgeNode,
+            ),
+          );
+        }
+      } else {
+        this.mountedWidgets.get('widepeek-studio-bridge')?.unmount();
+        this.mountedWidgets.delete('widepeek-studio-bridge');
+      }
     }
 
     const stacks = detectMatchStacks(match.teams.faction1.roster, match.teams.faction2.roster);

@@ -16,6 +16,7 @@ import { MapCover } from '@/components/brand/map-cover';
 import { DemoSourceHelp } from '@/components/onboarding/demo-source-help';
 import { RecentSteamMatches } from '@/components/onboarding/recent-matches';
 import { ShareCodeDoor } from '@/components/onboarding/share-code-door';
+import { DemoUrlDoor } from '@/components/produce/demo-url-door';
 import { Badge } from '@/components/ds/badge';
 import { Button, DS_FOCUS_RING } from '@/components/ds/button';
 import { ProgressBar } from '@/components/ds/progress-bar';
@@ -40,7 +41,7 @@ export type ParseRow = {
   reason?: string;
 };
 
-const SOURCE_KIND = { file: 'file', steam: 'steam' } as const;
+const SOURCE_KIND = { file: 'file', steam: 'steam', url: 'url' } as const;
 type SourceKind = (typeof SOURCE_KIND)[keyof typeof SOURCE_KIND];
 
 function matchLine(match: RosterMatch | null, library: LibraryMatch | null): string | null {
@@ -67,22 +68,35 @@ export function IdleWorkspace({
   const [source, setSource] = useState<SourceKind>(SOURCE_KIND.file);
   const hasDemos = demoCount !== null && demoCount > 0;
   const steamOpen = source === SOURCE_KIND.steam;
+  const urlOpen = source === SOURCE_KIND.url;
   const isShort = format === PRODUCE_FORMAT.short;
   const readyMatchCount = (matchesQuery.data ?? []).filter(
     (m) => m.status === 'parsed' || m.status === 'done' || m.status === 'recorded' || m.status === 'composed',
   ).length;
 
-  const steamToggle = (
-    <Button
-      type="button"
-      variant={hasDemos ? 'ghost' : 'secondary'}
-      size="sm"
-      aria-expanded={steamOpen}
-      aria-controls="steam-import"
-      onClick={() => setSource(steamOpen ? SOURCE_KIND.file : SOURCE_KIND.steam)}
-    >
-      Importar desde Steam
-    </Button>
+  const sourceToggles = (
+    <>
+      <Button
+        type="button"
+        variant={hasDemos ? 'ghost' : 'secondary'}
+        size="sm"
+        aria-expanded={steamOpen}
+        aria-controls="steam-import"
+        onClick={() => setSource(steamOpen ? SOURCE_KIND.file : SOURCE_KIND.steam)}
+      >
+        Importar desde Steam
+      </Button>
+      <Button
+        type="button"
+        variant={hasDemos ? 'ghost' : 'secondary'}
+        size="sm"
+        aria-expanded={urlOpen}
+        aria-controls="url-import"
+        onClick={() => setSource(urlOpen ? SOURCE_KIND.file : SOURCE_KIND.url)}
+      >
+        Importar desde URL
+      </Button>
+    </>
   );
 
   return (
@@ -177,11 +191,13 @@ export function IdleWorkspace({
               tone: format,
               title: hasDemos ? 'Suelta aquí otra demo' : 'Suelta aquí tu demo de CS2',
               strong: !hasDemos,
-              actions: steamToggle,
+              actions: sourceToggles,
             }}
           />
 
           {error ? <ErrorBanner message={error} /> : null}
+
+          {urlOpen ? <DemoUrlDoor format={format} onClose={() => setSource(SOURCE_KIND.file)} /> : null}
 
           {steamOpen ? (
             <Surface

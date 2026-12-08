@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/index.ts';
 import type { ScanDemoOptions } from '../api/client.ts';
 import { cancelJob } from '../api/cancel-job.ts';
+import { importDemoByUrl } from '../api/demo-url.ts';
 import { getFaceitScoreboard, type FaceitScoreboard } from '../api/faceit-scoreboard.ts';
 import type { SeriesSummary } from '../api/jobs-index.ts';
 import type { Match, Play, ScannedDemo, SeriesDemo } from '../api/types.ts';
@@ -217,5 +218,21 @@ export function useSaveFullDemoPlanMutation() {
 export function useCheckFullDemoCaptureMutation() {
   return useMutation<CaptureCheck | null, unknown, { jobId: string; options: FullDemoOptions; signal?: AbortSignal }>({
     mutationFn: (input) => checkFullDemoCapture(input),
+  });
+}
+
+export function useImportDemoUrlMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { readonly url: string; readonly targetSteamId?: string; readonly seriesId?: string }) =>
+      importDemoByUrl(input),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: studioQueryKeys.demos.list }),
+        queryClient.invalidateQueries({ queryKey: studioQueryKeys.jobs.seriesList }),
+        queryClient.invalidateQueries({ queryKey: studioQueryKeys.library.list }),
+        queryClient.invalidateQueries({ queryKey: studioQueryKeys.activity }),
+      ]);
+    },
   });
 }

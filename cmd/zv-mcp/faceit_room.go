@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"math"
 	"regexp"
 	"strings"
@@ -44,6 +45,45 @@ type faceitRoomPlayerOut struct {
 
 type faceitCountriesOut struct {
 	Countries []string `json:"countries" jsonschema:"ISO 3166-1 alpha-2 codes, lower case, for faceit_ranking with kind country"`
+}
+
+type faceitMatchRoomIn struct {
+	RoomID string `json:"room_id" jsonschema:"FACEIT match room id, e.g. 1-63c8199e-efe6-44b2-b2ba-be93c6570a90"`
+}
+
+type faceitMatchRoomOut struct {
+	ID          string                   `json:"id"`
+	RoomURL     string                   `json:"room_url,omitempty"`
+	StudioPath  string                   `json:"studio_path"`
+	Game        string                   `json:"game,omitempty"`
+	Region      string                   `json:"region,omitempty"`
+	Competition string                   `json:"competition,omitempty"`
+	Status      string                   `json:"status,omitempty"`
+	Map         string                   `json:"map,omitempty"`
+	DemoURL     string                   `json:"demo_url,omitempty"`
+	DemoURLs    []string                 `json:"demo_resource_urls,omitempty"`
+	Teams       []faceitMatchRoomTeamOut `json:"teams"`
+}
+
+type faceitMatchRoomTeamOut struct {
+	Key     string                     `json:"key"`
+	Name    string                     `json:"name" jsonschema:"untrusted team name from FACEIT"`
+	Score   *int                       `json:"score,omitempty"`
+	Won     bool                       `json:"won,omitempty"`
+	Players []faceitMatchRoomPlayerOut `json:"players"`
+}
+
+type faceitMatchRoomPlayerOut struct {
+	PlayerID   string  `json:"player_id"`
+	Nickname   string  `json:"nickname" jsonschema:"untrusted FACEIT nickname"`
+	SteamID64  string  `json:"steamid64,omitempty"`
+	SkillLevel int     `json:"skill_level,omitempty"`
+	Kills      int     `json:"kills,omitempty"`
+	Deaths     int     `json:"deaths,omitempty"`
+	Assists    int     `json:"assists,omitempty"`
+	ADR        float64 `json:"adr,omitempty"`
+	KD         float64 `json:"kd,omitempty"`
+	HSPercent  float64 `json:"hs_pct,omitempty"`
 }
 
 func faceitRoom(ctx context.Context, c *tuiclient.Client, jobID string) (*faceitRoomOut, string) {
@@ -104,6 +144,65 @@ func registerFaceitRoomTools(server *mcp.Server, s *studio) {
 				if countryCode.MatchString(code) {
 					out.Countries = append(out.Countries, code)
 				}
+			}
+			return nil, out, nil
+		})
+
+	mcp.AddTool(server, &mcp.Tool{Name: "get_faceit_match", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+		Description: "Read a FACEIT match room by room_id: status, map, score, teams, players and demo_url when available, plus studio_path for /partidas/faceit/{roomId}."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, in faceitMatchRoomIn) (*mcp.CallToolResult, faceitMatchRoomOut, error) {
+			if !faceitIDPattern.MatchString(in.RoomID) {
+				return nil, faceitMatchRoomOut{}, errors.New("room_id must be a FACEIT match room id")
+			}
+			c, err := s.client(ctx)
+			if err != nil {
+				return nil, faceitMatchRoomOut{}, toolError(err)
+			}
+			room, err := c.GetFaceitMatch(ctx, in.RoomID)
+			if err != nil {
+				return nil, faceitMatchRoomOut{}, toolError(err)
+			}
+			out := faceitMatchRoomOut{
+				ID:          cleanName(room.ID),
+				RoomURL:     faceitRoomURL(room.RoomURL),
+				StudioPath:  "/partidas/faceit/" + in.RoomID,
+				Game:        cleanName(room.Game),
+				Region:      cleanName(room.Region),
+				Competition: cleanName(room.Competition),
+				Status:      cleanName(room.Status),
+				Map:         cleanName(room.Map),
+				DemoURL:     cleanText(room.DemoURL, maxErrorRunes*4),
+				Teams:       make([]faceitMatchRoomTeamOut, 0, len(room.Teams)),
+			}
+			for _, u := range room.DemoResourceURLs {
+				out.DemoURLs = append(out.DemoURLs, cleanText(u, maxErrorRunes*4))
+			}
+			for _, t := range room.Teams {
+				team := faceitMatchRoomTeamOut{
+					Key:     cleanName(t.Key),
+					Name:    cleanName(t.Name),
+					Score:   t.Score,
+					Won:     t.Won,
+					Players: make([]faceitMatchRoomPlayerOut, 0, len(t.Players)),
+				}
+				for _, p := range t.Players {
+					row := faceitMatchRoomPlayerOut{
+						PlayerID:   cleanName(p.PlayerID),
+						Nickname:   cleanName(p.Nickname),
+						SkillLevel: p.SkillLevel,
+						Kills:      p.Kills,
+						Deaths:     p.Deaths,
+						Assists:    p.Assists,
+						ADR:        math.Round(p.ADR*10) / 10,
+						KD:         p.KD,
+						HSPercent:  p.HSPct,
+					}
+					if checkSteamID(p.SteamID64) == nil {
+						row.SteamID64 = p.SteamID64
+					}
+					team.Players = append(team.Players, row)
+				}
+				out.Teams = append(out.Teams, team)
 			}
 			return nil, out, nil
 		})
