@@ -1,5 +1,6 @@
 'use client';
 
+import { Download } from 'lucide-react';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { customHudTheme } from '@/lib/custom-hud';
 import { humanErrorText } from '@/lib/human-error';
@@ -11,8 +12,10 @@ import {
   createHudTheme,
   deleteHudTheme,
   duplicateStyle,
+  exportHudTheme,
   hudColor,
   hudStyleOf,
+  hudThemeFilename,
   listHudThemes,
   sameHudStyle,
   updateHudTheme,
@@ -29,6 +32,11 @@ import { Slider } from '@/components/ds/slider';
 import { Switch } from '@/components/ds/switch';
 import { DesignSelector } from '@/components/produce/design-selector';
 import { FullDemoFold, FullDemoPart } from './full-demo-fields';
+import {
+  CommunityHudGalleryDialog,
+  ImportHudThemeDialog,
+  ShareHudThemeDialog,
+} from './full-demo-hud-gallery';
 
 export function HudThemePicker({
   base,
@@ -111,6 +119,42 @@ export function HudThemePicker({
       onSelect(editing.base);
     });
 
+  const exportTheme = (): Promise<void> =>
+    run('No se pudo exportar el tema.', async () => {
+      if (!editing) return;
+      const exported = await exportHudTheme(editing.id);
+      const serialized = `${JSON.stringify(exported, null, 2)}\n`;
+      const blob = new Blob([serialized], { type: 'application/json' });
+      const href = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = href;
+      link.download = hudThemeFilename(exported.name);
+      document.body.append(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(href);
+      let copied = false;
+      if (typeof navigator !== 'undefined' && navigator.clipboard !== undefined) {
+        try {
+          await navigator.clipboard.writeText(serialized);
+          copied = true;
+        } catch {
+          copied = false;
+        }
+      }
+      setMessage({
+        tone: 'info',
+        text: copied ? 'JSON exportado y copiado al portapapeles.' : 'JSON exportado.',
+      });
+    });
+
+  function applyInstalledTheme(created: UserHudTheme, text: string): void {
+    setThemes((list) => [...list, created]);
+    setEditingId(created.id);
+    onSelect(created.base, hudStyleOf(created));
+    setMessage({ tone: 'info', text });
+  }
+
   const full = themes.length >= max;
   const baseName = customHudTheme(base)?.name ?? base;
   return (
@@ -120,6 +164,17 @@ export function HudThemePicker({
         <Button type="button" variant="secondary" size="sm" disabled={busy || full} onClick={() => void duplicate()}>
           Duplicar y editar
         </Button>
+        <ImportHudThemeDialog
+          disabled={busy || full}
+          onImported={(created) => applyInstalledTheme(created, 'Tema importado desde JSON.')}
+        />
+        <CommunityHudGalleryDialog
+          disabled={busy}
+          full={full}
+          max={max}
+          backdrop={backdrop}
+          onInstalled={(created) => applyInstalledTheme(created, 'Tema instalado desde la galería.')}
+        />
         <span className="text-xs text-(--sp-ink-3)">
           {full ? `Tienes ${max} temas, el máximo. Borra uno para crear otro.` : `Tus temas: ${themes.length} de ${max}.`}
         </span>
@@ -148,6 +203,21 @@ export function HudThemePicker({
           <Button type="button" variant="primary" size="sm" disabled={busy || !dirty} onClick={() => void save()}>
             {dirty ? 'Guardar cambios' : 'Guardado'}
           </Button>
+          <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => void exportTheme()}>
+            <Download aria-hidden />
+            Exportar JSON
+          </Button>
+          <ShareHudThemeDialog
+            theme={editing}
+            disabled={busy}
+            dirty={dirty}
+            onShared={() =>
+              setMessage({
+                tone: 'info',
+                text: 'Tema enviado a la galería. Queda pendiente de moderación antes de publicarse.',
+              })
+            }
+          />
           <ConfirmDialog
             title={`¿Borrar el tema ${style.name}?`}
             description="El tema desaparece de tus temas guardados. Los vídeos ya creados no cambian. No se puede deshacer."

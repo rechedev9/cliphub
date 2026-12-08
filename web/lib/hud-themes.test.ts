@@ -1,6 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { duplicateStyle, hudColor, hudPreviewUrl, hudStyleOf, isHudOptions, isHudStyle, isHudTeamNames, needsDrawnPreview, sameHudStyle, verticalHudPreviewUrl } from './hud-themes.ts';
+import {
+  duplicateStyle,
+  hudColor,
+  hudPreviewUrl,
+  hudStyleOf,
+  hudThemeExportPayload,
+  hudThemeFilename,
+  isCommunityHudTheme,
+  isHudOptions,
+  isHudStyle,
+  isHudTeamNames,
+  isHudThemeExport,
+  needsDrawnPreview,
+  parseHudThemeExportJson,
+  sameHudStyle,
+  verticalHudPreviewUrl,
+} from './hud-themes.ts';
 
 test('a style is the Go shape: six upper-case hex digits and a radius of 0 to 15', () => {
   assert.equal(isHudStyle({ name: 'Mío', ct: '112233', t: 'AABBCC', background: '000000', radius: 15 }), true);
@@ -43,4 +59,49 @@ test('the vertical preview asks the orchestrator for the 9:16 band of a catalog 
   assert.equal(verticalHudPreviewUrl('prism'), '/api/full-demo/hud-themes/preview?base=prism&vertical=1');
   assert.equal(verticalHudPreviewUrl('prism', 'es'), '/api/full-demo/hud-themes/preview?base=prism&vertical=1');
   assert.equal(verticalHudPreviewUrl('prism', 'en'), '/api/full-demo/hud-themes/preview?base=prism&vertical=1&language=en');
+});
+
+test('exported HUD theme JSON validates version, catalog base, hex colours and filenames', () => {
+  const payload = hudThemeExportPayload('arena', { name: 'Torneo Azul', ct: '42C9E8', t: 'FFB32C', background: '101927', radius: 6 });
+  assert.equal(isHudThemeExport(payload), true);
+  assert.equal(hudThemeFilename(payload.name), 'hud-theme-torneo-azul.json');
+
+  const parsed = parseHudThemeExportJson(JSON.stringify({
+    schema_version: '1.0',
+    base: ' prism ',
+    name: '  Neón  ',
+    ct: '#42c9e8',
+    t: '#ffb32c',
+    background: '#101927',
+    radius: 4,
+  }));
+  assert.deepEqual(parsed, {
+    schema_version: '1.0',
+    base: 'prism',
+    name: 'Neón',
+    ct: '42C9E8',
+    t: 'FFB32C',
+    background: '101927',
+    radius: 4,
+  });
+
+  assert.throws(() => parseHudThemeExportJson('{'));
+  assert.throws(() => parseHudThemeExportJson(JSON.stringify({ ...payload, schema_version: '2.0' })));
+  assert.throws(() => parseHudThemeExportJson(JSON.stringify({ ...payload, base: 'inexistente' })));
+  assert.throws(() => parseHudThemeExportJson(JSON.stringify({ ...payload, ct: 'GGGGGG' })));
+
+  assert.equal(isCommunityHudTheme({
+    id: '00000000-0000-4000-8000-000000000101',
+    slug: 'hielo-nordico',
+    base: 'arena',
+    name: 'Hielo Nórdico',
+    author: 'ClipHub',
+    description: 'Azul glacial',
+    ct: '7EE8FA',
+    t: 'FF7A59',
+    background: '0D1724',
+    radius: 4,
+    status: 'curated',
+    created_at: '2026-12-01T00:00:00Z',
+  }), true);
 });

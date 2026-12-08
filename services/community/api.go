@@ -15,13 +15,16 @@ const (
 	writesPerHour = 30
 	// proDownloadsPerHour bounds the pro map files one client IP fetches; a map is a few parts.
 	proDownloadsPerHour = 300
-	maxTrackedIPs       = 50000
+	hudSubmissionsPerHour = 10
+	maxTrackedIPs         = 50000
 )
 
 type api struct {
-	store     *store
-	limiter   *ipLimiter
-	downloads *ipLimiter
+	store      *store
+	limiter    *ipLimiter
+	hudLimiter *ipLimiter
+	downloads  *ipLimiter
+	adminToken string
 	// clipsDir holds the recorded pro lineup clips; empty serves none.
 	clipsDir string
 	// proPlayers keeps the decoded pro players payloads.
@@ -32,7 +35,8 @@ type api struct {
 
 func newAPI(s *store) *api {
 	return &api{store: s, limiter: &ipLimiter{limit: writesPerHour, window: time.Hour, seen: map[string]*ipWindow{}},
-		downloads: &ipLimiter{limit: proDownloadsPerHour, window: time.Hour, seen: map[string]*ipWindow{}}}
+		hudLimiter: &ipLimiter{limit: hudSubmissionsPerHour, window: time.Hour, seen: map[string]*ipWindow{}},
+		downloads:  &ipLimiter{limit: proDownloadsPerHour, window: time.Hour, seen: map[string]*ipWindow{}}}
 }
 
 func (a *api) routes() http.Handler {
@@ -48,6 +52,10 @@ func (a *api) routes() http.Handler {
 	mux.HandleFunc("GET /v1/rankings", a.handleRankings)
 	mux.HandleFunc("POST /v1/rankings/submit", a.handleSubmit)
 	mux.HandleFunc("DELETE /v1/rankings/installs/{id}", a.handleDelete)
+	mux.HandleFunc("GET /v1/hud-themes", a.handleListHUDThemes)
+	mux.HandleFunc("POST /v1/hud-themes", a.handleSubmitHUDTheme)
+	mux.HandleFunc("GET /v1/hud-themes/pending", a.handleListPendingHUDThemes)
+	mux.HandleFunc("POST /v1/hud-themes/{id}/moderate", a.handleModerateHUDTheme)
 	mux.HandleFunc("GET /v1/health", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})

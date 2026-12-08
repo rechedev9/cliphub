@@ -73,6 +73,19 @@ CREATE TABLE IF NOT EXISTS ranking_submits (
 	count      INTEGER NOT NULL,
 	PRIMARY KEY (install_id, day)
 );
+CREATE TABLE IF NOT EXISTS hud_themes (
+	id          TEXT PRIMARY KEY,
+	slug        TEXT NOT NULL UNIQUE,
+	base        TEXT NOT NULL,
+	name        TEXT NOT NULL,
+	author      TEXT NOT NULL DEFAULT '',
+	description TEXT NOT NULL DEFAULT '',
+	style_json  TEXT NOT NULL,
+	status      TEXT NOT NULL,
+	created_at  TEXT NOT NULL,
+	approved_at TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS hud_themes_status ON hud_themes (status, created_at);
 `
 
 func openStore(path string) (*store, error) {
@@ -96,6 +109,10 @@ func openStore(path string) (*store, error) {
 	if err := addSeriesColumn(db); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("initialize database: %w", err)
+	}
+	if err := seedCuratedHUDThemes(db); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("seed hud themes: %w", err)
 	}
 	if err := os.Chmod(path, 0o600); err != nil {
 		_ = db.Close()
