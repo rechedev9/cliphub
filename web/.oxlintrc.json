@@ -110,6 +110,7 @@
         "components/clips-hub/clip-card.tsx",
         "components/clips-hub/clips-lens.tsx",
         "components/clips-hub/now-section.tsx",
+        "components/clips-hub/publication-badge.tsx",
         "components/clips-hub/visor.tsx",
         "components/clips-hub/visor-actions.tsx",
         "components/clips-hub/visor-platform-layer.tsx",
@@ -149,7 +150,8 @@
         "components/settings/studio-info.tsx",
         "components/settings/teamspeak-settings.tsx",
         "components/settings/telemetry-settings.tsx",
-        "components/settings/update-check.tsx"
+        "components/settings/update-check.tsx",
+        "components/settings/youtube-account.tsx"
       ],
       "rules": {
         "no-restricted-imports": [

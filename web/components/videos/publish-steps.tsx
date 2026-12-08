@@ -1,9 +1,29 @@
 'use client';
 
-import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
-import { Check, Copy, Download, ExternalLink, ImageDown, RefreshCw } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import Link from 'next/link';
+import {
+  BarChart2,
+  Check,
+  Copy,
+  Download,
+  ExternalLink,
+  ImageDown,
+  Link2,
+  RefreshCw,
+  Trash2,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { demoPlaybackItem } from '@/lib/api/playback';
+import {
+  canonicalYouTubeUrl,
+  extractYouTubeVideoId,
+  findMatchingPublication,
+  formatCompactCount,
+  parseTagsText,
+  publicationTargetForVideo,
+  type VideoPublication,
+} from '@/lib/api/publications';
 import {
   upcomingPublishSlots,
   type PublishAssistant,
@@ -32,6 +52,13 @@ import {
   type EditablePublishDraft,
 } from '@/lib/publish-draft';
 import { BRAND_NAME } from '@/lib/product-name';
+import {
+  useDeleteVideoPublicationMutation,
+  useRefreshPublicationStatsMutation,
+  useUpsertVideoPublicationMutation,
+  useVideoPublications,
+  useYouTubeStatus,
+} from '@/lib/studio-query/use-publications';
 import { usePublishAssistant } from '@/lib/studio-query/use-videos';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ds/badge';
@@ -44,6 +71,7 @@ const YOUTUBE_TITLE_MAX_LENGTH = 100;
 const YOUTUBE_DESCRIPTION_MAX_LENGTH = 5000;
 const YOUTUBE_UPLOAD_GUIDE_URL = 'https://support.google.com/youtube/answer/57407?hl=es';
 const COPIED_FEEDBACK_MS = 2000;
+const DRAFT_SAVE_DEBOUNCE_MS = 600;
 const OTHER_SLOTS_MAX = 3;
 const LINK_CLASS = 'text-(--sp-ink-1) underline decoration-(--sp-hairline-strong) underline-offset-4 hover:decoration-white';
 
@@ -57,11 +85,11 @@ const TEXTAREA_CLASS = cn(
 
 type Draft = EditablePublishDraft;
 type CopyTarget = 'title' | 'description' | 'tags' | 'all';
-type StepKey = 'download' | 'upload' | 'texts';
+type StepKey = 'download' | 'upload' | 'texts' | 'schedule' | 'published';
 type Flash = { target: CopyTarget } | null;
 
 const FIELD_TARGETS = ['title', 'description', 'tags'] as const;
-const STEP_ORDER: readonly StepKey[] = ['download', 'upload', 'texts'];
+const STEP_ORDER: readonly StepKey[] = ['download', 'upload', 'texts', 'schedule', 'published'];
 
 const COPIED_ANNOUNCEMENT: Record<CopyTarget, string> = {
   title: 'Título copiado',
@@ -77,7 +105,12 @@ const COPY_FAILED: Record<CopyTarget, string> = {
   all: 'No se pudo copiar el texto.',
 };
 
-type PublishStepsProps = { video: Video; file: Video; onCoverSelected?: () => void };
+type PublishStepsProps = {
+  video: Video;
+  file: Video;
+  short?: string | null;
+  onCoverSelected?: () => void;
+};
 
 function localDayLabel({ date, timeZone }: { date: string; timeZone: string }): string {
   const instant = new Date(`${date}T12:00:00Z`);
@@ -306,9 +339,99 @@ function ScheduleBody({ assistant }: { assistant: PublishAssistant }): ReactElem
   );
 }
 
-function ReadySteps({ video, file, onCoverSelected }: PublishStepsProps): ReactElement {
+function PublishedStatsPanel({
+  publication,
+  youtubeConnected,
+  refreshing,
+  onRefresh,
+}: {
+  publication: VideoPublication;
+  youtubeConnected: boolean;
+  refreshing: boolean;
+  onRefresh: () => void;
+}): ReactElement {
+  const hasStats = publication.viewCount !== undefined;
+  return (
+    <Surface level="z1" radius="control" className="flex flex-col gap-2.5 px-3.5 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Badge tone="success" dot>
+            Publicado en YouTube
+          </Badge>
+          <a
+            href={publication.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cn('inline-flex items-center gap-1 text-xs font-medium', LINK_CLASS)}
+          >
+            Abrir vídeo <ExternalLink className="size-3" aria-hidden />
+          </a>
+        </div>
+        {youtubeConnected ? (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            loading={refreshing}
+            loadingText="Leyendo…"
+            onClick={onRefresh}
+          >
+            <RefreshCw className="size-3.5" aria-hidden />
+            Actualizar estadísticas
+          </Button>
+        ) : (
+          <Link href="/ajustes#youtube" className={cn('text-xs text-(--sp-ink-2)', LINK_CLASS)}>
+            Conectar YouTube para ver estadísticas
+          </Link>
+        )}
+      </div>
+
+      {hasStats ? (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-(--sp-ink-2)">
+          <span className="inline-flex items-center gap-1 font-mono text-(--sp-ink-1) tabular-nums">
+            <BarChart2 className="size-3.5 text-(--sp-ink-3)" aria-hidden />
+            {formatCompactCount(publication.viewCount ?? 0)} vistas
+          </span>
+          {publication.likeCount !== undefined ? (
+            <span className="font-mono tabular-nums">{formatCompactCount(publication.likeCount)} me gusta</span>
+          ) : null}
+          {publication.commentCount !== undefined ? (
+            <span className="font-mono tabular-nums">{formatCompactCount(publication.commentCount)} comentarios</span>
+          ) : null}
+          {publication.avgViewPercentage !== undefined ? (
+            <span className="font-mono tabular-nums">
+              {publication.avgViewPercentage.toFixed(1).replace('.', ',')} % retención media
+            </span>
+          ) : null}
+          {publication.statsUpdatedAt ? (
+            <span className="text-(--sp-ink-3)">
+              Actualizado: {new Date(publication.statsUpdatedAt).toLocaleString('es-ES')}
+            </span>
+          ) : null}
+        </div>
+      ) : (
+        <p className="text-xs text-(--sp-ink-3)">
+          {youtubeConnected
+            ? 'Pulsa «Actualizar estadísticas» para consultar vistas y retención en YouTube.'
+            : 'Enlace guardado en tu historial local.'}
+        </p>
+      )}
+    </Surface>
+  );
+}
+
+function ReadySteps({ video, file, short, onCoverSelected }: PublishStepsProps): ReactElement {
+  const target = publicationTargetForVideo({ video, short });
   const assistantQuery = usePublishAssistant(video.id);
+  const publicationsQuery = useVideoPublications({ jobId: target.jobId, variant: target.variant });
+  const youtubeStatusQuery = useYouTubeStatus();
+  const upsertPublication = useUpsertVideoPublicationMutation();
+  const deletePublication = useDeleteVideoPublicationMutation();
+  const refreshStats = useRefreshPublicationStatsMutation();
+
   const assistant = assistantQuery.data;
+  const savedPublication = findMatchingPublication(publicationsQuery.data ?? [], target);
+  const publicationsSettled = !publicationsQuery.isLoading || publicationsQuery.isError;
 
   const [draft, setDraft] = useState<Draft>({
     choice: undefined,
@@ -316,6 +439,7 @@ function ReadySteps({ video, file, onCoverSelected }: PublishStepsProps): ReactE
     description: '',
     tagsText: '',
   });
+  const [urlInput, setUrlInput] = useState('');
   const [hydratedKey, setHydratedKey] = useState<string | null>(null);
   const [downloaded, setDownloaded] = useState<string | null>(null);
   const [opened, setOpened] = useState(false);
@@ -324,31 +448,93 @@ function ReadySteps({ video, file, onCoverSelected }: PublishStepsProps): ReactE
   const [withThumbnailTemplate, setWithThumbnailTemplate] = useState(false);
   const [thumbnailHeadline, setThumbnailHeadline] = useState(file.title);
   const [thumbnailHeadlineEdited, setThumbnailHeadlineEdited] = useState(false);
+  const [draftSaving, setDraftSaving] = useState(false);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const currentRevisionKey = `${video.id}:${video.artifactRevision ?? ''}`;
+  const currentRevisionKey = `${video.id}:${target.revision}:${target.segmentId}`;
   useEffect(() => {
-    if (assistant === undefined || hydratedKey === currentRevisionKey) return;
-    const saved = loadPublishDraft({ videoId: video.id, artifactRevision: video.artifactRevision });
-    if (saved !== null) {
-      const choice =
-        saved.choice !== undefined && assistant.recommendations.some((recommendation) => recommendation.title === saved.choice)
-          ? saved.choice
-          : undefined;
-      setDraft({ ...saved, choice });
-      if (!thumbnailHeadlineEdited && saved.title) setThumbnailHeadline(saved.title);
+    if (assistant === undefined || !publicationsSettled || hydratedKey === currentRevisionKey) return;
+    const serverHasText =
+      savedPublication !== null &&
+      (savedPublication.title !== '' ||
+        savedPublication.description !== '' ||
+        savedPublication.tags.length > 0 ||
+        savedPublication.status === 'published');
+
+    if (serverHasText && savedPublication !== null) {
+      const choice = assistant.recommendations.find(
+        (recommendation) => recommendation.title === savedPublication.title,
+      )?.title;
+      setDraft({
+        choice,
+        title: savedPublication.title,
+        description: savedPublication.description,
+        tagsText: publishTagsText(savedPublication.tags),
+      });
+      if (!thumbnailHeadlineEdited && savedPublication.title) setThumbnailHeadline(savedPublication.title);
+      setUrlInput(savedPublication.url);
     } else {
-      const initial = initialPublishDraft(assistant);
-      const choice = assistant.recommendations.find((recommendation) => recommendation.title === initial.title)?.title;
-      setDraft(editableDraft(initial, choice));
-      if (!thumbnailHeadlineEdited && initial.title) setThumbnailHeadline(initial.title);
+      const localSaved = loadPublishDraft({ videoId: video.id, artifactRevision: video.artifactRevision });
+      if (localSaved !== null) {
+        const choice =
+          localSaved.choice !== undefined &&
+          assistant.recommendations.some((recommendation) => recommendation.title === localSaved.choice)
+            ? localSaved.choice
+            : undefined;
+        setDraft({ ...localSaved, choice });
+        if (!thumbnailHeadlineEdited && localSaved.title) setThumbnailHeadline(localSaved.title);
+      } else {
+        const initial = initialPublishDraft(assistant);
+        const choice = assistant.recommendations.find((recommendation) => recommendation.title === initial.title)?.title;
+        setDraft(editableDraft(initial, choice));
+        if (!thumbnailHeadlineEdited && initial.title) setThumbnailHeadline(initial.title);
+      }
+      setUrlInput(savedPublication?.url ?? '');
     }
     setCopiedTargets(new Set());
     setHydratedKey(currentRevisionKey);
-  }, [assistant, currentRevisionKey, hydratedKey, thumbnailHeadlineEdited, video.artifactRevision, video.id]);
+  }, [
+    assistant,
+    currentRevisionKey,
+    hydratedKey,
+    publicationsSettled,
+    savedPublication,
+    thumbnailHeadlineEdited,
+    video.artifactRevision,
+    video.id,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current !== null) clearTimeout(saveTimerRef.current);
+    };
+  }, []);
+
+  function persistServerDraft(next: Draft): void {
+    if (saveTimerRef.current !== null) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      setDraftSaving(true);
+      const keepPublished =
+        savedPublication?.status === 'published' && extractYouTubeVideoId(savedPublication.url) !== null;
+      void upsertPublication
+        .mutateAsync({
+          id: savedPublication?.id,
+          ...target,
+          url: keepPublished ? savedPublication.url : '',
+          title: next.title,
+          description: next.description,
+          tags: parseTagsText(next.tagsText),
+          status: keepPublished ? 'published' : 'draft',
+        })
+        .catch(() => undefined)
+        .finally(() => setDraftSaving(false));
+    }, DRAFT_SAVE_DEBOUNCE_MS);
+  }
 
   function commitDraft(next: Draft): void {
     setDraft(next);
     savePublishDraft({ videoId: video.id, artifactRevision: video.artifactRevision, draft: next });
+    persistServerDraft(next);
   }
 
   useEffect(() => {
@@ -391,20 +577,77 @@ function ReadySteps({ video, file, onCoverSelected }: PublishStepsProps): ReactE
     setOpened(true);
   }
 
-  async function copy(target: CopyTarget, value: string): Promise<void> {
+  async function copy(targetKey: CopyTarget, value: string): Promise<void> {
     try {
       await copyPublishText(value);
     } catch {
-      toast(COPY_FAILED[target]);
+      toast(COPY_FAILED[targetKey]);
       return;
     }
-    setFlash({ target });
-    setCopiedTargets((current) => (current.has(target) ? current : new Set([...current, target])));
+    setFlash({ target: targetKey });
+    setCopiedTargets((current) => (current.has(targetKey) ? current : new Set([...current, targetKey])));
+  }
+
+  const trimmedUrl = urlInput.trim();
+  const parsedVideoId = extractYouTubeVideoId(trimmedUrl);
+  const urlInvalid = trimmedUrl !== '' && parsedVideoId === null;
+  const isPublished = savedPublication?.status === 'published' && savedPublication.url !== '';
+  const urlChanged = isPublished && parsedVideoId !== null && canonicalYouTubeUrl(parsedVideoId) !== savedPublication.url;
+
+  async function markPublished(): Promise<void> {
+    if (parsedVideoId === null) return;
+    if (saveTimerRef.current !== null) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    const canonicalUrl = canonicalYouTubeUrl(parsedVideoId);
+    try {
+      const saved = await upsertPublication.mutateAsync({
+        id: savedPublication?.id,
+        ...target,
+        url: canonicalUrl,
+        title: draft.title,
+        description: draft.description,
+        tags: parseTagsText(draft.tagsText),
+        status: 'published',
+      });
+      setUrlInput(saved.url);
+      toast.success(isPublished ? 'Enlace actualizado' : 'Vídeo marcado como publicado');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'No se pudo guardar la publicación.');
+    }
+  }
+
+  async function handleUnmark(): Promise<void> {
+    if (!savedPublication) return;
+    try {
+      await deletePublication.mutateAsync(savedPublication.id);
+      setUrlInput('');
+      toast('Publicación eliminada del registro');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'No se pudo quitar el registro.');
+    }
+  }
+
+  async function handleRefreshStats(): Promise<void> {
+    if (!savedPublication) return;
+    try {
+      await refreshStats.mutateAsync(savedPublication.id);
+      toast.success('Estadísticas actualizadas');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'No se pudieron actualizar las estadísticas.');
+    }
   }
 
   const textsDone = copiedTargets.has('all') || FIELD_TARGETS.every((field) => copiedTargets.has(field));
   const downloadDone = downloaded !== null && downloaded === file.downloadUrl;
-  const stepDone: Record<StepKey, boolean> = { download: downloadDone, upload: opened, texts: textsDone };
+  const stepDone: Record<StepKey, boolean> = {
+    download: downloadDone,
+    upload: opened,
+    texts: textsDone,
+    schedule: false,
+    published: isPublished,
+  };
   const next = STEP_ORDER.find((step) => !stepDone[step]);
   const recommendation = assistant?.recommendations.find((candidate) => candidate.title === draft.choice);
   const keywords = recommendation?.keywords ?? assistant?.keywords ?? [];
@@ -503,6 +746,9 @@ function ReadySteps({ video, file, onCoverSelected }: PublishStepsProps): ReactE
         {!templates && !trends?.available && trends?.reason ? (
           <p className="text-xs text-(--sp-ink-3)">{trends.reason}</p>
         ) : null}
+        <p className="text-xs text-(--sp-ink-3)">
+          {draftSaving ? 'Guardando borrador en este PC…' : 'Los textos editados se guardan en este PC automáticamente.'}
+        </p>
       </div>
     );
   }
@@ -580,7 +826,7 @@ function ReadySteps({ video, file, onCoverSelected }: PublishStepsProps): ReactE
             title="Súbelo en YouTube Studio"
             detail={
               <>
-                Crear → Subir vídeos y elige el MP4. {BRAND_NAME} no se conecta a tu canal.{' '}
+                Crear → Subir vídeos y elige el MP4. {BRAND_NAME} no sube vídeos automáticamente.{' '}
                 <a href={YOUTUBE_UPLOAD_GUIDE_URL} target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
                   Guía de YouTube
                 </a>
@@ -618,6 +864,71 @@ function ReadySteps({ video, file, onCoverSelected }: PublishStepsProps): ReactE
           <Step index={4} done={false} title="Prográmalo" detail="En Visibilidad → Programar. Horas de Madrid.">
             {scheduleBody}
           </Step>
+          <Step
+            index={5}
+            done={isPublished}
+            title="Marca como publicado"
+            detail="Pega la URL de tu vídeo o Short en YouTube para guardar el registro en Mis vídeos y consultar sus vistas."
+            action={
+              isPublished ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  loading={deletePublication.isPending}
+                  onClick={() => void handleUnmark()}
+                >
+                  <Trash2 className="size-3.5" aria-hidden />
+                  Quitar registro
+                </Button>
+              ) : null
+            }
+          >
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-start gap-2">
+                <div className="flex min-w-[16rem] flex-1 flex-col gap-1">
+                  <label htmlFor="publish-youtube-url" className="sr-only">
+                    URL del vídeo en YouTube
+                  </label>
+                  <Input
+                    id="publish-youtube-url"
+                    type="url"
+                    value={urlInput}
+                    onChange={(event) => setUrlInput(event.currentTarget.value)}
+                    placeholder="https://www.youtube.com/watch?v=... o https://youtu.be/..."
+                    className="font-mono text-xs"
+                    aria-invalid={urlInvalid || undefined}
+                  />
+                  {urlInvalid ? (
+                    <p role="alert" className="text-xs text-(--sp-warning)">
+                      Pega un enlace válido de YouTube (youtube.com/watch?v=…, youtu.be/… o youtube.com/shorts/…).
+                    </p>
+                  ) : null}
+                </div>
+                <Button
+                  type="button"
+                  variant={!isPublished || urlChanged ? 'primary' : 'secondary'}
+                  size="sm"
+                  disabled={parsedVideoId === null || (isPublished && !urlChanged)}
+                  loading={upsertPublication.isPending}
+                  loadingText="Guardando…"
+                  onClick={() => void markPublished()}
+                >
+                  <Link2 className="size-3.5" aria-hidden />
+                  {isPublished ? 'Actualizar enlace' : 'Marcar como publicado'}
+                </Button>
+              </div>
+
+              {isPublished && savedPublication ? (
+                <PublishedStatsPanel
+                  publication={savedPublication}
+                  youtubeConnected={youtubeStatusQuery.data?.connected === true}
+                  refreshing={refreshStats.isPending}
+                  onRefresh={() => void handleRefreshStats()}
+                />
+              ) : null}
+            </div>
+          </Step>
         </ol>
       </Surface>
       <p className="sr-only" aria-live="polite">
@@ -627,7 +938,7 @@ function ReadySteps({ video, file, onCoverSelected }: PublishStepsProps): ReactE
   );
 }
 
-export function PublishSteps({ video, file, onCoverSelected }: PublishStepsProps): ReactElement {
+export function PublishSteps({ video, file, short, onCoverSelected }: PublishStepsProps): ReactElement {
   const availability = publishAssistantAvailability(video.status);
   if (availability === 'waiting') {
     return (
@@ -643,5 +954,5 @@ export function PublishSteps({ video, file, onCoverSelected }: PublishStepsProps
       </Surface>
     );
   }
-  return <ReadySteps video={video} file={file} onCoverSelected={onCoverSelected} />;
+  return <ReadySteps video={video} file={file} short={short} onCoverSelected={onCoverSelected} />;
 }

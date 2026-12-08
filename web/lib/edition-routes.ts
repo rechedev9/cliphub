@@ -28,6 +28,8 @@ const DESKTOP_API_PREFIXES = [
   '/api/voice-plugin',
   '/api/steam',
   '/api/demos',
+  '/api/videos',
+  '/api/youtube',
   '/api/clipmind',
 ] as const;
 
