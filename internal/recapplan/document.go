@@ -57,12 +57,29 @@ type Options struct {
 	// from the analysis area does. Omitted means every round, so documents
 	// approved before it existed keep their hash.
 	Rounds       []int                `json:"rounds,omitempty"`
+	RoundTitles  []RoundTitle         `json:"round_titles,omitempty"`
 	Hook         *HookOptions         `json:"hook,omitempty"`
 	SecondCamera *SecondCameraOptions `json:"second_camera,omitempty"`
 }
 
 // MaxSelectedRounds caps a round selection; a match never has more rounds.
 const MaxSelectedRounds = 60
+
+const MaxRoundTitleRunes = 240
+
+type RoundTitle struct {
+	Round int    `json:"round"`
+	Title string `json:"title"`
+}
+
+func (o Options) RoundTitle(number int) string {
+	for _, rt := range o.RoundTitles {
+		if rt.Round == number {
+			return rt.Title
+		}
+	}
+	return ""
+}
 
 // IncludesRound reports whether a source round belongs to the video.
 func (o Options) IncludesRound(number int) bool {

@@ -74,7 +74,8 @@ type planFullDemoIn struct {
 	BetweenRoundEffects *bool  `json:"between_round_effects,omitempty" jsonschema:"dynamic transition effects between rounds; default on"`
 	TrueView            *bool  `json:"true_view,omitempty" jsonschema:"original 1:1 POV (CS2 TrueView) instead of the standard view; default off"`
 	ClipHubRadar        *bool  `json:"cliphub_radar,omitempty" jsonschema:"SocialPro Studio's own radar in the top left corner in place of CS2's: the 2D Replay map art, every living player with where it looks, smokes, fires, flashes, deaths and the bomb, with no zone names; custom HUD only, changes the capture; default off"`
-	Rounds              []int  `json:"rounds,omitempty" jsonschema:"only these round numbers; empty means every round; one round ends without the final scoreboard"`
+	Rounds              []int                  `json:"rounds,omitempty" jsonschema:"only these round numbers; empty means every round; one round ends without the final scoreboard"`
+	RoundTitles         []recapplan.RoundTitle `json:"round_titles,omitempty" jsonschema:"optional title or note card shown briefly at the start of each listed round (round number + title text, e.g. from a playlist comment or report finding)"`
 	fullDemoExtrasIn
 	hudLookIn
 	brandChoiceIn
@@ -108,7 +109,8 @@ type fullDemoPlanOut struct {
 	VoiceStatus         string                  `json:"voice_status,omitempty" jsonschema:"what the demo holds for team voices, e.g. available or no_packets"`
 	VoiceLevel          int                     `json:"voice_level_percent"`
 	GameLevel           int                     `json:"game_level_percent"`
-	BetweenRoundEffects bool                    `json:"between_round_effects"`
+	BetweenRoundEffects bool                   `json:"between_round_effects"`
+	RoundTitles         []recapplan.RoundTitle `json:"round_titles,omitempty"`
 	TrueView            bool                    `json:"true_view"`
 	ClipHubRadar        bool                    `json:"cliphub_radar"`
 	ProSettings         string                  `json:"pro_settings,omitempty" jsonschema:"the pro whose resolution and viewmodel the capture uses; empty is the user's own 1920x1080"`
@@ -193,6 +195,7 @@ func registerFullDemoTools(server *mcp.Server, s *studio) {
 		Description: "Prepare a Full Demo: one long video of the whole match from one player's point of view. This only builds and saves the plan, it never starts CS2. " +
 			"Choose the HUD with list_hud_themes first. Options left out keep Studio's defaults. " +
 			"halftime_scoreboard adds a score card at the side switch and subscribe_button a SUBSCRIBE button with a ringing bell twice over the rounds; both are off by default and only change the render. " +
+			"round_titles adds a brief title or note card at the start of each listed round (round number + title, e.g. from a playlist comment or report finding); it only changes the render. " +
 			"hook opens the video with an 8 to 20 s minimalist black-and-white cinematic teaser (2.39:1 letterbox, no HUD or overlays) of the player's best play before round 1; it is off by default, only changes the render and the reply's hook_round says which round it shows. " +
 			"second_camera adds a small window with the view of an enemy who stood almost still holding an angle in the 5 s before the player killed them (left side, enemy name under it, about 5 s before the kill to 1 s after, no audio), at most one per round and second_camera_max in total (default 5); a match analysed before this option is read once more for it; it costs an extra capture pass in CS2 (about 11 s per window, recorded rounds are reused) and changes only the render otherwise; the reply's second_camera_candidates lists every eligible kill with weapon and round context, second_camera_moments lists the chosen ones, second_camera_select picks exact candidate ids (1 to 10, one per round) and second_camera_remove drops ids from automatic selection. " +
 			"Show the user the summary, then call render_full_demo with the plan_hash if they agree."},
@@ -476,6 +479,9 @@ func applyFullDemoChoices(options recapplan.Options, in planFullDemoIn) (recappl
 		}
 		options.Rounds = slices.Compact(slices.Sorted(slices.Values(in.Rounds)))
 	}
+	if in.RoundTitles != nil {
+		options.RoundTitles = in.RoundTitles
+	}
 	canonical, err := recapplan.CanonicalNewOptions(options)
 	if err != nil {
 		return recapplan.Options{}, fmt.Errorf("these choices cannot be planned: %w", err)
@@ -539,7 +545,7 @@ func describeFullDemoPlan(jobID string, doc recapplan.Document) fullDemoPlanOut 
 		JobID: jobID, PlanHash: doc.PlanHash, Ready: len(doc.Blockers) == 0, DurationSeconds: seconds, Rounds: len(doc.Rounds), NeedsCapture: true,
 		HUD: hud, OverlaySource: source, IntroDesign: introDesignOf(o.Overlays), HalftimeScoreboard: o.Overlays.Halftime, SubscribeButton: o.Overlays.Subscribe, TeamVoices: o.Audio.Voice.Enabled, VoiceStatus: doc.Voice.Availability,
 		VoiceLevel: percent(o.Audio.Voice.Gain), GameLevel: percent(o.Audio.Game.Gain), BetweenRoundEffects: effects,
-		TrueView: o.Capture.TrueView, ClipHubRadar: o.Capture.ClipHubRadar, Warnings: noticeMessages(doc.Warnings), Blockers: noticeMessages(doc.Blockers),
+		TrueView: o.Capture.TrueView, ClipHubRadar: o.Capture.ClipHubRadar, RoundTitles: o.RoundTitles, Warnings: noticeMessages(doc.Warnings), Blockers: noticeMessages(doc.Blockers),
 	}
 	out.ProSettings, out.HUDPortrait, out.Bumpers = describeExtras(o)
 	voices := "sin voces del equipo"

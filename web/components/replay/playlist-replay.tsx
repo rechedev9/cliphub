@@ -11,7 +11,10 @@ import { formatShortDate, prettyMapName } from '@/lib/format';
 import { matchTitle } from '@/lib/library/partidas';
 import { teamFocusFromQuery } from '@/lib/replay/player-focus';
 import { entryKey, indexOfKey } from '@/lib/replay/playlist';
-import { PLAYLISTS_HREF, PLAYLIST_QUERY, isPlaylistId, playlistRefs } from '@/lib/replay/saved-playlist';
+import { PLAYLISTS_HREF, PLAYLIST_QUERY, isPlaylistId, playlistRefs, playlistVideoSources } from '@/lib/replay/saved-playlist';
+import { currentEdition } from '@/lib/edition-routes';
+import type { VideoSource } from '@/lib/library/analysis-video';
+import { AnalysisVideoDialog } from '@/components/analysis-video/analysis-video-dialog';
 import { isWholeRound, tramoFromQuery } from '@/lib/replay/tramo';
 import { zonesFromQuery } from '@/lib/replay/zone-marks';
 import { EmptyState } from '@/components/records/empty-state';
@@ -87,7 +90,9 @@ function SavedPlaylistReplay({ id }: { id: string }): ReactNode {
   const { playlist, replace } = useOpenPlaylist(id);
   const matches = useLibraryMatches();
   const [currentKey, setCurrentKey] = useState<string | null>(null);
+  const [video, setVideo] = useState<VideoSource[] | null>(null);
   const entries = useMemo(() => (playlist ? playlistRefs(playlist) : []), [playlist]);
+  const videoSources = useMemo(() => (playlist ? playlistVideoSources(playlist) : []), [playlist]);
   const index = indexOfKey(entries, currentKey);
   const entry = entries[index];
   const name = playlist?.name ?? 'Playlist';
@@ -136,18 +141,28 @@ function SavedPlaylistReplay({ id }: { id: string }): ReactNode {
     );
   }
   return (
-    <LazyReplayWorkspace
-      source="library"
-      entries={entries}
-      index={index}
-      onIndexChange={(next) => setCurrentKey(entries[next] === undefined ? null : entryKey(entries[next]))}
-      groupLabel={groupLabel}
-      matchDate={matchDate}
-      title={playlist.name}
-      back={{ href: PLAYLISTS_HREF, label: 'Volver' }}
-      openPlaylistId={playlist.id}
-      roundCard={<PlaylistRoundCard playlist={playlist} current={entry} onChange={replace} />}
-    />
+    <>
+      <LazyReplayWorkspace
+        source="library"
+        entries={entries}
+        index={index}
+        onIndexChange={(next) => setCurrentKey(entries[next] === undefined ? null : entryKey(entries[next]))}
+        groupLabel={groupLabel}
+        matchDate={matchDate}
+        title={playlist.name}
+        back={{ href: PLAYLISTS_HREF, label: 'Volver' }}
+        openPlaylistId={playlist.id}
+        roundCard={
+          <PlaylistRoundCard
+            playlist={playlist}
+            current={entry}
+            onChange={replace}
+            onCreateVideo={currentEdition() === 'desktop' && videoSources.length > 0 ? () => setVideo(videoSources) : undefined}
+          />
+        }
+      />
+      {video ? <AnalysisVideoDialog title={`Crear vídeo de «${playlist.name}»`} sources={video} onClose={() => setVideo(null)} /> : null}
+    </>
   );
 }
 

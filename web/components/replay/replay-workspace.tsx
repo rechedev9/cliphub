@@ -53,6 +53,8 @@ import type { MapCapture } from './gif-export';
 import { GifPanel } from './gif-panel';
 import { PlaylistBookmark } from './playlist-bookmark';
 import { useReplayGif } from './use-replay-gif';
+import { useReplayMp4 } from './use-replay-mp4';
+import { currentEdition } from '@/lib/edition-routes';
 import { useSavedPlaylists, type SavedPlaylistsControl } from './use-saved-playlists';
 import { PlaylistRoundCard } from './playlist-round-card';
 import type { FocusControl } from './replay-players';
@@ -547,6 +549,20 @@ export function ReplayWorkspace({
     draft: library ? draft.strokes : [],
     onStart: () => setPlaying(false),
   });
+  const mp4 = useReplayMp4({
+    enabled: library && currentEdition() === 'desktop',
+    captureRef,
+    focused,
+    multi,
+    rounds: centreRounds.length,
+    transport,
+    events: transportEvents,
+    tramo,
+    speed,
+    draft: library ? draft.strokes : [],
+    voice,
+    onStart: () => setPlaying(false),
+  });
   if (entries.length === 0) {
     return (
       <section className="studio-panel p-4 sm:p-5" aria-label="Repetición">
@@ -660,7 +676,7 @@ export function ReplayWorkspace({
           {library && focused !== null && entry !== undefined ? <PlaylistBookmark control={playlist} entry={entry} card={roundCard ?? heldCard(playlist, entry)} /> : null}
           <SetposNotice note={setpos.note} />
         </div>
-        {gif.open ? <GifPanel gif={gif} tramo={{ tramo, onChange: setTramo }} multi={multi} speed={speed} onClose={gif.toggle} /> : null}
+        {gif.open ? <GifPanel gif={gif} mp4={mp4} tramo={{ tramo, onChange: setTramo }} multi={multi} speed={speed} onClose={gif.toggle} /> : null}
         <MapFooter demo={demoLink} zoomSlot={setZoomSlot} marks={<PlayerMarksMenu settings={mapSettings} multi={multi} onSettings={setMapSettings} />} />
       </div>
 

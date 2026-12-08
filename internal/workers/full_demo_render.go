@@ -71,7 +71,13 @@ func (w *RenderWorker) materializeFullDemoExecution(ctx context.Context, in full
 		execution.Assets = append(execution.Assets, editor.FullDemoLocalMedia{Ref: ref, Path: path})
 	}
 	if snapshot.Document.Options.Audio.Voice.Enabled && snapshot.Document.Voice.Availability == voicecomms.Available {
-		extraction, err := voicecomms.EnsureStored(ctx, w.storage, j.ID, j.DemoPath, snapshot.Document.Input.DemoSHA256, snapshot.Document.Input.TargetSteamID64, ffmpeg)
+		var extraction voicecomms.StoredExtraction
+		var err error
+		if snapshot.Document.Voice.ExtractorVersion == voicecomms.TeamSpeakExtractorVersion {
+			extraction, err = voicecomms.LoadStoredByIndex(ctx, w.storage, snapshot.Document.Voice.IndexRef, snapshot.Document.Voice.IndexHash, voicecomms.TeamSpeakExtractorVersion)
+		} else {
+			extraction, err = voicecomms.EnsureStored(ctx, w.storage, j.ID, j.DemoPath, snapshot.Document.Input.DemoSHA256, snapshot.Document.Input.TargetSteamID64, ffmpeg)
+		}
 		if err != nil {
 			return "", err
 		}
@@ -223,6 +229,9 @@ func fullDemoRenderFingerprint(result recording.RecordingResult, variant string,
 	}
 	if effective.Options.Overlays.Halftime || effective.Options.Overlays.Subscribe {
 		policy += "/" + fullDemoStoryOverlayPolicy
+	}
+	if len(effective.Options.RoundTitles) > 0 {
+		policy += "/round-titles-v1"
 	}
 	if effective.Hook != nil {
 		policy += "/" + fullDemoHookPolicy

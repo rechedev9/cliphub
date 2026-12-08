@@ -84,7 +84,14 @@ func (h *Handlers) GetJobSubtitles(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	t.Lines = lines
-	writeJSON(w, http.StatusOK, jobSubtitles{demoTranscript: t, Availability: subtitleAvailability(h.demoVoiceStatusOf(r.Context(), m), team)})
+	availability := subtitleAvailability(h.demoVoiceStatusOf(r.Context(), m), team)
+	switch availability {
+	case voicecomms.NoPackets, voiceNotRequested, voiceDemoMissing, voiceNoTeamVoice:
+		if v, vErr := h.libraryRepo.GetMatchVoice(r.Context(), m.ID); vErr == nil && len(v.Tracks) > 0 {
+			availability = voicecomms.Available
+		}
+	}
+	writeJSON(w, http.StatusOK, jobSubtitles{demoTranscript: t, Availability: availability})
 }
 
 // teamOf is the team key of a match player; empty when they did not play it.

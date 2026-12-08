@@ -6,6 +6,7 @@ import {
   legacyRoundsToSave,
   parseLegacyPlaylist,
   playlistRefs,
+  playlistVideoSources,
   savedPlaylistHref,
   targetPlaylist,
 } from './saved-playlist.ts';
@@ -45,4 +46,15 @@ test('B adds to the playlist picked last, else the newest', () => {
   assert.equal(targetPlaylist(list, 'deleted')?.id, 'new');
   assert.equal(targetPlaylist([], null), undefined);
   assert.equal(savedPlaylistHref(MATCH), `/replay?p=${MATCH}`);
+});
+
+test('playlistVideoSources preserves non-empty round comments as round titles', () => {
+  const p = playlist('a', [
+    { match_id: MATCH, round: 4, map: 'de_mirage', comment: '  humo ventana  ' },
+    { match_id: MATCH, round: 6, map: 'de_mirage', comment: '   ' },
+    { match_id: GONE, round: 1, map: 'de_nuke', comment: 'faltante', missing: true },
+  ]);
+  assert.deepEqual(playlistVideoSources(p), [
+    { matchId: MATCH, rounds: [4, 6], roundTitles: [{ round: 4, title: 'humo ventana' }] },
+  ]);
 });

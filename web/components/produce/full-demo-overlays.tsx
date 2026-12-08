@@ -1,7 +1,7 @@
 'use client';
 
-import { useId, type ReactNode } from 'react';
-import { withFullDemoStoryOverlay, type FullDemoOptions } from '@/lib/full-demo-plan';
+import { useId, useState, type ReactNode } from 'react';
+import { withFullDemoRoundTitles, withFullDemoStoryOverlay, type FullDemoOptions, type FullDemoRoundTitle } from '@/lib/full-demo-plan';
 import { introDesignGallery, introDesignPreviewUrl } from '@/lib/overlay-design-gallery';
 import {
   FULL_DEMO_HALFTIME_LABEL,
@@ -101,6 +101,103 @@ export function FullDemoOverlays({
         value={options.overlays.subscribe === true}
         onChange={(enabled) => onChange(withFullDemoStoryOverlay(options, 'subscribe', enabled, card))}
       />
+      <RoundTitlesEditor options={options} onChange={onChange} />
+    </div>
+  );
+}
+
+function RoundTitlesEditor({
+  options,
+  onChange,
+}: {
+  options: FullDemoOptions;
+  onChange: (options: FullDemoOptions) => void;
+}): ReactNode {
+  const entries = options.round_titles ?? [];
+  const [open, setOpen] = useState(entries.length > 0);
+  const [newRound, setNewRound] = useState('');
+  const [newTitle, setNewTitle] = useState('');
+
+  function commit(next: readonly FullDemoRoundTitle[]): void {
+    onChange(withFullDemoRoundTitles(options, next));
+  }
+
+  function addEntry(): void {
+    const roundNum = Number(newRound);
+    const trimmed = newTitle.trim();
+    if (!Number.isInteger(roundNum) || roundNum < 1 || roundNum > 999 || trimmed === '') return;
+    const filtered = entries.filter((entry) => entry.round !== roundNum);
+    commit([...filtered, { round: roundNum, title: trimmed }]);
+    setNewRound('');
+    setNewTitle('');
+  }
+
+  let toggleLabel = 'Añadir';
+  if (open) toggleLabel = 'Ocultar';
+  else if (entries.length > 0) toggleLabel = `Editar (${entries.length})`;
+
+  return (
+    <div className="grid min-w-0 gap-2 border-t border-(--sp-hairline) pt-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium text-(--sp-ink-2)">Tarjetas de título por ronda</span>
+        <button
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          className="cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-(--sp-ink-2) transition-colors hover:bg-(--sp-surface-2) hover:text-(--sp-ink)"
+        >
+          {toggleLabel}
+        </button>
+      </div>
+      {open ? (
+        <div className="grid gap-2">
+          {entries.map((entry) => (
+            <div key={entry.round} className="flex items-center gap-2">
+              <span className="w-10 shrink-0 font-mono text-xs tabular-nums text-(--sp-ink-3)">R{entry.round}</span>
+              <input
+                value={entry.title}
+                maxLength={240}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  commit(entries.map((item) => (item.round === entry.round ? { ...item, title: value } : item)));
+                }}
+                className="h-8 flex-1 rounded-md border border-(--sp-hairline) bg-(--sp-surface-2) px-2.5 text-xs text-(--sp-ink) outline-none focus:border-(--sp-accent)"
+              />
+              <button
+                type="button"
+                onClick={() => commit(entries.filter((item) => item.round !== entry.round))}
+                className="cursor-pointer rounded-md px-2 py-1 text-xs text-(--sp-ink-3) transition-colors hover:bg-(--sp-surface-2) hover:text-(--sp-ink)"
+              >
+                Quitar
+              </button>
+            </div>
+          ))}
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="number"
+              min={1}
+              max={999}
+              placeholder="Ronda"
+              value={newRound}
+              onChange={(event) => setNewRound(event.target.value)}
+              className="h-8 w-20 rounded-md border border-(--sp-hairline) bg-(--sp-surface-2) px-2.5 text-xs text-(--sp-ink) outline-none focus:border-(--sp-accent)"
+            />
+            <input
+              placeholder="Título o comentario de la ronda"
+              maxLength={240}
+              value={newTitle}
+              onChange={(event) => setNewTitle(event.target.value)}
+              className="h-8 min-w-44 flex-1 rounded-md border border-(--sp-hairline) bg-(--sp-surface-2) px-2.5 text-xs text-(--sp-ink) outline-none focus:border-(--sp-accent)"
+            />
+            <button
+              type="button"
+              onClick={addEntry}
+              className="cursor-pointer rounded-md border border-(--sp-hairline) bg-(--sp-surface-2) px-2.5 py-1 text-xs font-medium text-(--sp-ink) transition-colors hover:bg-(--sp-surface-3)"
+            >
+              Añadir
+            </button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

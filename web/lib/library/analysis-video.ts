@@ -22,8 +22,60 @@ export const ANALYSIS_VIDEO_ACTION: Record<
   short: { label: 'Enviar a Short', format: PRODUCE_FORMAT.short, hint: 'Las bajas del jugador en esas rondas, en vertical.' },
 };
 
+export type RoundTitleEntry = { readonly round: number; readonly title: string };
+
 /** One match a finding names, with its rounds in order. */
-export type VideoSource = { readonly matchId: string; readonly rounds: readonly number[] };
+export type VideoSource = {
+  readonly matchId: string;
+  readonly rounds: readonly number[];
+  readonly roundTitles?: readonly RoundTitleEntry[];
+};
+
+const REVIEW_TITLES_KEY_PREFIX = 'cliphub.review-round-titles.v1:';
+
+export function saveReviewRoundTitles(jobId: string, titles: readonly RoundTitleEntry[]): void {
+  const cleaned = normalizeRoundTitles(titles);
+  try {
+    if (cleaned.length === 0) window.sessionStorage.removeItem(REVIEW_TITLES_KEY_PREFIX + jobId);
+    else window.sessionStorage.setItem(REVIEW_TITLES_KEY_PREFIX + jobId, JSON.stringify(cleaned));
+  } catch {
+  }
+}
+
+export function consumeReviewRoundTitles(jobId: string): RoundTitleEntry[] {
+  try {
+    const raw = window.sessionStorage.getItem(REVIEW_TITLES_KEY_PREFIX + jobId);
+    window.sessionStorage.removeItem(REVIEW_TITLES_KEY_PREFIX + jobId);
+    if (raw === null) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const items: RoundTitleEntry[] = [];
+    for (const entry of parsed) {
+      if (typeof entry !== 'object' || entry === null) continue;
+      const round = Reflect.get(entry, 'round');
+      const title = Reflect.get(entry, 'title');
+      if (typeof round === 'number' && Number.isInteger(round) && typeof title === 'string') {
+        items.push({ round, title });
+      }
+    }
+    return normalizeRoundTitles(items);
+  } catch {
+    return [];
+  }
+}
+
+export function normalizeRoundTitles(titles: readonly RoundTitleEntry[]): RoundTitleEntry[] {
+  const map = new Map<number, string>();
+  for (const item of titles) {
+    const trimmed = item.title.trim();
+    if (item.round >= 1 && item.round <= 999 && trimmed !== '') {
+      map.set(item.round, trimmed.slice(0, 240));
+    }
+  }
+  return [...map.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([round, title]) => ({ round, title }));
+}
 
 /** Groups evidence by match, in order of first appearance, with sorted unique rounds. */
 export function groupEvidenceByMatch(evidence: readonly Pick<ScoutEvidence, 'match_id' | 'round'>[]): VideoSource[] {

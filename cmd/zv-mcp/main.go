@@ -137,7 +137,7 @@ specific moments, or pass ids in second_camera_remove to drop them from automati
 missing_second_camera says what is recorded). A window CS2 cannot record is left out of the video and listed in
 omitted_second_camera. A match analysed before this option is read once more when the plan asks for it; if the demo
 cannot be read, the plan carries the second_camera_unavailable warning and the video has no window. It is never drawn over the intro, the halftime card, the final scoreboard or the hook. Off by default.
-plan_full_demo also takes pro_settings (list_pro_settings), a HUD portrait for a design that takes one, such as focus, and intro,
+plan_full_demo also takes pro_settings (list_pro_settings), a HUD portrait for a design that takes one, such as focus, round_titles for a brief title or note card at the start of each listed round, and intro,
 sponsor and outro clips from local files. publish_copy gives upload copy, alternatives and best times.
 A series (best of 3 or 5): import and wait for every demo, then create_series_jobs with the demo
 ids in play order and the player's SteamID64, wait_for_job on each job, then list_series_moments
@@ -373,8 +373,9 @@ player_setpos gives the console line that puts you where a player stood at a mom
 also lists the player's grenades of the round, each with the setpos of its throw (the button on a grenade's row in the Replay's Eventos list).
 export_replay_gif saves a round's tramo as a looping GIF with the radar, players, utility, clock and saved drawings, as Exportar GIF (G) does; copy also puts the file on the clipboard to paste into a Google Doc, as Studio does after saving.
 export_play_gif saves a 2D Replay GIF of one play (job_id and segment_id from list_moments, or round with from_tick/to_tick), matching Ver en 2D on the play row; it starts and waits for the job's tactical analysis if needed, and writes a temporary .gif when path is omitted.
-export_replay_video saves the tramo of one round, or of several rounds one after another, as an H.264 MP4 through MCP (the Replay UI currently only exports GIF via Grabar GIF), with layers
-to pick what is drawn, include_voice for the synced team voice cut to the same moments and freeze_only for its freeze-time comms only.
+export_replay_video saves the tramo of one round, or of several rounds one after another, as an H.264 MP4 (matching Exportar MP4 in the Replay UI), with layers
+to pick what is drawn, title and note for burned text overlays, include_voice for the synced team voice cut to the same moments, include_subtitles for the ready TeamSpeak transcript, and freeze_only for its freeze-time comms only.
+compile_review_video joins 2 to 20 rendered videos from list_all_videos into one MP4 with a clean title card before each segment that sets title.
 record_round_pov is the Replay's "Grabar su POV de esta ronda": one player's first-person video of one round (match_id, round, steamid),
 from the end of freeze time to the end of the round with Studio's default look and no final scoreboard over it; it asks for approval, then follow with wait_for_job and the variant it returns.
 What the Replay's round panel does with a round: create_job and generate_short make its video, save_round_as_play saves it as a play,

@@ -123,6 +123,7 @@ func CanonicalNewOptions(options Options) (Options, error) {
 	if len(options.Rounds) > 0 {
 		canonical.Rounds = slices.Compact(slices.Sorted(slices.Values(options.Rounds)))
 	}
+	canonical.RoundTitles = canonicalRoundTitles(options.RoundTitles)
 	// Only the player id is the user's choice; the values always come from the catalog.
 	proSettings, err := ResolveProSettings(options.Capture.ProSettings.PlayerID)
 	if err != nil {
@@ -194,7 +195,36 @@ func (o Options) ValidateCurrentFullDemoPolicy() error {
 	if o.Outputs != canonical.Outputs {
 		return fmt.Errorf("automatic output settings are required")
 	}
+	if !slices.Equal(o.RoundTitles, canonical.RoundTitles) {
+		return fmt.Errorf("round titles must use canonical formatting")
+	}
 	return nil
+}
+
+func canonicalRoundTitles(in []RoundTitle) []RoundTitle {
+	if len(in) == 0 {
+		return nil
+	}
+	byRound := map[int]string{}
+	for _, rt := range in {
+		trimmed := strings.TrimSpace(rt.Title)
+		if rt.Round >= 1 && rt.Round <= 999 && trimmed != "" {
+			byRound[rt.Round] = trimmed
+		}
+	}
+	if len(byRound) == 0 {
+		return nil
+	}
+	rounds := make([]int, 0, len(byRound))
+	for r := range byRound {
+		rounds = append(rounds, r)
+	}
+	slices.Sort(rounds)
+	out := make([]RoundTitle, 0, len(rounds))
+	for _, r := range rounds {
+		out = append(out, RoundTitle{Round: r, Title: byRound[r]})
+	}
+	return out
 }
 
 // UsesFixedFreeze is an execution gate, not a historical document decoder.

@@ -389,6 +389,7 @@ func run() error {
 		httpapi.WithCommunity(httpapi.OpenCommunity(cfg.DataDir, os.Getenv("ZV_COMMUNITY_URL"))),
 		httpapi.WithVoice(voiceDeps(cfg)),
 		httpapi.WithReplayVideo(replayVideoDeps(cfg)),
+		httpapi.WithCompileVideos(compileVideosDeps(cfg)),
 	}
 	if recordWorker != nil {
 		handlerOpts = append(handlerOpts, httpapi.WithCaptureCheck(recordWorker))
@@ -439,6 +440,7 @@ func run() error {
 	}
 	handlers.StartPatternDetection(ctx)
 	handlers.StartReplayVideoSweep(ctx)
+	handlers.StartCompileVideoSweep(ctx)
 	handlers.StartAutopilot(ctx)
 	srv := newOrchestratorHTTPServer(cfg.HTTPAddr, httpapi.Routes(handlers))
 	httpRuntime, err := prepareHTTPServer(srv)

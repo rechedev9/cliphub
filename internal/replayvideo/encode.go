@@ -11,6 +11,8 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+
+	"github.com/rechedev9/cliphub/internal/mediafont"
 )
 
 // maxFrameBytes bounds one JPEG frame: a 2560 px frame at top quality stays well under it.
@@ -47,13 +49,38 @@ func (e Encoder) Start(ctx context.Context, p Plan) (Sink, error) {
 	if p.GraphFile == "" {
 		p.GraphFile = p.Out + ".filter"
 	}
+	var assPath string
+	if p.HasOverlays() {
+		if p.ASSFile == "" {
+			p.ASSFile = p.Out + ".ass"
+		}
+		if p.FontsDir == "" {
+			fonts, err := mediafont.MaterializeHUD()
+			if err != nil {
+				return nil, fmt.Errorf("replayvideo fonts: %w", err)
+			}
+			p.FontsDir = fonts
+		}
+		script, err := BuildASS(p)
+		if err != nil {
+			return nil, err
+		}
+		if err := os.WriteFile(p.ASSFile, []byte(script), 0o600); err != nil {
+			return nil, err
+		}
+		assPath = p.ASSFile
+	}
 	cmdLine, err := Args(p)
 	if err != nil {
+		if assPath != "" {
+			_ = os.Remove(assPath)
+		}
 		return nil, err
 	}
-	run := &run{plan: p}
+	run := &run{plan: p, assFile: assPath}
 	if cmdLine.Graph != "" {
 		if err := os.WriteFile(p.GraphFile, []byte(cmdLine.Graph), 0o600); err != nil {
+			run.removeGraph()
 			return nil, err
 		}
 		run.graphFile = p.GraphFile
@@ -83,6 +110,7 @@ type run struct {
 	stderr    bytes.Buffer
 	voice     bool
 	graphFile string
+	assFile   string
 	once      sync.Once
 	err       error
 }
@@ -126,6 +154,9 @@ func (r *run) wait() error {
 func (r *run) removeGraph() {
 	if r.graphFile != "" {
 		_ = os.Remove(r.graphFile)
+	}
+	if r.assFile != "" {
+		_ = os.Remove(r.assFile)
 	}
 }
 

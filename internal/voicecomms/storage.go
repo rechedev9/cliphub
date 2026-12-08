@@ -54,7 +54,7 @@ func EnsureStored(ctx context.Context, store storage.Storage, id uuid.UUID, demo
 		if closeErr != nil {
 			return cached, closeErr
 		}
-		if err := validateStored(ctx, store, cached); err != nil {
+		if err := validateStoredVersion(ctx, store, cached, ExtractorVersion); err != nil {
 			return cached, err
 		}
 		return cached, nil
@@ -131,8 +131,35 @@ func EnsureStored(ctx context.Context, store storage.Storage, id uuid.UUID, demo
 	return stored, nil
 }
 
-func validateStored(ctx context.Context, store storage.Storage, cached StoredExtraction) error {
-	if cached.Result.ExtractorVersion != ExtractorVersion {
+func LoadStoredByIndex(ctx context.Context, store storage.Storage, indexKey, indexHash, expectedVersion string) (StoredExtraction, error) {
+	if store == nil || indexKey == "" || expectedVersion == "" {
+		return StoredExtraction{}, fmt.Errorf("missing stored voice reference")
+	}
+	key := path.Join(path.Dir(indexKey), "extraction.json")
+	r, err := store.Open(key)
+	if err != nil {
+		return StoredExtraction{}, err
+	}
+	var cached StoredExtraction
+	decodeErr := json.NewDecoder(io.LimitReader(r, 8<<20)).Decode(&cached)
+	closeErr := r.Close()
+	if decodeErr != nil {
+		return cached, fmt.Errorf("read stored voice index: %w", decodeErr)
+	}
+	if closeErr != nil {
+		return cached, closeErr
+	}
+	if cached.IndexKey != indexKey || (indexHash != "" && cached.IndexHash != indexHash) {
+		return StoredExtraction{}, fmt.Errorf("stored voice index identity changed")
+	}
+	if err := validateStoredVersion(ctx, store, cached, expectedVersion); err != nil {
+		return StoredExtraction{}, err
+	}
+	return cached, nil
+}
+
+func validateStoredVersion(ctx context.Context, store storage.Storage, cached StoredExtraction, expectedVersion string) error {
+	if cached.Result.ExtractorVersion != expectedVersion {
 		return fmt.Errorf("incompatible cached voice extractor")
 	}
 	if err := mediaassets.VerifyContent(ctx, store, cached.IndexKey, cached.IndexHash, 8<<20); err != nil {

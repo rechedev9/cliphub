@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; script-src 'none'"/>
+<title>Round title</title>
+<style>
+@font-face{font-family:Roboto;src:url('{{.RegularFont}}') format('truetype');font-weight:400;font-display:block}
+@font-face{font-family:Roboto;src:url('{{.MediumFont}}') format('truetype');font-weight:500;font-display:block}
+@font-face{font-family:Roboto;src:url('{{.BoldFont}}') format('truetype');font-weight:700;font-display:block}
+*{box-sizing:border-box}html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:transparent}body{font-family:Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{position:absolute;left:0;right:0;top:140px;display:flex;justify-content:center;padding:0 160px}
+.card{max-width:960px;min-width:360px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:16px 34px;text-align:center}
+.label{font-size:15px;font-weight:700;letter-spacing:6px;text-indent:6px;text-transform:uppercase}
+.title{font-size:28px;font-weight:600;line-height:1.25;max-width:100%;word-break:break-word}
+{{if .Palette}}{{with .Palette}}:root{--ct:#{{.CT}};--bg:#{{.Background}};--text:#{{.Text}};--muted:#{{.Muted}};--radius:{{.Radius}}px}{{end}}
+.card{color:var(--text);border-top:5px solid var(--ct);border-radius:var(--radius);background:color-mix(in srgb,var(--bg) 94%,transparent);box-shadow:0 14px 36px #0009}
+.label{color:var(--muted)}
+{{else}}
+.card{color:#f1eaf9;border:2px solid #d99aff;border-radius:12px;background:#0a090df0;box-shadow:0 0 5px #ead1ff,0 0 22px #a51aef,inset 0 0 20px #72009e55}
+.label{color:#ac93c4}
+{{end}}
+</style>
+</head>
+<body><div class="wrap"><main class="card"><div class="label">{{.Label}}</div><div class="title">{{.Title}}</div></main></div></body>
+</html>

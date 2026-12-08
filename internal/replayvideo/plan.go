@@ -39,6 +39,16 @@ type Range struct {
 type Segment struct {
 	Frames int
 	Voice  *Range
+	Title  string
+	Note   string
+}
+
+type SubtitleCue struct {
+	Speaker      string
+	Slot         int
+	Text         string
+	StartSeconds float64
+	EndSeconds   float64
 }
 
 // Sync places the recording on the demo: audio time 0 plays at demo time OffsetMS.
@@ -89,16 +99,33 @@ func demoMS(tick int, tickrate float64) int64 {
 // Plan is one video: the frames' rate and size, the playback speed, its segments in order and,
 // with Tracks, the team voice placed by Sync.
 type Plan struct {
-	FPS      int
-	Width    int
-	Height   int
-	Speed    float64
-	Segments []Segment
-	Sync     Sync
-	Tracks   []Track
-	Out      string
+	FPS       int
+	Width     int
+	Height    int
+	Speed     float64
+	Segments  []Segment
+	Sync      Sync
+	Tracks    []Track
+	Title     string
+	Note      string
+	Subtitles []SubtitleCue
+	Out       string
 	// GraphFile holds the filter graph when it is too long for the command line.
 	GraphFile string
+	ASSFile   string
+	FontsDir  string
+}
+
+func (p Plan) HasOverlays() bool {
+	if p.Title != "" || p.Note != "" || len(p.Subtitles) > 0 {
+		return true
+	}
+	for _, s := range p.Segments {
+		if s.Title != "" || s.Note != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // Frames is how many frames the plan's segments take.

@@ -191,6 +191,7 @@ func registerTools(server *mcp.Server, s *studio) {
 	registerProSettingsTool(server)
 	registerVideoTools(server, s)
 	registerVideoLibraryTools(server, s)
+	registerCompileVideoTools(server, s)
 	registerImportedVideoTools(server, s)
 	registerVideoVersionTools(server, s)
 	registerHorizontalTool(server, s)

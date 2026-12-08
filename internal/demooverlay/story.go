@@ -35,7 +35,7 @@ const (
 	subscribeBellFrames  = 18
 )
 
-//go:embed halftime.html subscribe.html
+//go:embed halftime.html subscribe.html round_title.html
 var storyAssets embed.FS
 
 type Halftime struct {

@@ -311,6 +311,7 @@ export function PatternFinder({ frame, teamId, scope, lineup, criteria, matches,
     <PatternResults
       result={data.result}
       timed={timedKind(pattern)}
+      teamId={teamId}
       title={`${teamName === '' ? 'Patrón' : teamName} en ${prettyMapName(data.map)}`}
       widen={
         block === undefined ? undefined : (

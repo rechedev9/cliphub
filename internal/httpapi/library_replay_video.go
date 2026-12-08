@@ -13,12 +13,14 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/rechedev9/cliphub/internal/library"
 	"github.com/rechedev9/cliphub/internal/replayvideo"
+	"github.com/rechedev9/cliphub/internal/subtitles"
 )
 
 const (
@@ -58,12 +60,15 @@ func WithReplayVideo(deps ReplayVideoDeps) Option {
 
 // replayVideoSpec is the "spec" part that opens a Replay video upload; "frame" parts follow it.
 type replayVideoSpec struct {
-	FPS          int     `json:"fps"`
-	Width        int     `json:"width"`
-	Height       int     `json:"height"`
-	Speed        float64 `json:"speed"`
-	IncludeVoice bool    `json:"include_voice"`
-	VoiceTracks  []int   `json:"voice_tracks"`
+	FPS              int     `json:"fps"`
+	Width            int     `json:"width"`
+	Height           int     `json:"height"`
+	Speed            float64 `json:"speed"`
+	IncludeVoice     bool    `json:"include_voice"`
+	IncludeSubtitles bool    `json:"include_subtitles"`
+	Title            string  `json:"title"`
+	Note             string  `json:"note"`
+	VoiceTracks      []int   `json:"voice_tracks"`
 	// OffsetMS is the offset the user hears, an unsaved adjustment included; the saved one when nil.
 	OffsetMS *int64               `json:"offset_ms"`
 	Segments []replayVideoSegment `json:"segments"`
@@ -72,19 +77,22 @@ type replayVideoSpec struct {
 // replayVideoSegment is one round's stretch: the demo ticks it shows, its frame count and, when
 // the voice stops earlier (only freeze time), the tick it goes quiet at.
 type replayVideoSegment struct {
-	Round       int `json:"round"`
-	FromTick    int `json:"from_tick"`
-	ToTick      int `json:"to_tick"`
-	Frames      int `json:"frames"`
-	VoiceToTick int `json:"voice_to_tick"`
+	Round       int    `json:"round"`
+	FromTick    int    `json:"from_tick"`
+	ToTick      int    `json:"to_tick"`
+	Frames      int    `json:"frames"`
+	VoiceToTick int    `json:"voice_to_tick"`
+	Title       string `json:"title"`
+	Note        string `json:"note"`
 }
 
 type replayVideoResult struct {
-	VideoID string  `json:"video_id"`
-	Bytes   int64   `json:"bytes"`
-	Frames  int     `json:"frames"`
-	Seconds float64 `json:"seconds"`
-	Voice   bool    `json:"voice"`
+	VideoID   string  `json:"video_id"`
+	Bytes     int64   `json:"bytes"`
+	Frames    int     `json:"frames"`
+	Seconds   float64 `json:"seconds"`
+	Voice     bool    `json:"voice"`
+	Subtitles bool    `json:"subtitles"`
 }
 
 // refusal is a request the export cannot take, with the code the Replay words in Spanish.
@@ -103,7 +111,14 @@ func replayVideoPlan(spec replayVideoSpec, m library.Match) (replayvideo.Plan, e
 	if speed == 0 {
 		speed = 1
 	}
-	p := replayvideo.Plan{FPS: spec.FPS, Width: spec.Width, Height: spec.Height, Speed: speed}
+	p := replayvideo.Plan{
+		FPS:    spec.FPS,
+		Width:  spec.Width,
+		Height: spec.Height,
+		Speed:  speed,
+		Title:  trimReplayText(spec.Title, 120),
+		Note:   trimReplayText(spec.Note, 500),
+	}
 	for _, s := range spec.Segments {
 		if s.Round < 1 || (m.RoundCount > 0 && s.Round > m.RoundCount) {
 			return p, fmt.Errorf("round %d is not in this match", s.Round)
@@ -115,9 +130,26 @@ func replayVideoPlan(spec replayVideoSpec, m library.Match) (replayvideo.Plan, e
 		if s.VoiceToTick != 0 {
 			voiceTo = min(voiceTo, s.VoiceToTick)
 		}
-		p.Segments = append(p.Segments, replayvideo.Segment{Frames: s.Frames, Voice: &replayvideo.Range{FromTick: s.FromTick, ToTick: voiceTo}})
+		p.Segments = append(p.Segments, replayvideo.Segment{
+			Frames: s.Frames,
+			Voice:  &replayvideo.Range{FromTick: s.FromTick, ToTick: voiceTo},
+			Title:  trimReplayText(s.Title, 120),
+			Note:   trimReplayText(s.Note, 500),
+		})
 	}
 	return p, p.Validate()
+}
+
+func trimReplayText(value string, maxRunes int) string {
+	trimmed := strings.TrimSpace(value)
+	if trimmed == "" {
+		return ""
+	}
+	runes := []rune(trimmed)
+	if len(runes) > maxRunes {
+		return string(runes[:maxRunes])
+	}
+	return trimmed
 }
 
 // replayVideoVoice adds the match's team voice to a plan: the tracks asked for (every one by
@@ -279,6 +311,13 @@ func (h *Handlers) readReplayVideoSpec(r *http.Request, reader *multipart.Reader
 	if err != nil {
 		return replayvideo.Plan{}, invalid(err.Error())
 	}
+	if spec.IncludeSubtitles {
+		cues, err := h.replayVideoSubtitles(r.Context(), m, spec)
+		if err != nil {
+			return replayvideo.Plan{}, err
+		}
+		plan.Subtitles = cues
+	}
 	if !spec.IncludeVoice {
 		return plan, nil
 	}
@@ -290,6 +329,99 @@ func (h *Handlers) readReplayVideoSpec(r *http.Request, reader *multipart.Reader
 		return replayvideo.Plan{}, refusal{http.StatusConflict, codeVoiceOutside, "the team voice recording does not cover this stretch"}
 	}
 	return plan, nil
+}
+
+func (h *Handlers) replayVideoSubtitles(ctx context.Context, m library.Match, spec replayVideoSpec) ([]replayvideo.SubtitleCue, error) {
+	if h.voice == nil {
+		return nil, nil
+	}
+	v, err := h.libraryRepo.GetMatchVoice(ctx, m.ID)
+	if errors.Is(err, library.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if v.Transcript.State != library.TranscriptReady {
+		return nil, nil
+	}
+	offset := v.Sync.OffsetMS
+	if spec.OffsetMS != nil {
+		offset = *spec.OffsetMS
+	}
+	lines, err := h.libraryRepo.ListVoiceLines(ctx, library.VoiceLineFilter{MatchIDs: []uuid.UUID{m.ID}, Limit: library.MaxVoiceLineList})
+	if err != nil {
+		return nil, err
+	}
+	if len(lines) == 0 {
+		return nil, nil
+	}
+	rate := m.Tickrate
+	if rate <= 0 {
+		rate = 64
+	}
+	speed := spec.Speed
+	if speed <= 0 {
+		speed = 1
+	}
+	tracks := map[int]library.VoiceTrack{}
+	for _, t := range v.Tracks {
+		tracks[t.Track] = t
+	}
+	var roster []string
+	for _, t := range v.Tracks {
+		if t.SteamID64 != "" {
+			roster = append(roster, t.SteamID64)
+		}
+	}
+	var cues []replayvideo.SubtitleCue
+	segStartSec := 0.0
+	for _, s := range spec.Segments {
+		segSec := float64(s.Frames) / float64(spec.FPS)
+		voiceToTick := s.ToTick
+		if s.VoiceToTick != 0 {
+			voiceToTick = min(voiceToTick, s.VoiceToTick)
+		}
+		fromMS := int64(float64(s.FromTick) * 1000 / rate)
+		toMS := int64(float64(voiceToTick) * 1000 / rate)
+		if toMS > fromMS {
+			for _, l := range lines {
+				if l.Text == "" {
+					continue
+				}
+				if len(spec.VoiceTracks) > 0 && !slices.Contains(spec.VoiceTracks, l.Track) {
+					continue
+				}
+				clipStartMS := max(fromMS, l.StartMS+offset)
+				clipEndMS := min(toMS, l.EndMS+offset)
+				if clipEndMS <= clipStartMS {
+					continue
+				}
+				vt := tracks[l.Track]
+				speaker := vt.Label
+				if speaker == "" {
+					speaker = fmt.Sprintf("Voz %d", l.Track)
+				}
+				slot := l.Track
+				if vt.SteamID64 != "" {
+					slot = subtitles.Slot(roster, vt.SteamID64)
+				}
+				startSec := segStartSec + float64(clipStartMS-fromMS)/(1000.0*speed)
+				endSec := min(segStartSec+segSec, segStartSec+float64(clipEndMS-fromMS)/(1000.0*speed))
+				if endSec-startSec >= 0.05 {
+					cues = append(cues, replayvideo.SubtitleCue{
+						Speaker:      speaker,
+						Slot:         slot,
+						Text:         l.Text,
+						StartSeconds: startSec,
+						EndSeconds:   endSec,
+					})
+				}
+			}
+		}
+		segStartSec += segSec
+	}
+	return cues, nil
 }
 
 func decodeStrictJSON(raw []byte, dst any) error {
