@@ -18,6 +18,7 @@ export type StudioAppInfo = {
 export type StudioTelemetryStatus = {
   available: boolean;
   enabled: boolean;
+  usageEnabled?: boolean;
   noticeAcknowledged: boolean;
   supportCode: string;
   retentionDays: 30;
@@ -30,6 +31,11 @@ export type StudioTelemetryStatus = {
     droppedRecords: number;
     rejectedRecords: number;
   };
+};
+
+export type StudioTelemetryUpdate = boolean | {
+  enabled?: boolean;
+  usageEnabled?: boolean;
 };
 
 export type StudioPlaybackInfo =
@@ -63,7 +69,7 @@ export interface DesktopSettingsBridge {
   /** Optional so a current UI can still use settings exposed by an older preload. */
   getPlaybackInfo?(): Promise<StudioPlaybackInfo>;
   getTelemetry(): Promise<StudioTelemetryStatus>;
-  updateTelemetry(enabled: boolean): Promise<StudioTelemetryStatus>;
+  updateTelemetry(update: StudioTelemetryUpdate): Promise<StudioTelemetryStatus>;
   /** Optional so a current UI can still use settings exposed by an older preload. */
   getAssistantAccess?(): Promise<unknown>;
   updateAssistantAccess?(update: StudioAssistantUpdate): Promise<unknown>;

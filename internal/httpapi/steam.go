@@ -269,6 +269,7 @@ func (h *Handlers) ImportShareCode(w http.ResponseWriter, r *http.Request) {
 		internalError(w, "admit downloaded demo", err)
 		return
 	}
+	h.recordFunnel("funnel.demo_imported")
 	if h.steamAccounts != nil {
 		_ = h.steamAccounts.RememberCode(req.Code)
 	}

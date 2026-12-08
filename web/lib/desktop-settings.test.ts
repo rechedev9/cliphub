@@ -24,14 +24,16 @@ function bridge(): DesktopSettingsBridge {
     getTelemetry: async () => ({
       available: true,
       enabled: true,
+      usageEnabled: true,
       noticeAcknowledged: true,
       supportCode: 'CH-ABCD-1234-5678-90AB-CDEF',
       retentionDays: 30,
       performanceSamplePercent: 10,
     }),
-    updateTelemetry: async (enabled) => ({
+    updateTelemetry: async (update) => ({
       available: true,
-      enabled,
+      enabled: typeof update === 'boolean' ? update : (update.enabled ?? true),
+      usageEnabled: typeof update === 'boolean' ? update : (update.usageEnabled ?? true),
       noticeAcknowledged: true,
       supportCode: 'CH-ABCD-1234-5678-90AB-CDEF',
       retentionDays: 30,

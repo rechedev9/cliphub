@@ -72,7 +72,7 @@ INSERT INTO telemetry_events VALUES (
 	if err := store.db.QueryRow("SELECT sql FROM sqlite_master WHERE type='table' AND name='telemetry_events'").Scan(&tableSQL); err != nil {
 		t.Fatalf("read migrated schema: %v", err)
 	}
-	if count != 0 || version != 2 || !strings.Contains(tableSQL, "CHECK (summary = '')") {
+	if count != 0 || version != 3 || !strings.Contains(tableSQL, "CHECK (summary = '')") {
 		t.Fatalf("legacy migration = count:%d version:%d schema:%s", count, version, tableSQL)
 	}
 }
@@ -291,5 +291,129 @@ func TestVersionOneMigrationPreservesErrorsAndPersistsDiagnostics(t *testing.T) 
 	}
 	if strings.Contains(got[0].Message, "Zach") || strings.Contains(got[0].Message, "secret") {
 		t.Fatal("unfiltered diagnostic persisted")
+	}
+}
+
+func TestVersionTwoMigrationPreservesEventsAndAllowsFunnel(t *testing.T) {
+	databasePath := filepath.Join(t.TempDir(), "telemetry.db")
+	db, err := sql.Open("sqlite", databasePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v2Schema := `
+CREATE TABLE telemetry_events (
+    id TEXT PRIMARY KEY,
+    received_at INTEGER NOT NULL,
+    occurred_at INTEGER NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('error', 'span')),
+    support_code TEXT NOT NULL,
+    session_id TEXT NOT NULL,
+    release TEXT NOT NULL,
+    component TEXT NOT NULL,
+    name TEXT NOT NULL,
+    stage TEXT NOT NULL,
+    class TEXT NOT NULL,
+    summary TEXT NOT NULL CHECK (summary = ''),
+    diagnostic_message TEXT NOT NULL DEFAULT '' CHECK (length(CAST(diagnostic_message AS BLOB)) <= 2048),
+    job_id TEXT NOT NULL DEFAULT '',
+    fingerprint TEXT NOT NULL,
+    os TEXT NOT NULL,
+    arch TEXT NOT NULL,
+    outcome TEXT NOT NULL,
+    duration_ms INTEGER NOT NULL CHECK (duration_ms >= 0)
+);
+PRAGMA user_version=2;`
+	if _, err := db.Exec(v2Schema); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	store, err := OpenStore(databasePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	now := time.Date(2026, 8, 29, 12, 0, 0, 0, time.UTC)
+	ev := Event{
+		SchemaVersion: SchemaVersion,
+		ID:            uuid.NewString(),
+		OccurredAt:    now,
+		Kind:          KindFunnel,
+		SupportCode:   "CH-ABCD-1234-5678-90AB-CDEF",
+		SessionID:     uuid.NewString(),
+		Release:       "2.4.35",
+		Component:     "orchestrator",
+		Name:          "funnel.demo_imported",
+		Stage:         "funnel",
+		Fingerprint:   strings.Repeat("b", 64),
+		OS:            "win32",
+		Arch:          "x64",
+		Outcome:       "ok",
+	}
+	inserted, err := store.Insert(context.Background(), []Event{ev}, now, nil)
+	if err != nil || inserted != 1 {
+		t.Fatalf("Insert funnel after v2 migration = %d, %v", inserted, err)
+	}
+}
+
+func TestStoreFunnelWeeklyAggregation(t *testing.T) {
+	t.Parallel()
+	store, err := OpenStore(filepath.Join(t.TempDir(), "telemetry.db"))
+	if err != nil {
+		t.Fatalf("OpenStore: %v", err)
+	}
+	defer store.Close()
+	week1Wed := time.Date(2026, 8, 19, 10, 0, 0, 0, time.UTC)
+	week2Thu := time.Date(2026, 8, 27, 15, 0, 0, 0, time.UTC)
+	userA := "CH-AAAA-1111-2222-3333-4444"
+	userB := "CH-BBBB-1111-2222-3333-4444"
+	sess1 := uuid.NewString()
+	sess2 := uuid.NewString()
+	sess3 := uuid.NewString()
+	funnelEvent := func(at time.Time, user, sess, name, outcome string) Event {
+		return Event{
+			SchemaVersion: SchemaVersion,
+			ID:            uuid.NewString(),
+			OccurredAt:    at,
+			Kind:          KindFunnel,
+			SupportCode:   user,
+			SessionID:     sess,
+			Release:       "2.4.35",
+			Component:     "orchestrator",
+			Name:          name,
+			Stage:         "funnel",
+			Fingerprint:   strings.Repeat("c", 64),
+			OS:            "win32",
+			Arch:          "x64",
+			Outcome:       outcome,
+		}
+	}
+	events := []Event{
+		funnelEvent(week1Wed, userA, sess1, "funnel.demo_imported", "ok"),
+		funnelEvent(week2Thu, userA, sess2, "funnel.demo_imported", "ok"),
+		funnelEvent(week2Thu.Add(time.Minute), userA, sess2, "funnel.demo_imported", "ok"),
+		funnelEvent(week2Thu.Add(2*time.Minute), userB, sess3, "funnel.demo_imported", "ok"),
+		funnelEvent(week2Thu.Add(3*time.Minute), userB, sess3, "funnel.capture_completed", "error"),
+	}
+	if _, err := store.Insert(context.Background(), events, week2Thu, nil); err != nil {
+		t.Fatalf("Insert: %v", err)
+	}
+	report, err := store.Funnel(context.Background(), time.Date(2026, 8, 17, 0, 0, 0, 0, time.UTC), week2Thu.Add(time.Hour), 2)
+	if err != nil {
+		t.Fatalf("Funnel: %v", err)
+	}
+	if len(report.Weeks) != 2 {
+		t.Fatalf("weeks = %d, want 2: %+v", len(report.Weeks), report.Weeks)
+	}
+	if report.Weeks[0].WeekStart != "2026-08-24" || report.Weeks[1].WeekStart != "2026-08-17" {
+		t.Fatalf("week starts = %+v", report.Weeks)
+	}
+	if len(report.Weeks[0].Steps) != 2 {
+		t.Fatalf("week 2 steps = %+v", report.Weeks[0].Steps)
+	}
+	imp := report.Weeks[0].Steps[1]
+	if imp.Name != "funnel.demo_imported" || imp.Events != 3 || imp.UniqueUsers != 2 || imp.UniqueSessions != 2 {
+		t.Fatalf("week 2 demo_imported = %+v", imp)
 	}
 }

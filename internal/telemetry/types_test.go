@@ -49,6 +49,9 @@ func TestValidateBatch(t *testing.T) {
 		{name: "blocked boot retry", mutate: electronError("desktop.boot_retry_blocked", "boot", "retry_blocked")},
 		{name: "orphan orchestrator at boot", mutate: electronError("desktop.boot_orphan_found", "boot", "orphan_orchestrator")},
 		{name: "orphan close failed", mutate: electronError("desktop.orphan_close_failed", "boot", "orphan_close_failed")},
+		{name: "music provision failed", mutate: electronError("music.provision_failed", "boot", "music_provision_failed")},
+		{name: "agent session write failed", mutate: electronError("agent.session_write_failed", "boot", "agent_session_write_failed")},
+		{name: "music provision wrong stage", mutate: electronError("music.provision_failed", "runtime", "music_provision_failed"), wantErr: "allowlisted"},
 		{name: "boot retry blocked under another stage", mutate: electronError("desktop.boot_retry_blocked", "update", "retry_blocked"), wantErr: "allowlisted"},
 		{name: "worker outside the kill-on-close job", mutate: func(event *Event) { event.Stage = "worker"; event.Class = "worker_job_unavailable" }},
 		{name: "orchestrator outside Studio's job", mutate: func(event *Event) { event.Stage = "worker"; event.Class = "holder_job_unavailable" }},
@@ -207,5 +210,68 @@ func TestValidateBatchFilesANewPipelineClassAsUnknown(t *testing.T) {
 	newer.Name = "pipeline.new_error"
 	if _, err := ValidateBatch(Batch{Events: []Event{known, newer}}, now); err == nil {
 		t.Fatal("an unknown orchestrator error name was accepted")
+	}
+}
+
+func TestValidateBatchFunnelEvents(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 8, 29, 12, 0, 0, 0, time.UTC)
+	base := Event{
+		SchemaVersion: SchemaVersion,
+		ID:            "b838ff59-f6a1-49fc-b11d-7478550238d1",
+		OccurredAt:    now,
+		Kind:          KindFunnel,
+		SupportCode:   "CH-ABCD-1234-5678-90AB-CDEF",
+		SessionID:     "a20a070d-c99f-4744-a613-5759d6ecc74c",
+		Release:       "2.4.35",
+		Component:     "orchestrator",
+		Name:          "funnel.demo_imported",
+		Stage:         "funnel",
+		OS:            "win32",
+		Arch:          "x64",
+		Outcome:       "ok",
+	}
+	for _, name := range []string{
+		"funnel.demo_imported",
+		"funnel.job_created",
+		"funnel.capture_completed",
+		"funnel.render_completed",
+		"funnel.video_exported",
+		"funnel.publish_prepared",
+	} {
+		ev := base
+		ev.Name = name
+		if _, err := ValidateBatch(Batch{Events: []Event{ev}}, now); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+	noOutcome := base
+	noOutcome.Component = "renderer"
+	noOutcome.Name = "funnel.video_exported"
+	noOutcome.Outcome = ""
+	if _, err := ValidateBatch(Batch{Events: []Event{noOutcome}}, now); err != nil {
+		t.Fatalf("funnel without outcome: %v", err)
+	}
+	for _, tc := range []struct {
+		name    string
+		mutate  func(*Event)
+		wantErr string
+	}{
+		{name: "unknown funnel name", mutate: func(e *Event) { e.Name = "funnel.secret_demo" }, wantErr: "allowlisted"},
+		{name: "wrong funnel stage", mutate: func(e *Event) { e.Stage = "worker" }, wantErr: "allowlisted"},
+		{name: "funnel with message", mutate: func(e *Event) { e.Message = "C:/demo.dem" }, wantErr: "funnel diagnostics"},
+		{name: "funnel with job id", mutate: func(e *Event) { e.JobID = "a20a070d-c99f-4744-a613-5759d6ecc74c" }, wantErr: "funnel diagnostics"},
+		{name: "funnel with class", mutate: func(e *Event) { e.Class = "extra" }, wantErr: "funnel class"},
+		{name: "funnel with duration", mutate: func(e *Event) { e.DurationMS = 10 }, wantErr: "funnel duration_ms"},
+		{name: "funnel invalid outcome", mutate: func(e *Event) { e.Outcome = "player_name" }, wantErr: "funnel outcome"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ev := base
+			tc.mutate(&ev)
+			_, err := ValidateBatch(Batch{Events: []Event{ev}}, now)
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("ValidateBatch error = %v, want containing %q", err, tc.wantErr)
+			}
+		})
 	}
 }

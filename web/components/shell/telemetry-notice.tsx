@@ -13,12 +13,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Switch } from '@/components/ui/switch';
 import { BRAND_NAME } from '@/lib/product-name';
 
-/** One-time informed choice shown before any remote diagnostic can be sent. */
 export function TelemetryNotice(): ReactElement | null {
   const [status, setStatus] = useState<StudioTelemetryStatus | null>(null);
-  const [pending, setPending] = useState<boolean | null>(null);
+  const [diagnosticsEnabled, setDiagnosticsEnabled] = useState(true);
+  const [usageEnabled, setUsageEnabled] = useState(true);
+  const [pending, setPending] = useState<'save' | 'disable' | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -27,7 +29,11 @@ export function TelemetryNotice(): ReactElement | null {
       reportTelemetryNotice('settled');
       return;
     }
-    void bridge.getTelemetry().then(setStatus).catch(() => {
+    void bridge.getTelemetry().then((next) => {
+      setStatus(next);
+      setDiagnosticsEnabled(next.enabled);
+      setUsageEnabled(next.usageEnabled ?? true);
+    }).catch(() => {
       setFailed(true);
       reportTelemetryNotice('settled');
     });
@@ -35,19 +41,18 @@ export function TelemetryNotice(): ReactElement | null {
 
   const showing = status !== null && status.available && !status.noticeAcknowledged;
 
-  // The Studio tour waits for this answer instead of stacking a second modal.
   useEffect(() => {
     if (status !== null) reportTelemetryNotice(showing ? 'open' : 'settled');
   }, [status, showing]);
 
   if (!showing) return null;
 
-  const choose = (enabled: boolean): void => {
+  const choose = (action: 'save' | 'disable', enabled: boolean, usage: boolean): void => {
     const bridge = getDesktopSettingsBridge();
     if (bridge === null) return;
-    setPending(enabled);
+    setPending(action);
     setFailed(false);
-    void bridge.updateTelemetry(enabled)
+    void bridge.updateTelemetry({ enabled, usageEnabled: usage })
       .then(setStatus)
       .catch(() => setFailed(true))
       .finally(() => setPending(null));
@@ -61,22 +66,56 @@ export function TelemetryNotice(): ReactElement | null {
             <span className="grid size-10 place-items-center rounded-md border border-primary/50 bg-surface-3">
               <Activity className="size-5" aria-hidden />
             </span>
-            <span className="text-meta font-medium">Diagnóstico local-first</span>
+            <span className="text-meta font-medium">Telemetría local-first</span>
           </div>
-          <DialogTitle>Ayuda a detectar fallos de {BRAND_NAME}</DialogTitle>
+          <DialogTitle>Ayuda a mejorar {BRAND_NAME}</DialogTitle>
           <DialogDescription id="telemetry-notice-description">
-            {BRAND_NAME} puede enviar automáticamente logs técnicos filtrados, errores con su contexto y el recorrido de cada intento de trabajo.
-            También incluye una muestra del 10 % de los tiempos generales de ejecución. Los usamos para diagnosticar fallos y se eliminan a los 30 días.
+            Puedes elegir por separado si compartes diagnósticos técnicos o el embudo anónimo de uso. Ambos son opcionales y se eliminan a los 30 días.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="rounded-md border border-border bg-surface-3 p-4 text-body-sm text-fg-2">
+        <div className="space-y-2.5">
+          <div className="flex items-start justify-between gap-4 rounded-md border border-border bg-surface-3 p-3.5">
+            <div className="min-w-0">
+              <p id="notice-diagnostics-label" className="text-body-sm font-medium text-fg-1">
+                Diagnósticos técnicos
+              </p>
+              <p className="mt-0.5 text-meta text-fg-2">
+                Logs técnicos filtrados, errores con su contexto y una muestra del 10 % de los tiempos de ejecución.
+              </p>
+            </div>
+            <Switch
+              checked={diagnosticsEnabled}
+              disabled={pending !== null}
+              aria-labelledby="notice-diagnostics-label"
+              onCheckedChange={setDiagnosticsEnabled}
+            />
+          </div>
+
+          <div className="flex items-start justify-between gap-4 rounded-md border border-border bg-surface-3 p-3.5">
+            <div className="min-w-0">
+              <p id="notice-usage-label" className="text-body-sm font-medium text-fg-1">
+                Uso del producto (embudo anónimo)
+              </p>
+              <p className="mt-0.5 text-meta text-fg-2">
+                Pasos del flujo (importar demo, crear trabajo, capturar, renderizar, exportar y preparar publicación), sin datos personales ni muestreo.
+              </p>
+            </div>
+            <Switch
+              checked={usageEnabled}
+              disabled={pending !== null}
+              aria-labelledby="notice-usage-label"
+              onCheckedChange={setUsageEnabled}
+            />
+          </div>
+        </div>
+
+        <div className="rounded-md border border-border bg-surface-3 p-3.5 text-body-sm text-fg-2">
           <p className="flex items-start gap-2">
             <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
-            Se ocultan rutas, credenciales, correos y SteamID en los mensajes de error. No se adjuntan demos, vídeos
-            ni otros archivos multimedia. Puedes desactivarlo después en Ajustes.
+            Se ocultan rutas, credenciales, correos y SteamID en los errores. No se adjuntan demos, vídeos ni archivos multimedia. Puedes cambiarlo después en Ajustes.
           </p>
-          <p className="mt-3 text-meta text-fg-3">
+          <p className="mt-2.5 text-meta text-fg-3">
             Código de soporte · <span className="font-mono">{status.supportCode}</span>
           </p>
         </div>
@@ -91,19 +130,21 @@ export function TelemetryNotice(): ReactElement | null {
           <Button
             type="button"
             variant="ghost"
-            loading={pending === false}
+            disabled={pending !== null}
+            loading={pending === 'disable'}
             loadingText="Desactivando"
-            onClick={() => choose(false)}
+            onClick={() => choose('disable', false, false)}
           >
-            Desactivar
+            Desactivar todo
           </Button>
           <Button
             type="button"
-            loading={pending === true}
+            disabled={pending !== null}
+            loading={pending === 'save'}
             loadingText="Guardando"
-            onClick={() => choose(true)}
+            onClick={() => choose('save', diagnosticsEnabled, usageEnabled)}
           >
-            Mantener activado
+            Guardar preferencias
           </Button>
         </DialogFooter>
       </DialogContent>

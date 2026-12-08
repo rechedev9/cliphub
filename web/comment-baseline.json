@@ -418,7 +418,6 @@
   "components/shell/shell-cookies.ts": 11,
   "components/shell/shell-sidebar-provider.tsx": 6,
   "components/shell/sidebar-demo-import.tsx": 1,
-  "components/shell/telemetry-notice.tsx": 2,
   "components/shell/theme-menu.tsx": 2,
   "components/shell/window-activity-policy.tsx": 7,
   "components/stratbook/play-detection.tsx": 2,

@@ -322,6 +322,7 @@ func run() error {
 	}
 	handlerOpts := []httpapi.Option{
 		httpapi.WithMutationToken(cfg.MutationToken),
+		httpapi.WithObservability(observability),
 		httpapi.WithRequireReadAuth(true),
 		httpapi.WithTerminalFiles(terminalFiles),
 		// Remote binds are rejected. A per-IP limiter on loopback would give

@@ -32,6 +32,29 @@ func TestDesktopJournalAllowlistsMatchTheCollector(t *testing.T) {
 	}
 }
 
+func TestDesktopFunnelAllowlistsMatchTheCollector(t *testing.T) {
+	src, err := os.ReadFile(filepath.Join("..", "..", "desktop", "src", "telemetry-client.ts"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, collector := range map[string]map[string]bool{
+		"ALLOWED_FUNNEL_NAMES":    allowedFunnelNames,
+		"ALLOWED_FUNNEL_OUTCOMES": allowedFunnelOutcomes,
+	} {
+		desktop := tsStringSet(t, string(src), name)
+		for value := range collector {
+			if !desktop[value] {
+				t.Errorf("desktop %s is missing %q", name, value)
+			}
+		}
+		for value := range desktop {
+			if !collector[value] {
+				t.Errorf("desktop %s has %q, which the collector rejects", name, value)
+			}
+		}
+	}
+}
+
 func tsStringSet(t *testing.T, src, name string) map[string]bool {
 	t.Helper()
 	m := regexp.MustCompile(`const ` + name + ` = new Set\(\[([^\]]*)\]\)`).FindStringSubmatch(src)

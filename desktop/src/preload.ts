@@ -25,9 +25,9 @@ contextBridge.exposeInMainWorld('cliphubSettings', {
   getAppInfo: (): Promise<unknown> => ipcRenderer.invoke(STUDIO_SETTINGS_CHANNEL, { action: 'app-info' }),
   getPlaybackInfo: (): Promise<unknown> => ipcRenderer.invoke(STUDIO_SETTINGS_CHANNEL, { action: 'playback-info' }),
   getTelemetry: (): Promise<unknown> => ipcRenderer.invoke(STUDIO_SETTINGS_CHANNEL, { action: 'telemetry-status' }),
-  updateTelemetry: (enabled: unknown): Promise<unknown> => ipcRenderer.invoke(
+  updateTelemetry: (update: unknown): Promise<unknown> => ipcRenderer.invoke(
     STUDIO_SETTINGS_CHANNEL,
-    { action: 'telemetry-update', enabled },
+    telemetryUpdateMessage(update),
   ),
   getAssistantAccess: (): Promise<unknown> => ipcRenderer.invoke(STUDIO_SETTINGS_CHANNEL, { action: 'assistant-status' }),
   updateAssistantAccess: (update: unknown): Promise<unknown> => {
@@ -58,6 +58,10 @@ contextBridge.exposeInMainWorld('cliphubTelemetry', {
     value,
   ),
   recordSpan: (value: unknown): Promise<unknown> => ipcRenderer.invoke(
+    STUDIO_TELEMETRY_EVENT_CHANNEL,
+    value,
+  ),
+  recordFunnel: (value: unknown): Promise<unknown> => ipcRenderer.invoke(
     STUDIO_TELEMETRY_EVENT_CHANNEL,
     value,
   ),
@@ -96,6 +100,16 @@ contextBridge.exposeInMainWorld('cliphubClipboard', {
     });
   },
 });
+
+function telemetryUpdateMessage(update: unknown): Record<string, unknown> {
+  const message: Record<string, unknown> = { action: 'telemetry-update' };
+  if (typeof update === 'boolean') return { ...message, enabled: update };
+  if (typeof update !== 'object' || update === null) return message;
+  for (const key of ['enabled', 'usageEnabled']) {
+    if (Object.hasOwn(update, key)) message[key] = Reflect.get(update, key);
+  }
+  return message;
+}
 
 function assistantUpdateMessage(update: unknown): Record<string, unknown> {
   const message: Record<string, unknown> = { action: 'assistant-update' };

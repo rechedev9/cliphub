@@ -176,6 +176,7 @@ func (h *Handlers) CreateStreamJob(w http.ResponseWriter, r *http.Request) {
 		internalError(w, "write default stream edit plan", err)
 		return
 	}
+	h.recordFunnel("funnel.job_created")
 	writeJSON(w, http.StatusCreated, map[string]any{
 		"id":     j.ID,
 		"status": j.Status,
@@ -244,6 +245,7 @@ func (h *Handlers) createStreamJobFromURL(w http.ResponseWriter, r *http.Request
 		internalError(w, "enqueue stream acquire task", err)
 		return
 	}
+	h.recordFunnel("funnel.job_created")
 
 	writeJSON(w, http.StatusAccepted, map[string]any{
 		"id":     j.ID,
