@@ -19,3 +19,11 @@ export function requestedRenderRevision(request: Request): string | null {
 export function pinRenderRevision(url: string, revision: string | undefined): string {
   return revision ? `${url}?revision=${encodeURIComponent(revision)}` : url;
 }
+
+export function pinCoverRevision(url: string, revision: string | undefined, version?: string): string {
+  const params = new URLSearchParams();
+  if (revision) params.set('revision', revision);
+  if (version) params.set('v', version);
+  const query = params.toString();
+  return query ? `${url}?${query}` : url;
+}

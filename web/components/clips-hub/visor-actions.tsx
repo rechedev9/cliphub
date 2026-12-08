@@ -6,6 +6,7 @@ import {
   Download,
   FolderOpen,
   History,
+  ImageDown,
   Music,
   Pencil,
   Trash2,
@@ -17,6 +18,7 @@ import { api } from '@/lib/api';
 import { VISOR_ACTION, type VisorAction } from '@/lib/clips/visor-actions';
 import type { VisorEntry } from '@/lib/clips/visor-queue';
 import { PRODUCE_FORMAT } from '@/lib/clips/routes';
+import { downloadPublishThumbnail, publishThumbnailFileName } from '@/lib/publish-actions';
 import { renderVideoFile } from '@/lib/clips/video-file';
 import { deleteErrorMessage } from '@/lib/delete-error';
 import { useRevealStorageFileMutation } from '@/lib/studio-query/use-storage';
@@ -203,6 +205,23 @@ export function VisorActions({
             </Button>
           );
         })}
+
+        {item.thumbnailDownloadUrl ? (
+          <Button
+            type="button"
+            variant="ghost"
+            className={ACTION_CLASS}
+            onClick={() => {
+              const url = item.thumbnailDownloadUrl;
+              if (!url) return;
+              downloadPublishThumbnail({ url, title: entry.title });
+              toast('Descargando miniatura', { description: `${publishThumbnailFileName(entry.title)} (1280×720)` });
+            }}
+          >
+            <ImageDown aria-hidden />
+            <span>Descargar miniatura</span>
+          </Button>
+        ) : null}
 
         {canReveal ? (
           <Button

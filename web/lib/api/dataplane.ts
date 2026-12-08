@@ -43,6 +43,10 @@ export type DataPlane = {
   videoUrl(jobId: string, variant: string, name: string): string;
   publishAssistantUrl(jobId: string, variant: string, name: string, days?: number): string;
   coverUrl(jobId: string, variant: string, name: string): string;
+  thumbnailUrl(jobId: string, variant: string, name: string): string;
+  coverCandidatesUrl(jobId: string, variant: string, name: string): string;
+  coverCandidatePreviewUrl(jobId: string, variant: string, name: string, index: number): string;
+  selectCoverUrl(jobId: string, variant: string): string;
   capabilitiesUrl: string;
   /** Shorts an older Studio downloaded from the retired ClipHub cloud. */
   importedVideosUrl: string;
@@ -87,6 +91,10 @@ export function dataPlane(): DataPlane {
     publishAssistantUrl: (jobId, variant, name, days = 7) =>
       `/api/demos/${jobId}/renders/${variant}/videos/${name}/publish-assistant?days=${days}`,
     coverUrl: (jobId, variant, name) => `/api/demos/${jobId}/renders/${variant}/covers/${name}`,
+    thumbnailUrl: (jobId, variant, name) => `/api/demos/${jobId}/renders/${variant}/covers/${name}/thumbnail`,
+    coverCandidatesUrl: (jobId, variant, name) => `/api/demos/${jobId}/renders/${variant}/covers/${name}/candidates`,
+    coverCandidatePreviewUrl: (jobId, variant, name, index) => `/api/demos/${jobId}/renders/${variant}/covers/${name}/candidates/${index}`,
+    selectCoverUrl: (jobId, variant) => `/api/demos/${jobId}/renders/${variant}/covers/select`,
     capabilitiesUrl: '/api/capabilities',
     importedVideosUrl: '/api/imported-videos',
     importedVideoUrl: (id, name) => `/api/imported-videos/${encodeURIComponent(id)}/${encodeURIComponent(name)}`,

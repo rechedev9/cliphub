@@ -5,11 +5,13 @@ import {
   PUBLISH_ASSISTANT_FAILED_COPY,
   PUBLISH_ASSISTANT_WAITING_COPY,
   downloadPublishMP4,
+  downloadPublishThumbnail,
   initialPublishDraft,
   openYouTubeStudio,
   publishAssistantAvailability,
   publishMP4FileName,
   publishTagsText,
+  publishThumbnailFileName,
   recommendedPublishDraft,
 } from './publish-actions.ts';
 
@@ -114,7 +116,40 @@ test('downloads the MP4 with a safe filename and clicks the temporary anchor', (
   assert.equal(anchor.download, 'Mirage- 4K.mp4');
   assert.equal(publishMP4FileName('Mirage: 4K'), anchor.download);
   assert.equal(publishMP4FileName('   '), 'cliphub-reel.mp4');
+  assert.equal(publishThumbnailFileName('Mirage: 4K'), 'Mirage- 4K-miniatura.jpg');
+  assert.equal(publishThumbnailFileName('   '), 'cliphub-reel-miniatura.jpg');
   assert.equal(anchor.rel, 'noopener');
+  assert.deepEqual(events, ['append', 'click', 'remove']);
+});
+
+test('downloads the 1280x720 thumbnail with a safe jpg filename', () => {
+  const events: string[] = [];
+  const anchor = {
+    href: '',
+    download: '',
+    rel: '',
+    click: () => events.push('click'),
+    remove: () => events.push('remove'),
+  };
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    value: {
+      createElement: (tag: string) => {
+        assert.equal(tag, 'a');
+        return anchor;
+      },
+      body: { appendChild: (value: unknown) => { assert.equal(value, anchor); events.push('append'); } },
+    },
+  });
+  try {
+    downloadPublishThumbnail({ url: '/api/demos/j/renders/v/covers/s/thumbnail', title: 'Mirage: 4K' });
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'document', previous);
+    else Reflect.deleteProperty(globalThis, 'document');
+  }
+  assert.equal(anchor.href, '/api/demos/j/renders/v/covers/s/thumbnail');
+  assert.equal(anchor.download, 'Mirage- 4K-miniatura.jpg');
   assert.deepEqual(events, ['append', 'click', 'remove']);
 });
 

@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
-import { Check, Copy, Download, ExternalLink, RefreshCw } from 'lucide-react';
+import { Check, Copy, Download, ExternalLink, ImageDown, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
+import { demoPlaybackItem } from '@/lib/api/playback';
 import {
   upcomingPublishSlots,
   type PublishAssistant,
@@ -14,11 +15,13 @@ import {
   PUBLISH_ASSISTANT_WAITING_COPY,
   copyPublishText,
   downloadPublishMP4,
+  downloadPublishThumbnail,
   initialPublishDraft,
   openYouTubeStudio,
   publishAssistantAvailability,
   publishMP4FileName,
   publishTagsText,
+  publishThumbnailFileName,
   recommendedPublishDraft,
   type PublishDraft,
 } from '@/lib/publish-actions';
@@ -34,6 +37,7 @@ import { Badge } from '@/components/ds/badge';
 import { Button, DS_FOCUS_RING } from '@/components/ds/button';
 import { Input } from '@/components/ds/input';
 import { Surface } from '@/components/ds/surface';
+import { ThumbnailPicker } from '@/components/videos/thumbnail-picker';
 
 const YOUTUBE_TITLE_MAX_LENGTH = 100;
 const YOUTUBE_DESCRIPTION_MAX_LENGTH = 5000;
@@ -72,7 +76,7 @@ const COPY_FAILED: Record<CopyTarget, string> = {
   all: 'No se pudo copiar el texto.',
 };
 
-type PublishStepsProps = { video: Video; file: Pick<Video, 'downloadUrl' | 'title'> };
+type PublishStepsProps = { video: Video; file: Video; onCoverSelected?: () => void };
 
 function localDayLabel({ date, timeZone }: { date: string; timeZone: string }): string {
   const instant = new Date(`${date}T12:00:00Z`);
@@ -301,7 +305,7 @@ function ScheduleBody({ assistant }: { assistant: PublishAssistant }): ReactElem
   );
 }
 
-function ReadySteps({ video, file }: PublishStepsProps): ReactElement {
+function ReadySteps({ video, file, onCoverSelected }: PublishStepsProps): ReactElement {
   const assistantQuery = usePublishAssistant(video.id);
   const assistant = assistantQuery.data;
 
@@ -352,6 +356,24 @@ function ReadySteps({ video, file }: PublishStepsProps): ReactElement {
     downloadPublishMP4({ url: file.downloadUrl, title: file.title });
     toast('Descargando MP4', { description: `${publishMP4FileName(file.title)} → Descargas` });
     setDownloaded(file.downloadUrl);
+  }
+
+  const playback = demoPlaybackItem(file);
+  const thumbnailDownloadUrl = playback?.thumbnailDownloadUrl;
+  const coverTarget =
+    playback && file.jobId
+      ? {
+          jobId: playback.jobId,
+          variant: playback.variant,
+          name: playback.artifactName.replace(/\.mp4$/, ''),
+          revision: file.artifactRevision,
+        }
+      : null;
+
+  function downloadThumbnail(): void {
+    if (!thumbnailDownloadUrl) return;
+    downloadPublishThumbnail({ url: thumbnailDownloadUrl, title: file.title });
+    toast('Descargando miniatura', { description: `${publishThumbnailFileName(file.title)} (1280×720)` });
   }
 
   function openStudio(): void {
@@ -491,24 +513,45 @@ function ReadySteps({ video, file }: PublishStepsProps): ReactElement {
           <Step
             index={1}
             done={downloadDone}
-            title="Descarga el MP4"
+            title="Descarga el MP4 y la miniatura"
             detail={
               <span className="font-mono text-xs text-(--sp-ink-2) [overflow-wrap:anywhere]">
                 {publishMP4FileName(file.title)}
               </span>
             }
             action={
-              <Button
-                type="button"
-                variant={next === 'download' ? 'primary' : 'secondary'}
-                size="sm"
-                disabled={!file.downloadUrl}
-                onClick={download}
-              >
-                <Download aria-hidden /> Descargar MP4
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                {thumbnailDownloadUrl ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={downloadThumbnail}
+                  >
+                    <ImageDown aria-hidden /> Descargar miniatura
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  variant={next === 'download' ? 'primary' : 'secondary'}
+                  size="sm"
+                  disabled={!file.downloadUrl}
+                  onClick={download}
+                >
+                  <Download aria-hidden /> Descargar MP4
+                </Button>
+              </div>
             }
-          />
+          >
+            {coverTarget && playback ? (
+              <ThumbnailPicker
+                target={coverTarget}
+                title={file.title}
+                format={playback.format}
+                onSelected={onCoverSelected}
+              />
+            ) : null}
+          </Step>
           <Step
             index={2}
             done={opened}
@@ -562,7 +605,7 @@ function ReadySteps({ video, file }: PublishStepsProps): ReactElement {
   );
 }
 
-export function PublishSteps({ video, file }: PublishStepsProps): ReactElement {
+export function PublishSteps({ video, file, onCoverSelected }: PublishStepsProps): ReactElement {
   const availability = publishAssistantAvailability(video.status);
   if (availability === 'waiting') {
     return (
@@ -578,5 +621,5 @@ export function PublishSteps({ video, file }: PublishStepsProps): ReactElement {
       </Surface>
     );
   }
-  return <ReadySteps video={video} file={file} />;
+  return <ReadySteps video={video} file={file} onCoverSelected={onCoverSelected} />;
 }

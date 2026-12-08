@@ -7,6 +7,8 @@ import {
   Ellipsis,
   FolderOpen,
   History,
+  ImageDown,
+  Images,
   Music,
   Pencil,
   Play,
@@ -29,7 +31,12 @@ import { renderVideoFile } from '@/lib/clips/video-file';
 import { deleteErrorMessage } from '@/lib/delete-error';
 import { timeAgo } from '@/lib/format';
 import { horizontalHref } from '@/lib/produce/long-video-kind';
-import { PUBLISH_PREP_HINT, PUBLISH_PREP_LABEL } from '@/lib/publish-actions';
+import {
+  PUBLISH_PREP_HINT,
+  PUBLISH_PREP_LABEL,
+  downloadPublishThumbnail,
+  publishThumbnailFileName,
+} from '@/lib/publish-actions';
 import { useDeleteStreamVideoMutation } from '@/lib/studio-query/use-streams';
 import { useRevealStorageFileMutation } from '@/lib/studio-query/use-storage';
 import { useDeleteVideoMutation, useRetryVideoMutation } from '@/lib/studio-query/use-videos';
@@ -43,6 +50,7 @@ import { ConfirmDialog } from '@/components/ds/confirm-dialog';
 import { MediaCard } from '@/components/ds/media-card';
 import { Surface } from '@/components/ds/surface';
 import { LibraryMusicDialog } from '@/components/videos/library-music-dialog';
+import { ThumbnailPickerDialog } from '@/components/videos/thumbnail-picker';
 import { VideoVersionsDialog } from '@/components/videos/video-versions-dialog';
 
 type HubClip = HubModel['clips'][number];
@@ -91,6 +99,7 @@ export function ClipCard({ clip, size, viewMode = 'grid', onChange, onPlay, onOp
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [musicOpen, setMusicOpen] = useState(false);
   const [versionsOpen, setVersionsOpen] = useState(false);
+  const [thumbPickerOpen, setThumbPickerOpen] = useState(false);
 
   const deleteMutation = useDeleteVideoMutation();
   const retryMutation = useRetryVideoMutation();
@@ -149,6 +158,17 @@ export function ClipCard({ clip, size, viewMode = 'grid', onChange, onPlay, onOp
     if (playback !== null) onPlay(playback, button);
   };
 
+  const thumbnailDownloadUrl = playback?.thumbnailDownloadUrl;
+  const coverTarget =
+    playback !== null && video.jobId !== undefined
+      ? {
+          jobId: playback.jobId,
+          variant: playback.variant,
+          name: playback.artifactName.replace(/\.mp4$/, ''),
+          revision: video.artifactRevision,
+        }
+      : null;
+
   const moreMenu = (
     <DropdownMenuPrimitive.Root>
       <DropdownMenuPrimitive.Trigger asChild>
@@ -158,6 +178,24 @@ export function ClipCard({ clip, size, viewMode = 'grid', onChange, onPlay, onOp
       </DropdownMenuPrimitive.Trigger>
       <DropdownMenuPrimitive.Portal>
         <DropdownMenuPrimitive.Content align="end" sideOffset={6} className={MENU_CONTENT_CLASS}>
+          {thumbnailDownloadUrl ? (
+            <DropdownMenuPrimitive.Item
+              className={MENU_ITEM_CLASS}
+              onSelect={() => {
+                downloadPublishThumbnail({ url: thumbnailDownloadUrl, title });
+                toast('Descargando miniatura', { description: `${publishThumbnailFileName(title)} (1280×720)` });
+              }}
+            >
+              <ImageDown aria-hidden />
+              Descargar miniatura
+            </DropdownMenuPrimitive.Item>
+          ) : null}
+          {coverTarget ? (
+            <DropdownMenuPrimitive.Item className={MENU_ITEM_CLASS} onSelect={() => setThumbPickerOpen(true)}>
+              <Images aria-hidden />
+              Elegir miniatura
+            </DropdownMenuPrimitive.Item>
+          ) : null}
           {playback === null || !canReveal ? null : (
             <DropdownMenuPrimitive.Item className={MENU_ITEM_CLASS} onSelect={() => void revealFile()}>
               <FolderOpen aria-hidden />
@@ -280,6 +318,17 @@ export function ClipCard({ clip, size, viewMode = 'grid', onChange, onPlay, onOp
           jobId={editTarget.jobId}
           variant={editTarget.variant}
           format={produceFormat}
+        />
+      ) : null}
+      {coverTarget && playback ? (
+        <ThumbnailPickerDialog
+          open={thumbPickerOpen}
+          onOpenChange={setThumbPickerOpen}
+          target={coverTarget}
+          title={title}
+          format={playback.format}
+          thumbnailDownloadUrl={thumbnailDownloadUrl}
+          onSelected={onChange}
         />
       ) : null}
     </>

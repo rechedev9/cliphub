@@ -1,5 +1,6 @@
 import type { Video } from './types.ts';
 import type { StreamJob, StreamRenderedOutput } from './streams.ts';
+import { pinCoverRevision } from './render-revision.ts';
 
 export const PLAYBACK_SOURCE = {
   demo: 'demo',
@@ -27,6 +28,7 @@ export type MediaPlaybackItem = {
   format: PlaybackFormat;
   durationSeconds?: number;
   posterUrl?: string;
+  thumbnailDownloadUrl?: string;
   playbackUrl: string;
   review: PlaybackReview;
   warnings: string[];
@@ -64,6 +66,14 @@ function legacyDemoRevision(prefix: string | undefined, video: Video, artifactNa
   return `legacy:${video.id}:${video.createdAt}:${artifactName}`;
 }
 
+function coverVersionFromUrl(url: string | undefined): string | undefined {
+  if (!url) return undefined;
+  const queryIndex = url.indexOf('?');
+  if (queryIndex < 0) return undefined;
+  const version = new URLSearchParams(url.slice(queryIndex + 1)).get('v');
+  return version && version !== '' ? version : undefined;
+}
+
 export function demoPlaybackItem(video: Video): MediaPlaybackItem | null {
   if (!video.downloadUrl) return null;
   // A video without a local job, such as a Short imported from the retired cloud, keys the player by its own id.
@@ -76,6 +86,15 @@ export function demoPlaybackItem(video: Video): MediaPlaybackItem | null {
     ? null
     : `/api/demos/${encodeURIComponent(jobId)}/renders/${encodeURIComponent(variant)}/revisions/${artifactRevision}`;
   const coverName = video.thumbnailUrl ? artifactNameFromUrl(video.thumbnailUrl) : null;
+  const coverVersion = coverVersionFromUrl(video.thumbnailUrl);
+  const segmentName = artifactName.replace(/\.mp4$/, '');
+  const thumbnailDownloadUrl = video.jobId === undefined
+    ? undefined
+    : pinCoverRevision(
+        `/api/demos/${encodeURIComponent(jobId)}/renders/${encodeURIComponent(variant)}/covers/${encodeURIComponent(segmentName)}/thumbnail`,
+        artifactRevision ?? undefined,
+        coverVersion,
+      );
   return {
     id: `demo:${video.id}`,
     source: PLAYBACK_SOURCE.demo,
@@ -86,8 +105,9 @@ export function demoPlaybackItem(video: Video): MediaPlaybackItem | null {
     title: video.title,
     format: video.editConfig?.format === 'landscape-16x9' ? '16:9' : '9:16',
     posterUrl: immutableBase !== null && coverName !== null
-      ? `${immutableBase}/covers/${encodeURIComponent(coverName)}`
+      ? pinCoverRevision(`${immutableBase}/covers/${encodeURIComponent(coverName)}`, undefined, coverVersion)
       : video.thumbnailUrl,
+    thumbnailDownloadUrl,
     playbackUrl: immutableBase === null
       ? video.downloadUrl
       : `${immutableBase}/videos/${encodeURIComponent(artifactName)}`,

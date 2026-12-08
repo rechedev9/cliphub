@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, Download, Pause, Play, Volume2, VolumeX } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, ImageDown, Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { PLAYBACK_REVIEW, type MediaPlaybackItem } from '@/lib/api/playback';
 import { claimMediaPlayback } from '@/lib/media-playback-owner';
-import { downloadPublishMP4 } from '@/lib/publish-actions';
+import { downloadPublishMP4, downloadPublishThumbnail, publishThumbnailFileName } from '@/lib/publish-actions';
 import { Badge } from '@/components/ds/badge';
 import { Button } from '@/components/ds/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ds/dialog';
@@ -134,18 +134,37 @@ export function VideoPlayerDialog({
                   </>
                 ) : null}
               </div>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  downloadPublishMP4({ url: item.playbackUrl, title: item.title });
-                  toast('Descargando MP4', { description: item.title });
-                }}
-              >
-                <Download aria-hidden />
-                MP4
-              </Button>
+              <div className="flex items-center gap-1.5">
+                {item.thumbnailDownloadUrl ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    title="Descargar miniatura 1280×720"
+                    onClick={() => {
+                      const url = item.thumbnailDownloadUrl;
+                      if (!url) return;
+                      downloadPublishThumbnail({ url, title: item.title });
+                      toast('Descargando miniatura', { description: `${publishThumbnailFileName(item.title)} (1280×720)` });
+                    }}
+                  >
+                    <ImageDown aria-hidden />
+                    Miniatura
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    downloadPublishMP4({ url: item.playbackUrl, title: item.title });
+                    toast('Descargando MP4', { description: item.title });
+                  }}
+                >
+                  <Download aria-hidden />
+                  MP4
+                </Button>
+              </div>
             </div>
           }
         >

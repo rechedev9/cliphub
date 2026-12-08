@@ -99,6 +99,10 @@ func TestPendingReplacementCarriesCommittedRevisionPointer(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	committed.SelectedCovers = map[string]SelectedCover{
+		"seg-001": {KillIndex: 1, TimeSeconds: 5.5, UpdatedAt: time.Now().UTC()},
+	}
+
 	queued, err := NewRenderVariantStateForLoadout(NewRenderVariantStateForLoadoutOptions{
 		JobID:    id,
 		Loadout:  loadout,
@@ -134,7 +138,8 @@ func TestPendingReplacementCarriesCommittedRevisionPointer(t *testing.T) {
 	} {
 		if state.ArtifactPrefix != committed.ArtifactPrefix ||
 			state.RenderResultKey != committed.RenderResultKey ||
-			state.PackManifestKey != committed.PackManifestKey {
+			state.PackManifestKey != committed.PackManifestKey ||
+			state.SelectedCovers["seg-001"].KillIndex != 1 {
 			t.Fatalf("%s state lost committed revision pointer: %#v", name, state)
 		}
 	}
