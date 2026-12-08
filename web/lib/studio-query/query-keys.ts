@@ -21,7 +21,9 @@ export type SettingsSectionKey =
   | 'desktop-app'
   | 'desktop-playback'
   | 'desktop-telemetry'
-  | 'desktop-assistant';
+  | 'desktop-assistant'
+  | 'desktop-startup'
+  | 'autopilot';
 
 export const studioQueryKeys = {
   capabilities: ['capabilities'] as const,
@@ -107,6 +109,13 @@ export const studioQueryKeys = {
     desktopPlayback: ['settings', 'desktop-playback'] as const,
     desktopTelemetry: ['settings', 'desktop-telemetry'] as const,
     desktopAssistant: ['settings', 'desktop-assistant'] as const,
+    desktopStartup: ['settings', 'desktop-startup'] as const,
+    autopilot: ['settings', 'autopilot'] as const,
+  },
+  autopilot: {
+    all: ['autopilot'] as const,
+    matches: ['autopilot', 'matches'] as const,
+    proposedShorts: (jobId: string) => ['autopilot', 'proposed-shorts', jobId] as const,
   },
   drafts: {
     all: ['drafts'] as const,

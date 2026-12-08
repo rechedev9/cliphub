@@ -250,6 +250,7 @@ func registerTools(server *mcp.Server, s *studio) {
 	registerLibraryDemoTools(server, s)
 	registerStorageTools(server, s)
 	registerSteamTools(server, s)
+	registerAutopilotTools(server, s)
 	registerFaceitRoomTools(server, s)
 	registerClipMindTools(server, s)
 

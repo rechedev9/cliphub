@@ -61,6 +61,24 @@ test('parses only the narrow Studio settings action shape', () => {
   assert.deepEqual(parseStudioSettingsRequest({ action: 'teamspeak-plugin-install' }), {
     action: STUDIO_SETTINGS_ACTION.teamspeakPluginInstall,
   });
+  assert.deepEqual(parseStudioSettingsRequest({ action: 'startup-status' }), {
+    action: STUDIO_SETTINGS_ACTION.startupStatus,
+  });
+  assert.deepEqual(parseStudioSettingsRequest({ action: 'startup-update', closeToTray: false }), {
+    action: STUDIO_SETTINGS_ACTION.startupUpdate,
+    closeToTray: false,
+  });
+  assert.deepEqual(parseStudioSettingsRequest({
+    action: 'startup-update',
+    closeToTray: true,
+    launchAtLogin: true,
+    notificationsEnabled: false,
+  }), {
+    action: STUDIO_SETTINGS_ACTION.startupUpdate,
+    closeToTray: true,
+    launchAtLogin: true,
+    notificationsEnabled: false,
+  });
 
   for (const invalid of [
     null,
@@ -89,6 +107,10 @@ test('parses only the narrow Studio settings action shape', () => {
     { action: 'assistant-update', enabled: true, autoApproveStarts: true, autoApproveDeletes: true, extra: true },
     { action: 'assistant-status', autoApproveStarts: true },
     { action: 'telemetry-update', enabled: true, autoApproveStarts: true },
+    { action: 'startup-status', closeToTray: true },
+    { action: 'startup-update' },
+    { action: 'startup-update', launchAtLogin: 'yes' },
+    { action: 'startup-update', closeToTray: true, extra: 1 },
     Object.create({ action: STUDIO_SETTINGS_ACTION.appInfo }),
   ]) {
     assert.throws(() => parseStudioSettingsRequest(invalid), /invalid Studio settings request/);

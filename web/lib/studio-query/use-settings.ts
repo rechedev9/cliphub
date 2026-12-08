@@ -27,10 +27,13 @@ import { getBrandKit, saveBrandKit, uploadBrandImage, type BrandImage, type Bran
 import {
   getDesktopSettingsBridge,
   parseAssistantAccess,
+  parseStartupSettings,
   type StudioAppInfo,
   type StudioAssistantAccess,
   type StudioAssistantUpdate,
   type StudioPlaybackInfo,
+  type StudioStartupSettings,
+  type StudioStartupUpdate,
   type StudioTelemetryStatus,
   type StudioTelemetryUpdate,
 } from '../desktop-settings.ts';
@@ -271,6 +274,34 @@ export function useInstallTeamSpeakPluginMutation() {
       const bridge = getDesktopSettingsBridge();
       if (!bridge?.installTeamSpeakPlugin) return null;
       return bridge.installTeamSpeakPlugin();
+    },
+  });
+}
+
+export function useDesktopStartupSettings(options?: { readonly enabled?: boolean }) {
+  const bridge = getDesktopSettingsBridge();
+  return useQuery<StudioStartupSettings | null>({
+    queryKey: studioQueryKeys.settings.desktopStartup,
+    queryFn: async () => {
+      if (!bridge?.getStartupSettings) return null;
+      return parseStartupSettings(await bridge.getStartupSettings());
+    },
+    enabled: isDesktop() && bridge?.getStartupSettings !== undefined && (options?.enabled ?? true),
+  });
+}
+
+export function useUpdateDesktopStartupSettingsMutation() {
+  const queryClient = useQueryClient();
+  return useMutation<StudioStartupSettings | null, unknown, StudioStartupUpdate>({
+    mutationFn: async (update) => {
+      const bridge = getDesktopSettingsBridge();
+      if (!bridge?.updateStartupSettings) return null;
+      return parseStartupSettings(await bridge.updateStartupSettings(update));
+    },
+    onSuccess: (settings) => {
+      if (settings !== null) {
+        queryClient.setQueryData(studioQueryKeys.settings.desktopStartup, settings);
+      }
     },
   });
 }

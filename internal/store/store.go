@@ -160,6 +160,7 @@ type Repositories struct {
 	ChannelStyle   ChannelStyleRepository
 	Publications   PublicationRepository
 	PlayFeedback   PlayFeedbackRepository
+	Autopilot      AutopilotRepository
 	db             *sql.DB
 }
 
@@ -211,6 +212,7 @@ func OpenSQLite(path string) (*Repositories, error) {
 		ChannelStyle:   NewSQLiteChannelStyleRepository(jobs.db),
 		Publications:   NewSQLitePublicationRepository(jobs.db),
 		PlayFeedback:   NewSQLitePlayFeedbackRepository(jobs.db),
+		Autopilot:      NewSQLiteAutopilotRepository(jobs.db),
 		db:             jobs.db,
 	}, nil
 }
@@ -227,5 +229,6 @@ func NewMemory() *Repositories {
 		ChannelStyle:   NewMemoryChannelStyleRepository(),
 		Publications:   NewMemoryPublicationRepository(),
 		PlayFeedback:   NewMemoryPlayFeedbackRepository(),
+		Autopilot:      NewMemoryAutopilotRepository(),
 	}
 }

@@ -16,6 +16,7 @@ import (
 
 	"github.com/rechedev9/cliphub/data/lineups"
 	"github.com/rechedev9/cliphub/internal/allowproto"
+	"github.com/rechedev9/cliphub/internal/autopilot"
 	"github.com/rechedev9/cliphub/internal/faceit"
 	"github.com/rechedev9/cliphub/internal/generateintent"
 	"github.com/rechedev9/cliphub/internal/httpapi"
@@ -135,6 +136,10 @@ func run() error {
 	steamAccounts, err := steamresolve.NewAccountStore(filepath.Join(cfg.DataDir, "steam", "account.json"), time.Now)
 	if err != nil {
 		return fmt.Errorf("steam account store: %w", err)
+	}
+	autopilotSettings, err := autopilot.NewSettingsStore(filepath.Join(cfg.DataDir, "autopilot", "settings.json"))
+	if err != nil {
+		return fmt.Errorf("autopilot settings store: %w", err)
 	}
 	_ = allowproto.Loaded
 	steamFactory := func(session steamresolve.Session) steamresolve.Transport {
@@ -366,6 +371,7 @@ func run() error {
 		httpapi.WithPublications(repos.Publications),
 		httpapi.WithYouTubeOAuth(youtubeOAuth),
 		httpapi.WithPlayFeedback(repos.PlayFeedback),
+		httpapi.WithAutopilot(repos.Autopilot, autopilotSettings),
 		httpapi.WithLineupCatalog(lineupCatalog),
 		httpapi.WithPractice(practice.SteamGame{CS2Path: cfg.CS2Path}),
 		httpapi.WithCommunity(httpapi.OpenCommunity(cfg.DataDir, os.Getenv("ZV_COMMUNITY_URL"))),
@@ -421,6 +427,7 @@ func run() error {
 	}
 	handlers.StartPatternDetection(ctx)
 	handlers.StartReplayVideoSweep(ctx)
+	handlers.StartAutopilot(ctx)
 	srv := newOrchestratorHTTPServer(cfg.HTTPAddr, httpapi.Routes(handlers))
 	httpRuntime, err := prepareHTTPServer(srv)
 	if err != nil {

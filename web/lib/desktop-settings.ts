@@ -64,6 +64,18 @@ export type StudioAssistantUpdate = {
   autoApproveDeletes?: boolean;
 };
 
+export type StudioStartupSettings = {
+  closeToTray: boolean;
+  launchAtLogin: boolean;
+  notificationsEnabled: boolean;
+};
+
+export type StudioStartupUpdate = {
+  closeToTray?: boolean;
+  launchAtLogin?: boolean;
+  notificationsEnabled?: boolean;
+};
+
 export interface DesktopSettingsBridge {
   getAppInfo(): Promise<StudioAppInfo>;
   /** Optional so a current UI can still use settings exposed by an older preload. */
@@ -75,6 +87,22 @@ export interface DesktopSettingsBridge {
   updateAssistantAccess?(update: StudioAssistantUpdate): Promise<unknown>;
   /** Opens the bundled .ts3_plugin package with TeamSpeak 3; optional for an older preload. */
   installTeamSpeakPlugin?(): Promise<unknown>;
+  getStartupSettings?(): Promise<unknown>;
+  updateStartupSettings?(update: StudioStartupUpdate): Promise<unknown>;
+}
+
+export function parseStartupSettings(value: unknown): StudioStartupSettings | null {
+  if (!isRecord(value)) return null;
+  if (typeof value.closeToTray !== 'boolean'
+    || typeof value.launchAtLogin !== 'boolean'
+    || typeof value.notificationsEnabled !== 'boolean') {
+    return null;
+  }
+  return {
+    closeToTray: value.closeToTray,
+    launchAtLogin: value.launchAtLogin,
+    notificationsEnabled: value.notificationsEnabled,
+  };
 }
 
 /** Narrows an assistant-access reply; the main process answers a failure with another shape. */
@@ -125,7 +153,9 @@ function isDesktopSettingsBridge(value: unknown): value is DesktopSettingsBridge
     && typeof value.updateTelemetry === 'function'
     && (value.getAssistantAccess === undefined || typeof value.getAssistantAccess === 'function')
     && (value.updateAssistantAccess === undefined || typeof value.updateAssistantAccess === 'function')
-    && (value.installTeamSpeakPlugin === undefined || typeof value.installTeamSpeakPlugin === 'function');
+    && (value.installTeamSpeakPlugin === undefined || typeof value.installTeamSpeakPlugin === 'function')
+    && (value.getStartupSettings === undefined || typeof value.getStartupSettings === 'function')
+    && (value.updateStartupSettings === undefined || typeof value.updateStartupSettings === 'function');
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
