@@ -277,7 +277,7 @@ func (s *Service) StartConnect(ctx context.Context, req ConnectRequest) (Connect
 	}
 	redirectURI := fmt.Sprintf("http://127.0.0.1:%d/oauth2/callback", addr.Port)
 	expiresAt := s.now().UTC().Add(s.connectTimeout).Truncate(time.Millisecond)
-	flowCtx, cancel := context.WithDeadline(context.Background(), expiresAt)
+	flowCtx, cancel := context.WithTimeout(context.Background(), s.connectTimeout)
 	flow := &pendingFlow{
 		state:        state,
 		verifier:     verifier,
