@@ -17,8 +17,9 @@ import (
 const (
 	SchemaVersion = 1
 
-	KindError = "error"
-	KindSpan  = "span"
+	KindError  = "error"
+	KindSpan   = "span"
+	KindFunnel = "funnel"
 
 	maxBatchEvents = 20
 )
@@ -47,6 +48,15 @@ var (
 		"record:demo", "compose:final", "render:variant", "render:stream-clip",
 		"stream:acquire", "render:timeline", "unknown",
 	)
+	allowedFunnelNames = stringSet(
+		"funnel.demo_imported",
+		"funnel.job_created",
+		"funnel.capture_completed",
+		"funnel.render_completed",
+		"funnel.video_exported",
+		"funnel.publish_prepared",
+	)
+	allowedFunnelOutcomes = stringSet("ok", "error", "timeout", "cancelled")
 )
 
 // Event is one error or sampled performance span. It deliberately has no
@@ -163,6 +173,19 @@ func validateEvent(event Event, now time.Time) (Event, error) {
 		if event.Class != "" {
 			return Event{}, errors.New("span class must be empty")
 		}
+	case KindFunnel:
+		if event.Message != "" || event.JobID != "" {
+			return Event{}, errors.New("funnel diagnostics must be empty")
+		}
+		if event.Class != "" {
+			return Event{}, errors.New("funnel class must be empty")
+		}
+		if event.DurationMS != 0 {
+			return Event{}, errors.New("funnel duration_ms must be zero")
+		}
+		if event.Outcome != "" && !allowedFunnelOutcomes[event.Outcome] {
+			return Event{}, errors.New("funnel outcome is invalid")
+		}
 	default:
 		return Event{}, errors.New("kind is invalid")
 	}
@@ -200,9 +223,15 @@ func validateEventCode(event Event) error {
 				"desktop.boot_retry_blocked":  {"boot", "retry_blocked"},
 				"desktop.boot_orphan_found":   {"boot", "orphan_orchestrator"},
 				"desktop.orphan_close_failed": {"boot", "orphan_close_failed"},
+				"music.provision_failed":      {"boot", "music_provision_failed"},
+				"agent.session_write_failed":  {"boot", "agent_session_write_failed"},
 				"close.work_unreadable":       {"shutdown", "orchestrator_unreachable"},
 			}
 			if labels, ok := allowed[event.Name]; ok && event.Stage == labels[0] && event.Class == labels[1] {
+				return nil
+			}
+		} else if event.Kind == KindFunnel {
+			if event.Stage == "funnel" && allowedFunnelNames[event.Name] {
 				return nil
 			}
 		} else if event.Name == "desktop.boot" && event.Stage == "boot" && event.Outcome == "ok" {
@@ -219,11 +248,18 @@ func validateEventCode(event Event) error {
 			if event.Name == "stream_preview.error" && event.Stage == "renderer" && event.Class == "media_error" {
 				return nil
 			}
+		} else if event.Kind == KindFunnel {
+			if event.Stage == "funnel" && allowedFunnelNames[event.Name] {
+				return nil
+			}
 		} else if (event.Name == "navigation.dom_content_loaded" || event.Name == "navigation.load") && event.Stage == "renderer" && event.Outcome == "ok" {
 			return nil
 		}
 	case "orchestrator":
 		if event.Kind == KindError && event.Name == "pipeline.error" && allowedJournalStages[event.Stage] && allowedJournalClasses[event.Class] {
+			return nil
+		}
+		if event.Kind == KindFunnel && event.Stage == "funnel" && allowedFunnelNames[event.Name] {
 			return nil
 		}
 		if event.Kind == KindSpan && allowedTaskNames[event.Name] && (event.Stage == "worker" || event.Stage == "unknown") &&

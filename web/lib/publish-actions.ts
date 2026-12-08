@@ -5,6 +5,7 @@ import {
 } from './api/publish-assistant.ts';
 import type { VideoStatus } from './api/types.ts';
 import { writeClipboardText } from './clipboard-write.ts';
+import { recordRendererFunnel } from './desktop-telemetry.ts';
 
 export type PublishAssistantAvailability = 'ready' | 'waiting' | 'failed';
 
@@ -67,6 +68,7 @@ export function downloadPublishMP4({ url, title }: { url: string; title: string 
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
+  recordRendererFunnel('funnel.video_exported');
 }
 
 export function openYouTubeStudio(): void {

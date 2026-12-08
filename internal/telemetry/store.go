@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS telemetry_events (
     id TEXT PRIMARY KEY,
     received_at INTEGER NOT NULL,
     occurred_at INTEGER NOT NULL,
-    kind TEXT NOT NULL CHECK (kind IN ('error', 'span')),
+    kind TEXT NOT NULL CHECK (kind IN ('error', 'span', 'funnel')),
     support_code TEXT NOT NULL,
     session_id TEXT NOT NULL,
     release TEXT NOT NULL,
@@ -129,11 +129,13 @@ func (s *Store) migrateSchema(ctx context.Context) error {
 		return fmt.Errorf("read telemetry schema version: %w", err)
 	}
 	switch version {
-	case 2:
+	case 3:
 		if _, err := s.db.ExecContext(ctx, schemaSQL); err != nil {
 			return fmt.Errorf("initialize telemetry schema: %w", err)
 		}
 		return nil
+	case 2:
+		return s.migrateV2ToV3(ctx)
 	case 1:
 		// Preserve every existing event. Old clients can keep posting label-only
 		// events while the desktop release rolls out.
@@ -152,7 +154,10 @@ func (s *Store) migrateSchema(ctx context.Context) error {
 				return fmt.Errorf("migrate diagnostics: %w", err)
 			}
 		}
-		return tx.Commit()
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+		return s.migrateV2ToV3(ctx)
 	case 0:
 		// Version zero includes the pre-allowlist collector. Diagnostics are
 		// replaceable, so purge rather than retaining any legacy free text or
@@ -168,7 +173,7 @@ func (s *Store) migrateSchema(ctx context.Context) error {
 		if _, err := tx.ExecContext(ctx, schemaSQL); err != nil {
 			return fmt.Errorf("recreate telemetry schema: %w", err)
 		}
-		if _, err := tx.ExecContext(ctx, "PRAGMA user_version=2"); err != nil {
+		if _, err := tx.ExecContext(ctx, "PRAGMA user_version=3"); err != nil {
 			return fmt.Errorf("record telemetry schema version: %w", err)
 		}
 		if err := tx.Commit(); err != nil {
@@ -176,8 +181,62 @@ func (s *Store) migrateSchema(ctx context.Context) error {
 		}
 		return nil
 	default:
-		return fmt.Errorf("telemetry schema version %d is newer than supported version 2", version)
+		return fmt.Errorf("telemetry schema version %d is newer than supported version 3", version)
 	}
+}
+
+func (s *Store) migrateV2ToV3(ctx context.Context) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin funnel migration: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	const createV3 = `
+CREATE TABLE telemetry_events_v3 (
+    id TEXT PRIMARY KEY,
+    received_at INTEGER NOT NULL,
+    occurred_at INTEGER NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('error', 'span', 'funnel')),
+    support_code TEXT NOT NULL,
+    session_id TEXT NOT NULL,
+    release TEXT NOT NULL,
+    component TEXT NOT NULL,
+    name TEXT NOT NULL,
+    stage TEXT NOT NULL,
+    class TEXT NOT NULL,
+    summary TEXT NOT NULL CHECK (summary = ''),
+    diagnostic_message TEXT NOT NULL DEFAULT '' CHECK (length(CAST(diagnostic_message AS BLOB)) <= 2048),
+    job_id TEXT NOT NULL DEFAULT '',
+    fingerprint TEXT NOT NULL,
+    os TEXT NOT NULL,
+    arch TEXT NOT NULL,
+    outcome TEXT NOT NULL,
+    duration_ms INTEGER NOT NULL CHECK (duration_ms >= 0)
+);`
+	const copyRows = `
+INSERT INTO telemetry_events_v3 (
+    id, received_at, occurred_at, kind, support_code, session_id,
+    release, component, name, stage, class, summary, diagnostic_message,
+    job_id, fingerprint, os, arch, outcome, duration_ms
+)
+SELECT
+    id, received_at, occurred_at, kind, support_code, session_id,
+    release, component, name, stage, class, summary, diagnostic_message,
+    job_id, fingerprint, os, arch, outcome, duration_ms
+FROM telemetry_events;`
+	for _, statement := range []string{
+		createV3,
+		copyRows,
+		"DROP TABLE telemetry_events",
+		"ALTER TABLE telemetry_events_v3 RENAME TO telemetry_events",
+		schemaSQL,
+		"PRAGMA user_version=3",
+	} {
+		if _, err := tx.ExecContext(ctx, statement); err != nil {
+			return fmt.Errorf("migrate funnel schema: %w", err)
+		}
+	}
+	return tx.Commit()
 }
 
 func (s *Store) Close() error { return errors.Join(s.db.Close(), s.logs.db.Close()) }
@@ -534,4 +593,75 @@ func (s *Store) DeleteBefore(ctx context.Context, cutoff time.Time) (int64, erro
 		return deleted, fmt.Errorf("optimize telemetry database: %w", err)
 	}
 	return deleted + logsDeleted, nil
+}
+
+type FunnelStepCount struct {
+	Name           string `json:"name"`
+	Outcome        string `json:"outcome,omitempty"`
+	Events         int64  `json:"events"`
+	UniqueUsers    int64  `json:"unique_users"`
+	UniqueSessions int64  `json:"unique_sessions"`
+}
+
+type FunnelWeek struct {
+	WeekStart string            `json:"week_start"`
+	Steps     []FunnelStepCount `json:"steps"`
+}
+
+type FunnelReport struct {
+	Since       time.Time    `json:"since"`
+	GeneratedAt time.Time    `json:"generated_at"`
+	WeeksCount  int          `json:"weeks_requested"`
+	Weeks       []FunnelWeek `json:"weeks"`
+}
+
+func (s *Store) Funnel(ctx context.Context, since, now time.Time, weeksCount int) (FunnelReport, error) {
+	rows, err := s.db.QueryContext(ctx, `
+SELECT date(occurred_at / 1000, 'unixepoch', 'weekday 0', '-6 days') AS week_start,
+       name,
+       outcome,
+       COUNT(*),
+       COUNT(DISTINCT support_code),
+       COUNT(DISTINCT session_id)
+FROM telemetry_events
+WHERE kind = 'funnel' AND occurred_at >= ? AND occurred_at <= ?
+GROUP BY week_start, name, outcome
+ORDER BY week_start DESC, name ASC, outcome ASC
+LIMIT 500`, since.UTC().UnixMilli(), now.UTC().UnixMilli())
+	if err != nil {
+		return FunnelReport{}, fmt.Errorf("query telemetry funnel: %w", err)
+	}
+	defer rows.Close()
+	weeks := []FunnelWeek{}
+	weekIndex := map[string]int{}
+	for rows.Next() {
+		var weekStart string
+		var step FunnelStepCount
+		if err := rows.Scan(
+			&weekStart,
+			&step.Name,
+			&step.Outcome,
+			&step.Events,
+			&step.UniqueUsers,
+			&step.UniqueSessions,
+		); err != nil {
+			return FunnelReport{}, fmt.Errorf("scan telemetry funnel step: %w", err)
+		}
+		idx, ok := weekIndex[weekStart]
+		if !ok {
+			idx = len(weeks)
+			weekIndex[weekStart] = idx
+			weeks = append(weeks, FunnelWeek{WeekStart: weekStart, Steps: []FunnelStepCount{}})
+		}
+		weeks[idx].Steps = append(weeks[idx].Steps, step)
+	}
+	if err := rows.Err(); err != nil {
+		return FunnelReport{}, fmt.Errorf("iterate telemetry funnel: %w", err)
+	}
+	return FunnelReport{
+		Since:       since.UTC(),
+		GeneratedAt: now.UTC(),
+		WeeksCount:  weeksCount,
+		Weeks:       weeks,
+	}, nil
 }

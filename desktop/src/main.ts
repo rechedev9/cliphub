@@ -53,6 +53,7 @@ import { PINNED_HLAE_TOOL } from './hlae-tool';
 import { fetchLatestHLAERelease } from './hlae-latest';
 import { ProcessSession, type LaunchedProcess } from './process-session';
 import { reportBlockedRetry } from './boot-retry';
+import { reportAgentSessionWriteFailure, reportMusicProvisionFailure } from './boot-failures';
 import { waitForDesktopServices } from './service-health';
 import { provisionMusicLibrary } from './music-library';
 import { allocateStableServicePorts } from './stable-ports';
@@ -79,7 +80,11 @@ import { TelemetryClient, type TelemetryReleaseConfig } from './telemetry-client
 import { TelemetryJournal } from './telemetry-journal';
 import { DiagnosticLogClient } from './diagnostic-log-client';
 import { PACKAGED_TELEMETRY_CONFIG } from './telemetry-release';
-import { parseTelemetryEventRequest, rendererErrorClass, STUDIO_TELEMETRY_EVENT_CHANNEL } from './telemetry-ipc';
+import {
+  handleTelemetrySettingsAction,
+  recordRendererTelemetryEvent,
+  STUDIO_TELEMETRY_EVENT_CHANNEL,
+} from './telemetry-ipc';
 import { readPlaybackInfo, type PlaybackInfoCache } from './playback-diagnostics';
 import { isAllowedStudioPermission } from './studio-permission-policy';
 import { PRODUCT_NAME } from './product-name';
@@ -185,6 +190,7 @@ const telemetryJournal = new TelemetryJournal({
   client: telemetryClient,
   errorJournalPath: path.join(dataDir, 'obs', 'journal.jsonl'),
   spanJournalPath: path.join(dataDir, 'obs', 'spans.jsonl'),
+  funnelJournalPath: path.join(dataDir, 'obs', 'funnel.jsonl'),
   cursorPath: path.join(app.getPath('userData'), 'telemetry-cursors.json'),
   log: logLine,
 });
@@ -558,7 +564,10 @@ async function runBootAttempt(attempt: BootAttempt): Promise<void> {
     signal: attempt.controller.signal,
     logLine,
   }).catch((err: unknown) => {
-    if (!attempt.controller.signal.aborted) logLine(`[music] provision failed: ${String(err)}\n`);
+    reportMusicProvisionFailure(err, attempt.controller.signal.aborted, {
+      logLine,
+      recordError: (input) => telemetryClient.recordError(input),
+    });
   });
 
   const security = createBootSecurityCapabilities();
@@ -642,8 +651,10 @@ async function runBootAttempt(attempt: BootAttempt): Promise<void> {
   try {
     writeAgentSession({ sessionFile: agentSessionFile, ...assistantAccess, ...running });
   } catch (err) {
-    // Assistant access is optional; Studio itself keeps booting.
-    logLine(`[agent] could not publish the session: ${String(err)}\n`);
+    reportAgentSessionWriteFailure(err, {
+      logLine,
+      recordError: (input) => telemetryClient.recordError(input),
+    });
   }
 
   const watchPostBoot = (child: LaunchedProcess): void => {
@@ -768,32 +779,13 @@ function registerStudioSettingsIPC(): void {
     } catch {
       return settingsFailure('Solicitud de Ajustes no válida.');
     }
-    if (request.action === 'telemetry-status') return { ...telemetryClient.status(), logDelivery: diagnosticLogs?.status() };
-    if (request.action === 'telemetry-update') {
-      if (!request.enabled) {
-        diagnosticLogs?.resetConsent(false);
-        try {
-          const status = telemetryClient.update(false);
-          try {
-            telemetryJournal.discardPending();
-          } catch (error) {
-            logLine(`[telemetry] journal cursor reset deferred: ${String(error)}\n`);
-          }
-          diagnosticLogs?.resetConsent(false);
-          return { ...status, logDelivery: diagnosticLogs?.status() };
-        } catch {
-          return settingsFailure('No se pudo guardar la preferencia de diagnósticos.');
-        }
-      }
-      try {
-        telemetryJournal.discardPending();
-        const status = telemetryClient.update(true);
-        diagnosticLogs?.resetConsent(true);
-        diagnosticLogs?.record({ source: 'telemetry', event: 'delivery.enabled', message: 'Diagnostic collection enabled' });
-        return { ...status, logDelivery: diagnosticLogs?.status() };
-      } catch {
-        return settingsFailure('No se pudo guardar la preferencia de diagnósticos.');
-      }
+    if (request.action === 'telemetry-status' || request.action === 'telemetry-update') {
+      return handleTelemetrySettingsAction(request, {
+        client: telemetryClient,
+        journal: telemetryJournal,
+        diagnosticLogs,
+        log: logLine,
+      });
     }
     if (request.action === 'assistant-status') {
       return { ...readAgentAccess(agentAccessFile), mcpPath: assistantMcpPath };
@@ -833,29 +825,7 @@ function registerStudioSettingsIPC(): void {
 function registerStudioTelemetryIPC(): void {
   ipcMain.handle(STUDIO_TELEMETRY_EVENT_CHANNEL, (event, value: unknown): { ok: boolean } => {
     if (!trustedSettingsSender(event)) return { ok: false };
-    try {
-      const request = parseTelemetryEventRequest(value);
-      if (request.kind === 'error') {
-        telemetryClient.recordError({
-          component: 'renderer',
-          name: request.name,
-          stage: 'renderer',
-          class: rendererErrorClass(request.name),
-          message: request.message,
-        });
-      } else {
-        telemetryClient.recordSpan({
-          component: 'renderer',
-          name: request.name,
-          stage: 'renderer',
-          outcome: 'ok',
-          durationMS: request.durationMS,
-        });
-      }
-      return { ok: true };
-    } catch {
-      return { ok: false };
-    }
+    return recordRendererTelemetryEvent(value, telemetryClient);
   });
 }
 

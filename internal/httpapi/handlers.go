@@ -180,6 +180,7 @@ type Handlers struct {
 	voice                      *voiceService
 	replayVideo                *ReplayVideoDeps
 	syncLog                    *store.SyncLog
+	observability              *obs.Recorder
 	clipmind                   clipmindOptions
 	// labBundleMu serializes bundle writes: bundles of one job share a directory.
 	labBundleMu sync.Mutex
@@ -374,6 +375,7 @@ func (h *Handlers) CreateJob(w http.ResponseWriter, r *http.Request) {
 		internalError(w, "admit uploaded demo", err)
 		return
 	}
+	h.recordFunnel("funnel.demo_imported")
 	writeJSON(w, http.StatusCreated, map[string]any{
 		"id":     created.ID,
 		"status": created.Status,
@@ -461,6 +463,7 @@ func (h *Handlers) admitDemoJob(ctx context.Context, j *job.Job) (*job.Job, erro
 	}
 	// The job's own task goes first, so the library scan never delays it.
 	h.linkJobToLibrary(ctx, *j)
+	h.recordFunnel("funnel.job_created")
 	return j, nil
 }
 

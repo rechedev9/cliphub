@@ -32,6 +32,7 @@ import {
   type StudioAssistantUpdate,
   type StudioPlaybackInfo,
   type StudioTelemetryStatus,
+  type StudioTelemetryUpdate,
 } from '../desktop-settings.ts';
 import { currentEdition } from '../edition-routes.ts';
 import { studioQueryKeys } from './query-keys.ts';
@@ -222,11 +223,11 @@ export function useDesktopTelemetry(options?: { readonly enabled?: boolean }) {
 
 export function useUpdateDesktopTelemetryMutation() {
   const queryClient = useQueryClient();
-  return useMutation<StudioTelemetryStatus | null, unknown, boolean>({
-    mutationFn: async (enabled) => {
+  return useMutation<StudioTelemetryStatus | null, unknown, StudioTelemetryUpdate>({
+    mutationFn: async (update) => {
       const bridge = getDesktopSettingsBridge();
       if (!bridge) return null;
-      return bridge.updateTelemetry(enabled);
+      return bridge.updateTelemetry(update);
     },
     onSuccess: (status) => {
       if (status !== null) {

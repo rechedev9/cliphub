@@ -223,3 +223,84 @@ func TestPublicIngestRejectsUnsafeShapes(t *testing.T) {
 		})
 	}
 }
+
+func TestFunnelEndpointAuthValidationAndWeeklyCounts(t *testing.T) {
+	t.Parallel()
+	store, err := OpenStore(filepath.Join(t.TempDir(), "telemetry.db"))
+	if err != nil {
+		t.Fatalf("OpenStore: %v", err)
+	}
+	defer store.Close()
+	api, err := NewAPI(store, testIngestKey, testAdminKey)
+	if err != nil {
+		t.Fatalf("NewAPI: %v", err)
+	}
+	now := time.Date(2026, 8, 29, 12, 0, 0, 0, time.UTC)
+	api.now = func() time.Time { return now }
+
+	ev := Event{
+		SchemaVersion: SchemaVersion,
+		ID:            "b838ff59-f6a1-49fc-b11d-7478550238d1",
+		OccurredAt:    now,
+		Kind:          KindFunnel,
+		SupportCode:   "CH-ABCD-1234-5678-90AB-CDEF",
+		SessionID:     "a20a070d-c99f-4744-a613-5759d6ecc74c",
+		Release:       "2.4.35",
+		Component:     "orchestrator",
+		Name:          "funnel.job_created",
+		Stage:         "funnel",
+		OS:            "win32",
+		Arch:          "x64",
+		Outcome:       "ok",
+	}
+	body, err := json.Marshal(Batch{Events: []Event{ev}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ingestReq := httptest.NewRequest(http.MethodPost, "/v1/ingest", bytes.NewReader(body))
+	ingestReq.Header.Set("Content-Type", "application/json")
+	ingestReq.Header.Set(IngestKeyHeader, testIngestKey)
+	ingestRes := httptest.NewRecorder()
+	api.PublicHandler().ServeHTTP(ingestRes, ingestReq)
+	if ingestRes.Code != http.StatusAccepted {
+		t.Fatalf("ingest = %d %s", ingestRes.Code, ingestRes.Body.String())
+	}
+
+	unauth := httptest.NewRecorder()
+	api.AdminHandler().ServeHTTP(unauth, httptest.NewRequest(http.MethodGet, "/v1/funnel", nil))
+	if unauth.Code != http.StatusUnauthorized {
+		t.Fatalf("unauthorized status = %d", unauth.Code)
+	}
+
+	for _, bad := range []string{"/v1/funnel?weeks=0", "/v1/funnel?weeks=13", "/v1/funnel?weeks=abc"} {
+		req := httptest.NewRequest(http.MethodGet, bad, nil)
+		req.Header.Set("Authorization", "Bearer "+testAdminKey)
+		res := httptest.NewRecorder()
+		api.AdminHandler().ServeHTTP(res, req)
+		if res.Code != http.StatusBadRequest {
+			t.Fatalf("%s status = %d, want 400", bad, res.Code)
+		}
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/funnel?weeks=2", nil)
+	req.Header.Set("Authorization", "Bearer "+testAdminKey)
+	res := httptest.NewRecorder()
+	api.AdminHandler().ServeHTTP(res, req)
+	if res.Code != http.StatusOK {
+		t.Fatalf("funnel status = %d %s", res.Code, res.Body.String())
+	}
+	raw := res.Body.String()
+	if strings.Contains(raw, ev.SupportCode) || strings.Contains(raw, ev.SessionID) {
+		t.Fatalf("funnel report leaked identity fields: %s", raw)
+	}
+	var report FunnelReport
+	if err := json.Unmarshal(res.Body.Bytes(), &report); err != nil {
+		t.Fatal(err)
+	}
+	if report.WeeksCount != 2 || len(report.Weeks) != 1 || report.Weeks[0].WeekStart != "2026-08-24" {
+		t.Fatalf("report = %+v", report)
+	}
+	if len(report.Weeks[0].Steps) != 1 || report.Weeks[0].Steps[0].Name != "funnel.job_created" || report.Weeks[0].Steps[0].Events != 1 {
+		t.Fatalf("steps = %+v", report.Weeks[0].Steps)
+	}
+}

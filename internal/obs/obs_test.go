@@ -385,6 +385,30 @@ func TestRecordSpanWritesPrivacyBoundedJournal(t *testing.T) {
 	}
 }
 
+func TestRecordFunnelWritesPrivacyBoundedJournal(t *testing.T) {
+	r, err := New(t.TempDir())
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	if err := r.RecordFunnel(FunnelEvent{Name: "funnel.demo_imported", Outcome: "ok"}); err != nil {
+		t.Fatalf("RecordFunnel: %v", err)
+	}
+	b, err := os.ReadFile(r.FunnelPath())
+	if err != nil {
+		t.Fatalf("read funnel: %v", err)
+	}
+	var ev FunnelEvent
+	if err := json.Unmarshal([]byte(strings.TrimSpace(string(b))), &ev); err != nil {
+		t.Fatalf("unmarshal funnel: %v", err)
+	}
+	if ev.Name != "funnel.demo_imported" || ev.Outcome != "ok" || ev.Time.IsZero() {
+		t.Fatalf("funnel = %+v", ev)
+	}
+	if strings.Contains(string(b), "message") || strings.Contains(string(b), "steamid") {
+		t.Fatalf("funnel journal crossed privacy boundary: %s", b)
+	}
+}
+
 func TestRotateFileAtSizeKeepsFourBoundedPreviousJournals(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "spans.jsonl")
 	for _, value := range []string{"first", "second", "third", "fourth", "fifth"} {

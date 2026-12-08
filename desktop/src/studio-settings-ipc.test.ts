@@ -20,6 +20,15 @@ test('parses only the narrow Studio settings action shape', () => {
     action: STUDIO_SETTINGS_ACTION.telemetryUpdate,
     enabled: false,
   });
+  assert.deepEqual(parseStudioSettingsRequest({ action: 'telemetry-update', usageEnabled: true }), {
+    action: STUDIO_SETTINGS_ACTION.telemetryUpdate,
+    usageEnabled: true,
+  });
+  assert.deepEqual(parseStudioSettingsRequest({ action: 'telemetry-update', enabled: false, usageEnabled: true }), {
+    action: STUDIO_SETTINGS_ACTION.telemetryUpdate,
+    enabled: false,
+    usageEnabled: true,
+  });
 
   assert.deepEqual(parseStudioSettingsRequest({ action: 'assistant-status' }), {
     action: STUDIO_SETTINGS_ACTION.assistantStatus,
@@ -65,6 +74,7 @@ test('parses only the narrow Studio settings action shape', () => {
     { action: 'teamspeak-plugin-install', path: 'C:\\evil.exe' },
     { action: 'telemetry-update' },
     { action: 'telemetry-update', enabled: 'yes' },
+    { action: 'telemetry-update', usageEnabled: 'yes' },
     { action: 'telemetry-update', enabled: true, extra: true },
     { action: 'assistant-status', enabled: true },
     { action: 'assistant-update' },

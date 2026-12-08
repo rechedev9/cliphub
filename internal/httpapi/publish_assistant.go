@@ -242,6 +242,7 @@ func (h *Handlers) GetPublishAssistant(w http.ResponseWriter, r *http.Request) {
 		internalError(w, "build publish assistant", err)
 		return
 	}
+	h.recordFunnel("funnel.publish_prepared")
 	writeJSON(w, http.StatusOK, response)
 }
 

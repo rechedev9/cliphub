@@ -14,6 +14,7 @@ const TELEMETRY_ROWS: ReadonlyArray<{ label: string; value: (status: StudioTelem
   { label: 'Código de soporte', value: (status) => status.supportCode },
   { label: 'Retención', value: (status) => `${status.retentionDays} días` },
   { label: 'Muestra de rendimiento', value: (status) => `${status.performanceSamplePercent} %` },
+  { label: 'Embudo de uso', value: (status) => (status.usageEnabled ? 'Sin muestreo (pasos anónimos)' : 'Desactivado') },
   {
     label: 'Logs pendientes',
     value: (status) => (status.logDelivery ? `${Math.ceil(status.logDelivery.pendingBytes / 1024)} KB` : 'No disponible en esta versión'),
@@ -34,6 +35,13 @@ const TELEMETRY_ROWS: ReadonlyArray<{ label: string; value: (status: StudioTelem
   },
 ];
 
+function statusBadge(status: StudioTelemetryStatus): { tone: 'success' | 'brand' | 'neutral'; label: string } {
+  const usage = status.usageEnabled === true;
+  if (status.enabled && usage) return { tone: 'success', label: 'Activado' };
+  if (status.enabled || usage) return { tone: 'brand', label: 'Parcial' };
+  return { tone: 'neutral', label: 'Desactivado' };
+}
+
 export function TelemetrySettings(): ReactNode {
   const bridge = getDesktopSettingsBridge();
   const telemetryQuery = useDesktopTelemetry();
@@ -41,9 +49,10 @@ export function TelemetrySettings(): ReactNode {
   const status = telemetryQuery.data;
   const unavailable = bridge === null || telemetryQuery.isError || status?.available === false;
 
-  const headerStatus = status?.available ? (
-    <Badge tone={status.enabled ? 'success' : 'neutral'} dot>
-      {status.enabled ? 'Activado' : 'Desactivado'}
+  const badge = status?.available ? statusBadge(status) : null;
+  const headerStatus = badge ? (
+    <Badge tone={badge.tone} dot>
+      {badge.label}
     </Badge>
   ) : null;
 
@@ -51,23 +60,44 @@ export function TelemetrySettings(): ReactNode {
   if (status?.available) {
     body = (
       <div className="flex flex-col gap-4">
-        <Surface level="z1" radius="card" className="flex items-center justify-between gap-4 px-4 py-3">
-          <div className="min-w-0">
-            <p id="telemetry-switch-label" className="text-[13px] font-semibold text-(--sp-ink-1)">
-              Enviar diagnósticos técnicos
-            </p>
-            <p className="text-xs text-(--sp-ink-2)">
-              Ayuda a diagnosticar bloqueos de captura y render sin enviar demos ni vídeos.
-            </p>
+        <Surface level="z1" radius="card" className="divide-y divide-(--sp-hairline) overflow-hidden">
+          <div className="flex items-center justify-between gap-4 px-4 py-3">
+            <div className="min-w-0">
+              <p id="telemetry-switch-label" className="text-[13px] font-semibold text-(--sp-ink-1)">
+                Enviar diagnósticos técnicos
+              </p>
+              <p className="text-xs text-(--sp-ink-2)">
+                Logs filtrados, errores con contexto y muestra del 10 % de tiempos de ejecución, sin demos ni vídeos.
+              </p>
+            </div>
+            <Switch
+              checked={status.enabled}
+              disabled={updateMutation.isPending}
+              aria-labelledby="telemetry-switch-label"
+              onCheckedChange={(enabled) => {
+                void updateMutation.mutateAsync({ enabled }).catch(() => {});
+              }}
+            />
           </div>
-          <Switch
-            checked={status.enabled}
-            disabled={updateMutation.isPending}
-            aria-labelledby="telemetry-switch-label"
-            onCheckedChange={(enabled) => {
-              void updateMutation.mutateAsync(enabled).catch(() => {});
-            }}
-          />
+
+          <div className="flex items-center justify-between gap-4 px-4 py-3">
+            <div className="min-w-0">
+              <p id="usage-telemetry-switch-label" className="text-[13px] font-semibold text-(--sp-ink-1)">
+                Enviar uso del producto (embudo anónimo)
+              </p>
+              <p className="text-xs text-(--sp-ink-2)">
+                Pasos del flujo (importar, crear trabajo, capturar, renderizar, exportar y publicar), sin datos personales ni muestreo.
+              </p>
+            </div>
+            <Switch
+              checked={status.usageEnabled === true}
+              disabled={updateMutation.isPending}
+              aria-labelledby="usage-telemetry-switch-label"
+              onCheckedChange={(usageEnabled) => {
+                void updateMutation.mutateAsync({ usageEnabled }).catch(() => {});
+              }}
+            />
+          </div>
         </Surface>
 
         <Surface level="z1" radius="card" className="divide-y divide-(--sp-hairline) overflow-hidden">
@@ -125,7 +155,7 @@ export function TelemetrySettings(): ReactNode {
     <SettingsSection
       id="telemetry-settings"
       title="Telemetría y diagnósticos"
-      description="Logs técnicos filtrados, errores con su contexto y tiempos de cada trabajo. Se ocultan rutas, credenciales, correos y SteamID, y no se adjuntan demos ni vídeos."
+      description="Diagnósticos técnicos (logs filtrados, errores y tiempos) y embudo anónimo de uso. Se ocultan rutas, credenciales, correos y SteamID, y no se adjuntan demos ni vídeos."
       status={headerStatus}
     >
       {body}

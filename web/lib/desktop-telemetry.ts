@@ -1,6 +1,7 @@
 interface DesktopTelemetryBridge {
   recordError(value: unknown): Promise<unknown>;
   recordSpan(value: unknown): Promise<unknown>;
+  recordFunnel?(value: unknown): Promise<unknown>;
 }
 
 /** Reports a renderer failure through Electron main; browsers remain a no-op. */
@@ -38,6 +39,13 @@ export function recordRendererSpan(name: string, durationMS: number): void {
   }).catch(() => {});
 }
 
+export function recordRendererFunnel(name: string, outcome?: string): void {
+  const bridge = getDesktopTelemetryBridge();
+  if (bridge === null || typeof bridge.recordFunnel !== 'function') return;
+  const payload = outcome === undefined ? { kind: 'funnel', name } : { kind: 'funnel', name, outcome };
+  void bridge.recordFunnel(payload).catch(() => {});
+}
+
 function getDesktopTelemetryBridge(scope: unknown = globalThis): DesktopTelemetryBridge | null {
   if (!isRecord(scope)) return null;
   const candidate = scope.cliphubTelemetry;
@@ -47,7 +55,8 @@ function getDesktopTelemetryBridge(scope: unknown = globalThis): DesktopTelemetr
 function isDesktopTelemetryBridge(value: unknown): value is DesktopTelemetryBridge {
   return isRecord(value)
     && typeof value.recordError === 'function'
-    && typeof value.recordSpan === 'function';
+    && typeof value.recordSpan === 'function'
+    && (value.recordFunnel === undefined || typeof value.recordFunnel === 'function');
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -1,7 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { TelemetryClient, type TelemetryErrorInput, type TelemetrySpanInput } from './telemetry-client.ts';
+import {
+  ALLOWED_FUNNEL_NAMES,
+  ALLOWED_FUNNEL_OUTCOMES,
+  TelemetryClient,
+  type TelemetryErrorInput,
+  type TelemetryFunnelInput,
+  type TelemetrySpanInput,
+} from './telemetry-client.ts';
 
 const CURSOR_SCHEMA_VERSION = 2;
 const POLL_INTERVAL_MS = 10_000;
@@ -39,12 +46,14 @@ interface JournalCursors {
   schemaVersion: typeof CURSOR_SCHEMA_VERSION;
   errors: JournalCursor;
   spans: JournalCursor;
+  funnel?: JournalCursor;
 }
 
 export interface TelemetryJournalOptions {
   client: TelemetryClient;
   errorJournalPath: string;
   spanJournalPath: string;
+  funnelJournalPath?: string;
   cursorPath: string;
   log: (message: string) => void;
 }
@@ -54,6 +63,7 @@ export class TelemetryJournal {
   private readonly client: TelemetryClient;
   private readonly errorJournalPath: string;
   private readonly spanJournalPath: string;
+  private readonly funnelJournalPath: string;
   private readonly cursorPath: string;
   private readonly log: (message: string) => void;
   private timer: NodeJS.Timeout | null = null;
@@ -64,6 +74,7 @@ export class TelemetryJournal {
     this.client = options.client;
     this.errorJournalPath = options.errorJournalPath;
     this.spanJournalPath = options.spanJournalPath;
+    this.funnelJournalPath = options.funnelJournalPath ?? path.join(path.dirname(options.spanJournalPath), 'funnel.jsonl');
     this.cursorPath = options.cursorPath;
     this.log = options.log;
     this.cursors = this.loadCursors();
@@ -87,48 +98,68 @@ export class TelemetryJournal {
   discardPending(): void {
     this.cursors.errors = cursorAtEnd(this.errorJournalPath);
     this.cursors.spans = cursorAtEnd(this.spanJournalPath);
+    this.cursors.funnel = cursorAtEnd(this.funnelJournalPath);
     this.persistCursors();
   }
 
   poll(): void {
     try {
       const status = this.client.status();
-      if (!status.available || !status.enabled || !status.noticeAcknowledged) {
+      const diagnosticsEligible = status.available && status.enabled && status.noticeAcknowledged;
+      const usageEligible = status.available && status.usageEnabled && status.noticeAcknowledged;
+      if (!diagnosticsEligible && !usageEligible) {
         this.discardPending();
         return;
       }
       const errors: TelemetryErrorInput[] = [];
       const spans: TelemetrySpanInput[] = [];
-      const errorCursor = readCompleteLines(this.errorJournalPath, this.cursors.errors, (line) => {
-        const event = parseErrorLine(line);
-        if (event === null) return;
-        errors.push({
-          component: 'orchestrator',
-          name: 'pipeline.error',
-          stage: event.stage,
-          class: event.class,
-          occurredAt: event.time,
-          message: event.message,
-          jobID: event.jobID,
-        });
-      });
-      const spanCursor = readRotatingLines(this.spanJournalPath, this.cursors.spans, (line) => {
-        const span = parseSpanLine(line);
-        if (span === null) return;
-        spans.push({
-          component: 'orchestrator',
-          name: span.name,
-          stage: span.stage,
-          outcome: span.result,
-          durationMS: span.durationMS,
-          occurredAt: span.time,
-        });
-      });
-      // Queue publication must succeed before either in-memory cursor advances.
-      // This remains synchronous: consent cannot change halfway through a batch.
-      this.client.recordBatch(errors, spans);
+      const funnel: TelemetryFunnelInput[] = [];
+      const errorCursor = diagnosticsEligible
+        ? readCompleteLines(this.errorJournalPath, this.cursors.errors, (line) => {
+          const event = parseErrorLine(line);
+          if (event === null) return;
+          errors.push({
+            component: 'orchestrator',
+            name: 'pipeline.error',
+            stage: event.stage,
+            class: event.class,
+            occurredAt: event.time,
+            message: event.message,
+            jobID: event.jobID,
+          });
+        })
+        : cursorAtEnd(this.errorJournalPath);
+      const spanCursor = diagnosticsEligible
+        ? readRotatingLines(this.spanJournalPath, this.cursors.spans, (line) => {
+          const span = parseSpanLine(line);
+          if (span === null) return;
+          spans.push({
+            component: 'orchestrator',
+            name: span.name,
+            stage: span.stage,
+            outcome: span.result,
+            durationMS: span.durationMS,
+            occurredAt: span.time,
+          });
+        })
+        : cursorAtEnd(this.spanJournalPath);
+      const currentFunnelCursor = this.cursors.funnel ?? cursorAtEnd(this.funnelJournalPath);
+      const funnelCursor = usageEligible
+        ? readRotatingLines(this.funnelJournalPath, currentFunnelCursor, (line) => {
+          const event = parseFunnelLine(line);
+          if (event === null) return;
+          funnel.push({
+            component: 'orchestrator',
+            name: event.name,
+            outcome: event.outcome,
+            occurredAt: event.time,
+          });
+        })
+        : cursorAtEnd(this.funnelJournalPath);
+      this.client.recordBatch(errors, spans, funnel);
       this.cursors.errors = errorCursor;
       this.cursors.spans = spanCursor;
+      this.cursors.funnel = funnelCursor;
       this.persistCursors();
     } catch (error) {
       this.log(`[telemetry] local journal cursor deferred: ${String(error)}\n`);
@@ -146,6 +177,7 @@ export class TelemetryJournal {
           schemaVersion: CURSOR_SCHEMA_VERSION,
           errors: value.errors,
           spans: value.spans,
+          funnel: isJournalCursor(value.funnel) ? value.funnel : cursorAtEnd(this.funnelJournalPath),
         };
       }
     } catch {
@@ -155,6 +187,7 @@ export class TelemetryJournal {
       schemaVersion: CURSOR_SCHEMA_VERSION,
       errors: cursorAtEnd(this.errorJournalPath),
       spans: cursorAtEnd(this.spanJournalPath),
+      funnel: cursorAtEnd(this.funnelJournalPath),
     };
   }
 
@@ -296,6 +329,21 @@ function parseSpanLine(line: string): { time: Date; stage: string; name: string;
       result: allowlisted(value.result, ALLOWED_RESULTS),
       durationMS: value.duration_ms,
     };
+  } catch {
+    return null;
+  }
+}
+
+function parseFunnelLine(line: string): { time: Date; name: string; outcome?: string } | null {
+  try {
+    const value: unknown = JSON.parse(line);
+    if (!isRecord(value) || typeof value.name !== 'string' || !ALLOWED_FUNNEL_NAMES.has(value.name)) return null;
+    const time = parsedDate(value.time);
+    if (time === null) return null;
+    const outcome = typeof value.outcome === 'string' && ALLOWED_FUNNEL_OUTCOMES.has(value.outcome)
+      ? value.outcome
+      : undefined;
+    return outcome === undefined ? { time, name: value.name } : { time, name: value.name, outcome };
   } catch {
     return null;
   }

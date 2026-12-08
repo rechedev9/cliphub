@@ -14,7 +14,11 @@ export type StudioSettingsRequest =
   | { action: typeof STUDIO_SETTINGS_ACTION.appInfo }
   | { action: typeof STUDIO_SETTINGS_ACTION.playbackInfo }
   | { action: typeof STUDIO_SETTINGS_ACTION.telemetryStatus }
-  | { action: typeof STUDIO_SETTINGS_ACTION.telemetryUpdate; enabled: boolean }
+  | {
+    action: typeof STUDIO_SETTINGS_ACTION.telemetryUpdate;
+    enabled?: boolean;
+    usageEnabled?: boolean;
+  }
   | { action: typeof STUDIO_SETTINGS_ACTION.assistantStatus }
   | {
     action: typeof STUDIO_SETTINGS_ACTION.assistantUpdate;
@@ -46,9 +50,19 @@ export function parseStudioSettingsRequest(value: unknown): StudioSettingsReques
     requireExactKeys(value, ['action']);
     return { action };
   }
-  if (action === STUDIO_SETTINGS_ACTION.telemetryUpdate && typeof value.enabled === 'boolean') {
-    requireExactKeys(value, ['action', 'enabled']);
-    return { action, enabled: value.enabled };
+  if (action === STUDIO_SETTINGS_ACTION.telemetryUpdate) {
+    const enabled = optionalFlag(value, 'enabled');
+    const usageEnabled = optionalFlag(value, 'usageEnabled');
+    if (enabled === undefined && usageEnabled === undefined) {
+      throw new Error('invalid Studio settings request');
+    }
+    const request = {
+      action,
+      ...(enabled === undefined ? {} : { enabled }),
+      ...(usageEnabled === undefined ? {} : { usageEnabled }),
+    };
+    requireExactKeys(value, Object.keys(request));
+    return request;
   }
   if (action === STUDIO_SETTINGS_ACTION.assistantUpdate && typeof value.enabled === 'boolean') {
     const autoApproveStarts = optionalFlag(value, 'autoApproveStarts');

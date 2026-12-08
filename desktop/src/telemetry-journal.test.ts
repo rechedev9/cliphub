@@ -208,3 +208,45 @@ test('journal importer keeps the class of a worker that may outlive the orchestr
   const events = JSON.parse(fs.readFileSync(queue, 'utf8')).events;
   assert.equal(events.at(-1).class, 'worker_job_unavailable');
 });
+
+test('journal importer publishes allowlisted funnel events independently from diagnostics', () => {
+  const directory = temporaryDirectory('cliphub-telemetry-journal-funnel-');
+  const errors = path.join(directory, 'obs', 'journal.jsonl');
+  const spans = path.join(directory, 'obs', 'spans.jsonl');
+  const funnel = path.join(directory, 'obs', 'funnel.jsonl');
+  const queue = path.join(directory, 'queue.json');
+  fs.mkdirSync(path.dirname(errors), { recursive: true });
+  fs.writeFileSync(funnel, `${JSON.stringify({ time: minutesAgo(5), name: 'funnel.demo_imported', outcome: 'ok' })}\n`);
+  const client = new TelemetryClient({
+    settings: new TelemetrySettingsStore(path.join(directory, 'settings.json')),
+    queuePath: queue,
+    release: '2.4.35',
+    config: { endpoint: 'https://collector.example/v1/ingest', ingestKey: 'public-ingest-key-with-24-characters' },
+    fetch: async () => ({ ok: true, status: 202 }),
+    log: () => {},
+    performanceSampleRate: 0,
+  });
+  const journal = new TelemetryJournal({
+    client,
+    errorJournalPath: errors,
+    spanJournalPath: spans,
+    funnelJournalPath: funnel,
+    cursorPath: path.join(directory, 'cursors.json'),
+    log: () => {},
+  });
+
+  journal.poll();
+  assert.equal(fs.existsSync(queue), false);
+
+  client.update({ enabled: false, usageEnabled: true });
+  fs.writeFileSync(errors, `${JSON.stringify({ time: minutesAgo(2), stage: 'parse', class: 'parse:demo', message: 'secret' })}\n`);
+  fs.appendFileSync(funnel, `${JSON.stringify({ time: minutesAgo(2), name: 'funnel.unknown_step', outcome: 'ok' })}\n`);
+  fs.appendFileSync(funnel, `${JSON.stringify({ time: minutesAgo(1), name: 'funnel.capture_completed', outcome: 'ok' })}\n`);
+  journal.poll();
+
+  const events = JSON.parse(fs.readFileSync(queue, 'utf8')).events;
+  assert.equal(events.length, 1);
+  assert.equal(events[0].kind, 'funnel');
+  assert.equal(events[0].name, 'funnel.capture_completed');
+  assert.equal(events[0].outcome, 'ok');
+});
