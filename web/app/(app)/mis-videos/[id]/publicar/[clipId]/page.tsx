@@ -36,6 +36,7 @@ import { useVideo } from '@/lib/studio-query/use-videos';
 import { cn } from '@/lib/utils';
 import { MapCover } from '@/components/brand/map-cover';
 import { ReelCover } from '@/components/brand/reel-cover';
+import { HookVariantsCompare } from '@/components/clips-hub/hook-variants-compare';
 import { Badge } from '@/components/ds/badge';
 import { Button, DS_FOCUS_RING } from '@/components/ds/button';
 import { EmptyState } from '@/components/ds/empty-state';
@@ -258,6 +259,9 @@ export default function PublishPage({ params, searchParams }: PublishPageProps):
           </Surface>
 
           <AutoShortsList video={video} view={loteView} />
+          {video.hookVariants && video.hookVariants.length >= 2 ? (
+            <HookVariantsCompare variants={video.hookVariants} title={title} />
+          ) : null}
           <PublishGuidancePanel format={isShort ? '9:16' : '16:9'} />
         </div>
       }

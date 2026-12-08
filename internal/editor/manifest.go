@@ -109,6 +109,10 @@ func buildManifest(result recording.RecordingResult, opts ManifestOptions) (Mani
 	if err != nil {
 		return Manifest{Warnings: warnings}, err
 	}
+	hookMode, hookVariants, hookText, err := resolveHookSelection(opts.HookMode, opts.HookVariants, opts.HookText)
+	if err != nil {
+		return Manifest{Warnings: warnings}, err
+	}
 	logDir := filepath.Join(opts.OutputDir, "logs")
 	manifest := Manifest{
 		Preset:            preset,
@@ -137,7 +141,9 @@ func buildManifest(result recording.RecordingResult, opts ManifestOptions) (Mani
 		Outro:             opts.Outro,
 		IntroText:         opts.IntroText,
 		OutroText:         opts.OutroText,
-		HookText:          opts.HookText,
+		HookText:          hookText,
+		HookMode:          hookMode,
+		HookVariants:      append([]string(nil), hookVariants...),
 		KillCounter:       opts.KillCounter,
 		KillfeedOverlay:   killfeedOverlay,
 		CenteredKillfeed:  centeredKillfeed,
@@ -180,29 +186,8 @@ func buildManifest(result recording.RecordingResult, opts ManifestOptions) (Mani
 			manifest.Warnings = append(manifest.Warnings, fmt.Sprintf("requested segment %q has no recorded clip", id))
 		}
 	}
-	if opts.CompileSegments {
-		rhythmPlan := result.Plan.ToKillPlan()
-		rhythmPlan.Segments = nil
-		for _, segment := range result.Plan.ToKillPlan().Segments {
-			if len(selected) > 0 && !selected[segment.ID] {
-				continue
-			}
-			if opts.Limit > 0 && len(rhythmPlan.Segments) >= opts.Limit {
-				break
-			}
-			if _, ok := clipBySegment[segment.ID]; ok {
-				rhythmPlan.Segments = append(rhythmPlan.Segments, segment)
-			}
-		}
-		rhythmSync, err := loadRhythmSyncForRender(opts.RhythmPath, opts.MusicPath, rhythmPlan, opts.TailTrimSeconds)
-		if err != nil {
-			return manifest, err
-		}
-		if opts.VictimReplay && rhythmSync != nil {
-			manifest.Warnings = append(manifest.Warnings, "victim replays are skipped in a beat-synced compilation")
-		}
-		voiceTracks, voiceTickrate := loadVoiceTracks(opts.VoiceDir)
-		compiled, err := buildCompiledShort(result, opts, compiledShortOptions{
+	if opts.CompileSegments || len(hookVariants) >= 2 {
+		err := buildCompiledManifest(result, opts, &manifest, compiledShortOptions{
 			BaseDir:           baseDir,
 			PromptDir:         promptDir,
 			LogDir:            logDir,
@@ -211,7 +196,6 @@ func buildManifest(result recording.RecordingResult, opts ManifestOptions) (Mani
 			MapName:           mapName,
 			ClipBySegment:     clipBySegment,
 			Selected:          selected,
-			RhythmSync:        rhythmSync,
 			VideoCRF:          videoCRF,
 			VideoPreset:       videoPreset,
 			VideoEncoder:      opts.VideoEncoder,
@@ -222,7 +206,7 @@ func buildManifest(result recording.RecordingResult, opts ManifestOptions) (Mani
 			Outro:             opts.Outro,
 			IntroText:         opts.IntroText,
 			OutroText:         opts.OutroText,
-			HookText:          opts.HookText,
+			HookText:          hookText,
 			KillCounter:       opts.KillCounter,
 			KillfeedOverlay:   killfeedOverlay,
 			CenteredKillfeed:  centeredKillfeed,
@@ -234,27 +218,9 @@ func buildManifest(result recording.RecordingResult, opts ManifestOptions) (Mani
 			CoverSheets:       coverSheets,
 			CoverFirstFrame:   opts.CoverFirstFrame,
 			QualityChecks:     qualityChecks,
-			VoiceTracks:       voiceTracks,
-			VoiceTickrate:     voiceTickrate,
 			Tickrate:          result.Plan.Tickrate,
-		})
-		if err != nil {
-			return manifest, err
-		}
-		if compiled.SegmentID != "" {
-			for _, part := range compiled.Parts {
-				manifest.Warnings = append(manifest.Warnings, ValidateSourceArtifact(part.SourceArtifact, result.Plan.Stream)...)
-				manifest.Warnings = append(manifest.Warnings, killCueTailMarginWarnings(part.SegmentID, part.Kills, part.DurationSeconds)...)
-			}
-			manifest.Shorts = append(manifest.Shorts, withEndCardHold(compiled))
-		}
-		if len(manifest.Shorts) == 0 {
-			manifest.Warnings = append(manifest.Warnings, "segment selection produced no shorts")
-		}
-		if err := applyEffectsToManifest(&manifest, effectsSource, opts.FFmpegPath, opts.KillfeedFrameProbe); err != nil {
-			return manifest, err
-		}
-		return manifest, nil
+		}, hookMode, hookVariants, effectsSource)
+		return manifest, err
 	}
 	for i, segment := range result.Plan.Segments {
 		if len(selected) > 0 && !selected[segment.ID] {
@@ -327,7 +293,8 @@ func buildManifest(result recording.RecordingResult, opts ManifestOptions) (Mani
 			Outro:               opts.Outro,
 			IntroText:           opts.IntroText,
 			OutroText:           opts.OutroText,
-			HookText:            opts.HookText,
+			HookText:            hookText,
+			HookMode:            hookMode,
 			KillCounter:         opts.KillCounter,
 			KillfeedOverlay:     killfeedOverlay,
 			CenteredKillfeed:    centeredKillfeed,
@@ -376,6 +343,9 @@ func buildManifest(result recording.RecordingResult, opts ManifestOptions) (Mani
 		}
 		if qualityChecks {
 			edit.QualityLogPath = filepath.Join(logDir, logBase+"-quality.log")
+		}
+		if hookMode == HookModeBestKill {
+			edit = attachBestKillHook(result, edit)
 		}
 		manifest.Warnings = append(manifest.Warnings, killCueTailMarginWarnings(segment.ID, kills, duration)...)
 		manifest.Warnings = append(manifest.Warnings, ValidateSourceArtifact(edit.SourceArtifact, result.Plan.Stream)...)

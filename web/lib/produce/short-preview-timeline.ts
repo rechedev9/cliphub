@@ -206,7 +206,7 @@ function phaseAt(timeline: PreviewTimeline, t: number): string {
   if (clip === 'replay') return `Repetición desde la víctima a ${String(edit.victimReplaySpeed ?? 0.5).replace('.', ',')}x`;
   if (kills.some((k) => within(t, [k - 0.25, k + 0.5]))) return `Efecto de kill: ${EFFECT_NAME[edit.killEffect]}`;
   if (edit.intro && t < INTRO_SECONDS) return 'Apertura';
-  if (edit.hookText && t < HOOK_SECONDS) return 'Título automático';
+  if ((edit.hook === 'text' || (!edit.hook && edit.hookText)) && t < HOOK_SECONDS) return 'Título automático';
   return clip === 'a' ? 'Jugada 1' : 'Jugada 2';
 }
 
@@ -218,7 +218,7 @@ function clipAt({ cut, replay }: PreviewTimeline, t: number): PreviewClip {
 /** When the opening card or the title leaves the screen. */
 function titleEnd(edit: EditConfig): number {
   if (edit.intro) return INTRO_SECONDS;
-  return edit.hookText ? HOOK_SECONDS : 0;
+  return edit.hook === 'text' || (!edit.hook && edit.hookText) ? HOOK_SECONDS : 0;
 }
 
 /** The preview frame at second t of the example Short. */
@@ -242,7 +242,7 @@ export function previewFrame(timeline: PreviewTimeline, t: number): PreviewFrame
     counter: stats > 0 ? null : counterAt(timeline, t),
     badge: stats > 0 ? null : badgeAt(timeline, t),
     notices: clip === 'replay' ? 0 : kills.filter((k) => within(t, [k, k + NOTICE_SECONDS]) && (k < cut) === (t < cut)).length,
-    hook: edit.hookText && !edit.intro ? fade(t, { start: 0, end: HOOK_SECONDS, fadeIn: 0.12, fadeOut: 0.35 }) : 0,
+    hook: (edit.hook === 'text' || (!edit.hook && edit.hookText)) && !edit.intro ? fade(t, { start: 0, end: HOOK_SECONDS, fadeIn: 0.12, fadeOut: 0.35 }) : 0,
     intro: edit.intro ? fade(t, { start: 0, end: INTRO_SECONDS, fadeIn: 0.1, fadeOut: 0.25 }) : 0,
     outro: edit.outro ? fade(t, { start: duration - OUTRO_SECONDS, end: duration, fadeIn: 0.25 }) : 0,
     stats,

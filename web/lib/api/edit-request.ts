@@ -1,7 +1,7 @@
 import { persistAffiliateFamily } from '../affiliate-banner.ts';
 import { englishOverlays } from '../overlay-language.ts';
 import { radarEditFields } from '../radar-overlay.ts';
-import { DEFAULT_PRE_ROLL_SECONDS, DEFAULT_VICTIM_REPLAY_SPEED, type EditConfig } from './types.ts';
+import { DEFAULT_PRE_ROLL_SECONDS, DEFAULT_VICTIM_REPLAY_SPEED, HOOK_MODES, isHookMode, type EditConfig, type HookMode } from './types.ts';
 
 export type EditRequestBody = {
   full_demo?: EditConfig['fullDemo'];
@@ -11,6 +11,8 @@ export type EditRequestBody = {
   intro: boolean;
   outro: boolean;
   hook_text: boolean;
+  hook?: HookMode;
+  hook_variants?: HookMode[];
   kill_counter: boolean;
   centered_killfeed?: boolean;
   vertical_hud?: boolean;
@@ -73,6 +75,22 @@ export function buildEditRequest(edit: EditConfig): EditRequestBody {
   };
   if (edit.deathReel) body.death_reel = true;
   else if (edit.separateShorts && !edit.matchRecap && !edit.fullDemo) body.separate_shorts = true;
+  if (!edit.fullDemo && !edit.matchRecap && !edit.deathReel) {
+    const variants: HookMode[] = [];
+    for (const mode of edit.hookVariants ?? []) {
+      if (isHookMode(mode) && !variants.includes(mode)) variants.push(mode);
+    }
+    const orderedVariants = HOOK_MODES.filter((mode) => variants.includes(mode));
+    if (!edit.separateShorts && orderedVariants.length >= 2) {
+      body.hook_variants = orderedVariants;
+    } else if (orderedVariants.length === 1) {
+      body.hook = orderedVariants[0];
+      body.hook_text = orderedVariants[0] === 'text';
+    } else if (edit.hook && isHookMode(edit.hook)) {
+      body.hook = edit.hook;
+      body.hook_text = edit.hook === 'text';
+    }
+  }
   if (edit.fullDemo) body.full_demo = edit.fullDemo;
   else if (edit.victimReplay && !edit.matchRecap && !edit.deathReel) {
     body.victim_replay = true;

@@ -86,6 +86,8 @@ func parseEditorArgs(args []string, onError flag.ErrorHandling) (editorArgs, err
 		introText           = fs.String("intro-text", "", "custom intro overlay text; defaults to the generated headline")
 		outroText           = fs.String("outro-text", "", "custom outro overlay text; defaults to \"ClipHub\"")
 		hook                = fs.Bool("hook", true, "draw the generated headline as a hook over the first ~2s")
+		hookMode            = fs.String("hook-mode", "", "opening hook mode: none, best_kill, or text")
+		hookVariants        = fs.String("hook-variants", "", "optional comma-separated hook modes to render side-by-side")
 		killCounter         = fs.Bool("kill-counter", true, "pop a running kill count with 2K/3K/4K/ACE milestones")
 		killfeedOverlay     = fs.Bool("killfeed-overlay", true, "re-overlay the source kill notices near the top of the 9:16 frame")
 		centeredKillfeed    = fs.Bool("centered-killfeed", false, "draw the kill notices from the kill plan, centered near the top of the 9:16 frame")
@@ -192,6 +194,10 @@ func parseEditorArgs(args []string, onError flag.ErrorHandling) (editorArgs, err
 	if err != nil {
 		return editorArgs{}, err
 	}
+	hookVariantList, err := parseHookVariants(*hookVariants)
+	if err != nil {
+		return editorArgs{}, err
+	}
 	language, err := overlaylang.Parse(*overlayLanguage)
 	if err != nil {
 		return editorArgs{}, err
@@ -233,6 +239,8 @@ func parseEditorArgs(args []string, onError flag.ErrorHandling) (editorArgs, err
 		IntroText:             *introText,
 		OutroText:             *outroText,
 		HookText:              *hook,
+		HookMode:              *hookMode,
+		HookVariants:          hookVariantList,
 		KillCounter:           *killCounter,
 		KillfeedOverlay:       *killfeedOverlay,
 		CenteredKillfeed:      *centeredKillfeed,
@@ -390,6 +398,25 @@ func parseSegments(raw string) ([]string, error) {
 	}
 	if len(out) == 0 {
 		return nil, fmt.Errorf("--segments did not contain any segment ids")
+	}
+	return out, nil
+}
+
+func parseHookVariants(raw string) ([]string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, nil
+	}
+	var out []string
+	for _, part := range strings.Split(raw, ",") {
+		mode := strings.TrimSpace(part)
+		if mode == "" {
+			continue
+		}
+		out = append(out, mode)
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("--hook-variants did not contain any hook modes")
 	}
 	return out, nil
 }

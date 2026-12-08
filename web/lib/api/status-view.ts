@@ -32,6 +32,8 @@ export type RawRenderView = {
     intro?: boolean;
     outro?: boolean;
     hook_text?: boolean;
+    hook?: string;
+    hook_variants?: string[];
     kill_counter?: boolean;
     centered_killfeed?: boolean;
     vertical_hud?: boolean;

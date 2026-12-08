@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -89,6 +90,9 @@ func registerShortsBatchTool(server *mcp.Server, s *studio) {
 			body, err := look.resolve()
 			if err != nil {
 				return nil, shortsBatchOut{}, err
+			}
+			if len(body.Edit.HookVariants) > 0 {
+				return nil, shortsBatchOut{}, errors.New("hook_variants cannot be combined with generate_shorts_batch")
 			}
 			if body.Preset, err = look.catalogPreset(ctx, c); err != nil {
 				return nil, shortsBatchOut{}, err

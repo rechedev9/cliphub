@@ -395,7 +395,9 @@ export function shortOverlaysSummary(edit: EditConfig): string {
   if (edit.verticalHud && edit.format === 'short-9x16' && !edit.deathReel) parts.push('HUD vertical');
   if ((edit.centeredKillfeed || edit.verticalHud) && edit.format === 'short-9x16' && !edit.deathReel) parts.push('Kill feed centrada');
   if (edit.radar) parts.push('Radar');
-  if (edit.hookText) parts.push('Título');
+  if ((edit.hookVariants?.length ?? 0) >= 2) parts.push(`Gancho A/B (${edit.hookVariants?.length})`);
+  else if (edit.hook === 'best_kill') parts.push('Gancho mejor kill');
+  else if (edit.hook === 'text' || edit.hookText) parts.push('Título');
   if (edit.intro || edit.outro) parts.push('Apertura / cierre');
   if (edit.playBadges) parts.push('Insignias');
   if (edit.winProbability) parts.push('Prob. de victoria');

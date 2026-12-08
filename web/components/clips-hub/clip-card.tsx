@@ -6,6 +6,7 @@ import {
   Download,
   Ellipsis,
   FolderOpen,
+  GitCompareArrows,
   History,
   ImageDown,
   Images,
@@ -44,9 +45,11 @@ import { cn } from '@/lib/utils';
 import { MapCover } from '@/components/brand/map-cover';
 import { ReelCover } from '@/components/brand/reel-cover';
 import { downloadMP4, downloadVideoMP4 } from '@/components/clips-hub/output-item';
+import { HookVariantsCompare } from '@/components/clips-hub/hook-variants-compare';
 import { Badge } from '@/components/ds/badge';
 import { Button, DS_FOCUS_RING } from '@/components/ds/button';
 import { ConfirmDialog } from '@/components/ds/confirm-dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ds/dialog';
 import { MediaCard } from '@/components/ds/media-card';
 import { Surface } from '@/components/ds/surface';
 import { LibraryMusicDialog } from '@/components/videos/library-music-dialog';
@@ -79,6 +82,12 @@ function durationLabel(seconds: number): string {
   return `${minutes}:${String(total % 60).padStart(2, '0')}`;
 }
 
+function hookBadgeLabel(video: HubClip['video']): string | null {
+  if ((video.hookVariants?.length ?? 0) >= 2) return `${video.hookVariants?.length} ganchos A/B`;
+  if (video.editConfig?.hook === 'best_kill') return 'Mejor kill';
+  return null;
+}
+
 export type ClipCardProps = {
   clip: HubClip;
   size: ClipSize;
@@ -100,6 +109,7 @@ export function ClipCard({ clip, size, viewMode = 'grid', onChange, onPlay, onOp
   const [musicOpen, setMusicOpen] = useState(false);
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [thumbPickerOpen, setThumbPickerOpen] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
 
   const deleteMutation = useDeleteVideoMutation();
   const retryMutation = useRetryVideoMutation();
@@ -118,6 +128,7 @@ export function ClipCard({ clip, size, viewMode = 'grid', onChange, onPlay, onOp
   const title = videoDisplayTitle(video, player);
   const canReveal = playback !== null && video.jobId !== undefined;
   const notice = changeNotice(video);
+  const hookBadge = hookBadgeLabel(video);
   const knownMap = video.map.trim() !== '' && video.map !== 'Unknown';
   const fallback = knownMap ? <MapCover map={video.map} /> : <ReelCover seed={video.id} plain />;
   const metaText = [prettifyMap(video.map), player, timeAgo(video.createdAt)].filter(Boolean).join(' · ');
@@ -288,6 +299,19 @@ export function ClipCard({ clip, size, viewMode = 'grid', onChange, onPlay, onOp
           <Smartphone aria-hidden />
         </Button>
       ) : null}
+      {(video.hookVariants?.length ?? 0) >= 2 ? (
+        <Button
+          type="button"
+          size={iconOnly ? 'icon-sm' : 'sm'}
+          variant="secondary"
+          aria-label={iconOnly ? 'Comparar ganchos' : undefined}
+          title="Comparar variantes de gancho"
+          onClick={() => setCompareOpen(true)}
+        >
+          <GitCompareArrows aria-hidden />
+          {iconOnly ? null : 'Comparar'}
+        </Button>
+      ) : null}
       {moreMenu}
     </div>
   );
@@ -331,6 +355,19 @@ export function ClipCard({ clip, size, viewMode = 'grid', onChange, onPlay, onOp
           onSelected={onChange}
         />
       ) : null}
+      {video.hookVariants && video.hookVariants.length >= 2 ? (
+        <Dialog open={compareOpen} onOpenChange={setCompareOpen}>
+          <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-4xl">
+            <DialogHeader>
+              <DialogTitle>Comparar variantes de gancho</DialogTitle>
+              <DialogDescription>
+                {title} · {video.hookVariants.length} variantes generadas sobre la misma captura.
+              </DialogDescription>
+            </DialogHeader>
+            <HookVariantsCompare variants={video.hookVariants} title={title} compact />
+          </DialogContent>
+        </Dialog>
+      ) : null}
     </>
   );
 
@@ -366,6 +403,7 @@ export function ClipCard({ clip, size, viewMode = 'grid', onChange, onPlay, onOp
             <div className="flex flex-wrap items-center gap-2">
               <span className="truncate text-[14px] font-semibold text-(--sp-ink-1)">{title}</span>
               <Badge tone="neutral">{KIND_LABEL[kind]}</Badge>
+              {hookBadge ? <Badge tone="brand">{hookBadge}</Badge> : null}
               {notice ? <Badge tone="warning">Pendiente</Badge> : null}
             </div>
             <span className="truncate text-xs text-(--sp-ink-2)">{metaText}</span>
@@ -423,7 +461,7 @@ export function ClipCard({ clip, size, viewMode = 'grid', onChange, onPlay, onOp
         posterAlt={title}
         fallback={fallback}
         aspect={isShort ? '9:16' : '16:9'}
-        badge={<Badge tone="neutral">{KIND_LABEL[kind]}</Badge>}
+        badge={hookBadge ? <Badge tone="brand">{hookBadge}</Badge> : <Badge tone="neutral">{KIND_LABEL[kind]}</Badge>}
         status={
           notice ? (
             <Badge tone="warning">Pendiente</Badge>

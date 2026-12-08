@@ -1,4 +1,4 @@
-import { affiliateFamilyLabel, affiliateStyleLabel, DEFAULT_VICTIM_REPLAY_SPEED, KEYDROP_CODE_RE, type EditConfig, type Preset } from './api/types.ts';
+import { affiliateFamilyLabel, affiliateStyleLabel, DEFAULT_VICTIM_REPLAY_SPEED, HOOK_MODE_LABEL, KEYDROP_CODE_RE, type EditConfig, type Preset } from './api/types.ts';
 import { verticalHudTheme } from './custom-hud.ts';
 import { OVERLAY_LANGUAGE_LABEL } from './overlay-language.ts';
 import { NATIVE_HUD_LABEL } from './preset-copy.ts';
@@ -80,6 +80,14 @@ function bookendLabel(enabled: boolean, text: string | undefined, generatedFallb
   return text?.trim() ? `Sí · «${text.trim()}»` : `Sí · ${generatedFallback}`;
 }
 
+function hookBriefLabel(edit: Pick<EditConfig, 'hook' | 'hookVariants' | 'hookText'>): string {
+  if ((edit.hookVariants?.length ?? 0) >= 2 && edit.hookVariants) {
+    return `Comparar ganchos (${edit.hookVariants.map((mode) => HOOK_MODE_LABEL[mode]).join(' / ')})`;
+  }
+  if (edit.hook) return HOOK_MODE_LABEL[edit.hook];
+  return edit.hookText ? 'Título automático' : 'Sin título automático';
+}
+
 function musicBriefValue(music: MusicBrief): string {
   if (music.status === 'none') return 'Sin música';
   return `${music.title} · música ${music.volumePercent} % · juego ${music.gameVolumePercent} %`;
@@ -96,8 +104,10 @@ export function isLandscapeHighlights(edit: Pick<EditConfig, 'format' | 'matchRe
 
 export function constrainEditConfig(edit: EditConfig): EditConfig {
   // The hook, the counter and the centered kill feed tell kills; Studio drops them from a death reel too.
-  if (edit.deathReel && (edit.hookText || edit.killCounter || edit.centeredKillfeed || edit.verticalHud || edit.playBadges || edit.winProbability)) {
+  if (edit.deathReel && (edit.hookText || edit.hook || edit.hookVariants?.length || edit.killCounter || edit.centeredKillfeed || edit.verticalHud || edit.playBadges || edit.winProbability)) {
     const next: EditConfig = { ...edit, hookText: false, killCounter: false };
+    delete next.hook;
+    delete next.hookVariants;
     delete next.centeredKillfeed;
     delete next.verticalHud;
     delete next.verticalHudTheme;
@@ -199,7 +209,7 @@ export function reelCreativeBrief(
     { label: 'HUD / killfeed', value: hud },
     { label: 'Efecto de kill', value: EFFECT_LABEL[edit.killEffect] },
     { label: 'Transiciones', value: TRANSITION_LABEL[edit.transition] },
-    { label: 'Título / contador', value: `${edit.hookText ? 'Título automático' : 'Sin título automático'} · ${edit.killCounter ? 'Contador de kills' : 'Sin contador'}` },
+    { label: 'Título / contador', value: `${hookBriefLabel(edit)} · ${edit.killCounter ? 'Contador de kills' : 'Sin contador'}` },
     { label: 'Insignias / tarjeta', value: `${edit.playBadges ? 'Insignias de jugada' : 'Sin insignias'} · ${closingCardLabel(edit)}` },
     { label: 'Probabilidad de victoria', value: edit.winProbability ? 'Tras el plantado' : 'No' },
     ...(edit.fullDemo ? [] : [{ label: 'Idioma de los textos', value: OVERLAY_LANGUAGE_LABEL[edit.overlayLanguage ?? 'es'] }]),

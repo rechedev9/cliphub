@@ -403,7 +403,7 @@
   "internal/editor/short_pack_test.go": 33,
   "internal/editor/short_pack_timing.go": 80,
   "internal/editor/subtitles.go": 6,
-  "internal/editor/types.go": 125,
+  "internal/editor/types.go": 120,
   "internal/editor/validation.go": 4,
   "internal/editor/vertical_hud.go": 10,
   "internal/editor/vertical_hud_test.go": 2,

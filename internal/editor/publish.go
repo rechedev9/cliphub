@@ -444,6 +444,7 @@ func PackManifestFromManifest(manifest Manifest, result Result) PackManifest {
 			Transition:         short.Transition,
 			Intro:              short.Intro,
 			Outro:              short.Outro,
+			HookMode:           short.HookMode,
 			OutputFPS:          short.OutputFPS,
 			VideoCRF:           short.VideoCRF,
 			VideoPreset:        short.VideoPreset,

@@ -10,6 +10,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/rechedev9/cliphub/internal/renderplan"
 	"github.com/rechedev9/cliphub/internal/tuiclient"
 )
 
@@ -26,10 +27,12 @@ type videoVersionOut struct {
 	URLs       []string `json:"urls,omitempty" jsonschema:"play this version's MP4 while SocialPro Studio is open"`
 	Plays      int      `json:"plays,omitempty" jsonschema:"how many plays a Short version has"`
 	SegmentIDs []string `json:"segment_ids,omitempty" jsonschema:"a Short version's plays: pass them to generate_short to edit it with the same plays"`
-	Format     string   `json:"format,omitempty"`
-	KillEffect string   `json:"kill_effect,omitempty"`
-	Transition string   `json:"transition,omitempty"`
-	Music      string   `json:"music,omitempty" jsonschema:"music track id; empty is no music"`
+	Format       string   `json:"format,omitempty"`
+	KillEffect   string   `json:"kill_effect,omitempty"`
+	Transition   string   `json:"transition,omitempty"`
+	HookMode     string   `json:"hook,omitempty"`
+	HookVariants []string `json:"hook_variants,omitempty"`
+	Music        string   `json:"music,omitempty" jsonschema:"music track id; empty is no music"`
 	PlanID     string   `json:"plan_id,omitempty" jsonschema:"Full Demo only: the approved plan this version rendered"`
 	Rounds     []int    `json:"rounds,omitempty" jsonschema:"Full Demo only: the source rounds this version covers"`
 }
@@ -150,13 +153,26 @@ func describeVideoVersions(in videoVersionsIn, versions []tuiclient.RenderVersio
 			continue
 		}
 		var edit struct {
-			Format     string `json:"format"`
-			KillEffect string `json:"killEffect"`
-			Transition string `json:"transition"`
+			Format       string   `json:"format"`
+			KillEffect   string   `json:"killEffect"`
+			Transition   string   `json:"transition"`
+			HookMode     string   `json:"hook"`
+			HookVariants []string `json:"hook_variants"`
 		}
 		_ = json.Unmarshal(v.Edit, &edit)
+		hookMode := cleanName(edit.HookMode)
+		if !slices.Contains(renderplan.HookModes, hookMode) {
+			hookMode = ""
+		}
+		var hookVariants []string
+		for _, hv := range edit.HookVariants {
+			if slices.Contains(renderplan.HookModes, hv) {
+				hookVariants = append(hookVariants, hv)
+			}
+		}
 		row := videoVersionOut{Revision: v.Revision, CreatedAt: v.CreatedAt.Local().Format("2006-01-02 15:04"), Current: v.Current, Videos: []string{},
-			Format: cleanName(edit.Format), KillEffect: cleanName(edit.KillEffect), Transition: cleanName(edit.Transition), PlanID: cleanName(v.PlanID), Rounds: v.Rounds}
+			Format: cleanName(edit.Format), KillEffect: cleanName(edit.KillEffect), Transition: cleanName(edit.Transition),
+			HookMode: hookMode, HookVariants: hookVariants, PlanID: cleanName(v.PlanID), Rounds: v.Rounds}
 		if v.PlanID == "" {
 			for _, id := range v.SegmentIDs {
 				if artifactNamePattern.MatchString(id) {

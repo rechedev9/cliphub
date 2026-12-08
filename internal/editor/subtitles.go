@@ -36,7 +36,7 @@ func subtitleCues(short ShortEdit) []subtitles.Cue {
 	var cues []subtitles.Cue
 	format := subtitles.FormatOf(outputDimensions(short))
 	for _, part := range short.Parts {
-		if isVictimReplayPart(part) || isSlowMotion(part) {
+		if isVictimReplayPart(part) || isSlowMotion(part) || part.IsHook {
 			continue
 		}
 		captureStart, _ := captureTicks(part)
