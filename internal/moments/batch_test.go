@@ -66,3 +66,16 @@ func TestBatchOptionsNormalize(t *testing.T) {
 		}
 	}
 }
+
+func TestPickBatchUsesPersonalScoreWhenPresent(t *testing.T) {
+	up := play("seg-001", 1, 1000, 0.55, 2)
+	up.PersonalScore = 0.66
+	down := play("seg-002", 2, 2000, 0.65, 3)
+	down.PersonalScore = 0.50
+	fallback := play("seg-003", 3, 3000, 0.62, 2)
+
+	got := PickBatch([]Moment{up, down, fallback}, BatchOptions{MinScore: 0.6, Limit: 5})
+	if want := []string{"seg-001", "seg-003"}; !slices.Equal(segmentIDs(got), want) {
+		t.Fatalf("picked = %v, want %v", segmentIDs(got), want)
+	}
+}

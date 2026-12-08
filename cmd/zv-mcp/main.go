@@ -50,6 +50,7 @@ const serverInstructions = productName + ` turns CS2 demos and streams into edit
 import_demo, wait_for_demo until ready, get_match to read the players, create_job for one player,
 wait_for_job until "parsed", list_moments, ask the user for the look with list_short_options (or
 choose_short_options for a picker), then generate_short with the chosen segment ids and options.
+rate_play records a thumbs up (1), thumbs down (-1) or clears (0) on a play on this PC; ratings and rendered plays nudge personal_score on list_moments, auto_pov_summary and generate_shorts_batch within +/-0.15 without changing the base score.
 A death reel (the seconds before each death of the player): list_moments with deaths, then
 generate_short with those segment ids and deaths set.
 Auto-Shorts (the Auto-Shorts button of the Short editor): generate_shorts_batch makes one Short per great play

@@ -5,6 +5,8 @@ import (
 	"math"
 	"sort"
 
+	"github.com/google/uuid"
+
 	"github.com/rechedev9/cliphub/internal/killplan"
 )
 
@@ -50,6 +52,8 @@ const streakRounds = 3
 type DirectorOptions struct {
 	TargetSeconds float64
 	ExtraSeconds  float64
+	JobID         uuid.UUID
+	Feedback      []PlayFeedback
 }
 
 // Normalize fills the default budget and rejects one outside the allowed range.
@@ -111,6 +115,10 @@ type directorCandidate struct {
 // Direct picks the plays of a summary like a broadcast observer: each kill play is ranked by its score
 // plus its cues, then the best are taken across players within the budget, never two POVs at once.
 func Direct(plan killplan.Plan, opts DirectorOptions) Direction {
+	ranked := Rank(plan)
+	if len(opts.Feedback) > 0 {
+		ranked = ApplyPersonalRanking(opts.JobID, ranked, opts.Feedback)
+	}
 	segs := make(map[string]killplan.Segment, len(plan.Segments))
 	for _, s := range plan.Segments {
 		segs[s.ID] = s
@@ -120,13 +128,13 @@ func Direct(plan killplan.Plan, opts DirectorOptions) Direction {
 		rounds[r.Number] = r
 	}
 	var cands []directorCandidate
-	for _, m := range Rank(plan) {
+	for _, m := range ranked {
 		s, ok := segs[m.SegmentID]
 		if !ok || m.Death != nil || m.Events.Kills == 0 || m.DurationSeconds <= 0 {
 			continue
 		}
 		cues, points := observerCues(m, s, rounds)
-		cands = append(cands, directorCandidate{play: DirectedPlay{Moment: m, Interest: lift(m.Score, points), Cues: cues}, seg: s, pov: plan.SegmentPOV(s)})
+		cands = append(cands, directorCandidate{play: DirectedPlay{Moment: m, Interest: lift(EffectiveScore(m), points), Cues: cues}, seg: s, pov: plan.SegmentPOV(s)})
 	}
 	picked := pickDirected(plan, cands, opts)
 	out := Direction{TargetSeconds: opts.TargetSeconds, ExtraSeconds: opts.ExtraSeconds, SegmentIDs: []string{}, Plays: []DirectedPlay{}, RoundResults: len(plan.Rounds) > 0}

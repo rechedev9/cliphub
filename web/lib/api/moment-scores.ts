@@ -3,6 +3,8 @@ import type { Play, ScoreComponent } from './types.ts';
 /** What GET /api/jobs/{id}/moments (internal/moments) adds to a plan segment. */
 export type MomentScore = {
   score: number;
+  personalScore?: number;
+  userRating?: -1 | 0 | 1;
   scoreComponents?: ScoreComponent[];
   killSpanSeconds?: number;
   reasons: string[];
@@ -40,6 +42,13 @@ export function parseMomentScores(body: unknown): Map<string, MomentScore> {
     if (score === undefined) continue;
     const reasons = Array.isArray(moment.reason_codes) ? moment.reason_codes.filter((r): r is string => typeof r === 'string') : [];
     const entry: MomentScore = { score, reasons };
+    const personalScore = finite(moment.personal_score);
+    if (personalScore !== undefined && personalScore >= 0 && personalScore <= 1) {
+      entry.personalScore = personalScore;
+    }
+    if (moment.user_rating === 1 || moment.user_rating === -1) {
+      entry.userRating = moment.user_rating;
+    }
     const components = parseScoreComponents(moment.score_components);
     if (components) entry.scoreComponents = components;
     const killSpan = finite(moment.kill_span_seconds);

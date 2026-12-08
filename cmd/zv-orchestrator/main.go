@@ -365,6 +365,7 @@ func run() error {
 		httpapi.WithChannelStyle(repos.ChannelStyle),
 		httpapi.WithPublications(repos.Publications),
 		httpapi.WithYouTubeOAuth(youtubeOAuth),
+		httpapi.WithPlayFeedback(repos.PlayFeedback),
 		httpapi.WithLineupCatalog(lineupCatalog),
 		httpapi.WithPractice(practice.SteamGame{CS2Path: cfg.CS2Path}),
 		httpapi.WithCommunity(httpapi.OpenCommunity(cfg.DataDir, os.Getenv("ZV_COMMUNITY_URL"))),

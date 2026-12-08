@@ -125,6 +125,8 @@ type momentOut struct {
 	Seconds         float64                    `json:"seconds"`
 	KillSpanSeconds float64                    `json:"kill_span_seconds,omitempty" jsonschema:"seconds between the first and last kill in a multi-kill play"`
 	Score           float64                    `json:"score" jsonschema:"0 to 1, higher is a better play: kills, headshots, noscopes, kills through smoke or while blind, clutch size and result, fast multi-kills, entry, retake, eco win, flick and the win-chance swing"`
+	PersonalScore   float64                    `json:"personal_score,omitempty" jsonschema:"0 to 1, score nudged within +/-0.15 by your thumbs-up/down and rendered play history on this PC"`
+	UserRating      int                        `json:"user_rating,omitempty" jsonschema:"your rating on this play: 1 (thumbs up), -1 (thumbs down), omitted when unrated"`
 	ScoreComponents []tuiclient.ScoreComponent `json:"score_components,omitempty" jsonschema:"raw score contributions per factor before the 0..1 curve"`
 	Kills           int                        `json:"kills"`
 	Headshots       int                        `json:"headshots,omitempty"`
@@ -193,6 +195,7 @@ func registerTools(server *mcp.Server, s *studio) {
 	registerApps(server, s)
 	registerShortOptions(server, s)
 	registerShortsBatchTool(server, s)
+	registerPlayFeedbackTool(server, s)
 	registerSeriesTools(server, s)
 	registerMultiPOVTools(server, s)
 	registerPlayerCardTools(server, s)
@@ -385,7 +388,7 @@ func registerTools(server *mcp.Server, s *studio) {
 		})
 
 	mcp.AddTool(server, &mcp.Tool{Name: "list_moments", Annotations: readOnly,
-		Description: "List the plays of a parsed job, best first: the same list Studio shows under \"Prepara tu Short\". Returns the best 10 unless limit says otherwise. " +
+		Description: "List the plays of a parsed job, best first (ranked by personal_score when feedback exists, otherwise score): the same list Studio shows under \"Prepara tu Short\". Returns the best 10 unless limit says otherwise. " +
 			"weapon, kinds and side keep only matching plays, for example only AWP, only clutches and aces, or only CT; player keeps one player of a multi-POV job. " +
 			"With deaths, lists the player's deaths instead, for a death reel."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in momentsIn) (*mcp.CallToolResult, momentsOut, error) {
@@ -511,7 +514,7 @@ func registerTools(server *mcp.Server, s *studio) {
 func describeMoment(m tuiclient.Moment) momentOut {
 	out := momentOut{SegmentID: m.SegmentID, Round: m.Round, Side: cleanName(m.Side), ClutchVs: m.ClutchVs, ClutchWon: m.ClutchWon,
 		WinSwing: m.WinProbSwing, Seconds: m.DurationSeconds, KillSpanSeconds: m.KillSpanSeconds,
-		Score: m.Score, ScoreComponents: slices.Clone(m.ScoreComponents), Kills: m.Events.Kills, Headshots: m.Events.Headshots, Reasons: cleanNames(m.ReasonCodes),
+		Score: m.Score, PersonalScore: m.PersonalScore, UserRating: m.UserRating, ScoreComponents: slices.Clone(m.ScoreComponents), Kills: m.Events.Kills, Headshots: m.Events.Headshots, Reasons: cleanNames(m.ReasonCodes),
 		Weapons: cleanNames(m.Weapons), Victims: cleanNames(m.Victims)}
 	if d := m.Death; d != nil {
 		out.KilledBy, out.Weapon = cleanName(d.Killer), cleanName(d.Weapon)

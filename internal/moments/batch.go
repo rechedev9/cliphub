@@ -41,7 +41,7 @@ func (o BatchOptions) Normalize() (BatchOptions, error) {
 func PickBatch(ms []Moment, opts BatchOptions) []Moment {
 	best := map[int]Moment{}
 	for _, m := range ms {
-		if m.Death != nil || m.Events.Kills == 0 || m.Score < opts.MinScore {
+		if m.Death != nil || m.Events.Kills == 0 || EffectiveScore(m) < opts.MinScore {
 			continue
 		}
 		if cur, ok := best[m.Round]; !ok || better(m, cur) {
@@ -67,6 +67,10 @@ func PickBatch(ms []Moment, opts BatchOptions) []Moment {
 
 // better orders plays like Rank: score, then kills, then segment ID for a stable tie.
 func better(a, b Moment) bool {
+	ea, eb := EffectiveScore(a), EffectiveScore(b)
+	if ea != eb {
+		return ea > eb
+	}
 	if a.Score != b.Score {
 		return a.Score > b.Score
 	}
