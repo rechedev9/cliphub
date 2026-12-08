@@ -151,6 +151,7 @@ type shortOptionsOut struct {
 
 // shortChoices are the optional edit fields of generate_short. Unset fields keep the product defaults.
 type shortChoices struct {
+	Style        string `json:"style,omitempty" jsonschema:"pass channel to start from the creator's saved channel style (get_channel_style) beneath any explicit options; leave empty for product defaults"`
 	Format       string `json:"format,omitempty" jsonschema:"output format id from list_short_options; default short-9x16"`
 	KillEffect   string `json:"kill_effect,omitempty" jsonschema:"kill effect id from list_short_options; default punch-in"`
 	Transition   string `json:"transition,omitempty" jsonschema:"transition id from list_short_options; default flash"`

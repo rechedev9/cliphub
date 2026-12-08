@@ -352,6 +352,7 @@ func run() error {
 		httpapi.WithLibrary(repos.Library),
 		httpapi.WithHUDThemes(repos.HUDThemes),
 		httpapi.WithBrandKit(repos.BrandKit),
+		httpapi.WithChannelStyle(repos.ChannelStyle),
 		httpapi.WithLineupCatalog(lineupCatalog),
 		httpapi.WithPractice(practice.SteamGame{CS2Path: cfg.CS2Path}),
 		httpapi.WithCommunity(httpapi.OpenCommunity(cfg.DataDir, os.Getenv("ZV_COMMUNITY_URL"))),

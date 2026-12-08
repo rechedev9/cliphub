@@ -92,6 +92,7 @@ export const studioQueryKeys = {
     section: (section: SettingsSectionKey) => ['settings', section] as const,
     steamAccount: ['settings', 'steam'] as const,
     brandKit: ['settings', 'brand-kit'] as const,
+    channelStyle: ['settings', 'channel-style'] as const,
     voicePlugin: ['settings', 'voice-plugin'] as const,
     voiceRecordings: ['settings', 'voice-recordings'] as const,
     desktopAppInfo: ['settings', 'desktop-app'] as const,

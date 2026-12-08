@@ -182,6 +182,7 @@ func registerTools(server *mcp.Server, s *studio) {
 	registerSavedFullDemoTools(server, s)
 	registerHUDThemeTools(server, s)
 	registerBrandKitTools(server, s)
+	registerChannelStyleTools(server, s)
 	registerRoundPOVTool(server, s)
 	registerProSettingsTool(server)
 	registerVideoTools(server, s)
@@ -455,14 +456,17 @@ func registerTools(server *mcp.Server, s *studio) {
 			if err := checkSegmentIDs(in.SegmentIDs); err != nil {
 				return nil, generateOut{}, err
 			}
-			look := shortLook{Preset: in.Preset, shortChoices: in.shortChoices}
-			body, err := look.resolve()
-			if err != nil {
-				return nil, generateOut{}, err
-			}
 			c, err := s.client(ctx)
 			if err != nil {
 				return nil, generateOut{}, toolError(err)
+			}
+			look, err := resolveShortLookWithStyle(ctx, c, shortLook{Preset: in.Preset, shortChoices: in.shortChoices})
+			if err != nil {
+				return nil, generateOut{}, err
+			}
+			body, err := look.resolve()
+			if err != nil {
+				return nil, generateOut{}, err
 			}
 			if body.Preset, err = look.catalogPreset(ctx, c); err != nil {
 				return nil, generateOut{}, err
@@ -473,7 +477,7 @@ func registerTools(server *mcp.Server, s *studio) {
 			list, what := c.GetMoments, plural(len(in.SegmentIDs), "jugada", "jugadas")
 			if in.Deaths {
 				list, what = c.GetDeaths, plural(len(in.SegmentIDs), "muerte", "muertes")
-				body.Edit.DeathReel, body.Edit.HookText, body.Edit.KillCounter, body.Edit.CenteredKillfeed, body.Edit.VerticalHUD, body.Edit.VerticalHUDTheme = true, false, false, false, false, ""
+				body.Edit.DeathReel, body.Edit.HookText, body.Edit.KillCounter, body.Edit.CenteredKillfeed, body.Edit.VerticalHUD, body.Edit.VerticalHUDTheme, body.Edit.PlayBadges, body.Edit.WinProbability = true, false, false, false, false, "", false, false
 			}
 			doc, err := list(ctx, in.JobID)
 			if err != nil {

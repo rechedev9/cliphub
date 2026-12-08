@@ -157,6 +157,7 @@ type Repositories struct {
 	Library        LibraryRepository
 	HUDThemes      HUDThemeRepository
 	BrandKit       BrandKitRepository
+	ChannelStyle   ChannelStyleRepository
 	db             *sql.DB
 }
 
@@ -205,6 +206,7 @@ func OpenSQLite(path string) (*Repositories, error) {
 		Library:        NewSQLiteLibraryRepository(jobs.db),
 		HUDThemes:      NewSQLiteHUDThemeRepository(jobs.db),
 		BrandKit:       NewSQLiteBrandKitRepository(jobs.db),
+		ChannelStyle:   NewSQLiteChannelStyleRepository(jobs.db),
 		db:             jobs.db,
 	}, nil
 }
@@ -218,5 +220,6 @@ func NewMemory() *Repositories {
 		Library:        NewMemoryLibraryRepository(),
 		HUDThemes:      NewMemoryHUDThemeRepository(),
 		BrandKit:       NewMemoryBrandKitRepository(),
+		ChannelStyle:   NewMemoryChannelStyleRepository(),
 	}
 }

@@ -35,6 +35,7 @@ export function useShortDraft({ matchId: jobId, plays, deathPlays = [], focusIds
   const edited = useRef(false);
   const [loaded, setLoaded] = useState(false);
   const [restored, setRestored] = useState(false);
+  const [userEdited, setUserEdited] = useState(false);
 
   useEffect(() => {
     const loaded = initial.seeded ? null : loadShortDraft(matchId, initial.validIds);
@@ -52,7 +53,10 @@ export function useShortDraft({ matchId: jobId, plays, deathPlays = [], focusIds
     const patch = typeof change === 'function' ? change(current.current) : change;
     const next = { ...current.current, ...patch };
     current.current = next;
-    if (userEdit) edited.current = true;
+    if (userEdit) {
+      edited.current = true;
+      setUserEdited(true);
+    }
     // Save in the event, not in a delayed effect that navigation could cancel.
     if (edited.current) saveShortDraft(matchId, next);
     setSettings(next);
@@ -60,6 +64,7 @@ export function useShortDraft({ matchId: jobId, plays, deathPlays = [], focusIds
 
   const discardDraft = useCallback(() => {
     edited.current = false;
+    setUserEdited(false);
     clearShortDraft(matchId);
     setRestored(false);
   }, [matchId]);
@@ -70,5 +75,5 @@ export function useShortDraft({ matchId: jobId, plays, deathPlays = [], focusIds
     setSettings(next);
   }, [discardDraft]);
 
-  return { settings, updateSettings, resetSettings, discardDraft, loaded, restored };
+  return { settings, updateSettings, resetSettings, discardDraft, loaded, restored, userEdited };
 }

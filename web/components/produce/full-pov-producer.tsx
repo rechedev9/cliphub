@@ -65,6 +65,13 @@ import { formatVideoDuration, fullDemoDurationSeconds, fullDemoOrderRounds } fro
 import { prettyMapName } from '@/lib/format';
 import { roundListLabel } from '@/lib/library/analysis-video';
 import { BRAND_NAME } from '@/lib/product-name';
+import { getBrandKit } from '@/lib/brand-kit';
+import { getChannelStyle } from '@/lib/channel-style';
+import { isCustomHudTheme } from '@/lib/custom-hud';
+import { currentEdition } from '@/lib/edition-routes';
+import { listHudThemes } from '@/lib/hud-themes';
+import { applyChannelStyleToFullDemo } from '@/lib/produce/channel-style';
+import { useFullDemoChannelStyle } from '@/hooks/use-full-demo-channel-style';
 import { useCreateVideoMutation } from '@/lib/studio-query/use-videos';
 import { cn } from '@/lib/utils';
 import { Button, DS_FOCUS_RING } from '@/components/ds/button';
@@ -80,6 +87,7 @@ import { FullDemoProSettings } from './full-demo-pro-settings';
 import { FullDemoHud, FullDemoHudPreview } from './full-demo-hud';
 import { FullDemoBrand } from './full-demo-brand';
 import { FullDemoActionBar, FullDemoSummary } from './full-demo-summary';
+import { ChannelStyleBar } from './channel-style-bar';
 import { useProduceBack } from './use-produce-back';
 
 const OVERLAYS_DETAIL =
@@ -147,6 +155,7 @@ export function FullPovProducer({
   const editRevision = edit?.revision ?? null;
   const draftKey = `cliphub.full-demo.draft.v1:${matchId}`;
   const roundsKey = selectedRounds?.join(',') ?? '';
+  const channelStyle = useFullDemoChannelStyle({ options, onChange: change });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -184,7 +193,21 @@ export function FullPovProducer({
           if (recalled && JSON.stringify(remembered) !== JSON.stringify(recalled)) rememberFullDemoBumpers(remembered);
         }
         const focus = roundsKey === '' ? null : roundsKey.split(',').map(Number);
-        const saved = currentFullDemoOptions(loaded.document?.options ?? withRememberedBumpers(loaded.defaults, remembered));
+        let saved = currentFullDemoOptions(loaded.document?.options ?? withRememberedBumpers(loaded.defaults, remembered));
+        if (!loaded.document && editVariant === null && currentEdition() === 'desktop') {
+          const savedStyle = await getChannelStyle(controller.signal).catch(() => null);
+          if (controller.signal.aborted) return;
+          if (savedStyle?.full_demo) {
+            const hudId = savedStyle.full_demo.hud_theme_id;
+            const needsThemes = Boolean(hudId && hudId !== 'native' && !isCustomHudTheme(hudId));
+            const [themes, kit] = await Promise.all([
+              needsThemes ? listHudThemes(controller.signal).then((res) => res.themes).catch(() => []) : Promise.resolve([]),
+              getBrandKit(controller.signal).catch(() => null),
+            ]);
+            if (controller.signal.aborted) return;
+            saved = applyChannelStyleToFullDemo({ options: saved, style: savedStyle, customThemes: themes, brandKit: kit });
+          }
+        }
         const base = focus ? withFullDemoRounds(saved, focus) : saved;
         let draft: unknown = null;
         if (editVariant === null) {
@@ -549,6 +572,13 @@ export function FullPovProducer({
 
           {options ? (
             <fieldset disabled={busy !== null} inert={busy !== null} className="flex min-w-0 flex-col gap-4">
+              <ChannelStyleBar
+                hasStyle={channelStyle.hasStyle}
+                disabled={busy !== null}
+                saving={channelStyle.saving}
+                onApply={() => void channelStyle.applySavedStyle()}
+                onSave={() => void channelStyle.saveCurrentAsStyle()}
+              />
               <FullDemoHudPreview options={options} subtitle="Vista previa del HUD y marcador 16:9" />
               <FullDemoHud options={options} onChange={change} onAssetBusy={assetBusy} />
               <FullDemoBumpers options={options} document={document} rounds={orderRounds} onChange={change} onAssetBusy={assetBusy} />

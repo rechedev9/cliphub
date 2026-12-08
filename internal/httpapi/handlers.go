@@ -172,6 +172,7 @@ type Handlers struct {
 	libraryRepo                LibraryRepository
 	hudThemes                  HUDThemeRepository
 	brandKit                   BrandKitRepository
+	channelStyle               ChannelStyleRepository
 	lineups                    lineups.Catalog
 	practiceGame               practice.Game
 	references                 referenceCaches
