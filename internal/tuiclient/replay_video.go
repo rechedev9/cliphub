@@ -13,12 +13,15 @@ import (
 
 // ReplayVideoSpec opens a Replay video upload, as POST /api/library/matches/{id}/replay-video reads it.
 type ReplayVideoSpec struct {
-	FPS          int                  `json:"fps"`
-	Width        int                  `json:"width"`
-	Height       int                  `json:"height"`
-	Speed        float64              `json:"speed"`
-	IncludeVoice bool                 `json:"include_voice"`
-	Segments     []ReplayVideoSegment `json:"segments"`
+	FPS              int                  `json:"fps"`
+	Width            int                  `json:"width"`
+	Height           int                  `json:"height"`
+	Speed            float64              `json:"speed"`
+	IncludeVoice     bool                 `json:"include_voice"`
+	IncludeSubtitles bool                 `json:"include_subtitles,omitempty"`
+	Title            string               `json:"title,omitempty"`
+	Note             string               `json:"note,omitempty"`
+	Segments         []ReplayVideoSegment `json:"segments"`
 }
 
 // ReplayVideoSegment is one round's stretch of the video.
@@ -28,16 +31,19 @@ type ReplayVideoSegment struct {
 	ToTick   int `json:"to_tick"`
 	Frames   int `json:"frames"`
 	// VoiceToTick, when set, is where the voice goes quiet, such as the end of freeze time.
-	VoiceToTick int `json:"voice_to_tick,omitempty"`
+	VoiceToTick int    `json:"voice_to_tick,omitempty"`
+	Title       string `json:"title,omitempty"`
+	Note        string `json:"note,omitempty"`
 }
 
 // ReplayVideoResult is the encoded MP4, waiting at GET /api/library/replay-videos/{video_id}.
 type ReplayVideoResult struct {
-	VideoID string  `json:"video_id"`
-	Bytes   int64   `json:"bytes"`
-	Frames  int     `json:"frames"`
-	Seconds float64 `json:"seconds"`
-	Voice   bool    `json:"voice"`
+	VideoID   string  `json:"video_id"`
+	Bytes     int64   `json:"bytes"`
+	Frames    int     `json:"frames"`
+	Seconds   float64 `json:"seconds"`
+	Voice     bool    `json:"voice"`
+	Subtitles bool    `json:"subtitles"`
 }
 
 // FrameWriter takes one JPEG frame per call, in order.

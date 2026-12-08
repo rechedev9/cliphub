@@ -18,6 +18,10 @@ var supportedFullDemoOverlaySources = map[string]bool{
 	fullDemoSubscribeSource: true,
 }
 
+func isSupportedFullDemoOverlaySource(source string) bool {
+	return supportedFullDemoOverlaySources[source] || strings.HasPrefix(source, fullDemoRoundTitleSourcePrefix)
+}
+
 // fullDemoItemOverlayEligible reports whether item encodes can carry the global
 // overlays. It is a pure function of the approved short, so the program command
 // and every item command make the same decision even though the program command
@@ -39,7 +43,7 @@ func fullDemoItemOverlayEligible(short ShortEdit) bool {
 	}
 	for i := range short.Effects {
 		effect := short.Effects[i]
-		if effect.Type != EffectImage || !supportedFullDemoOverlaySources[effect.Source] {
+		if effect.Type != EffectImage || !isSupportedFullDemoOverlaySource(effect.Source) {
 			return false
 		}
 		if strings.TrimSpace(effect.Path) == "" {

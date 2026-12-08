@@ -189,6 +189,7 @@ type Handlers struct {
 	references                 referenceCaches
 	voice                      *voiceService
 	replayVideo                *ReplayVideoDeps
+	compileVideos              *CompileVideosDeps
 	syncLog                    *store.SyncLog
 	observability              *obs.Recorder
 	clipmind                   clipmindOptions

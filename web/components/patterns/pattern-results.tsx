@@ -1,13 +1,16 @@
 'use client';
 
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
-import { Play } from 'lucide-react';
+import { Clapperboard, Play } from 'lucide-react';
 import type { PatternBlockKind, PatternResult } from '@/lib/api/patterns';
 import { TREND_LABEL, WHOLE_ROUND_ROW, entryLabel, matchCountLabel, monthLabel, ofRoundsLabel, patternReplayRefs, percentLabel, roundCountLabel } from '@/lib/analysis/pattern-finder';
 import { replayHref } from '@/lib/analysis/replay-link';
+import { currentEdition } from '@/lib/edition-routes';
 import { formatShortDate } from '@/lib/format';
+import type { VideoSource } from '@/lib/library/analysis-video';
 import { cn } from '@/lib/utils';
+import { AnalysisVideoDialog } from '@/components/analysis-video/analysis-video-dialog';
 import { EmptySample } from '@/components/analysis/empty-sample';
 import { Button } from '@/components/ui/button';
 import { Sparkline } from '@/components/ui/sparkline';
@@ -17,6 +20,7 @@ type Props = {
   /** The kind of the block whose moment each row shows. */
   timed: PatternBlockKind;
   title: string;
+  teamId?: string;
   /** Shown beside the open button, such as the save button. */
   actions?: ReactNode;
   /** Ways to widen a pattern that kept no round, shown with the empty message. */
@@ -49,8 +53,15 @@ function Figure({ label, value, children }: { label: string; value: string; chil
 }
 
 /** What the pattern found: how many rounds, how they ended, the trend and every round by match. */
-export function PatternResults({ result, timed, title, actions, widen }: Props): ReactNode {
+export function PatternResults({ result, timed, title, teamId, actions, widen }: Props): ReactNode {
+  const [video, setVideo] = useState<VideoSource[] | null>(null);
   const refs = patternReplayRefs(result);
+  const videoSources: VideoSource[] = result.matches
+    .filter((match) => match.matched.length > 0)
+    .map((match) => ({
+      matchId: match.match_id,
+      rounds: [...new Set(match.matched.map((row) => row.round))].sort((a, b) => a - b),
+    }));
   const shares = result.months.map((month) => (month.rounds === 0 ? 0 : month.matched / month.rounds));
   return (
     <div className="flex flex-col gap-3">
@@ -79,6 +90,12 @@ export function PatternResults({ result, timed, title, actions, widen }: Props):
             </Link>
           </Button>
         )}
+        {currentEdition() === 'desktop' && videoSources.length > 0 ? (
+          <Button type="button" variant="outline" size="sm" onClick={() => setVideo(videoSources)}>
+            <Clapperboard aria-hidden />
+            Crear vídeo
+          </Button>
+        ) : null}
         {actions}
       </div>
       {resultNotes(result).map((note) => (
@@ -129,6 +146,7 @@ export function PatternResults({ result, timed, title, actions, widen }: Props):
             ))}
         </ol>
       )}
+      {video ? <AnalysisVideoDialog title="Crear vídeo de estas rondas" sources={video} teamId={teamId} onClose={() => setVideo(null)} /> : null}
     </div>
   );
 }

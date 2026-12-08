@@ -5,6 +5,8 @@ import (
 	"math"
 	"strconv"
 	"strings"
+
+	"github.com/rechedev9/cliphub/internal/customhud"
 )
 
 // localProtocols keeps FFmpeg on local files and the frames pipe.
@@ -30,13 +32,21 @@ func Args(p Plan) (Command, error) {
 	cmd := Command{Args: []string{"-hide_banner", "-loglevel", "error", "-y", "-protocol_whitelist", localProtocols,
 		"-f", "image2pipe", "-framerate", fps, "-c:v", "mjpeg", "-i", "pipe:0"}}
 	voices := p.Voices()
-	if voices == nil {
-		cmd.Args = append(cmd.Args, "-map", "0:v")
+	hasASS := p.ASSFile != ""
+	videoMap := "0:v"
+	if voices == nil && !hasASS {
+		cmd.Args = append(cmd.Args, "-map", videoMap)
+	} else if voices == nil && hasASS {
+		cmd.Args = append(cmd.Args, "-vf", customhud.ASSFilter(p.ASSFile, p.FontsDir, false), "-map", videoMap)
 	} else {
 		cmd.Voice = true
 		inputs, graph := voiceGraph(p, voices)
 		for _, track := range inputs {
 			cmd.Args = append(cmd.Args, "-i", p.Tracks[track].Path)
+		}
+		if hasASS {
+			videoMap = "[vout]"
+			graph = "[0:v]" + customhud.ASSFilter(p.ASSFile, p.FontsDir, false) + "[vout];" + graph
 		}
 		if len(graph) > inlineGraphLimit && p.GraphFile != "" {
 			cmd.Graph = graph
@@ -44,7 +54,7 @@ func Args(p Plan) (Command, error) {
 		} else {
 			cmd.Args = append(cmd.Args, "-filter_complex", graph)
 		}
-		cmd.Args = append(cmd.Args, "-map", "0:v", "-map", "[aout]")
+		cmd.Args = append(cmd.Args, "-map", videoMap, "-map", "[aout]")
 	}
 	cmd.Args = append(cmd.Args, "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-r", fps)
 	if cmd.Voice {

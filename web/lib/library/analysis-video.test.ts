@@ -4,10 +4,13 @@ import type { LibraryMatch } from '../api/library.ts';
 import {
   actionBlocker,
   analysisVideoHref,
+  consumeReviewRoundTitles,
   defaultVideoPlayer,
   groupEvidenceByMatch,
+  normalizeRoundTitles,
   playsInRounds,
   roundListLabel,
+  saveReviewRoundTitles,
   videoPlayers,
 } from './analysis-video.ts';
 
@@ -65,4 +68,40 @@ test('a Short from analysis opens with every play of the chosen rounds', () => {
   assert.deepEqual(playsInRounds(plays, [9]), []);
   assert.equal(roundListLabel([12, 3, 7]), '3, 7 y 12');
   assert.equal(roundListLabel([5]), '5');
+});
+
+test('normalizeRoundTitles trims, deduplicates, and sorts by round number', () => {
+  assert.deepEqual(
+    normalizeRoundTitles([
+      { round: 9, title: '  Inicial  ' },
+      { round: 3, title: '   ' },
+      { round: 2, title: ' Eco ' },
+      { round: 9, title: '  Execute B  ' },
+    ]),
+    [
+      { round: 2, title: 'Eco' },
+      { round: 9, title: 'Execute B' },
+    ],
+  );
+});
+
+test('saveReviewRoundTitles and consumeReviewRoundTitles round-trip when storage exists', () => {
+  const store = new Map<string, string>();
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: {
+      sessionStorage: {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, val: string) => store.set(key, val),
+        removeItem: (key: string) => store.delete(key),
+      },
+    },
+  });
+  try {
+    saveReviewRoundTitles(JOB, [{ round: 4, title: 'Default A' }]);
+    assert.deepEqual(consumeReviewRoundTitles(JOB), [{ round: 4, title: 'Default A' }]);
+    assert.deepEqual(consumeReviewRoundTitles(JOB), []);
+  } finally {
+    Reflect.deleteProperty(globalThis, 'window');
+  }
 });

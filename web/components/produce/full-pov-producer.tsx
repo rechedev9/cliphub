@@ -21,6 +21,7 @@ import {
   loadFullDemoPlan,
   loadFullDemoPlanVersion,
   saveFullDemoPlan,
+  withFullDemoRoundTitles,
   withFullDemoRounds,
   FULL_DEMO_CAPTURE_VARIANT,
   type FullDemoBumperOptions,
@@ -63,7 +64,7 @@ import {
 } from '@/lib/produce/copy';
 import { formatVideoDuration, fullDemoDurationSeconds, fullDemoOrderRounds } from '@/lib/produce/full-demo-order';
 import { prettyMapName } from '@/lib/format';
-import { roundListLabel } from '@/lib/library/analysis-video';
+import { consumeReviewRoundTitles, roundListLabel } from '@/lib/library/analysis-video';
 import { BRAND_NAME } from '@/lib/product-name';
 import { getBrandKit } from '@/lib/brand-kit';
 import { getChannelStyle } from '@/lib/channel-style';
@@ -217,7 +218,9 @@ export function FullPovProducer({
           } catch {}
         }
         const drafted = isFullDemoOptions(draft) ? currentFullDemoOptions(draft) : base;
-        const initial = focus ? withFullDemoRounds(drafted, focus) : drafted;
+        const roundTargeted = focus ? withFullDemoRounds(drafted, focus) : drafted;
+        const pendingTitles = editVariant === null ? consumeReviewRoundTitles(matchId) : [];
+        const initial = pendingTitles.length > 0 ? withFullDemoRoundTitles(roundTargeted, pendingTitles) : roundTargeted;
         setRestored(fullDemoOptionsKey(initial) !== fullDemoOptionsKey(base));
         const loadedCapture = projectCaptureCheck(loaded.capture);
         setCaptureState({

@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"github.com/rechedev9/cliphub/internal/library"
 	"github.com/rechedev9/cliphub/internal/renderplan"
 	"github.com/rechedev9/cliphub/internal/subtitles"
+	"github.com/rechedev9/cliphub/internal/teamvoice"
 )
 
 func (h *Handlers) Subtitles(ctx context.Context, req subtitles.Request) (subtitles.Lookup, error) {
@@ -32,9 +34,107 @@ func (h *Handlers) Subtitles(ctx context.Context, req subtitles.Request) (subtit
 		return subtitles.Lookup{}, subtitles.ErrTranscriptFailed
 	}
 	if _, err := h.queueDemoTranscript(ctx, m, demoTranscribeRequest{}); err != nil {
+		if errors.Is(err, errNoDemoVoice) || errors.Is(err, errNoDemoFile) || errors.Is(err, errNoTranscriber) {
+			if lookup, ok, tsErr := h.teamSpeakSubtitles(ctx, m, req); ok || tsErr != nil {
+				return lookup, tsErr
+			}
+		}
 		return subtitles.Lookup{}, fmt.Errorf("the transcript cannot be queued: %w", err)
 	}
 	return subtitles.Pending(0), nil
+}
+
+func (h *Handlers) teamSpeakSubtitles(ctx context.Context, m library.Match, req subtitles.Request) (subtitles.Lookup, bool, error) {
+	v, err := h.libraryRepo.GetMatchVoice(ctx, m.ID)
+	if err != nil || len(v.Tracks) == 0 {
+		return subtitles.Lookup{}, false, nil
+	}
+	switch v.Transcript.State {
+	case library.TranscriptReady:
+		lookup, trackErr := h.teamSpeakSubtitleTrack(ctx, m, v, req)
+		return lookup, true, trackErr
+	case library.TranscriptQueued, library.TranscriptRunning:
+		return subtitles.Pending(h.voice.progressOf(m.ID)), true, nil
+	case library.TranscriptFailed:
+		return subtitles.Lookup{}, true, subtitles.ErrTranscriptFailed
+	}
+	if err := h.queueTeamSpeakTranscript(ctx, m.ID, v); err != nil {
+		return subtitles.Lookup{}, true, err
+	}
+	return subtitles.Pending(0), true, nil
+}
+
+func (h *Handlers) teamSpeakSubtitleTrack(ctx context.Context, m library.Match, v library.MatchVoice, req subtitles.Request) (subtitles.Lookup, error) {
+	lines, err := h.libraryRepo.ListVoiceLines(ctx, library.VoiceLineFilter{MatchIDs: []uuid.UUID{m.ID}, Limit: library.MaxVoiceLineList})
+	if err != nil {
+		return subtitles.Lookup{}, err
+	}
+	team := teamOf(m, req.Target)
+	var roster []string
+	for _, p := range m.Players {
+		if p.TeamKey == team {
+			roster = append(roster, p.SteamID64)
+		}
+	}
+	rate := m.Tickrate
+	if rate <= 0 {
+		rate = 64
+	}
+	tracks := map[int]library.VoiceTrack{}
+	for _, t := range v.Tracks {
+		tracks[t.Track] = t
+	}
+	track := subtitles.Track{Phrases: []subtitles.Phrase{}, Hidden: req.Hidden}
+	for i, l := range lines {
+		if l.Text == "" {
+			continue
+		}
+		vt := tracks[l.Track]
+		startTick := int(math.Round(float64(l.StartMS+v.Sync.OffsetMS) * rate / 1000))
+		endTick := int(math.Round(float64(l.EndMS+v.Sync.OffsetMS) * rate / 1000))
+		if endTick <= 0 {
+			continue
+		}
+		startTick = max(0, startTick)
+		if endTick <= startTick {
+			continue
+		}
+		speaker := cmp.Or(vt.Label, fmt.Sprintf("Voz %d", l.Track))
+		slot := l.Track
+		if vt.SteamID64 != "" {
+			slot = subtitles.Slot(roster, vt.SteamID64)
+		}
+		track.Phrases = append(track.Phrases, subtitles.Phrase{
+			ID:        fmt.Sprintf("ts-%s-%d", m.ID, i),
+			Speaker:   speaker,
+			SteamID64: vt.SteamID64,
+			Slot:      slot,
+			Text:      l.Text,
+			StartTick: startTick,
+			EndTick:   endTick,
+		})
+	}
+	return subtitles.Ready(track), nil
+}
+
+func (h *Handlers) queueTeamSpeakTranscript(ctx context.Context, matchID uuid.UUID, v library.MatchVoice) error {
+	if v.Transcript.State == library.TranscriptQueued || v.Transcript.State == library.TranscriptRunning || v.Transcript.State == library.TranscriptReady {
+		return nil
+	}
+	if !h.transcriberUsable() {
+		return errNoTranscriber
+	}
+	if err := h.libraryRepo.SetVoiceTranscript(ctx, library.VoiceTranscriptUpdate{
+		MatchID:    matchID,
+		Transcript: library.VoiceTranscript{State: library.TranscriptQueued, Model: teamvoice.Pinned.ModelName},
+	}); err != nil {
+		return err
+	}
+	if !h.enqueueTranscript(voiceJob{matchID: matchID}) {
+		_ = h.libraryRepo.SetVoiceTranscript(ctx, library.VoiceTranscriptUpdate{MatchID: matchID, Transcript: v.Transcript})
+		return errQueueFull
+	}
+	return nil
 }
 
 func (h *Handlers) subtitleTrack(ctx context.Context, m library.Match, req subtitles.Request) (subtitles.Lookup, error) {
@@ -95,6 +195,11 @@ func (h *Handlers) queueSubtitles(ctx context.Context, jobID uuid.UUID, edit ren
 	m, err := h.subtitleMatch(ctx, jobID)
 	if err == nil {
 		_, err = h.queueDemoTranscript(ctx, m, demoTranscribeRequest{})
+		if errors.Is(err, errNoDemoVoice) {
+			if v, vErr := h.libraryRepo.GetMatchVoice(ctx, m.ID); vErr == nil && len(v.Tracks) > 0 {
+				err = h.queueTeamSpeakTranscript(ctx, m.ID, v)
+			}
+		}
 	}
 	if err != nil {
 		log.Printf("httpapi: queue the transcript for the subtitles of job %s: %v", jobID, err)

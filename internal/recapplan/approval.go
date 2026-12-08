@@ -80,6 +80,13 @@ func ResolveApproval(ctx context.Context, store storage.Storage, id uuid.UUID, d
 		if err != nil {
 			return Snapshot{}, &Error{ErrVoiceDecode, err.Error()}
 		}
+		if extraction.Result.Availability == voicecomms.NoPackets && d.Voice.ExtractorVersion == voicecomms.TeamSpeakExtractorVersion && d.Voice.IndexRef != "" {
+			tsStored, tsErr := voicecomms.LoadStoredByIndex(ctx, store, d.Voice.IndexRef, d.Voice.IndexHash, voicecomms.TeamSpeakExtractorVersion)
+			if tsErr != nil {
+				return Snapshot{}, &Error{ErrPlanStale, "TeamSpeak voice recording changed or is unavailable; plan and approve again"}
+			}
+			extraction = tsStored
+		}
 		voice = VoiceFromExtraction(extraction)
 	}
 	replanned, err := Plan(facts, d.Options, voice, d.Assets, artifacts.FullDemoFactsKey(id))

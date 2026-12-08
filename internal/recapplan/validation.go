@@ -385,6 +385,20 @@ func (o Options) Validate() error {
 			return fmt.Errorf("selected rounds must be increasing round numbers from 1 to 999")
 		}
 	}
+	if len(o.RoundTitles) > MaxSelectedRounds {
+		return fmt.Errorf("a full demo takes at most %d round titles", MaxSelectedRounds)
+	}
+	seenRoundTitles := map[int]bool{}
+	for _, rt := range o.RoundTitles {
+		if rt.Round < 1 || rt.Round > 999 || seenRoundTitles[rt.Round] {
+			return fmt.Errorf("round title round %d must be unique and between 1 and 999", rt.Round)
+		}
+		seenRoundTitles[rt.Round] = true
+		trimmed := strings.TrimSpace(rt.Title)
+		if trimmed == "" || utf8.RuneCountInString(trimmed) > MaxRoundTitleRunes {
+			return fmt.Errorf("round title for round %d must be 1 to %d characters", rt.Round, MaxRoundTitleRunes)
+		}
+	}
 	seen := map[string]bool{}
 	for _, r := range o.Editorial.ManualRanges {
 		if r.RoundID == "" || seen[r.RoundID] || r.StartTick < 0 || r.EndTick <= r.StartTick {
