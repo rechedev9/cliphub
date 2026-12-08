@@ -42,21 +42,28 @@ type Moment struct {
 	// ClutchWon says whether the player's team took a clutch round; nil when not a clutch or unknown.
 	ClutchWon *bool `json:"clutch_won,omitempty"`
 	// WinProbSwing adds the round-win chance the play's kills gave the player's side.
-	WinProbSwing    float64        `json:"win_prob_swing,omitempty"`
-	TickStart       int            `json:"tick_start"`
-	TickEnd         int            `json:"tick_end"`
-	TimeStart       float64        `json:"time_start_seconds,omitempty"`
-	TimeEnd         float64        `json:"time_end_seconds,omitempty"`
-	DurationSeconds float64        `json:"duration_seconds"`
-	Score           float64        `json:"score"`
-	ReasonCodes     []string       `json:"reason_codes"`
-	Events          Events         `json:"events"`
-	Weapons         []string       `json:"weapons,omitempty"`
-	Victims         []string       `json:"victims,omitempty"`
-	Utility         []UtilityEvent `json:"utility,omitempty"`
-	Warnings        []string       `json:"warnings,omitempty"`
-	DefaultVariant  string         `json:"default_variant"`
-	Death           *Death         `json:"death,omitempty"`
+	WinProbSwing    float64          `json:"win_prob_swing,omitempty"`
+	TickStart       int              `json:"tick_start"`
+	TickEnd         int              `json:"tick_end"`
+	TimeStart       float64          `json:"time_start_seconds,omitempty"`
+	TimeEnd         float64          `json:"time_end_seconds,omitempty"`
+	DurationSeconds float64          `json:"duration_seconds"`
+	KillSpanSeconds float64          `json:"kill_span_seconds,omitempty"`
+	Score           float64          `json:"score"`
+	ScoreComponents []ScoreComponent `json:"score_components,omitempty"`
+	ReasonCodes     []string         `json:"reason_codes"`
+	Events          Events           `json:"events"`
+	Weapons         []string         `json:"weapons,omitempty"`
+	Victims         []string         `json:"victims,omitempty"`
+	Utility         []UtilityEvent   `json:"utility,omitempty"`
+	Warnings        []string         `json:"warnings,omitempty"`
+	DefaultVariant  string           `json:"default_variant"`
+	Death           *Death           `json:"death,omitempty"`
+}
+
+type ScoreComponent struct {
+	Code   string  `json:"code"`
+	Points float64 `json:"points"`
 }
 
 // Death is how the target died in a death clip.
@@ -147,10 +154,15 @@ func buildMoment(index int, segment killplan.Segment, plan killplan.Plan) Moment
 	if clutchWon != nil && *clutchWon {
 		reasons = insertReason(reasons, ReasonClutchWon)
 	}
+	if isDecisiveRound(segment.Round, plan.Rounds) {
+		reasons = insertReason(reasons, ReasonDecisiveRound)
+	}
 	warnings := warnings(segment, tickrate)
 	duration := durationSeconds(segment, tickrate)
+	killSpan := killSpanSeconds(segment, tickrate)
 	timeStart, timeEnd := timeRangeSeconds(segment, tickrate)
 	swing := segmentWinSwing(segment)
+	scoreVal, scoreComponents := score(scoreInput{events: events, duration: duration, clutchVs: segmentClutchVs(segment), clutchWon: clutchWon, fast: fast, swing: swing, reasons: reasons})
 	return Moment{
 		ID:              fmt.Sprintf("mom-%03d", index),
 		Source:          "killplan",
@@ -168,7 +180,9 @@ func buildMoment(index int, segment killplan.Segment, plan killplan.Plan) Moment
 		TimeStart:       timeStart,
 		TimeEnd:         timeEnd,
 		DurationSeconds: duration,
-		Score:           score(scoreInput{events: events, duration: duration, clutchVs: segmentClutchVs(segment), clutchWon: clutchWon, fast: fast, swing: swing, reasons: reasons}),
+		KillSpanSeconds: killSpan,
+		Score:           scoreVal,
+		ScoreComponents: scoreComponents,
 		ReasonCodes:     reasons,
 		Events:          events,
 		Weapons:         append([]string(nil), events.Weapons...),
@@ -408,34 +422,66 @@ var fastBonus = map[string]float64{ReasonFastDouble: 0.06, ReasonFastTriple: 0.1
 
 // score adds points for what makes a play worth watching and maps them to
 // 0..1 with 1-e^-x, so big plays keep their order instead of tying at a cap.
-func score(in scoreInput) float64 {
+func score(in scoreInput) (float64, []ScoreComponent) {
 	e := in.events
-	points := 0.2
-	points += float64(e.Kills) * 0.22
-	points += float64(e.Headshots) * 0.06
-	points += float64(e.Wallbangs) * 0.08
-	points += float64(e.NoScopes) * 0.1
-	points += float64(e.ThroughSmoke) * 0.08
-	points += float64(e.AttackerBlind) * 0.08
-	points += float64(e.Flicks) * 0.06
-	points += float64(e.KnownLineups) * 0.18
-	points += float64(e.UnknownLineups) * 0.08
-	if in.duration > 0 && in.duration <= 18 {
-		points += 0.08
-	}
-	if in.clutchVs > 0 {
-		points += 0.08 * float64(in.clutchVs)
-		if in.clutchWon != nil && *in.clutchWon {
-			points += 0.15 + 0.05*float64(in.clutchVs)
+	points := 0.0
+	var components []ScoreComponent
+	add := func(code string, p float64) {
+		points += p
+		if p != 0 {
+			components = append(components, ScoreComponent{Code: code, Points: math.Round(p*1000) / 1000})
 		}
 	}
-	points += fastBonus[in.fast]
-	for _, reason := range in.reasons {
-		points += playKindBonus[reason]
+	add("base", 0.2)
+	if e.Kills > 0 {
+		add("kills", float64(e.Kills)*0.22)
 	}
-	points += 0.6 * in.swing
+	if e.Headshots > 0 {
+		add("headshots", float64(e.Headshots)*0.06)
+	}
+	if e.Wallbangs > 0 {
+		add("wallbangs", float64(e.Wallbangs)*0.08)
+	}
+	if e.NoScopes > 0 {
+		add("noscopes", float64(e.NoScopes)*0.1)
+	}
+	if e.ThroughSmoke > 0 {
+		add("through_smoke", float64(e.ThroughSmoke)*0.08)
+	}
+	if e.AttackerBlind > 0 {
+		add("attacker_blind", float64(e.AttackerBlind)*0.08)
+	}
+	if e.Flicks > 0 {
+		add("flicks", float64(e.Flicks)*0.06)
+	}
+	if e.KnownLineups > 0 {
+		add("known_lineups", float64(e.KnownLineups)*0.18)
+	}
+	if e.UnknownLineups > 0 {
+		add("unknown_lineups", float64(e.UnknownLineups)*0.08)
+	}
+	if in.duration > 0 && in.duration <= 18 {
+		add("compact_duration", 0.08)
+	}
+	if in.clutchVs > 0 {
+		add("clutch", 0.08*float64(in.clutchVs))
+		if in.clutchWon != nil && *in.clutchWon {
+			add("clutch_won", 0.15+0.05*float64(in.clutchVs))
+		}
+	}
+	if p := fastBonus[in.fast]; p > 0 {
+		add(in.fast, p)
+	}
+	for _, reason := range in.reasons {
+		if p := playKindBonus[reason]; p > 0 {
+			add(reason, p)
+		}
+	}
+	if in.swing != 0 {
+		add("win_prob_swing", 0.6*in.swing)
+	}
 	value := 1 - math.Exp(-math.Max(points, 0))
-	return math.Round(value*1000) / 1000
+	return math.Round(value*1000) / 1000, components
 }
 
 func multiPOVSteamID(plan killplan.Plan, segment killplan.Segment) string {

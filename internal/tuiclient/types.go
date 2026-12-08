@@ -144,26 +144,33 @@ type MomentsDocument struct {
 	Moments       []Moment  `json:"moments"`
 }
 
+type ScoreComponent struct {
+	Code   string  `json:"code"`
+	Points float64 `json:"points"`
+}
+
 type Moment struct {
-	ID              string       `json:"id"`
-	SegmentID       string       `json:"segment_id"`
-	Player          string       `json:"player,omitempty"`
-	SteamID64       string       `json:"steamid64,omitempty"`
-	Map             string       `json:"map,omitempty"`
-	Round           int          `json:"round"`
-	Side            string       `json:"side,omitempty"`
-	ClutchVs        int          `json:"clutch_vs,omitempty"`
-	ClutchWon       *bool        `json:"clutch_won,omitempty"`
-	WinProbSwing    float64      `json:"win_prob_swing,omitempty"`
-	TickStart       int          `json:"tick_start"`
-	DurationSeconds float64      `json:"duration_seconds"`
-	Score           float64      `json:"score"`
-	ReasonCodes     []string     `json:"reason_codes"`
-	Events          MomentEvents `json:"events"`
-	Weapons         []string     `json:"weapons,omitempty"`
-	Victims         []string     `json:"victims,omitempty"`
-	DefaultVariant  string       `json:"default_variant"`
-	Death           *MomentDeath `json:"death,omitempty"`
+	ID              string           `json:"id"`
+	SegmentID       string           `json:"segment_id"`
+	Player          string           `json:"player,omitempty"`
+	SteamID64       string           `json:"steamid64,omitempty"`
+	Map             string           `json:"map,omitempty"`
+	Round           int              `json:"round"`
+	Side            string           `json:"side,omitempty"`
+	ClutchVs        int              `json:"clutch_vs,omitempty"`
+	ClutchWon       *bool            `json:"clutch_won,omitempty"`
+	WinProbSwing    float64          `json:"win_prob_swing,omitempty"`
+	TickStart       int              `json:"tick_start"`
+	DurationSeconds float64          `json:"duration_seconds"`
+	KillSpanSeconds float64          `json:"kill_span_seconds,omitempty"`
+	Score           float64          `json:"score"`
+	ScoreComponents []ScoreComponent `json:"score_components,omitempty"`
+	ReasonCodes     []string         `json:"reason_codes"`
+	Events          MomentEvents     `json:"events"`
+	Weapons         []string         `json:"weapons,omitempty"`
+	Victims         []string         `json:"victims,omitempty"`
+	DefaultVariant  string           `json:"default_variant"`
+	Death           *MomentDeath     `json:"death,omitempty"`
 }
 
 // MomentDeath is how the target died in a death clip.

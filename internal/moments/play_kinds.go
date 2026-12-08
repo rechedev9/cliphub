@@ -22,10 +22,11 @@ const (
 // Reason codes for the kind of play: the round's opening kill, a flick, a
 // post-plant CT kill in a round won by defuse, and a round won on an eco.
 const (
-	ReasonEntry  = "entry"
-	ReasonFlick  = "flick"
-	ReasonRetake = "retake"
-	ReasonEcoWin = "eco_win"
+	ReasonEntry         = "entry"
+	ReasonFlick         = "flick"
+	ReasonRetake        = "retake"
+	ReasonEcoWin        = "eco_win"
+	ReasonDecisiveRound = "decisive_round"
 )
 
 // fastWindows are the named fast multi-kills, biggest first: N kills within the seconds.
@@ -93,4 +94,57 @@ func insertReason(reasons []string, reason string) []string {
 		return reasons
 	}
 	return slices.Insert(reasons, i, reason)
+}
+
+func killSpanSeconds(segment killplan.Segment, tickrate int) float64 {
+	if tickrate <= 0 || len(segment.Kills) < 2 {
+		return 0
+	}
+	minTick, maxTick := segment.Kills[0].Tick, segment.Kills[0].Tick
+	for _, kill := range segment.Kills[1:] {
+		if kill.Tick < minTick {
+			minTick = kill.Tick
+		}
+		if kill.Tick > maxTick {
+			maxTick = kill.Tick
+		}
+	}
+	if maxTick <= minTick {
+		return 0
+	}
+	return math.Round((float64(maxTick-minTick)/float64(tickrate))*1000) / 1000
+}
+
+func isDecisiveRound(round int, rounds []killplan.RoundResult) bool {
+	if round <= 1 || len(rounds) == 0 {
+		return false
+	}
+	byRound := make(map[int]killplan.RoundResult, len(rounds))
+	for _, r := range rounds {
+		if r.Number <= 0 {
+			continue
+		}
+		if _, exists := byRound[r.Number]; !exists {
+			byRound[r.Number] = r
+		}
+	}
+	teamScore, oppScore := 0, 0
+	for n := 1; n < round; n++ {
+		r, ok := byRound[n]
+		if !ok || (r.Winner != SideCT && r.Winner != SideT) || (r.TargetSide != SideCT && r.TargetSide != SideT) {
+			return false
+		}
+		if r.Winner == r.TargetSide {
+			teamScore++
+		} else {
+			oppScore++
+		}
+	}
+	if teamScore >= 12 && oppScore >= 12 {
+		return true
+	}
+	if teamScore == 12 || oppScore == 12 {
+		return true
+	}
+	return teamScore == oppScore && teamScore >= 10
 }

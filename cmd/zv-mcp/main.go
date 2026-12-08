@@ -153,8 +153,9 @@ play that long before its first kill, never before its round starts, and two pla
 become one capture named by the first id; it needs no new analysis. There is no cap on the plays or the length.
 auto_pov_summary on that job with the same pre_roll_seconds is Elegir automáticamente: the best plays within about 180 s.
 list_moments ranks plays by score (kills, clutch size and whether it was won, fast multi-kills, noscopes,
-kills through smoke or while blind, entry (opening kill), retake, eco_win, flick, and win_prob_swing, the round-win chance the play gave); kinds filters by
-those reason codes, as Elegir las mejores and the play filters in Studio do. Format landscape-16x9 with preset gameplay-pov-60 gives the horizontal best-moments video.
+kills through smoke or while blind, entry (opening kill), retake, eco_win, flick, and win_prob_swing, the round-win chance the play gave),
+and returns score_components (each factor's raw points before the 0..1 curve) and kill_span_seconds (real seconds between first and last kill); kinds filters by
+those reason codes (including decisive_round for match point, tied late rounds, and overtime), as Elegir las mejores and the play filters in Studio do. Format landscape-16x9 with preset gameplay-pov-60 gives the horizontal best-moments video.
 generate_short and render_full_demo return a variant: pass it to wait_for_job to follow the render.
 While that capture waits for CS2, wait_for_job answers running with stage "capture queued". When the capture fails
 and the earlier recording is kept, it answers with the capture's failure_code (capture_failed when it has none): no new

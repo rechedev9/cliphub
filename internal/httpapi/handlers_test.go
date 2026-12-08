@@ -1680,7 +1680,7 @@ func TestGetMomentsReturnsDerivedMomentDocument(t *testing.T) {
 	if rw.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body=%s", rw.Code, rw.Body.String())
 	}
-	for _, want := range []string{`"schema_version":"1.0"`, `"segment_id":"seg-001"`, `"awp"`, `"headshot"`} {
+	for _, want := range []string{`"schema_version":"1.0"`, `"segment_id":"seg-001"`, `"awp"`, `"headshot"`, `"score_components"`} {
 		if !strings.Contains(rw.Body.String(), want) {
 			t.Fatalf("body missing %s: %s", want, rw.Body.String())
 		}

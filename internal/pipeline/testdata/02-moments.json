@@ -12,7 +12,26 @@
     "time_start_seconds": 353.625,
     "time_end_seconds": 362.734,
     "duration_seconds": 9.109,
+    "kill_span_seconds": 1.109,
     "score": 0.542,
+    "score_components": [
+      {
+        "code": "base",
+        "points": 0.2
+      },
+      {
+        "code": "kills",
+        "points": 0.44
+      },
+      {
+        "code": "compact_duration",
+        "points": 0.08
+      },
+      {
+        "code": "fast_double",
+        "points": 0.06
+      }
+    ],
     "reason_codes": [
       "fast_double",
       "multi_kill",
@@ -46,7 +65,26 @@
     "time_start_seconds": 959.313,
     "time_end_seconds": 966.063,
     "duration_seconds": 6.75,
+    "kill_span_seconds": 1.75,
     "score": 0.542,
+    "score_components": [
+      {
+        "code": "base",
+        "points": 0.2
+      },
+      {
+        "code": "kills",
+        "points": 0.44
+      },
+      {
+        "code": "headshots",
+        "points": 0.06
+      },
+      {
+        "code": "compact_duration",
+        "points": 0.08
+      }
+    ],
     "reason_codes": [
       "headshot",
       "multi_kill",
@@ -82,6 +120,24 @@
     "time_end_seconds": 282.859,
     "duration_seconds": 8,
     "score": 0.429,
+    "score_components": [
+      {
+        "code": "base",
+        "points": 0.2
+      },
+      {
+        "code": "kills",
+        "points": 0.22
+      },
+      {
+        "code": "headshots",
+        "points": 0.06
+      },
+      {
+        "code": "compact_duration",
+        "points": 0.08
+      }
+    ],
     "reason_codes": [
       "headshot"
     ],
@@ -114,6 +170,24 @@
     "time_end_seconds": 338.5,
     "duration_seconds": 8,
     "score": 0.429,
+    "score_components": [
+      {
+        "code": "base",
+        "points": 0.2
+      },
+      {
+        "code": "kills",
+        "points": 0.22
+      },
+      {
+        "code": "headshots",
+        "points": 0.06
+      },
+      {
+        "code": "compact_duration",
+        "points": 0.08
+      }
+    ],
     "reason_codes": [
       "headshot",
       "rifle"
@@ -147,6 +221,24 @@
     "time_end_seconds": 442.375,
     "duration_seconds": 8,
     "score": 0.429,
+    "score_components": [
+      {
+        "code": "base",
+        "points": 0.2
+      },
+      {
+        "code": "kills",
+        "points": 0.22
+      },
+      {
+        "code": "headshots",
+        "points": 0.06
+      },
+      {
+        "code": "compact_duration",
+        "points": 0.08
+      }
+    ],
     "reason_codes": [
       "headshot",
       "rifle"
@@ -180,6 +272,24 @@
     "time_end_seconds": 465.859,
     "duration_seconds": 8,
     "score": 0.429,
+    "score_components": [
+      {
+        "code": "base",
+        "points": 0.2
+      },
+      {
+        "code": "kills",
+        "points": 0.22
+      },
+      {
+        "code": "headshots",
+        "points": 0.06
+      },
+      {
+        "code": "compact_duration",
+        "points": 0.08
+      }
+    ],
     "reason_codes": [
       "headshot",
       "rifle"
@@ -213,6 +323,24 @@
     "time_end_seconds": 820.984,
     "duration_seconds": 8,
     "score": 0.429,
+    "score_components": [
+      {
+        "code": "base",
+        "points": 0.2
+      },
+      {
+        "code": "kills",
+        "points": 0.22
+      },
+      {
+        "code": "headshots",
+        "points": 0.06
+      },
+      {
+        "code": "compact_duration",
+        "points": 0.08
+      }
+    ],
     "reason_codes": [
       "headshot",
       "rifle"
@@ -246,6 +374,24 @@
     "time_end_seconds": 1037.797,
     "duration_seconds": 8,
     "score": 0.429,
+    "score_components": [
+      {
+        "code": "base",
+        "points": 0.2
+      },
+      {
+        "code": "kills",
+        "points": 0.22
+      },
+      {
+        "code": "headshots",
+        "points": 0.06
+      },
+      {
+        "code": "compact_duration",
+        "points": 0.08
+      }
+    ],
     "reason_codes": [
       "headshot",
       "rifle"
@@ -279,6 +425,24 @@
     "time_end_seconds": 1370.188,
     "duration_seconds": 8,
     "score": 0.429,
+    "score_components": [
+      {
+        "code": "base",
+        "points": 0.2
+      },
+      {
+        "code": "kills",
+        "points": 0.22
+      },
+      {
+        "code": "headshots",
+        "points": 0.06
+      },
+      {
+        "code": "compact_duration",
+        "points": 0.08
+      }
+    ],
     "reason_codes": [
       "headshot"
     ],
@@ -311,6 +475,24 @@
     "time_end_seconds": 1463.719,
     "duration_seconds": 8,
     "score": 0.429,
+    "score_components": [
+      {
+        "code": "base",
+        "points": 0.2
+      },
+      {
+        "code": "kills",
+        "points": 0.22
+      },
+      {
+        "code": "headshots",
+        "points": 0.06
+      },
+      {
+        "code": "compact_duration",
+        "points": 0.08
+      }
+    ],
     "reason_codes": [
       "headshot"
     ],
@@ -343,6 +525,24 @@
     "time_end_seconds": 1564.547,
     "duration_seconds": 8,
     "score": 0.429,
+    "score_components": [
+      {
+        "code": "base",
+        "points": 0.2
+      },
+      {
+        "code": "kills",
+        "points": 0.22
+      },
+      {
+        "code": "headshots",
+        "points": 0.06
+      },
+      {
+        "code": "compact_duration",
+        "points": 0.08
+      }
+    ],
     "reason_codes": [
       "headshot",
       "rifle"
@@ -376,6 +576,20 @@
     "time_end_seconds": 194,
     "duration_seconds": 8,
     "score": 0.393,
+    "score_components": [
+      {
+        "code": "base",
+        "points": 0.2
+      },
+      {
+        "code": "kills",
+        "points": 0.22
+      },
+      {
+        "code": "compact_duration",
+        "points": 0.08
+      }
+    ],
     "reason_codes": [],
     "events": {
       "kills": 1,
@@ -405,6 +619,20 @@
     "time_end_seconds": 432.984,
     "duration_seconds": 8,
     "score": 0.393,
+    "score_components": [
+      {
+        "code": "base",
+        "points": 0.2
+      },
+      {
+        "code": "kills",
+        "points": 0.22
+      },
+      {
+        "code": "compact_duration",
+        "points": 0.08
+      }
+    ],
     "reason_codes": [
       "rifle"
     ],
@@ -436,6 +664,20 @@
     "time_end_seconds": 551.547,
     "duration_seconds": 8,
     "score": 0.393,
+    "score_components": [
+      {
+        "code": "base",
+        "points": 0.2
+      },
+      {
+        "code": "kills",
+        "points": 0.22
+      },
+      {
+        "code": "compact_duration",
+        "points": 0.08
+      }
+    ],
     "reason_codes": [
       "awp"
     ],
@@ -467,6 +709,20 @@
     "time_end_seconds": 631.672,
     "duration_seconds": 8,
     "score": 0.393,
+    "score_components": [
+      {
+        "code": "base",
+        "points": 0.2
+      },
+      {
+        "code": "kills",
+        "points": 0.22
+      },
+      {
+        "code": "compact_duration",
+        "points": 0.08
+      }
+    ],
     "reason_codes": [
       "rifle"
     ],
@@ -498,6 +754,20 @@
     "time_end_seconds": 1023.797,
     "duration_seconds": 8,
     "score": 0.393,
+    "score_components": [
+      {
+        "code": "base",
+        "points": 0.2
+      },
+      {
+        "code": "kills",
+        "points": 0.22
+      },
+      {
+        "code": "compact_duration",
+        "points": 0.08
+      }
+    ],
     "reason_codes": [
       "rifle"
     ],
@@ -529,6 +799,20 @@
     "time_end_seconds": 1279.094,
     "duration_seconds": 8,
     "score": 0.393,
+    "score_components": [
+      {
+        "code": "base",
+        "points": 0.2
+      },
+      {
+        "code": "kills",
+        "points": 0.22
+      },
+      {
+        "code": "compact_duration",
+        "points": 0.08
+      }
+    ],
     "reason_codes": [
       "pistol"
     ],
@@ -560,6 +844,20 @@
     "time_end_seconds": 1408.813,
     "duration_seconds": 5,
     "score": 0.393,
+    "score_components": [
+      {
+        "code": "base",
+        "points": 0.2
+      },
+      {
+        "code": "kills",
+        "points": 0.22
+      },
+      {
+        "code": "compact_duration",
+        "points": 0.08
+      }
+    ],
     "reason_codes": [],
     "events": {
       "kills": 1,
@@ -589,6 +887,20 @@
     "time_end_seconds": 1489.266,
     "duration_seconds": 8,
     "score": 0.393,
+    "score_components": [
+      {
+        "code": "base",
+        "points": 0.2
+      },
+      {
+        "code": "kills",
+        "points": 0.22
+      },
+      {
+        "code": "compact_duration",
+        "points": 0.08
+      }
+    ],
     "reason_codes": [],
     "events": {
       "kills": 1,
@@ -618,6 +930,20 @@
     "time_end_seconds": 1947.234,
     "duration_seconds": 8,
     "score": 0.393,
+    "score_components": [
+      {
+        "code": "base",
+        "points": 0.2
+      },
+      {
+        "code": "kills",
+        "points": 0.22
+      },
+      {
+        "code": "compact_duration",
+        "points": 0.08
+      }
+    ],
     "reason_codes": [
       "rifle"
     ],
@@ -649,6 +975,20 @@
     "time_end_seconds": 1984.625,
     "duration_seconds": 5,
     "score": 0.393,
+    "score_components": [
+      {
+        "code": "base",
+        "points": 0.2
+      },
+      {
+        "code": "kills",
+        "points": 0.22
+      },
+      {
+        "code": "compact_duration",
+        "points": 0.08
+      }
+    ],
     "reason_codes": [
       "rifle"
     ],
