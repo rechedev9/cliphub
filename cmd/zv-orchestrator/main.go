@@ -307,6 +307,7 @@ func run() error {
 		recordWorker.UseEnqueuer(queue)
 		recordWorker.UseTerminalFiles(terminalFiles)
 	}
+	parserWorker.UseEnqueuer(queue)
 	// Shorts older Studios downloaded from the retired cloud stay listed; this
 	// also deletes the cloud client store and its device token.
 	var imported httpapi.ImportedVideos

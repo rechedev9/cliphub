@@ -99,6 +99,12 @@ func UniqueScope(task *asynq.Task) (scope string, ok bool) {
 			return "", false
 		}
 		return TypeRenderTimeline + ":" + p.ProjectID.String(), true
+	case TypeAnalyzeTactical:
+		var p AnalyzeTacticalPayload
+		if json.Unmarshal(task.Payload(), &p) != nil || p.JobID == uuid.Nil {
+			return "", false
+		}
+		return TypeAnalyzeTactical + ":" + p.JobID.String(), true
 	default:
 		return "", false
 	}

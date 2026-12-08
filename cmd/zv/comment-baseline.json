@@ -65,7 +65,7 @@
   "cmd/zv-mcp/remote.go": 14,
   "cmd/zv-mcp/remote_test.go": 1,
   "cmd/zv-mcp/replay.go": 16,
-  "cmd/zv-mcp/replay_gif.go": 2,
+  "cmd/zv-mcp/replay_gif.go": 1,
   "cmd/zv-mcp/replay_test.go": 2,
   "cmd/zv-mcp/replay_video.go": 4,
   "cmd/zv-mcp/report_evidence.go": 2,

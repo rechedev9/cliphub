@@ -357,6 +357,7 @@ Write:
 | `delete_storage_file` | `GET /api/storage/files` (the server only accepts a path its last list returned; a `studio_demo` goes with `delete_demo`), then `POST /api/storage/files/delete` | yes |
 | `reveal_storage_file` | `GET /api/storage/files`, then `POST /api/storage/files/reveal` (File Explorer on this PC) | no |
 | `sync_steam_matches` | `POST /api/steam/matches/sync`; `history_not_configured` and `need_known_code` point the user to Ajustes | no |
+| `export_play_gif` | `GET /api/jobs/{id}/moments` (or `/deaths` with `deaths`), `GET /api/jobs/{id}/tactical/status` (and `POST /api/jobs/{id}/tactical` if `none`, polling until `ready`), `GET /api/jobs/{id}/tactical`, `GET /api/jobs/{id}/tactical/rounds/{round}` and `GET /api/maps/{map}/radar`; renders the play's tick tramo as a looping `.gif` at `path` (or a temporary `.gif` when omitted), matching `Ver en 2D` | no |
 | `clipmind_sync` | `POST /api/clipmind/sync` (Sincronizar ahora); `409` when Studio is not signed in | no |
 | `clipmind_disconnect` | `DELETE /api/clipmind/account` (Desconectar): the library on this PC stays | no |
 | `import_share_code` | `POST /api/steam/import` with `code` only: Studio downloads with the Steam session the user started in the UI, else `steam_credentials_required` asks the user to sign in there. Makes a Crear job. `check_only` posts `POST /api/steam/sharecode` instead, as the share code field does: `resolved` when Valve names the demo, `decoded` otherwise, and no job | no |

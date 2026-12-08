@@ -119,6 +119,7 @@ export const studioQueryKeys = {
   tactical: {
     all: ['tactical'] as const,
     status: (jobId: string) => ['tactical', 'status', jobId] as const,
+    analysis: (jobId: string) => ['tactical', 'analysis', jobId] as const,
   },
   clipmind: {
     all: ['clipmind'] as const,

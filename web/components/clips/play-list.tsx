@@ -1,10 +1,11 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Play } from '@/lib/api/types';
 import { Button } from '@/components/ui/button';
 import type { FormatTone } from '@/components/studio/format-tone';
 import { roundOrdinals } from '@/lib/produce/round-ordinals';
+import { PlayPreview2DDialog } from './play-preview-2d-dialog';
 import { PlayRow } from './play-row';
 
 export type PlayListProps = {
@@ -54,6 +55,7 @@ export function PlayList({
   onSelectAll,
   onClear,
 }: PlayListProps): ReactNode {
+  const [previewPlay, setPreviewPlay] = useState<Play | null>(null);
   const rows = visibleIds ? plays.filter((play) => visibleIds.has(play.id)) : plays;
   const allSelected = rows.length > 0 && rows.every((play) => selectedIds.has(play.id));
   // Short order is plan order filtered by membership — the same rule the page
@@ -111,9 +113,17 @@ export function PlayList({
             note={notes?.get(play.id)}
             tone={tone}
             onToggle={() => onToggle(play.id)}
+            onPreview2D={() => setPreviewPlay(play)}
           />
         ))}
       </div>
+      <PlayPreview2DDialog
+        play={previewPlay}
+        open={previewPlay !== null}
+        onOpenChange={(open) => {
+          if (!open) setPreviewPlay(null);
+        }}
+      />
     </section>
   );
 }

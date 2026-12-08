@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, RefreshCw, TriangleAlert } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -67,6 +67,7 @@ async function resolvePartida(id: string): Promise<Resolved> {
 /** The /partidas/[id] page: resolves the id, then shows the library record or its scan in progress. */
 export function PartidaRecord({ id }: { id: string }): ReactNode {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const activity = useStudioActivity();
   const [resolved, setResolved] = useState<Resolved>({ kind: 'loading' });
@@ -110,8 +111,10 @@ export function PartidaRecord({ id }: { id: string }): ReactNode {
   const pendingMatchId = pendingDemo?.match_id;
 
   useEffect(() => {
-    if (pendingMatchId !== undefined) router.replace(matchHref(pendingMatchId));
-  }, [pendingMatchId, router]);
+    if (pendingMatchId === undefined) return;
+    const qs = searchParams.toString();
+    router.replace(qs === '' ? matchHref(pendingMatchId) : `${matchHref(pendingMatchId)}?${qs}`);
+  }, [pendingMatchId, router, searchParams]);
 
   switch (resolved.kind) {
     case 'loading':

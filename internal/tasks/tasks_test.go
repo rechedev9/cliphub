@@ -303,6 +303,7 @@ func TestUniqueScope(t *testing.T) {
 	renderA := must(NewRenderVariantTask(jobA, testRenderVariant, "", 0, nil, edit, nil))
 	streamA := must(NewRenderStreamClipTask(jobA, "streamer-40-60"))
 	timeline := must(NewRenderTimelineTask(RenderTimelinePayload{ProjectID: projectID, Fingerprint: strings.Repeat("ab", 32)}))
+	tacticalA := must(NewAnalyzeTacticalTask(jobA, 8))
 	parseA := must(NewParseDemoTask(jobA))
 
 	cases := []struct {
@@ -317,6 +318,7 @@ func TestUniqueScope(t *testing.T) {
 		{name: "render is per job+variant", task: renderA, wantOK: true, wantScope: TypeRenderVariant + ":" + jobA.String() + ":" + testRenderVariant},
 		{name: "stream render is per job+variant", task: streamA, wantOK: true, wantScope: TypeRenderStreamClip + ":" + jobA.String() + ":streamer-40-60"},
 		{name: "timeline is per project", task: timeline, wantOK: true, wantScope: TypeRenderTimeline + ":" + projectID.String()},
+		{name: "tactical is per job", task: tacticalA, wantOK: true, wantScope: TypeAnalyzeTactical + ":" + jobA.String()},
 		{name: "parse falls back to payload hash", task: parseA},
 		{name: "nil task", task: nil},
 		{name: "compose missing job", task: asynq.NewTask(TypeComposeFinal, []byte(`{"job_id":"00000000-0000-0000-0000-000000000000"}`))},

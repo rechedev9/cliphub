@@ -24,7 +24,7 @@ import { LazyReplayWorkspace } from '@/components/replay/lazy-replay-workspace';
 import { TacticalDemoSummary } from '@/components/tactical/tactical-demo-summary';
 import { MatchGrenades } from '@/components/replay/match-grenades';
 import { ReplayPlayers } from '@/components/replay/replay-players';
-import { focusFromQuery, writeFocus } from '@/lib/replay/player-focus';
+import { focusFromQuery, teamFocusFromQuery, writeFocus } from '@/lib/replay/player-focus';
 import { ReplayFormTabs, ReplayScopeBar } from '@/components/replay/replay-frame';
 import { TacticalTendenciesPanel } from '@/components/tactical/tactical-tendencies';
 import { useTeamTendencies } from '@/components/tactical/use-team-tendencies';
@@ -213,7 +213,14 @@ export function TacticalAnalysis({
   );
   const heat = useMemo(() => ({ choice: heatValue, onChange: setHeat }), [heatValue, setHeat]);
   // The players in the foreground: one choice for the four forms, kept in the URL.
-  const focus = useMemo(() => focusFromQuery(searchParams, doc?.players.map((player) => player.slot) ?? []), [doc, searchParams]);
+  const focus = useMemo(() => {
+    const slots = doc?.players.map((player) => player.slot) ?? [];
+    const bySlot = focusFromQuery(searchParams, slots);
+    if (bySlot.length > 0 || doc === null) return bySlot;
+    const bySteam = teamFocusFromQuery(searchParams);
+    if (bySteam.length === 0) return [];
+    return doc.players.filter((player) => bySteam.includes(player.steamid64)).map((player) => player.slot).sort((a, b) => a - b);
+  }, [doc, searchParams]);
   const setFocus = useCallback(
     (next: number[]) => {
       const query = writeFocus(searchParams.toString(), next);

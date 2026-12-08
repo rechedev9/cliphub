@@ -183,8 +183,17 @@ func (w *TacticalWorker) artifactsReady(
 	sampleHZ float64,
 	keys ...string,
 ) (bool, error) {
+	return tacticalArtifactsReady(w.storage, statusKey, sampleHZ, keys...)
+}
+
+func tacticalArtifactsReady(
+	store storage.Storage,
+	statusKey string,
+	sampleHZ float64,
+	keys ...string,
+) (bool, error) {
 	for _, key := range keys {
-		exists, err := w.storage.Exists(key)
+		exists, err := store.Exists(key)
 		if err != nil {
 			return false, err
 		}
@@ -192,14 +201,14 @@ func (w *TacticalWorker) artifactsReady(
 			return false, nil
 		}
 	}
-	exists, err := w.storage.Exists(statusKey)
+	exists, err := store.Exists(statusKey)
 	if err != nil {
 		return false, err
 	}
 	if !exists {
 		return false, nil
 	}
-	r, err := w.storage.Open(statusKey)
+	r, err := store.Open(statusKey)
 	if err != nil {
 		return false, err
 	}
