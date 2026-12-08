@@ -80,10 +80,11 @@ export function PlayRow({ play, selected, reelPosition, ordinal, clashWith, note
       setSavingRating(false);
     }
   };
+  const hasFooterActions = play.score !== undefined || canRate || canPreview;
   return (
     <div
       className={cn(
-        'group/play relative flex w-full items-center gap-1 overflow-hidden rounded-lg border pr-2',
+        'group/play relative flex w-full flex-col overflow-hidden rounded-lg border @[42rem]/reel:flex-row @[42rem]/reel:items-center @[42rem]/reel:gap-1 @[42rem]/reel:pr-2',
         'transition-colors duration-(--dur-fast) ease-standard',
         selected ? 'border-border-strong bg-surface-3' : 'border-border-subtle bg-surface-2 hover:bg-surface-3',
         blocked && 'opacity-70 hover:bg-surface-2',
@@ -96,7 +97,7 @@ export function PlayRow({ play, selected, reelPosition, ordinal, clashWith, note
         aria-pressed={selected}
         disabled={blocked}
         className={cn(
-          'flex min-w-0 flex-1 items-center gap-3 rounded-lg py-2.5 pl-3 text-left',
+          'flex min-w-0 flex-1 items-center gap-3 rounded-lg py-2.5 pl-3 pr-3 text-left @[42rem]/reel:pr-1',
           'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring',
           blocked && 'cursor-not-allowed',
         )}
@@ -137,63 +138,67 @@ export function PlayRow({ play, selected, reelPosition, ordinal, clashWith, note
           </span>
         </span>
       </button>
-      {play.score !== undefined ? <PlayScorePopover play={play} /> : null}
-      {canRate ? (
-        <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Valorar jugada">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            disabled={savingRating}
-            aria-pressed={activeRating === 1}
-            aria-label={activeRating === 1 ? 'Quitar me gusta' : 'Me gusta esta jugada'}
-            title="Buena jugada: prioriza jugadas parecidas"
-            onClick={() => void handleRate(1)}
-            className={cn(
-              'text-fg-3 hover:text-fg-1',
-              activeRating === 1 && 'bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary',
-            )}
-          >
-            <ThumbsUp aria-hidden />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            disabled={savingRating}
-            aria-pressed={activeRating === -1}
-            aria-label={activeRating === -1 ? 'Quitar no me gusta' : 'No me gusta esta jugada'}
-            title="No me convence: baja jugadas parecidas"
-            onClick={() => void handleRate(-1)}
-            className={cn(
-              'text-fg-3 hover:text-fg-1',
-              activeRating === -1 && 'bg-destructive/15 text-destructive hover:bg-destructive/20 hover:text-destructive',
-            )}
-          >
-            <ThumbsDown aria-hidden />
-          </Button>
+      {hasFooterActions ? (
+        <div className="flex shrink-0 items-center justify-end gap-1.5 border-t border-border-subtle/60 px-3 py-1.5 @[42rem]/reel:border-t-0 @[42rem]/reel:p-0">
+          {play.score !== undefined ? <PlayScorePopover play={play} /> : null}
+          {canRate ? (
+            <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Valorar jugada">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                disabled={savingRating}
+                aria-pressed={activeRating === 1}
+                aria-label={activeRating === 1 ? 'Quitar me gusta' : 'Me gusta esta jugada'}
+                title="Buena jugada: prioriza jugadas parecidas"
+                onClick={() => void handleRate(1)}
+                className={cn(
+                  'text-fg-3 hover:text-fg-1',
+                  activeRating === 1 && 'bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary',
+                )}
+              >
+                <ThumbsUp aria-hidden />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                disabled={savingRating}
+                aria-pressed={activeRating === -1}
+                aria-label={activeRating === -1 ? 'Quitar no me gusta' : 'No me gusta esta jugada'}
+                title="No me convence: baja jugadas parecidas"
+                onClick={() => void handleRate(-1)}
+                className={cn(
+                  'text-fg-3 hover:text-fg-1',
+                  activeRating === -1 && 'bg-destructive/15 text-destructive hover:bg-destructive/20 hover:text-destructive',
+                )}
+              >
+                <ThumbsDown aria-hidden />
+              </Button>
+            </div>
+          ) : null}
+          {canPreview && onPreview2D !== undefined ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              onClick={onPreview2D}
+              title="Ver jugada en 2D"
+              className="shrink-0 text-fg-2 hover:text-fg-1"
+            >
+              <Radar aria-hidden />
+              Ver en 2D
+            </Button>
+          ) : null}
+          {canPreview && onPreview2D === undefined ? (
+            <Button asChild variant="ghost" size="xs" title="Ver jugada en 2D" className="shrink-0 text-fg-2 hover:text-fg-1">
+              <Link href={playReplayHref(play)}>
+                <Radar aria-hidden />
+                Ver en 2D
+              </Link>
+            </Button>
+          ) : null}
         </div>
-      ) : null}
-      {canPreview && onPreview2D !== undefined ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="xs"
-          onClick={onPreview2D}
-          title="Ver jugada en 2D"
-          className="shrink-0 text-fg-2 hover:text-fg-1"
-        >
-          <Radar aria-hidden />
-          Ver en 2D
-        </Button>
-      ) : null}
-      {canPreview && onPreview2D === undefined ? (
-        <Button asChild variant="ghost" size="xs" title="Ver jugada en 2D" className="shrink-0 text-fg-2 hover:text-fg-1">
-          <Link href={playReplayHref(play)}>
-            <Radar aria-hidden />
-            Ver en 2D
-          </Link>
-        </Button>
       ) : null}
     </div>
   );
