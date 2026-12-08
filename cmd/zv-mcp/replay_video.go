@@ -184,7 +184,7 @@ func renderFrames(ctx context.Context, scenes []replaygif.Scene, fps int) tuicli
 
 func registerReplayVideoTool(server *mcp.Server, s *studio) {
 	mcp.AddTool(server, &mcp.Tool{Name: "export_replay_video", Annotations: &mcp.ToolAnnotations{},
-		Description: "Save a tramo of the 2D Replay as an H.264 MP4 on this PC, as Exportar MP4 does under the Replay's map bar: CS2's radar, " +
+		Description: "Save a tramo of the 2D Replay as an H.264 MP4 on this PC through MCP (the Replay UI currently only exports GIF via Grabar GIF): CS2's radar, " +
 			"the players, smokes, fires, the planted bomb, the round clock and the drawings saved on the rounds' notes (pick them with layers). " +
 			"rounds plays several rounds one after another with the same tramo. include_voice adds the team's TeamSpeak recording, " +
 			"cut to each round's tramo with the match's saved sync offset; the match needs a synced recording (import_voice, sync_voice). " +

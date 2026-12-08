@@ -32,21 +32,6 @@ func WithSteamResolver(resolver *steamresolve.Service) Option {
 	}
 }
 
-func (h *Handlers) rememberSteamSession(session steamresolve.Session) {
-	if !session.Complete() {
-		return
-	}
-	h.steamSessionMu.Lock()
-	h.steamSessionCache = session
-	h.steamSessionMu.Unlock()
-}
-
-func (h *Handlers) cachedSteamSession() steamresolve.Session {
-	h.steamSessionMu.Lock()
-	defer h.steamSessionMu.Unlock()
-	return h.steamSessionCache
-}
-
 func (h *Handlers) steamSession(req steamresolve.Session) steamresolve.Session {
 	if req.Complete() {
 		return req
@@ -54,7 +39,7 @@ func (h *Handlers) steamSession(req steamresolve.Session) steamresolve.Session {
 	if env := steamresolve.SessionFromEnv(); env.Complete() {
 		return env
 	}
-	return h.cachedSteamSession()
+	return steamresolve.Session{}
 }
 
 func (h *Handlers) gcConfigured() bool {
@@ -284,7 +269,6 @@ func (h *Handlers) ImportShareCode(w http.ResponseWriter, r *http.Request) {
 		internalError(w, "admit downloaded demo", err)
 		return
 	}
-	h.rememberSteamSession(session)
 	if h.steamAccounts != nil {
 		_ = h.steamAccounts.RememberCode(req.Code)
 	}

@@ -53,6 +53,36 @@ func TestClassOfCaptureIncompatible(t *testing.T) {
 			message: "scan roster: parsing demo: truncated_demo: the demo file is incomplete: the demo stream ends before the first round",
 			want:    ClassTruncatedDemo,
 		},
+		{
+			name:    "capture stalled",
+			message: "capture_stalled: cs2.exe kept running but made no capture progress for 5m0s",
+			want:    ClassCaptureStalled,
+		},
+		{
+			name:    "capture stalled wrapped",
+			message: "recorder failed: capture_stalled: cs2.exe kept running",
+			want:    ClassCaptureStalled,
+		},
+		{
+			name:    "steam not running",
+			message: "steam_not_running: CS2 could not reach the Steam client (Steam is not running or not signed in)",
+			want:    ClassSteamNotRunning,
+		},
+		{
+			name:    "steam not running wrapped",
+			message: "zv-recorder.exe failed: exit status 1: error: steam_not_running: CS2 showed Launcher Error",
+			want:    ClassSteamNotRunning,
+		},
+		{
+			name:    "cs2 already running",
+			message: "recorder failed: cs2.exe is already running; close it before recording",
+			want:    ClassCS2Running,
+		},
+		{
+			name:    "cs2 running prefix",
+			message: "cs2_running: close cs2.exe before recording",
+			want:    ClassCS2Running,
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

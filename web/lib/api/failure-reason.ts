@@ -11,6 +11,8 @@ const CAPTURE_STALLED_PREFIX = 'capture_stalled:' as const;
 
 /** Stable prefix when CS2 could not reach the Steam client. */
 const STEAM_NOT_RUNNING_PREFIX = 'steam_not_running:' as const;
+const CS2_RUNNING_PREFIX = 'cs2_running:' as const;
+const CS2_ALREADY_RUNNING_PHRASE = 'cs2.exe is already running' as const;
 
 /** Stable prefix when zv-editor ran past its deadline. */
 const RENDER_TIMEOUT_PREFIX = 'render_timeout:' as const;
@@ -85,6 +87,7 @@ export type FailureReason = {
     | 'capture-flake'
     | 'capture-stalled'
     | 'steam-not-running'
+    | 'cs2-running'
     | 'render-timeout'
     | 'cancelled'
     | 'interrupted'
@@ -142,6 +145,10 @@ export const JOB_CAPTURE_STALLED_MESSAGE =
   'Comprueba que Steam está abierto, borra esta partida y vuelve a subir la demo para grabarla de nuevo; ' +
   'si se repite, comparte el diagnóstico desde Ajustes.';
 
+export const JOB_CS2_RUNNING_MESSAGE =
+  'No se pudo grabar porque CS2 ya estaba abierto; la demo está bien. ' +
+  'Cierra Counter-Strike 2, borra esta partida y vuelve a subir la demo para grabarla de nuevo.';
+
 export const JOB_CANCELLED_MESSAGE =
   'Cancelaste este trabajo porque no avanzaba; la demo está bien. ' +
   'Bórrala de Partidas y vuelve a subirla para empezar de nuevo; si se repite, comparte el diagnóstico desde Ajustes.';
@@ -165,6 +172,7 @@ const CAPTURE_KINDS: ReadonlySet<FailureReason['kind']> = new Set([
   'capture-flake',
   'capture-stalled',
   'steam-not-running',
+  'cs2-running',
   'recording-not-reusable',
   'silent-capture',
   'capture-incompatible',
@@ -193,6 +201,9 @@ const CAPTURE_STALLED_MESSAGE =
 const STEAM_NOT_RUNNING_MESSAGE =
   'CS2 no pudo conectar con Steam. Abre Steam con tu sesión iniciada y reintenta; ' +
   `si ya estaba abierto, ciérralo del todo, vuelve a abrirlo y no ejecutes Steam ni ${BRAND_NAME} como administrador.`;
+
+const CS2_RUNNING_MESSAGE =
+  'Cierra CS2 para grabar. Studio necesita abrir Counter-Strike 2 por su cuenta; ciérralo del todo y reintenta.';
 
 const CANCELLED_MESSAGE =
   'Cancelaste este trabajo porque no avanzaba. Reintenta; si vuelve a quedarse parado, comparte el diagnóstico desde Ajustes.';
@@ -255,6 +266,7 @@ export function parseFailureReason(reason: string | undefined, context: FailureC
     else if (failure.kind === 'recording-not-reusable') message = JOB_RECAPTURE_FAILURE_MESSAGE;
     else if (failure.kind === 'steam-not-running') message = JOB_STEAM_NOT_RUNNING_MESSAGE;
     else if (failure.kind === 'capture-stalled') message = JOB_CAPTURE_STALLED_MESSAGE;
+    else if (failure.kind === 'cs2-running') message = JOB_CS2_RUNNING_MESSAGE;
     else if (failure.kind === 'cancelled') message = JOB_CANCELLED_MESSAGE;
     else if (failure.kind === 'interrupted') message = JOB_INTERRUPTED_MESSAGE;
     return { ...failure, message, retryCanHelp: false };
@@ -297,6 +309,10 @@ function classifyFailureReason(reason: string | undefined, context: FailureConte
 
   if (reason.startsWith(CAPTURE_STALLED_PREFIX)) {
     return { kind: 'capture-stalled', message: CAPTURE_STALLED_MESSAGE, retryCanHelp: true };
+  }
+
+  if (reason.startsWith(CS2_RUNNING_PREFIX) || reason.includes(CS2_ALREADY_RUNNING_PHRASE)) {
+    return { kind: 'cs2-running', message: CS2_RUNNING_MESSAGE, retryCanHelp: true };
   }
 
   if (reason.startsWith(CANCELLED_PREFIX)) {

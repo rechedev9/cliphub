@@ -33,7 +33,6 @@ export interface ApiClient {
   getPublishAssistant(id: string): Promise<PublishAssistant>;
   retryVideo(id: string): Promise<Video>;
   rerenderVideoMusic(id: string, choice: MusicChoice): Promise<Video>;
-  selectVideoCover(id: string, coverName: string): Promise<Video>;
   deleteVideo(id: string): Promise<void>;
   deleteLoteShort(id: string, name: string): Promise<void>;
   /** 404 is success; 409/503 throw. */

@@ -283,6 +283,109 @@ func TestImportShareCode(t *testing.T) {
 	_ = demoURL
 }
 
+func TestImportShareCodeDoesNotCacheOneTimeGuardSession(t *testing.T) {
+	t.Setenv("ZV_STEAM_USERNAME", "")
+	t.Setenv("ZV_STEAM_PASSWORD", "")
+	t.Setenv("ZV_STEAM_GUARD", "")
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(demoMagic)
+		_, _ = io.WriteString(w, "payload")
+	}))
+	t.Cleanup(server.Close)
+
+	store, err := steamresolve.NewAccountStore(filepath.Join(t.TempDir(), "account.json"), time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var calls []steamresolve.Session
+	factory := func(session steamresolve.Session) steamresolve.Transport {
+		calls = append(calls, session)
+		return stubGC{matches: []steamgc.Match{{
+			MatchID: 3230642215713767580,
+			DemoURL: "http://replay1.valve.net/730/demo.dem",
+		}}}
+	}
+
+	h := NewHandlers(
+		newFakeRepo(),
+		newFakeStorage(),
+		&fakeQueue{},
+		WithSteamAccount(store, nil, steamresolve.NewFetcher(redirectingValveClient(t, server.URL))),
+		WithSteamTransportFactory(factory),
+	)
+
+	first := httptest.NewRecorder()
+	h.ImportShareCode(first, httptest.NewRequest(
+		http.MethodPost,
+		"/api/steam/import",
+		strings.NewReader(`{"code":"CSGO-GADqf-jjyJ8-cSP2r-smZRo-TO2xK","username":"u","password":"p","guard":"12345"}`),
+	))
+	if first.Code != http.StatusCreated {
+		t.Fatalf("first import status = %d, want 201 (body %s)", first.Code, first.Body.String())
+	}
+	if len(calls) != 1 {
+		t.Fatalf("factory calls after first import = %d, want 1", len(calls))
+	}
+
+	second := httptest.NewRecorder()
+	h.ImportShareCode(second, httptest.NewRequest(
+		http.MethodPost,
+		"/api/steam/import",
+		strings.NewReader(`{"code":"CSGO-GADqf-jjyJ8-cSP2r-smZRo-TO2xK"}`),
+	))
+	if second.Code != http.StatusConflict {
+		t.Fatalf("second import without credentials status = %d, want 409 (body %s)", second.Code, second.Body.String())
+	}
+	var secondErr struct {
+		Code string `json:"code"`
+	}
+	if err := json.Unmarshal(second.Body.Bytes(), &secondErr); err != nil {
+		t.Fatal(err)
+	}
+	if secondErr.Code != steamCredentialsRequired {
+		t.Fatalf("second import code = %q, want %q", secondErr.Code, steamCredentialsRequired)
+	}
+	if len(calls) != 1 {
+		t.Fatalf("factory calls after second import = %d, want 1 (must not reuse one-time Guard)", len(calls))
+	}
+
+	resolve := httptest.NewRecorder()
+	h.ResolveShareCode(resolve, httptest.NewRequest(
+		http.MethodPost,
+		"/api/steam/sharecode",
+		strings.NewReader(`{"code":"CSGO-GADqf-jjyJ8-cSP2r-smZRo-TO2xK"}`),
+	))
+	if resolve.Code != http.StatusOK {
+		t.Fatalf("resolve status = %d, want 200 (body %s)", resolve.Code, resolve.Body.String())
+	}
+	var resolved struct {
+		Status string `json:"status"`
+	}
+	if err := json.Unmarshal(resolve.Body.Bytes(), &resolved); err != nil {
+		t.Fatal(err)
+	}
+	if resolved.Status != "decoded" {
+		t.Fatalf("resolve status field = %q, want decoded", resolved.Status)
+	}
+	if len(calls) != 1 {
+		t.Fatalf("factory calls after resolve = %d, want 1", len(calls))
+	}
+
+	accRW := httptest.NewRecorder()
+	h.GetSteamAccount(accRW, httptest.NewRequest(http.MethodGet, "/api/steam/account", nil))
+	var acc struct {
+		GCConfigured bool `json:"gcConfigured"`
+	}
+	if err := json.Unmarshal(accRW.Body.Bytes(), &acc); err != nil {
+		t.Fatal(err)
+	}
+	if acc.GCConfigured {
+		t.Fatal("gcConfigured = true after single import; must not retain Steam session")
+	}
+}
+
 func redirectingValveClient(t *testing.T, serverURL string) *http.Client {
 	t.Helper()
 	base, err := url.Parse(serverURL)

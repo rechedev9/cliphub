@@ -7,6 +7,7 @@ import {
   FAILED_STRIP_LABEL,
   JOB_CAPTURE_FAILURE_MESSAGE,
   JOB_CAPTURE_STALLED_MESSAGE,
+  JOB_CS2_RUNNING_MESSAGE,
   JOB_FAILED_TITLE,
   JOB_GENERIC_FAILURE_MESSAGE,
   JOB_RECAPTURE_FAILURE_MESSAGE,
@@ -372,6 +373,29 @@ test('recorder exit 6 asks for a Studio restart to fetch the new HLAE, with no p
       assert.equal(failure.message, 'CS2 se actualizó. Reinicia Studio para descargar HLAE nuevo.', reason);
       assert.equal(failure.retryCanHelp, false, reason);
     }
+    assert.equal(jobFailureTitle(reason), FAILED_STRIP_LABEL.capture, reason);
+  }
+});
+
+test('cs2 already running tells the user to close CS2 and is retryable on reels', () => {
+  const reasons = [
+    'cs2.exe is already running; close it before recording',
+    'cs2.exe is already running; close it before starting an HLAE capture',
+    'recorder failed: cs2.exe is already running; close it before recording',
+    'cs2_running: close cs2.exe before recording',
+  ];
+  for (const reason of reasons) {
+    for (const context of [{}, { fullDemo: true, fullDemoPlannerVersion: 'full-demo-editorial-v1' }]) {
+      const reel = parseFailureReason(reason, context);
+      assert.equal(reel.kind, 'cs2-running', reason);
+      assert.equal(reel.retryCanHelp, true, reason);
+      assert.match(reel.message, /^Cierra CS2 para grabar\./, reason);
+    }
+    const job = parseFailureReason(reason, { job: true });
+    assert.equal(job.kind, 'cs2-running', reason);
+    assert.equal(job.retryCanHelp, false, reason);
+    assert.equal(job.message, JOB_CS2_RUNNING_MESSAGE, reason);
+    assert.doesNotMatch(job.message, /Elimínala de Partidas|Reintenta|reintenta/, reason);
     assert.equal(jobFailureTitle(reason), FAILED_STRIP_LABEL.capture, reason);
   }
 });

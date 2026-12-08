@@ -162,19 +162,6 @@ export function useRerenderVideoMusicMutation() {
   });
 }
 
-export function useSelectVideoCoverMutation() {
-  const queryClient = useQueryClient();
-  return useMutation<Video, unknown, { id: string; coverName: string }>({
-    mutationFn: ({ id, coverName }) => api.selectVideoCover(id, coverName),
-    onSuccess: async (_data, variables) => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: studioQueryKeys.videos.all }),
-        queryClient.invalidateQueries({ queryKey: studioQueryKeys.videos.detail(variables.id) }),
-      ]);
-    },
-  });
-}
-
 export function useDeleteVideoVersionMutation() {
   const queryClient = useQueryClient();
   return useMutation<void, unknown, { jobId: string; variant: string; revision: string }>({

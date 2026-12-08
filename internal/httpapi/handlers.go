@@ -165,8 +165,6 @@ type Handlers struct {
 	steamAccounts              *steamresolve.AccountStore
 	steamHistory               *steamresolve.HistoryClient
 	steamFetcher               *steamresolve.Fetcher
-	steamSessionMu             sync.Mutex
-	steamSessionCache          steamresolve.Session
 	labBundles                 LabBundlePreparer
 	labBundleRoot              string
 	captureCheck               CaptureCheck

@@ -19,9 +19,15 @@ const (
 	ClassHolderJobUnavailable   = "holder_job_unavailable"
 	ClassCancelled              = "cancelled"
 	ClassParseTimeout           = "parse_timeout"
+	ClassCaptureStalled         = "capture_stalled"
+	ClassSteamNotRunning        = "steam_not_running"
+	ClassCS2Running             = "cs2_running"
 	PrefixCancelled             = "cancelled:"
 	PrefixCaptureIncompatible   = "capture_incompatible:"
 	PrefixParseTimeout          = "parse_timeout:"
+	PrefixCaptureStalled        = "capture_stalled:"
+	PrefixSteamNotRunning       = "steam_not_running:"
+	PrefixCS2Running            = "cs2_running:"
 	prefixDemoIncompatible      = "demo_incompatible:"
 	prefixPOVDemo               = "pov_demo:"
 	prefixTruncatedDemo         = "truncated_demo:"
@@ -34,6 +40,7 @@ const (
 	phraseDoesNotMatch          = "does not match"
 	phraseTargetNotFound        = "not found in demo"
 	phraseOrchestratorRestarted = "orchestrator restarted"
+	phraseCS2Running            = "cs2.exe is already running"
 	PhraseHLAEHook              = "AfxHookSource2"
 )
 
@@ -62,6 +69,12 @@ func ClassOf(message string) string {
 	// The recorder names the HLAE hook module when a CS2 update breaks it.
 	case strings.HasPrefix(message, PrefixCaptureIncompatible) || strings.Contains(message, PhraseHLAEHook):
 		return ClassCaptureIncompatible
+	case strings.HasPrefix(message, PrefixCaptureStalled) || strings.Contains(message, ": "+PrefixCaptureStalled):
+		return ClassCaptureStalled
+	case strings.HasPrefix(message, PrefixSteamNotRunning) || strings.Contains(message, ": "+PrefixSteamNotRunning):
+		return ClassSteamNotRunning
+	case strings.HasPrefix(message, PrefixCS2Running) || strings.Contains(message, ": "+PrefixCS2Running) || strings.Contains(message, phraseCS2Running):
+		return ClassCS2Running
 	case strings.HasPrefix(message, PrefixParseTimeout):
 		return ClassParseTimeout
 	case strings.Contains(message, phrasePlateMissing):

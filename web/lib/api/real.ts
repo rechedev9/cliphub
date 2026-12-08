@@ -687,28 +687,6 @@ export class RealApiClient implements ApiClient {
     return { ...(this.reels.get(id) ?? videoFromIntent(intent)) };
   }
 
-  async selectVideoCover(id: string, coverName: string): Promise<Video> {
-    const intent = this.intents.get(id);
-    if (!intent) throw this.unknownReel(id);
-    const names = this.artifactNames.get(id);
-    const candidates = names?.covers ?? (names?.cover ? [names.cover] : []);
-    if (!candidates.includes(coverName)) {
-      throw new Error('Esa portada ya no está entre las candidatas de este vídeo.');
-    }
-    intent.selectedCoverName = coverName;
-    saveReelIntents(Array.from(this.intents.values()));
-    const current = this.reels.get(id) ?? videoFromIntent(intent);
-    const variant = variantOf(intent);
-    const next: Video = {
-      ...current,
-      selectedCoverName: coverName,
-      coverCandidates: candidates,
-      thumbnailUrl: dataPlane().coverUrl(intent.jobId, variant, coverName),
-    };
-    this.reels.set(id, next);
-    return { ...next };
-  }
-
   async deleteVideo(id: string): Promise<void> {
     const kept = this.imported ?? [];
     const imported = kept.find((video) => importedVideoId(video) === id);

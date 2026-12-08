@@ -22,6 +22,11 @@ import {
   recommendedPublishDraft,
   type PublishDraft,
 } from '@/lib/publish-actions';
+import {
+  loadPublishDraft,
+  savePublishDraft,
+  type EditablePublishDraft,
+} from '@/lib/publish-draft';
 import { BRAND_NAME } from '@/lib/product-name';
 import { usePublishAssistant } from '@/lib/studio-query/use-videos';
 import { cn } from '@/lib/utils';
@@ -45,7 +50,7 @@ const TEXTAREA_CLASS = cn(
   DS_FOCUS_RING,
 );
 
-type Draft = { choice: string | undefined; title: string; description: string; tagsText: string };
+type Draft = EditablePublishDraft;
 type CopyTarget = 'title' | 'description' | 'tags' | 'all';
 type StepKey = 'download' | 'upload' | 'texts';
 type Flash = { target: CopyTarget } | null;
@@ -315,12 +320,26 @@ function ReadySteps({ video, file }: PublishStepsProps): ReactElement {
   const currentRevisionKey = `${video.id}:${video.artifactRevision ?? ''}`;
   useEffect(() => {
     if (assistant === undefined || hydratedKey === currentRevisionKey) return;
-    const initial = initialPublishDraft(assistant);
-    const choice = assistant.recommendations.find((recommendation) => recommendation.title === initial.title)?.title;
-    setDraft(editableDraft(initial, choice));
+    const saved = loadPublishDraft({ videoId: video.id, artifactRevision: video.artifactRevision });
+    if (saved !== null) {
+      const choice =
+        saved.choice !== undefined && assistant.recommendations.some((recommendation) => recommendation.title === saved.choice)
+          ? saved.choice
+          : undefined;
+      setDraft({ ...saved, choice });
+    } else {
+      const initial = initialPublishDraft(assistant);
+      const choice = assistant.recommendations.find((recommendation) => recommendation.title === initial.title)?.title;
+      setDraft(editableDraft(initial, choice));
+    }
     setCopiedTargets(new Set());
     setHydratedKey(currentRevisionKey);
-  }, [assistant, currentRevisionKey, hydratedKey]);
+  }, [assistant, currentRevisionKey, hydratedKey, video.artifactRevision, video.id]);
+
+  function commitDraft(next: Draft): void {
+    setDraft(next);
+    savePublishDraft({ videoId: video.id, artifactRevision: video.artifactRevision, draft: next });
+  }
 
   useEffect(() => {
     if (flash === null) return undefined;
@@ -383,7 +402,7 @@ function ReadySteps({ video, file }: PublishStepsProps): ReactElement {
             recommendations={assistant.recommendations}
             choice={draft.choice}
             note={templates ? trends?.reason : undefined}
-            onChoose={(choice) => setDraft(editableDraft(recommendedPublishDraft(choice), choice.title))}
+            onChoose={(choice) => commitDraft(editableDraft(recommendedPublishDraft(choice), choice.title))}
           />
         ) : null}
         <FieldRow
@@ -396,10 +415,7 @@ function ReadySteps({ video, file }: PublishStepsProps): ReactElement {
           <Input
             id="publish-title"
             value={draft.title}
-            onChange={(event) => {
-              const value = event.currentTarget.value;
-              setDraft((current) => ({ ...current, title: value }));
-            }}
+            onChange={(event) => commitDraft({ ...draft, title: event.currentTarget.value })}
             maxLength={YOUTUBE_TITLE_MAX_LENGTH}
           />
         </FieldRow>
@@ -412,10 +428,7 @@ function ReadySteps({ video, file }: PublishStepsProps): ReactElement {
           <textarea
             id="publish-description"
             value={draft.description}
-            onChange={(event) => {
-              const value = event.currentTarget.value;
-              setDraft((current) => ({ ...current, description: value }));
-            }}
+            onChange={(event) => commitDraft({ ...draft, description: event.currentTarget.value })}
             maxLength={YOUTUBE_DESCRIPTION_MAX_LENGTH}
             className={cn(TEXTAREA_CLASS, 'min-h-40 max-h-[32rem] [field-sizing:content]')}
           />
@@ -429,10 +442,7 @@ function ReadySteps({ video, file }: PublishStepsProps): ReactElement {
           <textarea
             id="publish-tags"
             value={draft.tagsText}
-            onChange={(event) => {
-              const value = event.currentTarget.value;
-              setDraft((current) => ({ ...current, tagsText: value }));
-            }}
+            onChange={(event) => commitDraft({ ...draft, tagsText: event.currentTarget.value })}
             className={cn(TEXTAREA_CLASS, 'min-h-16 [field-sizing:content]')}
             aria-describedby={keywords.length > 0 ? 'publish-keywords' : undefined}
           />
