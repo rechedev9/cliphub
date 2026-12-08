@@ -1,4 +1,5 @@
 import type { FaceitRankingKind } from '../api/faceit.ts';
+import type { ProMatchQuery } from '../api/pro-matches.ts';
 
 export type VideoListFilters = {
   readonly scope?: 'all' | 'recent' | 'shorts' | 'full' | 'streams';
@@ -25,6 +26,7 @@ export type SettingsSectionKey =
 export const studioQueryKeys = {
   capabilities: ['capabilities'] as const,
   activity: ['activity'] as const,
+  shellActivity: ['shell-activity'] as const,
   jobs: {
     all: ['jobs'] as const,
     list: ['jobs', 'list'] as const,
@@ -102,5 +104,24 @@ export const studioQueryKeys = {
     recent: ['drafts', 'recent'] as const,
     short: (matchId: string) => ['drafts', 'short', matchId] as const,
     fullDemo: (matchId: string) => ['drafts', 'full-demo', matchId] as const,
+  },
+  library: {
+    all: ['library'] as const,
+    list: ['library', 'list'] as const,
+    teams: ['library', 'teams'] as const,
+    povJobs: (jobKey: string) => ['library', 'pov-jobs', jobKey] as const,
+    demo: (demoId: string) => ['library', 'demo', demoId] as const,
+  },
+  proMatches: {
+    all: ['pro-matches'] as const,
+    page: (query: ProMatchQuery) => ['pro-matches', 'page', query] as const,
+  },
+  tactical: {
+    all: ['tactical'] as const,
+    status: (jobId: string) => ['tactical', 'status', jobId] as const,
+  },
+  clipmind: {
+    all: ['clipmind'] as const,
+    account: ['clipmind', 'account'] as const,
   },
 } as const;

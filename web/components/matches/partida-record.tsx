@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, RefreshCw, TriangleAlert } from 'lucide-react';
 import { api } from '@/lib/api';
 import {
@@ -18,12 +19,14 @@ import {
 } from '@/lib/api/library';
 import { MATCHES_HREF, matchHref } from '@/lib/clips/routes';
 import { PARSE_STATE_LABEL, demoErrorLabel } from '@/lib/library/partidas';
-import { startPollLoop } from '@/lib/poll-loop';
+import { resolvePendingDemoPollInterval } from '@/lib/studio-query/poll-cadence';
+import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import { EmptyState } from '@/components/records/empty-state';
 import { LoadErrorState } from '@/components/records/load-error-state';
 import { LibraryMatchRecord } from '@/components/matches/library-match-record';
 import { MatchRecord } from '@/components/matches/match-record';
 import { ProMatchNotice } from '@/components/pro-matches/pro-match-notice';
+import { useStudioActivity } from '@/components/providers/studio-activity-provider';
 import { TacticalWorkspaceSkeleton } from '@/components/tactical/tactical-workspace-skeleton';
 import { Button } from '@/components/ui/button';
 import { currentEdition } from '@/lib/edition-routes';
@@ -36,9 +39,6 @@ type Resolved =
   | { kind: 'missing' }
   | { kind: 'offline' }
   | { kind: 'error'; error: unknown };
-
-const PENDING_POLL_MS = 3_000;
-const PENDING_IDLE_MS = 15_000;
 
 /**
  * A partida link names either a library match or, from Crear and older
@@ -67,6 +67,8 @@ async function resolvePartida(id: string): Promise<Resolved> {
 /** The /partidas/[id] page: resolves the id, then shows the library record or its scan in progress. */
 export function PartidaRecord({ id }: { id: string }): ReactNode {
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const activity = useStudioActivity();
   const [resolved, setResolved] = useState<Resolved>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
@@ -75,7 +77,11 @@ export function PartidaRecord({ id }: { id: string }): ReactNode {
     setResolved({ kind: 'loading' });
     resolvePartida(id)
       .then((next) => {
-        if (active) setResolved(next);
+        if (!active) return;
+        if (next.kind === 'pending') {
+          queryClient.setQueryData(studioQueryKeys.library.demo(next.demo.id), next.demo);
+        }
+        setResolved(next);
       })
       .catch((error: unknown) => {
         if (active) setResolved({ kind: 'error', error });
@@ -83,30 +89,29 @@ export function PartidaRecord({ id }: { id: string }): ReactNode {
     return () => {
       active = false;
     };
-  }, [id, attempt]);
+  }, [id, attempt, queryClient]);
 
   const pendingDemoId = resolved.kind === 'pending' ? resolved.demo.id : null;
-  const pendingJobId = resolved.kind === 'pending' ? resolved.jobId : null;
-  const pendingMatchId = resolved.kind === 'pending' ? resolved.demo.match_id : undefined;
+  const pendingInitialMatchId = resolved.kind === 'pending' ? resolved.demo.match_id : undefined;
 
-  // A demo with its match is one redirect away; one still scanning is polled until it has it.
+  const pendingDemoQuery = useQuery<LibraryDemo>({
+    queryKey: studioQueryKeys.library.demo(pendingDemoId ?? ''),
+    queryFn: () => getLibraryDemo(pendingDemoId ?? ''),
+    enabled: pendingDemoId !== null && pendingInitialMatchId === undefined,
+    staleTime: 2_000,
+    refetchInterval: (query) =>
+      resolvePendingDemoPollInterval({
+        windowActive: activity.windowActive,
+        demo: query.state.data ?? (resolved.kind === 'pending' ? resolved.demo : undefined),
+      }),
+  });
+
+  const pendingDemo = resolved.kind === 'pending' ? (pendingDemoQuery.data ?? resolved.demo) : null;
+  const pendingMatchId = pendingDemo?.match_id;
+
   useEffect(() => {
     if (pendingMatchId !== undefined) router.replace(matchHref(pendingMatchId));
   }, [pendingMatchId, router]);
-
-  useEffect(() => {
-    if (pendingDemoId === null || pendingMatchId !== undefined) return;
-    const stop = startPollLoop({
-      tick: async () => {
-        const demo = await getLibraryDemo(pendingDemoId);
-        setResolved({ kind: 'pending', demo, jobId: pendingJobId });
-        return demo.state === 'queued' || demo.state === 'parsing' ? 'fast' : 'idle';
-      },
-      fastMs: PENDING_POLL_MS,
-      idleMs: PENDING_IDLE_MS,
-    });
-    return stop;
-  }, [pendingDemoId, pendingJobId, pendingMatchId]);
 
   switch (resolved.kind) {
     case 'loading':
@@ -142,11 +147,15 @@ export function PartidaRecord({ id }: { id: string }): ReactNode {
     case 'pending':
       return (
         <PendingDemo
-          demo={resolved.demo}
+          demo={pendingDemo ?? resolved.demo}
           onRetry={
             currentEdition() === 'web'
               ? undefined
-              : async () => setResolved({ kind: 'pending', demo: await analyzeLibraryDemo(resolved.demo.id), jobId: resolved.jobId })
+              : async () => {
+                  const next = await analyzeLibraryDemo(resolved.demo.id);
+                  queryClient.setQueryData(studioQueryKeys.library.demo(resolved.demo.id), next);
+                  setResolved({ kind: 'pending', demo: next, jobId: resolved.jobId });
+                }
           }
           onShowCrear={resolved.jobId === null ? undefined : () => setResolved({ kind: 'legacy' })}
         />
