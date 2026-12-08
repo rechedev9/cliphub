@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/color"
 	"image/jpeg"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -19,10 +20,13 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/rechedev9/cliphub/internal/brandkit"
 	"github.com/rechedev9/cliphub/internal/editor"
 	"github.com/rechedev9/cliphub/internal/job"
+	"github.com/rechedev9/cliphub/internal/overlayassets"
 	"github.com/rechedev9/cliphub/internal/renderplan"
 	"github.com/rechedev9/cliphub/internal/storage"
+	"github.com/rechedev9/cliphub/internal/store"
 )
 
 func writeSampleJPEG(t *testing.T, w, h int, c color.RGBA) []byte {
@@ -296,5 +300,84 @@ func TestRenderCoverCandidatesPreviewAndSelectPersistsAcrossReload(t *testing.T)
 	}
 	if variantResp.SelectedCovers["demo-compilation"].KillIndex != 1 {
 		t.Fatalf("persisted selected_covers = %+v", variantResp.SelectedCovers)
+	}
+}
+
+func TestGetRenderThumbnailEditorialTemplateAndRendererErrors(t *testing.T) {
+	ffmpeg, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Skip("ffmpeg not on PATH")
+	}
+	kills := []editor.KillCue{{Tick: 100, TimeSeconds: 1.5, Weapon: "AWP", Victim: "donk", ClutchVs: 3, ClutchResult: "won"}}
+	repo, localStore, _, j, _ := seedReadyRenderWithManifest(t, ffmpeg, editor.PresetViral60Clean, "seg-001", true, kills)
+
+	brandRepo := store.NewMemoryBrandKitRepository()
+	var logoBuf bytes.Buffer
+	if err := png.Encode(&logoBuf, image.NewNRGBA(image.Rect(0, 0, 32, 32))); err != nil {
+		t.Fatal(err)
+	}
+	logoAsset, err := overlayassets.Store(context.Background(), localStore, &logoBuf, "logo.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := brandRepo.SaveBrandKit(context.Background(), brandkit.Kit{
+		Logo:             &brandkit.ImageRef{ID: logoAsset.ID.String(), SHA256: logoAsset.SHA256},
+		WatermarkCorner:  brandkit.CornerTopRight,
+		WatermarkOpacity: 0.8,
+		ChannelName:      "ClipHub RSN",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	h := NewHandlers(repo, localStore, &fakeQueue{}, WithStreamFFmpeg(ffmpeg), WithBrandKit(brandRepo))
+	router := Routes(h)
+
+	badReq := httptest.NewRequest(http.MethodGet, "/api/jobs/"+j.ID.String()+"/renders/"+editor.PresetViral60Clean+"/covers/seg-001/thumbnail?template=unknown", nil)
+	badRW := httptest.NewRecorder()
+	router.ServeHTTP(badRW, badReq)
+	if badRW.Code != http.StatusBadRequest {
+		t.Fatalf("bad template status = %d, want 400", badRW.Code)
+	}
+
+	t.Setenv("ZV_OVERLAY_RENDERER_PATH", "")
+	noRendererReq := httptest.NewRequest(http.MethodGet, "/api/jobs/"+j.ID.String()+"/renders/"+editor.PresetViral60Clean+"/covers/seg-001/thumbnail?template=editorial", nil)
+	noRendererRW := httptest.NewRecorder()
+	router.ServeHTTP(noRendererRW, noRendererReq)
+	if noRendererRW.Code != http.StatusServiceUnavailable {
+		t.Fatalf("missing renderer status = %d, body = %s", noRendererRW.Code, noRendererRW.Body.String())
+	}
+
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ZV_OVERLAY_RENDERER_PATH", self)
+	t.Setenv("ZV_OVERLAY_RENDERER_APP", "")
+
+	req := httptest.NewRequest(http.MethodGet, "/api/jobs/"+j.ID.String()+"/renders/"+editor.PresetViral60Clean+"/covers/seg-001/thumbnail?template=editorial&title=4K%20EN%20MIRAGE", nil)
+	rw := httptest.NewRecorder()
+	router.ServeHTTP(rw, req)
+	if rw.Code != http.StatusOK {
+		t.Fatalf("editorial status = %d, body = %s", rw.Code, rw.Body.String())
+	}
+	if got := rw.Header().Get("Content-Type"); got != "image/jpeg" {
+		t.Fatalf("Content-Type = %q", got)
+	}
+	if rw.Body.Len() == 0 || rw.Body.Len() > editor.YouTubeThumbnailMaxBytes {
+		t.Fatalf("editorial body len = %d", rw.Body.Len())
+	}
+	img, err := jpeg.Decode(bytes.NewReader(rw.Body.Bytes()))
+	if err != nil {
+		t.Fatalf("decode editorial jpeg: %v", err)
+	}
+	if img.Bounds().Dx() != 1280 || img.Bounds().Dy() != 720 {
+		t.Fatalf("editorial dims = %dx%d, want 1280x720", img.Bounds().Dx(), img.Bounds().Dy())
+	}
+
+	plainReq := httptest.NewRequest(http.MethodGet, "/api/jobs/"+j.ID.String()+"/renders/"+editor.PresetViral60Clean+"/covers/seg-001/thumbnail?template=none", nil)
+	plainRW := httptest.NewRecorder()
+	router.ServeHTTP(plainRW, plainReq)
+	if plainRW.Code != http.StatusOK {
+		t.Fatalf("none template status = %d", plainRW.Code)
 	}
 }

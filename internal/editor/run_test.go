@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -734,6 +735,13 @@ var (
 )
 
 func TestMain(m *testing.M) {
+	if i := slices.Index(os.Args, testOverlayRendererFlag); i >= 0 && i+1 < len(os.Args) {
+		if err := runFakeEditorOverlayRenderer(os.Args[i+1]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
 	code := m.Run()
 	if err := removeFakeFFmpegFixture(); err != nil {
 		fmt.Fprintf(os.Stderr, "remove fake ffmpeg fixture: %v\n", err)

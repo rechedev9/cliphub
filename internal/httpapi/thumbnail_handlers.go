@@ -2,7 +2,9 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -244,7 +246,107 @@ func (h *Handlers) defaultCoverTimeForVideo(snapshot renderVariantSnapshot, name
 	return 0
 }
 
+func cleanMapLabel(raw string) string {
+	cleaned := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(raw), "de_"))
+	return strings.ToUpper(cleaned)
+}
+
+func (h *Handlers) defaultEditorialThumbnailTitle(snapshot renderVariantSnapshot, name string) string {
+	resultRef, err := snapshot.artifactRef(renderplan.RenderVariantArtifactResult, "")
+	if err == nil {
+		if rc, err := h.storage.Open(resultRef.Key); err == nil {
+			defer rc.Close()
+			var result editor.Result
+			if json.NewDecoder(rc).Decode(&result) == nil {
+				for _, short := range result.Shorts {
+					if short.SegmentID == name && strings.TrimSpace(short.Headline) != "" {
+						return strings.TrimSpace(short.Headline)
+					}
+				}
+			}
+		}
+	}
+	if manifest, ok, err := h.loadSnapshotEditManifest(snapshot); err == nil && ok {
+		if short, found := findShortEditByName(manifest, name); found {
+			mapLabel := cleanMapLabel(short.Map)
+			for _, k := range short.Kills {
+				if k.ClutchVs > 0 && k.ClutchResult == killplan.ClutchWon {
+					if mapLabel != "" {
+						return fmt.Sprintf("CLUTCH 1V%d EN %s", k.ClutchVs, mapLabel)
+					}
+					return fmt.Sprintf("CLUTCH 1V%d", k.ClutchVs)
+				}
+			}
+			if short.KillCount >= 5 {
+				if mapLabel != "" {
+					return fmt.Sprintf("ACE EN %s", mapLabel)
+				}
+				return "ACE"
+			}
+			if short.KillCount > 0 && mapLabel != "" {
+				if strings.TrimSpace(short.Player) != "" {
+					return fmt.Sprintf("%s · %dK EN %s", strings.TrimSpace(short.Player), short.KillCount, mapLabel)
+				}
+				return fmt.Sprintf("%dK EN %s", short.KillCount, mapLabel)
+			}
+			if strings.TrimSpace(short.Player) != "" && mapLabel != "" {
+				return fmt.Sprintf("%s EN %s", strings.TrimSpace(short.Player), mapLabel)
+			}
+			if strings.TrimSpace(short.Player) != "" {
+				return strings.TrimSpace(short.Player)
+			}
+		}
+	}
+	return "CS2 HIGHLIGHT"
+}
+
+func (h *Handlers) exportBaseThumbnailJPEG(ctx context.Context, ffmpegPath string, snapshot renderVariantSnapshot, name string) ([]byte, int, string, error) {
+	coverRef, err := snapshot.artifactRef(renderplan.RenderVariantArtifactCover, name)
+	if err != nil {
+		return nil, http.StatusInternalServerError, "resolve render cover", err
+	}
+	coverExists, err := h.storage.Exists(coverRef.Key)
+	if err != nil {
+		return nil, http.StatusInternalServerError, "check render cover", err
+	}
+	if coverExists {
+		coverPath, cleanup, err := h.materializeStorageInput(coverRef.Key, ".jpg")
+		if err != nil {
+			return nil, http.StatusInternalServerError, "open render cover", err
+		}
+		defer cleanup()
+		jpegBytes, err := editor.ExportYouTubeThumbnailJPEG(ctx, ffmpegPath, coverPath, false, 0)
+		if err != nil {
+			return nil, http.StatusInternalServerError, "export youtube thumbnail", err
+		}
+		return jpegBytes, 0, "", nil
+	}
+	videoRef, err := snapshot.artifactRef(renderplan.RenderVariantArtifactVideo, name)
+	if err != nil {
+		return nil, http.StatusInternalServerError, "resolve render video", err
+	}
+	videoPath, cleanup, err := h.materializeStorageInput(videoRef.Key, ".mp4")
+	if err != nil {
+		if storage.IsNotExist(err) || os.IsNotExist(err) {
+			return nil, http.StatusNotFound, "render artifact not found", err
+		}
+		return nil, http.StatusInternalServerError, "open render video", err
+	}
+	defer cleanup()
+	atSeconds := h.defaultCoverTimeForVideo(snapshot, name)
+	jpegBytes, err := editor.ExportYouTubeThumbnailJPEG(ctx, ffmpegPath, videoPath, true, atSeconds)
+	if err != nil {
+		return nil, http.StatusInternalServerError, "export youtube thumbnail from video", err
+	}
+	return jpegBytes, 0, "", nil
+}
+
 func (h *Handlers) GetRenderThumbnail(w http.ResponseWriter, r *http.Request) {
+	templateName, err := editor.NormalizeThumbnailTemplate(r.URL.Query().Get("template"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	_, _, name, snapshot, ok := h.resolveCoverTarget(w, r)
 	if !ok {
 		return
@@ -254,57 +356,42 @@ func (h *Handlers) GetRenderThumbnail(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "FFmpeg no está disponible")
 		return
 	}
-	coverRef, err := snapshot.artifactRef(renderplan.RenderVariantArtifactCover, name)
+	jpegBytes, errStatus, errMsg, err := h.exportBaseThumbnailJPEG(r.Context(), ffmpegPath, snapshot, name)
 	if err != nil {
-		internalError(w, "resolve render cover", err)
+		if errStatus == http.StatusNotFound {
+			writeError(w, http.StatusNotFound, errMsg)
+			return
+		}
+		internalError(w, errMsg, err)
 		return
 	}
-	var jpegBytes []byte
-	coverExists, err := h.storage.Exists(coverRef.Key)
-	if err != nil {
-		internalError(w, "check render cover", err)
-		return
-	}
-	if coverExists {
-		coverPath, cleanup, err := h.materializeStorageInput(coverRef.Key, ".jpg")
-		if err != nil {
-			internalError(w, "open render cover", err)
-			return
+	cacheControl := artifactCacheRevalidate
+	if templateName == editor.ThumbnailTemplateEditorial {
+		title := strings.TrimSpace(r.URL.Query().Get("title"))
+		if title == "" {
+			title = h.defaultEditorialThumbnailTitle(snapshot, name)
 		}
-		defer cleanup()
-		jpegBytes, err = editor.ExportYouTubeThumbnailJPEG(r.Context(), ffmpegPath, coverPath, false, 0)
+		brand := h.playerCardBrand(r.Context())
+		jpegBytes, err = editor.RenderEditorialThumbnailJPEG(r.Context(), ffmpegPath, editor.ThumbnailTemplateInput{
+			Background: jpegBytes,
+			Title:      title,
+			Brand:      brand,
+		})
 		if err != nil {
-			internalError(w, "export youtube thumbnail", err)
-			return
-		}
-	} else {
-		videoRef, err := snapshot.artifactRef(renderplan.RenderVariantArtifactVideo, name)
-		if err != nil {
-			internalError(w, "resolve render video", err)
-			return
-		}
-		videoPath, cleanup, err := h.materializeStorageInput(videoRef.Key, ".mp4")
-		if err != nil {
-			if storage.IsNotExist(err) || os.IsNotExist(err) {
-				writeError(w, http.StatusNotFound, "render artifact not found")
+			if errors.Is(err, editor.ErrOverlayRendererUnavailable) {
+				writeCodedError(w, http.StatusServiceUnavailable, "overlay_renderer_unavailable", err.Error())
 				return
 			}
-			internalError(w, "open render video", err)
+			internalError(w, "render editorial youtube thumbnail", err)
 			return
 		}
-		defer cleanup()
-		atSeconds := h.defaultCoverTimeForVideo(snapshot, name)
-		jpegBytes, err = editor.ExportYouTubeThumbnailJPEG(r.Context(), ffmpegPath, videoPath, true, atSeconds)
-		if err != nil {
-			internalError(w, "export youtube thumbnail from video", err)
-			return
-		}
+		cacheControl = "private, no-store"
 	}
 	filename := fmt.Sprintf("%s-miniatura.jpg", safeAttachmentStem(name))
 	w.Header().Set("Content-Type", "image/jpeg")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 	w.Header().Set("Content-Length", strconv.Itoa(len(jpegBytes)))
-	w.Header().Set("Cache-Control", artifactCacheRevalidate)
+	w.Header().Set("Cache-Control", cacheControl)
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(jpegBytes)
 }

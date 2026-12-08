@@ -19,19 +19,22 @@ type thumbnailTargetIn struct {
 }
 
 type exportThumbnailIn struct {
-	JobID   string `json:"job_id"`
-	Variant string `json:"variant" jsonschema:"variant from list_videos"`
-	Name    string `json:"name,omitempty" jsonschema:"video name from list_videos; optional when the variant has one video"`
-	Path    string `json:"path" jsonschema:"absolute path of a new .jpg file on this PC"`
+	JobID    string `json:"job_id"`
+	Variant  string `json:"variant" jsonschema:"variant from list_videos"`
+	Name     string `json:"name,omitempty" jsonschema:"video name from list_videos; optional when the variant has one video"`
+	Path     string `json:"path" jsonschema:"absolute path of a new .jpg file on this PC"`
+	Template string `json:"template,omitempty" jsonschema:"optional thumbnail template: none (plain frame, default) or editorial (headline text and saved channel brand kit)"`
+	Title    string `json:"title,omitempty" jsonschema:"headline text when template is editorial; defaults to the video's title or highlight"`
 }
 
 type exportThumbnailOut struct {
-	Path    string `json:"path"`
-	Bytes   int    `json:"bytes"`
-	Width   int    `json:"width"`
-	Height  int    `json:"height"`
-	Variant string `json:"variant"`
-	Name    string `json:"name"`
+	Path     string `json:"path"`
+	Bytes    int    `json:"bytes"`
+	Width    int    `json:"width"`
+	Height   int    `json:"height"`
+	Variant  string `json:"variant"`
+	Name     string `json:"name"`
+	Template string `json:"template,omitempty"`
 }
 
 type coverCandidateOut struct {
@@ -161,10 +164,15 @@ func registerVideoThumbnailTools(server *mcp.Server, s *studio) {
 		Name:        "export_thumbnail",
 		Annotations: &mcp.ToolAnnotations{},
 		Description: "Export the finished video's active cover as a 1280x720 JPEG under 2 MB for YouTube and save it to a new .jpg file on this PC. " +
-			"If the render did not generate a cover yet (such as Full Demo by default), Studio extracts the frame from the rendered MP4.",
+			"If the render did not generate a cover yet (such as Full Demo by default), Studio extracts the frame from the rendered MP4. " +
+			"Pass template \"editorial\" (with optional headline title) to render bold headline typography and the saved brand kit logo/channel name over the frame.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in exportThumbnailIn) (*mcp.CallToolResult, exportThumbnailOut, error) {
 		if err := checkNewLocalFile(in.Path, ".jpg"); err != nil {
 			return nil, exportThumbnailOut{}, err
+		}
+		templateName := strings.ToLower(strings.TrimSpace(in.Template))
+		if templateName != "" && templateName != "none" && templateName != "editorial" {
+			return nil, exportThumbnailOut{}, errors.New("template must be none or editorial")
 		}
 		c, err := s.client(ctx)
 		if err != nil {
@@ -174,21 +182,28 @@ func registerVideoThumbnailTools(server *mcp.Server, s *studio) {
 		if err != nil {
 			return nil, exportThumbnailOut{}, err
 		}
-		data, err := c.ExportThumbnail(ctx, in.JobID, in.Variant, name)
+		data, err := c.ExportThumbnail(ctx, in.JobID, in.Variant, name, tuiclient.ExportThumbnailOptions{
+			Template: templateName,
+			Title:    strings.TrimSpace(in.Title),
+		})
 		if err != nil {
 			return nil, exportThumbnailOut{}, toolError(err)
 		}
 		if err := writeNewFile(in.Path, data); err != nil {
 			return nil, exportThumbnailOut{}, err
 		}
-		return nil, exportThumbnailOut{
+		out := exportThumbnailOut{
 			Path:    in.Path,
 			Bytes:   len(data),
 			Width:   1280,
 			Height:  720,
 			Variant: in.Variant,
 			Name:    name,
-		}, nil
+		}
+		if templateName == "editorial" {
+			out.Template = "editorial"
+		}
+		return nil, out, nil
 	})
 
 	mcp.AddTool(server, &mcp.Tool{

@@ -1,16 +1,18 @@
 'use client';
 
-import type { ReactElement, ReactNode } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { Check, Download, ImageDown, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
-import type { CoverCandidate, CoverTarget } from '@/lib/api/thumbnails';
+import { thumbnailExportUrl, type CoverCandidate, type CoverTarget } from '@/lib/api/thumbnails';
 import { downloadPublishThumbnail, publishThumbnailFileName } from '@/lib/publish-actions';
 import { useCoverCandidates, useSelectVideoCoverMutation } from '@/lib/studio-query/use-videos';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ds/badge';
 import { Button, DS_FOCUS_RING } from '@/components/ds/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ds/dialog';
+import { Input } from '@/components/ds/input';
 import { Surface } from '@/components/ds/surface';
+import { Switch } from '@/components/ds/switch';
 
 export type ThumbnailPickerProps = {
   target: CoverTarget;
@@ -45,6 +47,53 @@ function candidateMeta(candidate: CoverCandidate): string {
   return badges.join(' · ');
 }
 
+export type ThumbnailEditorialOptionsProps = {
+  enabled: boolean;
+  onEnabledChange: (enabled: boolean) => void;
+  headline: string;
+  onHeadlineChange: (headline: string) => void;
+  inputId: string;
+  className?: string;
+};
+
+export function ThumbnailEditorialOptions({
+  enabled,
+  onEnabledChange,
+  headline,
+  onHeadlineChange,
+  inputId,
+  className,
+}: ThumbnailEditorialOptionsProps): ReactElement {
+  return (
+    <Surface
+      level="z1"
+      radius="control"
+      className={cn('flex flex-col gap-2 px-3 py-2.5', className)}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <label htmlFor={inputId} className="text-[13px] font-medium text-(--sp-ink-1)">
+          Con texto y logo del canal
+        </label>
+        <Switch
+          checked={enabled}
+          onCheckedChange={onEnabledChange}
+          aria-label="Con texto y logo del canal"
+        />
+      </div>
+      {enabled ? (
+        <Input
+          id={inputId}
+          value={headline}
+          onChange={(event) => onHeadlineChange(event.currentTarget.value)}
+          placeholder="Titular para la miniatura"
+          maxLength={120}
+          aria-label="Texto de la miniatura"
+        />
+      ) : null}
+    </Surface>
+  );
+}
+
 export function ThumbnailPicker({
   target,
   title,
@@ -55,6 +104,8 @@ export function ThumbnailPicker({
 }: ThumbnailPickerProps): ReactNode {
   const candidatesQuery = useCoverCandidates(target);
   const selectMutation = useSelectVideoCoverMutation();
+  const [withTemplate, setWithTemplate] = useState(false);
+  const [headline, setHeadline] = useState(title);
 
   const handleSelect = async (candidate: CoverCandidate): Promise<void> => {
     try {
@@ -132,7 +183,11 @@ export function ThumbnailPicker({
             variant="secondary"
             size="sm"
             onClick={() => {
-              downloadPublishThumbnail({ url: thumbnailDownloadUrl, title });
+              const url = thumbnailExportUrl(thumbnailDownloadUrl, {
+                template: withTemplate ? 'editorial' : 'none',
+                title: headline,
+              });
+              downloadPublishThumbnail({ url, title });
               toast('Descargando miniatura', { description: `${publishThumbnailFileName(title)} (1280×720)` });
             }}
           >
@@ -141,6 +196,16 @@ export function ThumbnailPicker({
           </Button>
         ) : null}
       </div>
+
+      {thumbnailDownloadUrl ? (
+        <ThumbnailEditorialOptions
+          enabled={withTemplate}
+          onEnabledChange={setWithTemplate}
+          headline={headline}
+          onHeadlineChange={setHeadline}
+          inputId="picker-thumbnail-headline"
+        />
+      ) : null}
 
       <div
         role="group"

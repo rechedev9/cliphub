@@ -5,6 +5,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/google/uuid"
 )
@@ -38,9 +39,24 @@ type SelectRenderCoverRequest struct {
 	TimeSeconds *float64 `json:"time_seconds,omitempty"`
 }
 
-func (c *Client) ExportThumbnail(ctx context.Context, id, variant, name string) ([]byte, error) {
+type ExportThumbnailOptions struct {
+	Template string
+	Title    string
+}
+
+func (c *Client) ExportThumbnail(ctx context.Context, id, variant, name string, opts ExportThumbnailOptions) ([]byte, error) {
 	var buf bytes.Buffer
 	path := renderPath(id, variant) + "/covers/" + url.PathEscape(name) + "/thumbnail"
+	q := url.Values{}
+	if tpl := strings.TrimSpace(opts.Template); tpl != "" && tpl != "none" {
+		q.Set("template", tpl)
+	}
+	if title := strings.TrimSpace(opts.Title); title != "" {
+		q.Set("title", title)
+	}
+	if len(q) > 0 {
+		path += "?" + q.Encode()
+	}
 	if _, err := c.stream(ctx, path, &buf); err != nil {
 		return nil, err
 	}

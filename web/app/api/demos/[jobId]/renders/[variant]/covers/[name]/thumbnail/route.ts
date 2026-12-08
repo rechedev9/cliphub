@@ -20,7 +20,15 @@ export async function GET(
     return NextResponse.json({ code: 'invalid_revision', error: 'invalid revision' }, { status: 400 });
   }
   const revId = revision.startsWith('/revisions/') ? revision.slice('/revisions/'.length) : '';
-  const query = revId ? `?revision=${encodeURIComponent(revId)}` : '';
+  const search = new URL(request.url).searchParams;
+  const forwarded = new URLSearchParams();
+  if (revId) forwarded.set('revision', revId);
+  const template = search.get('template');
+  if (template) forwarded.set('template', template);
+  const title = search.get('title');
+  if (title) forwarded.set('title', title);
+  const queryString = forwarded.toString();
+  const query = queryString ? `?${queryString}` : '';
   const url = jobUrl(jobId, `/renders/${variant}/covers/${name}/thumbnail${query}`);
   if (!url) return NextResponse.json({ error: 'invalid job id' }, { status: 400 });
   return proxyStream(url, 'image/jpeg', request);

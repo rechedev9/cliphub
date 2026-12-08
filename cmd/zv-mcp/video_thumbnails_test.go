@@ -51,7 +51,10 @@ func TestThumbnailMCPToolsEndToEndWithMockOrchestrator(t *testing.T) {
 			"videos": []string{"seg-001"},
 		})
 	})
-	mux.HandleFunc("GET /api/jobs/"+jobID.String()+"/renders/viral-60-clean/covers/seg-001/thumbnail", func(w http.ResponseWriter, _ *http.Request) {
+	var gotTemplate, gotTitle string
+	mux.HandleFunc("GET /api/jobs/"+jobID.String()+"/renders/viral-60-clean/covers/seg-001/thumbnail", func(w http.ResponseWriter, r *http.Request) {
+		gotTemplate = r.URL.Query().Get("template")
+		gotTitle = r.URL.Query().Get("title")
 		w.Header().Set("Content-Type", "image/jpeg")
 		_, _ = w.Write([]byte("jpeg-1280x720"))
 	})
@@ -119,5 +122,21 @@ func TestThumbnailMCPToolsEndToEndWithMockOrchestrator(t *testing.T) {
 	got, err := os.ReadFile(outPath)
 	if err != nil || string(got) != "jpeg-1280x720" {
 		t.Fatalf("written file = %q, err = %v", string(got), err)
+	}
+	if gotTemplate != "" || gotTitle != "" {
+		t.Fatalf("default template/title = %q/%q, want empty", gotTemplate, gotTitle)
+	}
+
+	editorialPath := filepath.Join(t.TempDir(), "thumb-editorial.jpg")
+	var editorialOut exportThumbnailOut
+	callTool(t, cs, "export_thumbnail", map[string]any{
+		"job_id":   jobID.String(),
+		"variant":  "viral-60-clean",
+		"path":     editorialPath,
+		"template": "editorial",
+		"title":    "ACE EN MIRAGE",
+	}, &editorialOut)
+	if editorialOut.Template != "editorial" || gotTemplate != "editorial" || gotTitle != "ACE EN MIRAGE" {
+		t.Fatalf("editorial export = %+v, query=%q/%q", editorialOut, gotTemplate, gotTitle)
 	}
 }

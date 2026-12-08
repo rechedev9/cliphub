@@ -9,6 +9,7 @@ import {
   type PublishAssistant,
   type PublishRecommendation,
 } from '@/lib/api/publish-assistant';
+import { thumbnailExportUrl } from '@/lib/api/thumbnails';
 import type { Video } from '@/lib/api/types';
 import {
   PUBLISH_ASSISTANT_FAILED_COPY,
@@ -37,7 +38,7 @@ import { Badge } from '@/components/ds/badge';
 import { Button, DS_FOCUS_RING } from '@/components/ds/button';
 import { Input } from '@/components/ds/input';
 import { Surface } from '@/components/ds/surface';
-import { ThumbnailPicker } from '@/components/videos/thumbnail-picker';
+import { ThumbnailEditorialOptions, ThumbnailPicker } from '@/components/videos/thumbnail-picker';
 
 const YOUTUBE_TITLE_MAX_LENGTH = 100;
 const YOUTUBE_DESCRIPTION_MAX_LENGTH = 5000;
@@ -320,6 +321,9 @@ function ReadySteps({ video, file, onCoverSelected }: PublishStepsProps): ReactE
   const [opened, setOpened] = useState(false);
   const [copiedTargets, setCopiedTargets] = useState<ReadonlySet<CopyTarget>>(() => new Set());
   const [flash, setFlash] = useState<Flash>(null);
+  const [withThumbnailTemplate, setWithThumbnailTemplate] = useState(false);
+  const [thumbnailHeadline, setThumbnailHeadline] = useState(file.title);
+  const [thumbnailHeadlineEdited, setThumbnailHeadlineEdited] = useState(false);
 
   const currentRevisionKey = `${video.id}:${video.artifactRevision ?? ''}`;
   useEffect(() => {
@@ -331,14 +335,16 @@ function ReadySteps({ video, file, onCoverSelected }: PublishStepsProps): ReactE
           ? saved.choice
           : undefined;
       setDraft({ ...saved, choice });
+      if (!thumbnailHeadlineEdited && saved.title) setThumbnailHeadline(saved.title);
     } else {
       const initial = initialPublishDraft(assistant);
       const choice = assistant.recommendations.find((recommendation) => recommendation.title === initial.title)?.title;
       setDraft(editableDraft(initial, choice));
+      if (!thumbnailHeadlineEdited && initial.title) setThumbnailHeadline(initial.title);
     }
     setCopiedTargets(new Set());
     setHydratedKey(currentRevisionKey);
-  }, [assistant, currentRevisionKey, hydratedKey, video.artifactRevision, video.id]);
+  }, [assistant, currentRevisionKey, hydratedKey, thumbnailHeadlineEdited, video.artifactRevision, video.id]);
 
   function commitDraft(next: Draft): void {
     setDraft(next);
@@ -372,7 +378,11 @@ function ReadySteps({ video, file, onCoverSelected }: PublishStepsProps): ReactE
 
   function downloadThumbnail(): void {
     if (!thumbnailDownloadUrl) return;
-    downloadPublishThumbnail({ url: thumbnailDownloadUrl, title: file.title });
+    const url = thumbnailExportUrl(thumbnailDownloadUrl, {
+      template: withThumbnailTemplate ? 'editorial' : 'none',
+      title: thumbnailHeadline,
+    });
+    downloadPublishThumbnail({ url, title: file.title });
     toast('Descargando miniatura', { description: `${publishThumbnailFileName(file.title)} (1280×720)` });
   }
 
@@ -543,6 +553,18 @@ function ReadySteps({ video, file, onCoverSelected }: PublishStepsProps): ReactE
               </div>
             }
           >
+            {thumbnailDownloadUrl ? (
+              <ThumbnailEditorialOptions
+                enabled={withThumbnailTemplate}
+                onEnabledChange={setWithThumbnailTemplate}
+                headline={thumbnailHeadline}
+                onHeadlineChange={(value) => {
+                  setThumbnailHeadlineEdited(true);
+                  setThumbnailHeadline(value);
+                }}
+                inputId="publish-thumbnail-headline"
+              />
+            ) : null}
             {coverTarget && playback ? (
               <ThumbnailPicker
                 target={coverTarget}

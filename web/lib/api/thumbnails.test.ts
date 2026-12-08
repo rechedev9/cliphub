@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseCoverCandidates, selectedCoverThumbnailUrl } from './thumbnails.ts';
+import { parseCoverCandidates, selectedCoverThumbnailUrl, thumbnailExportUrl } from './thumbnails.ts';
 
 const JOB = '11111111-1111-4111-8111-111111111111';
 const REV = '22222222-2222-4222-8222-222222222222';
@@ -31,5 +31,17 @@ test('parses cover candidates and pins preview URLs to revision', () => {
   assert.equal(
     selectedCoverThumbnailUrl({ jobId: JOB, variant: 'viral-60-clean', name: 'seg-001', revision: REV }, parsed.coverUpdatedAt),
     `/api/demos/${JOB}/renders/viral-60-clean/covers/seg-001?revision=${REV}&v=2026-12-08T18%3A00%3A00Z`,
+  );
+
+  const downloadBase = `/api/demos/${JOB}/renders/viral-60-clean/covers/seg-001/thumbnail?revision=${REV}`;
+  assert.equal(thumbnailExportUrl(downloadBase), downloadBase);
+  assert.equal(thumbnailExportUrl(downloadBase, { template: 'none', title: 'Ignored' }), downloadBase);
+  assert.equal(
+    thumbnailExportUrl(downloadBase, { template: 'editorial', title: '  4K en Mirage  ' }),
+    `${downloadBase}&template=editorial&title=4K+en+Mirage`,
+  );
+  assert.equal(
+    thumbnailExportUrl(downloadBase, { template: 'editorial', title: '   ' }),
+    `${downloadBase}&template=editorial`,
   );
 });

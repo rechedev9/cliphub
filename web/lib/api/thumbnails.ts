@@ -147,7 +147,24 @@ export async function selectCoverFrame(input: SelectCoverInput): Promise<CoverCa
   return parsed;
 }
 
+export type ThumbnailTemplate = 'none' | 'editorial';
+
+export type ThumbnailExportOptions = {
+  template?: ThumbnailTemplate;
+  title?: string;
+};
+
 export function selectedCoverThumbnailUrl(target: CoverTarget, version?: string): string {
   const dp = dataPlane();
   return pinCoverRevision(dp.coverUrl(target.jobId, target.variant, target.name), target.revision, version);
+}
+
+export function thumbnailExportUrl(baseUrl: string, options?: ThumbnailExportOptions): string {
+  if (!options || options.template !== 'editorial') return baseUrl;
+  const [pathPart, queryPart = ''] = baseUrl.split('?', 2);
+  const params = new URLSearchParams(queryPart);
+  params.set('template', 'editorial');
+  const trimmedTitle = options.title?.trim();
+  if (trimmedTitle) params.set('title', trimmedTitle);
+  return `${pathPart}?${params.toString()}`;
 }
