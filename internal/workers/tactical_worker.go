@@ -16,6 +16,7 @@ import (
 	demoinfocs "github.com/rechedev9/demo-parser-rsn/pkg/demoinfocs"
 
 	"github.com/rechedev9/cliphub/internal/artifacts"
+	"github.com/rechedev9/cliphub/internal/events"
 	"github.com/rechedev9/cliphub/internal/job"
 	"github.com/rechedev9/cliphub/internal/obs"
 	"github.com/rechedev9/cliphub/internal/storage"
@@ -62,6 +63,7 @@ type demoPathResolver interface {
 type TacticalWorker struct {
 	repo    TacticalRepository
 	storage storage.Storage
+	events  events.Publisher
 }
 
 // NewTacticalWorker returns a worker that processes analyze:tactical tasks.
@@ -183,8 +185,17 @@ func (w *TacticalWorker) artifactsReady(
 	sampleHZ float64,
 	keys ...string,
 ) (bool, error) {
+	return tacticalArtifactsReady(w.storage, statusKey, sampleHZ, keys...)
+}
+
+func tacticalArtifactsReady(
+	store storage.Storage,
+	statusKey string,
+	sampleHZ float64,
+	keys ...string,
+) (bool, error) {
 	for _, key := range keys {
-		exists, err := w.storage.Exists(key)
+		exists, err := store.Exists(key)
 		if err != nil {
 			return false, err
 		}
@@ -192,14 +203,14 @@ func (w *TacticalWorker) artifactsReady(
 			return false, nil
 		}
 	}
-	exists, err := w.storage.Exists(statusKey)
+	exists, err := store.Exists(statusKey)
 	if err != nil {
 		return false, err
 	}
 	if !exists {
 		return false, nil
 	}
-	r, err := w.storage.Open(statusKey)
+	r, err := store.Open(statusKey)
 	if err != nil {
 		return false, err
 	}
@@ -214,13 +225,17 @@ func (w *TacticalWorker) artifactsReady(
 }
 
 func (w *TacticalWorker) writeStatus(id uuid.UUID, sampleHZ float64, state, failure string) error {
-	return putJSONToStorage(w.storage, artifacts.TacticalStatusKey(id), artifacts.TacticalStatus{
+	if err := putJSONToStorage(w.storage, artifacts.TacticalStatusKey(id), artifacts.TacticalStatus{
 		State:         state,
 		GeneratedAt:   time.Now().UTC(),
 		SchemaVersion: tacticalplan.SchemaVersion,
 		SampleHZ:      sampleHZ,
 		Error:         failure,
-	})
+	}); err != nil {
+		return err
+	}
+	publishWorkerEvent(w.events, events.TopicJobs, "tactical_"+state, id.String())
+	return nil
 }
 
 // localDemoFile materializes a stored demo as a local file the scan can open.

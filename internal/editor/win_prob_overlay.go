@@ -58,7 +58,7 @@ func winProbWindows(short ShortEdit) []winProbWindow {
 	}
 	var out []winProbWindow
 	for _, part := range short.Parts {
-		if !isVictimReplayPart(part) {
+		if !isVictimReplayPart(part) && !part.IsHook {
 			out = append(out, winProbWindow{segmentID: part.SegmentID, offset: part.TimelineStartSeconds, until: part.TimelineStartSeconds + part.DurationSeconds})
 		}
 	}

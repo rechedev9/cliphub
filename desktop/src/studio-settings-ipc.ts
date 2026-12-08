@@ -7,6 +7,8 @@ export const STUDIO_SETTINGS_ACTION = {
   telemetryUpdate: 'telemetry-update',
   assistantStatus: 'assistant-status',
   assistantUpdate: 'assistant-update',
+  startupStatus: 'startup-status',
+  startupUpdate: 'startup-update',
   teamspeakPluginInstall: 'teamspeak-plugin-install',
 } as const;
 
@@ -14,13 +16,24 @@ export type StudioSettingsRequest =
   | { action: typeof STUDIO_SETTINGS_ACTION.appInfo }
   | { action: typeof STUDIO_SETTINGS_ACTION.playbackInfo }
   | { action: typeof STUDIO_SETTINGS_ACTION.telemetryStatus }
-  | { action: typeof STUDIO_SETTINGS_ACTION.telemetryUpdate; enabled: boolean }
+  | {
+    action: typeof STUDIO_SETTINGS_ACTION.telemetryUpdate;
+    enabled?: boolean;
+    usageEnabled?: boolean;
+  }
   | { action: typeof STUDIO_SETTINGS_ACTION.assistantStatus }
   | {
     action: typeof STUDIO_SETTINGS_ACTION.assistantUpdate;
     enabled: boolean;
     autoApproveStarts?: boolean;
     autoApproveDeletes?: boolean;
+  }
+  | { action: typeof STUDIO_SETTINGS_ACTION.startupStatus }
+  | {
+    action: typeof STUDIO_SETTINGS_ACTION.startupUpdate;
+    closeToTray?: boolean;
+    launchAtLogin?: boolean;
+    notificationsEnabled?: boolean;
   }
   | { action: typeof STUDIO_SETTINGS_ACTION.teamspeakPluginInstall };
 
@@ -42,13 +55,24 @@ export function parseStudioSettingsRequest(value: unknown): StudioSettingsReques
     || action === STUDIO_SETTINGS_ACTION.playbackInfo
     || action === STUDIO_SETTINGS_ACTION.telemetryStatus
     || action === STUDIO_SETTINGS_ACTION.assistantStatus
+    || action === STUDIO_SETTINGS_ACTION.startupStatus
     || action === STUDIO_SETTINGS_ACTION.teamspeakPluginInstall) {
     requireExactKeys(value, ['action']);
     return { action };
   }
-  if (action === STUDIO_SETTINGS_ACTION.telemetryUpdate && typeof value.enabled === 'boolean') {
-    requireExactKeys(value, ['action', 'enabled']);
-    return { action, enabled: value.enabled };
+  if (action === STUDIO_SETTINGS_ACTION.telemetryUpdate) {
+    const enabled = optionalFlag(value, 'enabled');
+    const usageEnabled = optionalFlag(value, 'usageEnabled');
+    if (enabled === undefined && usageEnabled === undefined) {
+      throw new Error('invalid Studio settings request');
+    }
+    const request = {
+      action,
+      ...(enabled === undefined ? {} : { enabled }),
+      ...(usageEnabled === undefined ? {} : { usageEnabled }),
+    };
+    requireExactKeys(value, Object.keys(request));
+    return request;
   }
   if (action === STUDIO_SETTINGS_ACTION.assistantUpdate && typeof value.enabled === 'boolean') {
     const autoApproveStarts = optionalFlag(value, 'autoApproveStarts');
@@ -58,6 +82,22 @@ export function parseStudioSettingsRequest(value: unknown): StudioSettingsReques
       enabled: value.enabled,
       ...(autoApproveStarts === undefined ? {} : { autoApproveStarts }),
       ...(autoApproveDeletes === undefined ? {} : { autoApproveDeletes }),
+    };
+    requireExactKeys(value, Object.keys(request));
+    return request;
+  }
+  if (action === STUDIO_SETTINGS_ACTION.startupUpdate) {
+    const closeToTray = optionalFlag(value, 'closeToTray');
+    const launchAtLogin = optionalFlag(value, 'launchAtLogin');
+    const notificationsEnabled = optionalFlag(value, 'notificationsEnabled');
+    if (closeToTray === undefined && launchAtLogin === undefined && notificationsEnabled === undefined) {
+      throw new Error('invalid Studio settings request');
+    }
+    const request = {
+      action,
+      ...(closeToTray === undefined ? {} : { closeToTray }),
+      ...(launchAtLogin === undefined ? {} : { launchAtLogin }),
+      ...(notificationsEnabled === undefined ? {} : { notificationsEnabled }),
     };
     requireExactKeys(value, Object.keys(request));
     return request;

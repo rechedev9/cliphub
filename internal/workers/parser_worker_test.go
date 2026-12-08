@@ -24,6 +24,8 @@ import (
 	"github.com/rechedev9/cliphub/internal/recapplan"
 	"github.com/rechedev9/cliphub/internal/rules"
 	"github.com/rechedev9/cliphub/internal/storage"
+	"github.com/rechedev9/cliphub/internal/tactical"
+	"github.com/rechedev9/cliphub/internal/tacticalplan"
 	"github.com/rechedev9/cliphub/internal/tasks"
 )
 
@@ -472,5 +474,107 @@ func TestParserWorkerWritesMomentsArtifact(t *testing.T) {
 	}
 	if len(doc.Moments) != 1 {
 		t.Fatalf("moments len = %d, want 1", len(doc.Moments))
+	}
+}
+
+func TestParserWorkerEnqueuesTacticalAnalysis(t *testing.T) {
+	store := newFakeStorage()
+	enq := &fakeEnqueuer{}
+	w := NewParserWorker(newFakeRepo(), store)
+	w.UseEnqueuer(enq)
+	id := uuid.New()
+
+	w.enqueueTactical(id)
+
+	if len(enq.tasks) != 1 || enq.tasks[0].Type() != tasks.TypeAnalyzeTactical {
+		t.Fatalf("enqueued = %+v, want one %s task", enq.tasks, tasks.TypeAnalyzeTactical)
+	}
+	var payload tasks.AnalyzeTacticalPayload
+	if err := json.Unmarshal(enq.tasks[0].Payload(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload.JobID != id || payload.SampleHZ != tactical.DefaultSampleHZ {
+		t.Fatalf("payload = %+v, want job %s sample_hz %.1f", payload, id, float64(tactical.DefaultSampleHZ))
+	}
+	var st artifacts.TacticalStatus
+	if err := json.Unmarshal(store.files[artifacts.TacticalStatusKey(id)], &st); err != nil {
+		t.Fatalf("status missing: %v", err)
+	}
+	if st.State != artifacts.TacticalStateQueued {
+		t.Fatalf("state = %q, want %q", st.State, artifacts.TacticalStateQueued)
+	}
+}
+
+func TestParserWorkerTacticalEnqueueIsBestEffortAndDeduplicated(t *testing.T) {
+	id := uuid.New()
+	store := newFakeStorage()
+	existing := artifacts.TacticalStatus{
+		State:         artifacts.TacticalStateRunning,
+		SchemaVersion: tacticalplan.SchemaVersion,
+		SampleHZ:      tactical.DefaultSampleHZ,
+	}
+	if err := putJSONToStorage(store, artifacts.TacticalStatusKey(id), existing); err != nil {
+		t.Fatal(err)
+	}
+	w := NewParserWorker(newFakeRepo(), store)
+	w.UseEnqueuer(&fakeEnqueuer{err: asynq.ErrDuplicateTask})
+	w.enqueueTactical(id)
+
+	var st artifacts.TacticalStatus
+	if err := json.Unmarshal(store.files[artifacts.TacticalStatusKey(id)], &st); err != nil {
+		t.Fatal(err)
+	}
+	if st.State != artifacts.TacticalStateRunning {
+		t.Fatalf("state overwritten on duplicate = %q, want %q", st.State, artifacts.TacticalStateRunning)
+	}
+
+	w.UseEnqueuer(&fakeEnqueuer{err: errors.New("queue full")})
+	w.enqueueTactical(id)
+
+	readyStore := newFakeStorage()
+	_ = putJSONToStorage(readyStore, artifacts.TacticalStatusKey(id), artifacts.TacticalStatus{
+		State:         artifacts.TacticalStateReady,
+		SchemaVersion: tacticalplan.SchemaVersion,
+		SampleHZ:      tactical.DefaultSampleHZ,
+	})
+	_ = readyStore.Put(artifacts.TacticalIndexKey(id), bytes.NewReader([]byte("{}")))
+	_ = readyStore.Put(artifacts.TacticalPositionsKey(id), bytes.NewReader([]byte("pos")))
+	enq := &fakeEnqueuer{}
+	wReady := NewParserWorker(newFakeRepo(), readyStore)
+	wReady.UseEnqueuer(enq)
+	wReady.enqueueTactical(id)
+	if len(enq.tasks) != 0 {
+		t.Fatalf("enqueued = %d when tactical already ready, want 0", len(enq.tasks))
+	}
+}
+
+func TestParserWorkerParseDemoEnqueuesTacticalAnalysis(t *testing.T) {
+	demo := loadRealDemo(t)
+	targetSteamID := realDemoTargetSteamID(t, demo)
+	repo := newFakeRepo()
+	store := newFakeStorage()
+	id := uuid.New()
+	repo.jobs[id] = &job.Job{
+		ID:            id,
+		Status:        job.StatusQueued,
+		DemoPath:      "demos/test.dem",
+		DemoSHA256:    "fake",
+		TargetSteamID: targetSteamID,
+		Rules:         rules.Default(),
+	}
+	_ = store.Put("demos/test.dem", bytes.NewReader(demo))
+
+	enq := &fakeEnqueuer{}
+	w := NewParserWorker(repo, store)
+	w.UseEnqueuer(enq)
+
+	if err := w.ProcessParseDemo(context.Background(), id); err != nil {
+		t.Fatalf("ProcessParseDemo error = %v", err)
+	}
+	if repo.jobs[id].Status != job.StatusParsed {
+		t.Fatalf("Status = %v, want StatusParsed", repo.jobs[id].Status)
+	}
+	if len(enq.tasks) != 1 || enq.tasks[0].Type() != tasks.TypeAnalyzeTactical {
+		t.Fatalf("enqueued = %+v, want one %s task", enq.tasks, tasks.TypeAnalyzeTactical)
 	}
 }

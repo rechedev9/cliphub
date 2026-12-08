@@ -158,9 +158,10 @@ function segmentToPlay(jobId: string, segment: KillPlanSegment, plan: KillPlan):
   const tickrate = plan.demo?.tickrate;
   const kills = segment.kills?.length ?? 0;
   const { tick_start: start, tick_end: end } = segment;
-  const timed = tickrate !== undefined && Number.isFinite(tickrate) && tickrate > 0
-    && start !== undefined && Number.isFinite(start) && start >= 0
+  const hasTicks = start !== undefined && Number.isFinite(start) && start >= 0
     && end !== undefined && Number.isFinite(end) && end > start;
+  const timed = tickrate !== undefined && Number.isFinite(tickrate) && tickrate > 0 && hasTicks;
+  const focusSteamId = segment.pov?.steamid64 ?? plan.target?.steamid64;
   return {
     id: segment.id,
     matchId: jobId,
@@ -170,6 +171,8 @@ function segmentToPlay(jobId: string, segment: KillPlanSegment, plan: KillPlan):
     weapon: topWeapon(segment),
     weapons: segmentWeapons(segment),
     label: `${kills}K · Ronda ${segment.round}`,
+    ...(hasTicks ? { tickStart: start, tickEnd: end } : {}),
+    ...(focusSteamId ? { focusSteamId } : {}),
     ...(timed ? { startSeconds: start / tickrate, endSeconds: end / tickrate } : {}),
     ...(timed ? withFirstKill(segment.kills?.[0]?.tick, tickrate) : {}),
     ...(segment.kills?.every((kill) => typeof kill.headshot === 'boolean') ? { headshots: segment.kills.filter((kill) => kill.headshot).length } : {}),
@@ -205,6 +208,9 @@ export type DeathMoments = {
   moments?: {
     segment_id: string;
     round: number;
+    tick_start?: number;
+    tick_end?: number;
+    steamid64?: string;
     time_start_seconds?: number;
     time_end_seconds?: number;
     death?: { killer?: string; weapon?: string; headshot?: boolean };
@@ -214,8 +220,9 @@ export type DeathMoments = {
 /** Death clips → Plays, in match order. */
 export function deathMomentsToPlays(jobId: string, doc: DeathMoments): Play[] {
   return (doc.moments ?? []).map((moment): Play => {
-    const { time_start_seconds: start, time_end_seconds: end } = moment;
+    const { time_start_seconds: start, time_end_seconds: end, tick_start: tickStart, tick_end: tickEnd } = moment;
     const timed = start !== undefined && end !== undefined && Number.isFinite(start) && Number.isFinite(end) && start >= 0 && end > start;
+    const hasTicks = tickStart !== undefined && tickEnd !== undefined && Number.isFinite(tickStart) && Number.isFinite(tickEnd) && tickStart >= 0 && tickEnd > tickStart;
     const weapon = moment.death?.weapon ? prettifyWeapon(moment.death.weapon) : undefined;
     return {
       id: moment.segment_id,
@@ -224,6 +231,8 @@ export function deathMomentsToPlays(jobId: string, doc: DeathMoments): Play[] {
       round: moment.round,
       kills: 0,
       label: `Muerte · Ronda ${moment.round}`,
+      ...(hasTicks ? { tickStart, tickEnd } : {}),
+      ...(moment.steamid64 ? { focusSteamId: moment.steamid64 } : {}),
       ...(timed ? { startSeconds: start, endSeconds: end } : {}),
       death: { killer: moment.death?.killer || undefined, weapon, headshot: moment.death?.headshot === true },
     };

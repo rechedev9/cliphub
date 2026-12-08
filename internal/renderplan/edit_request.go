@@ -39,6 +39,9 @@ const (
 	OverlayThemeFaceitOrange = "faceit-orange"
 	OverlayThemeNeonViolet   = "neon-violet"
 	OverlayThemeHUD          = recapplan.OverlayThemeHUD
+	HookModeNone             = "none"
+	HookModeBestKill         = "best_kill"
+	HookModeText             = "text"
 	// DefaultRecapVoiceVolume is the team-comms gain of the legacy recap chain,
 	// which goes through the Shorts editor and is capped at 1.0.
 	DefaultRecapVoiceVolume = 0.85
@@ -48,6 +51,8 @@ const (
 
 // VictimReplaySpeeds are the speeds a victim replay may play at.
 var VictimReplaySpeeds = []float64{0.25, DefaultVictimReplaySpeed, 1}
+
+var HookModes = []string{HookModeNone, HookModeBestKill, HookModeText}
 
 // EditRequest is the user-selected editing contract captured from the UI for
 // one render. Workers snapshot it into the edit document so a render is
@@ -60,6 +65,8 @@ type EditRequest struct {
 	Intro       bool                `json:"intro"`
 	Outro       bool                `json:"outro"`
 	HookText    bool                `json:"hook_text"`
+	HookMode    string              `json:"hook,omitempty"`
+	HookVariants []string           `json:"hook_variants,omitempty"`
 	KillCounter bool                `json:"kill_counter"`
 	MatchRecap  bool                `json:"match_recap"`
 	VoiceComms  bool                `json:"voice_comms"`
@@ -177,18 +184,35 @@ func NormalizeEditRequest(req EditRequest) EditRequest {
 	req.KeyDropCode = strings.ToUpper(strings.TrimSpace(req.KeyDropCode))
 	req.DemoSource = strings.ToLower(strings.TrimSpace(req.DemoSource))
 	req.OverlayTheme = strings.ToLower(strings.TrimSpace(req.OverlayTheme))
+	req.HookMode = strings.ToLower(strings.TrimSpace(req.HookMode))
+	req.HookVariants = normalizeHookVariants(req.HookVariants)
 	if req.KeyDropStyle != "" && req.KeyDropFamily == "" {
 		req.KeyDropFamily = keydropbanner.FamilyKeyDrop
 	}
 	if req.DeathReel {
 		// The hook, the counter, the badges, the win chance, the victim replay and the centered kill feed need kill segments.
 		req.HookText = false
+		req.HookMode = ""
+		req.HookVariants = nil
 		req.KillCounter = false
 		req.PlayBadges = false
 		req.WinProbability = false
 		req.VictimReplay = false
 		req.CenteredKillfeed = false
 		req.VerticalHUD = false
+	}
+	if len(req.HookVariants) == 1 && req.HookMode == "" {
+		req.HookMode = req.HookVariants[0]
+		req.HookVariants = nil
+	} else if len(req.HookVariants) >= 2 {
+		req.HookMode = ""
+		req.HookText = false
+	}
+	switch req.HookMode {
+	case HookModeText:
+		req.HookText = true
+	case HookModeNone, HookModeBestKill:
+		req.HookText = false
 	}
 	// The vertical HUD includes the centered kill feed, which keeps CS2's notices out of the 9:16 frame.
 	req.VerticalHUDTheme = strings.ToLower(strings.TrimSpace(req.VerticalHUDTheme))
@@ -232,7 +256,7 @@ func (r EditRequest) validateFields() error {
 	if r.FullDemo != nil {
 		o := r.FullDemo.Document.Options
 		if r.Format != FormatLandscape16x9 || r.KillEffect != KillEffectClean || r.Transition != TransitionCut ||
-			!r.MatchRecap || !r.NativeHUD || r.VictimReplay || r.VictimReplaySpeed != 0 || r.PlayBadges || r.WinProbability || r.PlayerLabels || r.GrenadeTrails || r.StatsCard || r.Intro || r.Outro || r.HookText || r.KillCounter || r.CenteredKillfeed || r.VerticalHUD || r.VerticalHUDTheme != "" || r.Radar || r.RadarPosition != "" || r.RadarSize != "" || r.RadarOpacity != 0 || r.CoverFirstFrame || r.OverlayLanguage != overlaylang.Spanish ||
+			!r.MatchRecap || !r.NativeHUD || r.VictimReplay || r.VictimReplaySpeed != 0 || r.PlayBadges || r.WinProbability || r.PlayerLabels || r.GrenadeTrails || r.StatsCard || r.Intro || r.Outro || r.HookText || r.HookMode != "" || len(r.HookVariants) > 0 || r.KillCounter || r.CenteredKillfeed || r.VerticalHUD || r.VerticalHUDTheme != "" || r.Radar || r.RadarPosition != "" || r.RadarSize != "" || r.RadarOpacity != 0 || r.CoverFirstFrame || r.OverlayLanguage != overlaylang.Spanish ||
 			r.IntroText != "" || r.OutroText != "" || r.KeyDropFamily != "" || r.KeyDropStyle != "" || r.KeyDropCode != "" ||
 			r.KeyDropPositionY != nil || r.KeyDropStartSeconds != nil || r.KeyDropEndSeconds != nil ||
 			r.VoiceComms != o.Audio.Voice.Enabled || r.VoiceVolume == nil || *r.VoiceVolume != o.Audio.Voice.Gain ||
@@ -251,6 +275,9 @@ func (r EditRequest) validateFields() error {
 	}
 	if r.SeparateShorts && (r.DeathReel || r.MatchRecap || r.FullDemo != nil) {
 		return fmt.Errorf("separate shorts are only for a reel of plays")
+	}
+	if err := r.validateHook(); err != nil {
+		return err
 	}
 	if (r.PlayerLabels || r.GrenadeTrails) && r.MatchRecap && r.FullDemo == nil {
 		return fmt.Errorf("player labels and grenade trails are for plays, not a match recap")
@@ -437,6 +464,60 @@ func (r EditRequest) validateVerticalHUD() error {
 	}
 	if r.VerticalHUDTheme != "" {
 		return customhud.ValidateTheme(r.VerticalHUDTheme)
+	}
+	return nil
+}
+
+func normalizeHookVariants(variants []string) []string {
+	if len(variants) == 0 {
+		return nil
+	}
+	seen := make(map[string]bool, len(variants))
+	out := make([]string, 0, len(variants))
+	for _, v := range variants {
+		mode := strings.ToLower(strings.TrimSpace(v))
+		if mode == "" || seen[mode] {
+			continue
+		}
+		seen[mode] = true
+		out = append(out, mode)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func (r EditRequest) validateHook() error {
+	if r.HookMode != "" {
+		if !slices.Contains(HookModes, r.HookMode) {
+			return fmt.Errorf("unknown hook mode %q", r.HookMode)
+		}
+		if r.DeathReel || r.MatchRecap || r.FullDemo != nil {
+			return fmt.Errorf("hook modes are only for a reel of plays")
+		}
+	}
+	if len(r.HookVariants) == 0 {
+		return nil
+	}
+	if r.SeparateShorts || r.DeathReel || r.MatchRecap || r.FullDemo != nil {
+		return fmt.Errorf("hook_variants cannot be combined with separate_shorts, death_reel, or match_recap")
+	}
+	if r.HookMode != "" {
+		return fmt.Errorf("hook and hook_variants cannot be set together")
+	}
+	if len(r.HookVariants) > len(HookModes) {
+		return fmt.Errorf("at most %d hook_variants are allowed", len(HookModes))
+	}
+	seen := make(map[string]bool, len(r.HookVariants))
+	for _, mode := range r.HookVariants {
+		if !slices.Contains(HookModes, mode) {
+			return fmt.Errorf("unknown hook variant %q", mode)
+		}
+		if seen[mode] {
+			return fmt.Errorf("duplicate hook variant %q", mode)
+		}
+		seen[mode] = true
 	}
 	return nil
 }

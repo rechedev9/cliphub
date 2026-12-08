@@ -179,6 +179,7 @@ test('normalizeSettings applies defaults, merges flags, enabled toggle, and clam
   assert.equal(upperAndFallback.features.matchroomSmurfBadge, true);
   assert.equal(upperAndFallback.features.autoConnectServer, false);
   assert.equal(upperAndFallback.features.historyActionButtons, true);
+  assert.equal(upperAndFallback.features.studioBridgeEnabled, false);
 
   const roundedAndNonNumber = normalizeSettings({
     autoReadyDelaySec: 3.6,
@@ -239,6 +240,8 @@ test('loadSettings, saveSettings, and patchFeatureFlag work with and without ext
   assert.equal(patchedConnect.features.autoConnectServer, true);
   const patchedTeamStats = await patchFeatureFlag('matchroomTeamStats', false);
   assert.equal(patchedTeamStats.features.matchroomTeamStats, false);
+  const patchedBridge = await patchFeatureFlag('studioBridgeEnabled', true);
+  assert.equal(patchedBridge.features.studioBridgeEnabled, true);
 
   localData[SETTINGS_STORAGE_KEY] = { encountersMatchLimit: 60 };
   globalRecord.chrome.storage.sync = {

@@ -1,5 +1,5 @@
 import type { ApiClient, ScanDemoOptions } from './client.ts';
-import { pinRenderRevision, renderRevisionFromPrefix } from './render-revision.ts';
+import { pinCoverRevision, pinRenderRevision, renderRevisionFromPrefix } from './render-revision.ts';
 import { applyMusicChoice, musicChoicesEqual, titleWithMusicSuffix, type MusicChoice } from './reel-music.ts';
 import type { Match, Play, Song, Video, FeedItem, RenderMode, DemoPlayer, Preset, EditConfig, CaptureReadiness, CaptureTool, CaptureStatus, RosterMatch, ScannedDemo, SeriesDemo, JobStatusView } from './types.ts';
 import { JOB_WAIT_TIMEOUT_CODE, MATCH_STATUS_FAILED, PLAN_READY_STATUSES, ROSTER_READY_STATUSES, SCAN_PENDING_STATUSES } from './types.ts';
@@ -12,12 +12,7 @@ import { canHaveRenderState, decideReelReconcile, isDurableAdmissionFailure, job
 import { loadReelIntents, saveReelIntents, videoFromIntent, withAdmissionFailure, DEFAULT_VARIANT, DEFAULT_EDIT_CONFIG, type AdmissionFailure, type ReelIntent } from './reel-store.ts';
 import { buildEditRequest, editConfigsEqual } from './edit-request.ts';
 import { autoShortsTitle, reelIdentity, shouldReuseReelIntent, fullDemoIntentConflict, withAutoShortsCount } from './reel-identity.ts';
-import {
-  applyEffectiveRenderMusic,
-  clearVideoArtifactUrls,
-  hydrateVideoFromIntent,
-  type EffectiveRenderMusic,
-} from './render-hydration.ts';
+import { applyEffectiveRenderMusic, buildHookVariantOutputs, clearVideoArtifactUrls, hasHookVariants, hydrateVideoFromIntent, type EffectiveRenderMusic } from './render-hydration.ts';
 import { dataPlane, type DataPlane } from './dataplane.ts';
 import { uploadForm } from './upload.ts';
 import { parsePublishAssistant, type PublishAssistant } from './publish-assistant.ts';
@@ -165,7 +160,7 @@ export class RealApiClient implements ApiClient {
   private readonly jobGoneTicks = new Map<string, number>();
   private readonly readyWithoutVideoTicks = new Map<string, number>();
   private readonly captures = new RecordAdmissions();
-  private readonly artifactNames = new Map<string, { video: string; cover?: string; covers?: string[]; revision?: string }>();
+  private readonly artifactNames = new Map<string, { video: string; videos?: string[]; cover?: string; covers?: string[]; revision?: string; coverVersion?: string }>();
   private readonly seriesMatches = new Map<string, RosterMatch>();
   private readonly redrivenRevisions = new Map<string, RedrivenRevision>();
   private readonly driveLatch = new Map<string, { failureReason: string; retryAction: ReelAction }>();
@@ -574,7 +569,7 @@ export class RealApiClient implements ApiClient {
     if (!reel || reel.status !== 'ready') throw new Error('video is not ready for publication');
     const variant = intent ? variantOf(intent) : recovered!.variant;
     const jobId = intent ? intent.jobId : recovered!.jobId;
-    const name = intent ? await this.resolveArtifactName(intent, variant) : recovered!.videoName;
+    const name = intent ? (await this.resolveArtifactNames(intent, variant))[0] : recovered!.videoName;
     if (!name) throw new Error('rendered video artifact is not available');
     const raw = await readJson<unknown>(
       await this.send((dp) => ({
@@ -687,28 +682,6 @@ export class RealApiClient implements ApiClient {
     return { ...(this.reels.get(id) ?? videoFromIntent(intent)) };
   }
 
-  async selectVideoCover(id: string, coverName: string): Promise<Video> {
-    const intent = this.intents.get(id);
-    if (!intent) throw this.unknownReel(id);
-    const names = this.artifactNames.get(id);
-    const candidates = names?.covers ?? (names?.cover ? [names.cover] : []);
-    if (!candidates.includes(coverName)) {
-      throw new Error('Esa portada ya no está entre las candidatas de este vídeo.');
-    }
-    intent.selectedCoverName = coverName;
-    saveReelIntents(Array.from(this.intents.values()));
-    const current = this.reels.get(id) ?? videoFromIntent(intent);
-    const variant = variantOf(intent);
-    const next: Video = {
-      ...current,
-      selectedCoverName: coverName,
-      coverCandidates: candidates,
-      thumbnailUrl: dataPlane().coverUrl(intent.jobId, variant, coverName),
-    };
-    this.reels.set(id, next);
-    return { ...next };
-  }
-
   async deleteVideo(id: string): Promise<void> {
     const kept = this.imported ?? [];
     const imported = kept.find((video) => importedVideoId(video) === id);
@@ -730,7 +703,7 @@ export class RealApiClient implements ApiClient {
     const variant = variantOf(intent);
     const names = isLote(intent)
       ? await this.currentLoteNames({ jobId: intent.jobId, variant, id })
-      : [await this.resolveArtifactName(intent, variant)].filter((name): name is string => name !== undefined);
+      : await this.resolveArtifactNames(intent, variant);
     await this.deleteRenderVideos({ jobId: intent.jobId, variant, names });
     this.artifactNames.delete(id);
     this.intents.delete(id);
@@ -892,7 +865,7 @@ export class RealApiClient implements ApiClient {
     const render = await this.renderForReconcile(intent, job.status, prefetched);
     // Use the editor's real artifact names instead of guessing from segment ids.
     if (render.videoName) {
-      const names: { video: string; cover?: string; covers?: string[]; revision?: string } = { video: render.videoName };
+      const names: { video: string; videos?: string[]; cover?: string; covers?: string[]; revision?: string; coverVersion?: string } = { video: render.videoName, ...(render.videoNames && render.videoNames.length > 1 ? { videos: render.videoNames } : {}) };
       if (intent.editConfig.fullDemo) names.revision = renderRevisionFromPrefix(render.artifactPrefix, intent.jobId, variantOf(intent));
       if (render.coverNames && render.coverNames.length > 0) {
         names.covers = render.coverNames;
@@ -901,6 +874,7 @@ export class RealApiClient implements ApiClient {
         names.cover = render.coverName;
         names.covers = [render.coverName];
       }
+      if (names.cover) names.coverVersion = render.selectedCovers?.[names.cover]?.updatedAt;
       this.artifactNames.set(intent.videoId, names);
     }
     // Job/render state would re-derive `record` every tick; the latch holds until an explicit action.
@@ -986,6 +960,7 @@ export class RealApiClient implements ApiClient {
       const dp = dataPlane();
       next.artifactRevision = names.revision;
       next.downloadUrl = pinRenderRevision(dp.videoUrl(intent.jobId, variant, names.video), names.revision);
+      next.hookVariants = buildHookVariantOutputs({ jobId: intent.jobId, variant, videoNames: names.videos, revision: names.revision });
       if (names.covers && names.covers.length > 0) {
         next.coverCandidates = [...names.covers];
       }
@@ -993,13 +968,10 @@ export class RealApiClient implements ApiClient {
         intent.selectedCoverName && names.covers?.includes(intent.selectedCoverName)
           ? intent.selectedCoverName
           : undefined;
-      if (approvedCover) {
-        next.selectedCoverName = approvedCover;
-        next.thumbnailUrl = pinRenderRevision(dp.coverUrl(intent.jobId, variant, approvedCover), names.revision);
-      } else if (names.cover) {
-        // Preview the first candidate without treating it as approved.
-        next.thumbnailUrl = pinRenderRevision(dp.coverUrl(intent.jobId, variant, names.cover), names.revision);
-      }
+      const cover = approvedCover ?? names.cover;
+      if (approvedCover) next.selectedCoverName = approvedCover;
+      // Preview the first candidate without treating it as approved.
+      if (cover) next.thumbnailUrl = pinCoverRevision(dp.coverUrl(intent.jobId, variant, cover), names.revision, names.coverVersion);
     }
     this.reels.set(intent.videoId, next);
   }
@@ -1078,12 +1050,13 @@ export class RealApiClient implements ApiClient {
     }
   }
 
-  /** Cached editor artifact name, or a fresh fetch after reload. */
-  private async resolveArtifactName(intent: ReelIntent, variant: string): Promise<string | undefined> {
-    const cached = this.artifactNames.get(intent.videoId);
-    if (cached) return cached.video;
+  private async resolveArtifactNames(intent: ReelIntent, variant: string): Promise<string[]> {
+    if (!hasHookVariants(intent.editConfig)) {
+      const cached = this.artifactNames.get(intent.videoId);
+      if (cached) return [cached.video];
+    }
     const render = await this.fetchRenderStatus(intent.jobId, variant);
-    return render.videoName;
+    return render.videoNames ?? (render.videoName ? [render.videoName] : []);
   }
 
   /** Job status, failure text/code, and capture progress; null on 404. */

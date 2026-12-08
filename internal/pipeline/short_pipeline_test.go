@@ -782,3 +782,62 @@ func repoRoot(t *testing.T) string {
 	}
 	return root
 }
+
+func TestShortPipelineHookVariantsAndBestKill(t *testing.T) {
+	work := t.TempDir()
+	fixture := readFixture(t)
+	plan := buildKillPlan(t, fixture)
+	ranked := moments.Rank(plan)
+	ids := make([]string, 0, topMoments)
+	for _, moment := range ranked[:min(topMoments, len(ranked))] {
+		ids = append(ids, moment.SegmentID)
+	}
+	selected, err := killplan.Select(plan, ids)
+	if err != nil {
+		t.Fatalf("select top moments: %v", err)
+	}
+	selectedPath := filepath.Join(work, "selected-plan.json")
+	writeJSON(t, selectedPath, selected)
+	recPlan, err := recording.NewPlanFromKillPlan(selected, filepath.Join(work, "match.dem"), filepath.Join(work, "recording"), recording.DefaultStreamConfig())
+	if err != nil {
+		t.Fatalf("recording plan: %v", err)
+	}
+	script, err := recording.GenerateHLAEJavaScript(recPlan)
+	if err != nil {
+		t.Fatalf("HLAE script: %v", err)
+	}
+	simulateCapture(t, work, script, fixture.Target.SteamID64, recPlan)
+	resultPath := writeRecordingResult(t, recPlan)
+
+	edit := renderplan.NormalizeEditRequest(renderplan.EditRequest{
+		HookVariants: []string{renderplan.HookModeNone, renderplan.HookModeBestKill, renderplan.HookModeText},
+	})
+	res, err := editor.Run(context.Background(), editor.Config{
+		RecordingResultPath: resultPath,
+		KillPlanPath:        selectedPath,
+		OutputDir:           filepath.Join(work, "render"),
+		PublishDir:          filepath.Join(work, "publish"),
+		FFmpegPath:          "ffmpeg",
+		FFprobePath:         "ffprobe",
+		OutputFormat:        edit.Format,
+		KillEffect:          edit.KillEffect,
+		Transition:          edit.Transition,
+		HookVariants:        edit.HookVariants,
+		DryRun:              true,
+	})
+	if err != nil {
+		t.Fatalf("editor hook_variants dry run: %v", err)
+	}
+	if len(res.Shorts) != 3 {
+		t.Fatalf("shorts = %d, want 3", len(res.Shorts))
+	}
+	if res.Shorts[0].SegmentID != "hook-none" || res.Shorts[1].SegmentID != "hook-best_kill" || res.Shorts[2].SegmentID != "hook-text" {
+		t.Fatalf("segment ids = %q, %q, %q", res.Shorts[0].SegmentID, res.Shorts[1].SegmentID, res.Shorts[2].SegmentID)
+	}
+	if len(res.Shorts[1].Parts) != len(ids)+1 || !res.Shorts[1].Parts[0].IsHook {
+		t.Fatalf("best_kill parts = %+v, want %d parts with leading hook", res.Shorts[1].Parts, len(ids)+1)
+	}
+	if !res.Shorts[2].HookText || res.Shorts[0].HookText || res.Shorts[1].HookText {
+		t.Fatalf("hook text flags = %v, %v, %v, want false, false, true", res.Shorts[0].HookText, res.Shorts[1].HookText, res.Shorts[2].HookText)
+	}
+}

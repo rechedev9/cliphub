@@ -10,6 +10,7 @@ export type RawStatusView = {
   failure_code?: string;
   progress?: { done?: number; total?: number; percent?: number; stage?: string };
   generate?: { variant: string; active: boolean; failure_reason?: string; failure_code?: string; failed_at?: string };
+  recording_warnings?: unknown;
 };
 
 /** `/renders/{variant}` and batch-status render half. */
@@ -20,6 +21,7 @@ export type RawRenderView = {
   warnings?: string[];
   videos?: string[];
   covers?: string[];
+  selected_covers?: Record<string, { kill_index?: number; time_seconds?: number; updated_at?: string }>;
   artifact_prefix?: string;
   segment_ids?: unknown;
   music?: unknown;
@@ -30,6 +32,8 @@ export type RawRenderView = {
     intro?: boolean;
     outro?: boolean;
     hook_text?: boolean;
+    hook?: string;
+    hook_variants?: string[];
     kill_counter?: boolean;
     centered_killfeed?: boolean;
     vertical_hud?: boolean;
@@ -52,6 +56,7 @@ export type RenderView = {
   videoNames?: string[];
   coverName?: string;
   coverNames?: string[];
+  selectedCovers?: Record<string, { killIndex: number; timeSeconds: number; updatedAt?: string }>;
   artifactPrefix?: string;
   segmentIds?: string[];
   editConfig?: EditConfig;
@@ -68,6 +73,10 @@ export function parseStatusView(data: RawStatusView): JobStatusView {
   if (run?.active) full.generateRun = { variant: run.variant, active: true };
   else if (run?.failure_reason) {
     full.generateRun = { variant: run.variant, active: false, reason: run.failure_reason, code: run.failure_code, failedAt: run.failed_at };
+  }
+  if (Array.isArray(data.recording_warnings)) {
+    const warnings = data.recording_warnings.filter((w): w is string => typeof w === 'string' && w.length > 0);
+    if (warnings.length > 0) full.recordingWarnings = warnings;
   }
   return full;
 }
@@ -86,6 +95,7 @@ export function parseRenderView(data: RawRenderView): RenderView {
   const videoNames = Array.isArray(data.videos)
     ? data.videos.filter((name): name is string => typeof name === 'string' && name.length > 0)
     : undefined;
+  const selectedCovers = parseSelectedCovers(data.selected_covers);
   return {
     status,
     failureReason: data.error,
@@ -94,11 +104,31 @@ export function parseRenderView(data: RawRenderView): RenderView {
     videoNames,
     coverName: coverNames?.[0],
     coverNames,
+    selectedCovers,
     artifactPrefix: data.artifact_prefix,
     segmentIds,
     editConfig: parseEffectiveEditConfig(data.edit),
     effectiveMusic: parseEffectiveRenderMusic(data.music),
   };
+}
+
+function parseSelectedCovers(
+  raw: RawRenderView['selected_covers'],
+): Record<string, { killIndex: number; timeSeconds: number; updatedAt?: string }> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out: Record<string, { killIndex: number; timeSeconds: number; updatedAt?: string }> = {};
+  let count = 0;
+  for (const [key, entry] of Object.entries(raw)) {
+    if (!entry || typeof entry !== 'object') continue;
+    if (typeof entry.kill_index !== 'number' || typeof entry.time_seconds !== 'number') continue;
+    out[key] = {
+      killIndex: entry.kill_index,
+      timeSeconds: entry.time_seconds,
+      updatedAt: typeof entry.updated_at === 'string' && entry.updated_at !== '' ? entry.updated_at : undefined,
+    };
+    count += 1;
+  }
+  return count > 0 ? out : undefined;
 }
 
 /**

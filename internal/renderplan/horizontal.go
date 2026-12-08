@@ -42,6 +42,7 @@ func HorizontalEdit(short EditRequest, capture ShortCapture) (EditRequest, []str
 	}
 	next := short
 	next.Format, next.MatchRecap, next.DeathReel, next.SeparateShorts = FormatLandscape16x9, false, false, false
+	next.HookVariants = nil
 	next.VerticalHUD, next.VerticalHUDTheme, next.CenteredKillfeed, next.StatsCard, next.KillCounter = false, "", false, false, false
 	next.Radar, next.RadarPosition, next.RadarSize, next.RadarOpacity = false, "", "", 0
 	next.OpeningCard, next.EndCard, next.CoverCard = "", "", ""

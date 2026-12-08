@@ -194,3 +194,22 @@ test('autoPickBestPlays ranks by the server score before kills', () => {
   const old = plays.map(({ score: _score, ...rest }) => rest);
   assert.deepEqual([...autoPickBestPlays(old)], ['unscored', 'triple'], 'without scores kills decide');
 });
+
+test('autoPickBestPlays prefers personalScore over base score when present', () => {
+  const play = (id: string, round: number, kills: number): Play => ({
+    id,
+    round,
+    kills,
+    matchId: 'm',
+    label: id,
+    kind: 'highlight',
+    startSeconds: 0,
+    endSeconds: 30,
+  });
+  const plays: Play[] = [
+    { ...play('downvoted', 1, 3), score: 0.72, personalScore: 0.57 },
+    { ...play('liked', 2, 2), score: 0.62, personalScore: 0.74 },
+    { ...play('fallback', 3, 2), score: 0.65 },
+  ];
+  assert.deepEqual([...autoPickBestPlays(plays)], ['liked', 'fallback']);
+});

@@ -204,3 +204,52 @@ test('diagnostic batches stay below the collector byte limit without losing even
   assert.ok(requests.every((request) => Buffer.byteLength(request.body) <= 60 * 1024));
   assert.equal(JSON.parse(fs.readFileSync(queuePath, 'utf8')).events.length, 0);
 });
+
+test('records allowlisted funnel events without sampling and gates them independently from diagnostics', async () => {
+  const directory = temporaryDirectory('cliphub-telemetry-funnel-');
+  const settings = new TelemetrySettingsStore(path.join(directory, 'settings.json'));
+  const queuePath = path.join(directory, 'queue.json');
+  const requests: Array<{ body: string }> = [];
+  const client = new TelemetryClient({
+    settings,
+    queuePath,
+    release: '2.4.35',
+    config: { endpoint: 'https://collector.example/v1/ingest', ingestKey: 'public-ingest-key-with-24-characters' },
+    fetch: async (_input, init) => {
+      requests.push({ body: init.body });
+      return { ok: true, status: 202 };
+    },
+    log: () => {},
+    performanceSampleRate: 0,
+  });
+
+  client.recordFunnel({ component: 'orchestrator', name: 'funnel.demo_imported', outcome: 'ok' });
+  assert.equal(fs.existsSync(queuePath), false);
+
+  client.update({ enabled: false, usageEnabled: true });
+  client.recordError({ component: 'electron', name: 'desktop.boot_failed', stage: 'boot', class: 'boot_failed' });
+  client.recordSpan({ component: 'electron', name: 'desktop.boot', stage: 'boot', outcome: 'ok', durationMS: 50 });
+  client.recordFunnel({ component: 'orchestrator', name: 'funnel.not_allowlisted' });
+  client.recordFunnel({ component: 'orchestrator', name: 'funnel.demo_imported', outcome: 'ok' });
+  client.recordFunnel({ component: 'renderer', name: 'funnel.video_exported' });
+  await client.flush();
+
+  assert.equal(requests.length, 1);
+  const posted = JSON.parse(requests[0].body).events;
+  assert.equal(posted.length, 2);
+  assert.equal(posted[0].kind, 'funnel');
+  assert.equal(posted[0].name, 'funnel.demo_imported');
+  assert.equal(posted[0].stage, 'funnel');
+  assert.equal(posted[0].outcome, 'ok');
+  assert.equal(posted[1].name, 'funnel.video_exported');
+  assert.equal(posted[1].outcome, undefined);
+
+  client.update({ enabled: true, usageEnabled: false });
+  client.recordFunnel({ component: 'orchestrator', name: 'funnel.job_created', outcome: 'ok' });
+  client.recordError({ component: 'renderer', name: 'route.error', stage: 'renderer', class: 'exception' });
+  await client.flush();
+  assert.equal(requests.length, 2);
+  const second = JSON.parse(requests[1].body).events;
+  assert.equal(second.length, 1);
+  assert.equal(second[0].kind, 'error');
+});

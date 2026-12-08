@@ -58,15 +58,16 @@ const (
 	KillEffectShake       = "shake"
 	KillEffectGlitch      = "glitch"
 
-	TransitionCut = "cut"
-	// TransitionFlash applies a per-segment dip-to-white: fade=t=out on the tail
-	// of every clip except the last and fade=t=in on the head of every clip except
-	// the first, meeting at the concat cut (~0.10s each half).
+	TransitionCut      = "cut"
 	TransitionFlash    = "flash"
 	TransitionWhip     = "whip"
 	TransitionDip      = "dip"
 	TransitionGlitch   = "glitch"
 	TransitionZoomWhip = "zoom-whip"
+
+	HookModeNone     = "none"
+	HookModeBestKill = "best_kill"
+	HookModeText     = "text"
 )
 
 type Config struct {
@@ -91,10 +92,10 @@ type Config struct {
 	IntroText string
 	OutroText string
 	// HookText draws the generated headline over the first ~2s of each short.
-	HookText bool
-	// KillCounter pops a running kill count (with a 2K/3K/4K/ACE milestone on
-	// the final kill) at each kill cue.
-	KillCounter bool
+	HookText          bool
+	HookMode          string
+	HookVariants      []string
+	KillCounter       bool
 	// KillfeedOverlay re-overlays the source's kill notices near the top of
 	// the frame, so the killfeed survives the 9:16 center crop. Only applies
 	// to presets whose capture actually shows a killfeed.
@@ -225,6 +226,8 @@ type ManifestOptions struct {
 	IntroText           string
 	OutroText           string
 	HookText            bool
+	HookMode            string
+	HookVariants        []string
 	KillCounter         bool
 	KillfeedOverlay     bool
 	CenteredKillfeed    bool
@@ -317,6 +320,8 @@ type Manifest struct {
 	IntroText         string      `json:"intro_text,omitempty"`
 	OutroText         string      `json:"outro_text,omitempty"`
 	HookText          bool        `json:"hook_text,omitempty"`
+	HookMode          string      `json:"hook_mode,omitempty"`
+	HookVariants      []string    `json:"hook_variants,omitempty"`
 	KillCounter       bool        `json:"kill_counter,omitempty"`
 	KillfeedOverlay   bool        `json:"killfeed_overlay,omitempty"`
 	CenteredKillfeed  bool        `json:"centered_killfeed,omitempty"`
@@ -387,6 +392,7 @@ type ShortEdit struct {
 	IntroText         string   `json:"intro_text,omitempty"`
 	OutroText         string   `json:"outro_text,omitempty"`
 	HookText          bool     `json:"hook_text,omitempty"`
+	HookMode          string   `json:"hook_mode,omitempty"`
 	KillCounter       bool     `json:"kill_counter,omitempty"`
 	KillfeedOverlay   bool     `json:"killfeed_overlay,omitempty"`
 	CenteredKillfeed  bool     `json:"centered_killfeed,omitempty"`
@@ -467,8 +473,10 @@ type ShortPart struct {
 	// Player names the part's POV in a multi-POV Short; empty otherwise.
 	Player string `json:"player,omitempty"`
 	// Speed below 1 plays the part in slow motion (the victim replay).
-	Speed            float64 `json:"speed,omitempty"`
-	HoldAfterSeconds float64 `json:"hold_after_seconds,omitempty"`
+	Speed              float64 `json:"speed,omitempty"`
+	HoldAfterSeconds   float64 `json:"hold_after_seconds,omitempty"`
+	SourceStartSeconds float64 `json:"source_start_seconds,omitempty"`
+	IsHook             bool    `json:"is_hook,omitempty"`
 }
 
 type KillCue struct {
@@ -544,6 +552,8 @@ type Result struct {
 	IntroText         string        `json:"intro_text,omitempty"`
 	OutroText         string        `json:"outro_text,omitempty"`
 	HookText          bool          `json:"hook_text,omitempty"`
+	HookMode          string        `json:"hook_mode,omitempty"`
+	HookVariants      []string      `json:"hook_variants,omitempty"`
 	KillCounter       bool          `json:"kill_counter,omitempty"`
 	KillfeedOverlay   bool          `json:"killfeed_overlay,omitempty"`
 	TailTrimSeconds   float64       `json:"tail_trim_seconds,omitempty"`
@@ -620,6 +630,7 @@ type ShortResult struct {
 	IntroText          string                      `json:"intro_text,omitempty"`
 	OutroText          string                      `json:"outro_text,omitempty"`
 	HookText           bool                        `json:"hook_text,omitempty"`
+	HookMode           string                      `json:"hook_mode,omitempty"`
 	KillCounter        bool                        `json:"kill_counter,omitempty"`
 	KillfeedOverlay    bool                        `json:"killfeed_overlay,omitempty"`
 	TailTrimSeconds    float64                     `json:"tail_trim_seconds,omitempty"`
@@ -719,6 +730,7 @@ type PublishItem struct {
 	Transition         string                      `json:"transition,omitempty"`
 	Intro              bool                        `json:"intro,omitempty"`
 	Outro              bool                        `json:"outro,omitempty"`
+	HookMode           string                      `json:"hook_mode,omitempty"`
 	OutputFPS          int                         `json:"output_fps,omitempty"`
 	VideoCRF           int                         `json:"video_crf,omitempty"`
 	VideoPreset        string                      `json:"video_preset,omitempty"`

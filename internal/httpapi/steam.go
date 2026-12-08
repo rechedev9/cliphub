@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -9,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/rechedev9/cliphub/internal/demozstd"
+	"github.com/rechedev9/cliphub/internal/job"
 	"github.com/rechedev9/cliphub/internal/parser"
 	"github.com/rechedev9/cliphub/internal/rules"
 	"github.com/rechedev9/cliphub/internal/steamresolve"
@@ -32,21 +34,6 @@ func WithSteamResolver(resolver *steamresolve.Service) Option {
 	}
 }
 
-func (h *Handlers) rememberSteamSession(session steamresolve.Session) {
-	if !session.Complete() {
-		return
-	}
-	h.steamSessionMu.Lock()
-	h.steamSessionCache = session
-	h.steamSessionMu.Unlock()
-}
-
-func (h *Handlers) cachedSteamSession() steamresolve.Session {
-	h.steamSessionMu.Lock()
-	defer h.steamSessionMu.Unlock()
-	return h.steamSessionCache
-}
-
 func (h *Handlers) steamSession(req steamresolve.Session) steamresolve.Session {
 	if req.Complete() {
 		return req
@@ -54,7 +41,7 @@ func (h *Handlers) steamSession(req steamresolve.Session) steamresolve.Session {
 	if env := steamresolve.SessionFromEnv(); env.Complete() {
 		return env
 	}
-	return h.cachedSteamSession()
+	return steamresolve.Session{}
 }
 
 func (h *Handlers) gcConfigured() bool {
@@ -229,34 +216,46 @@ func (h *Handlers) ImportShareCode(w http.ResponseWriter, r *http.Request) {
 		writeCodedError(w, http.StatusConflict, steamCredentialsRequired, "Steam login is required to download this demo")
 		return
 	}
-	res, err := h.resolverFor(session).Resolve(r.Context(), req.Code)
+	created, matchID, ok := h.importSteamShareCode(w, r.Context(), req.Code, session)
+	if !ok {
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{
+		"id":      created.ID,
+		"status":  created.Status,
+		"matchId": matchID,
+	})
+}
+
+func (h *Handlers) importSteamShareCode(w http.ResponseWriter, ctx context.Context, code string, session steamresolve.Session) (*job.Job, string, bool) {
+	res, err := h.resolverFor(session).Resolve(ctx, code)
 	if errors.Is(err, steamresolve.ErrInvalidCode) {
 		writeCodedError(w, http.StatusBadRequest, "invalid_share_code", err.Error())
-		return
+		return nil, "", false
 	}
 	if err != nil {
 		writeCodedError(w, http.StatusBadGateway, "steam_unavailable", "Steam Game Coordinator request failed")
-		return
+		return nil, "", false
 	}
 	if !res.Resolved || res.DemoURL == "" {
 		writeCodedError(w, http.StatusConflict, steamDemoUnavailable, "Valve has no downloadable demo for this match")
-		return
+		return nil, "", false
 	}
 	if h.steamFetcher == nil {
 		writeCodedError(w, http.StatusServiceUnavailable, "steam_unavailable", "Steam demo download is not configured")
-		return
+		return nil, "", false
 	}
-	body, fileName, err := h.steamFetcher.Open(r.Context(), res.DemoURL, maxDemoBytes)
+	body, fileName, err := h.steamFetcher.Open(ctx, res.DemoURL, maxDemoBytes)
 	if err != nil {
 		writeCodedError(w, http.StatusBadGateway, "steam_unavailable", "Could not download the demo from Valve")
-		return
+		return nil, "", false
 	}
 	defer body.Close()
 
 	opened, fileName, err := demozstd.Open(body, fileName, maxDemoBytes)
 	if err != nil {
 		writeCodedError(w, http.StatusBadRequest, codeUnreadableDemo, "could not read downloaded demo")
-		return
+		return nil, "", false
 	}
 	defer opened.Close()
 
@@ -264,10 +263,10 @@ func (h *Handlers) ImportShareCode(w http.ResponseWriter, r *http.Request) {
 	n, err := io.ReadFull(opened, header[:])
 	if err != nil && err != io.ErrUnexpectedEOF && err != io.EOF {
 		internalError(w, "read downloaded demo header", err)
-		return
+		return nil, "", false
 	}
 	if rejectDemoHeader(w, header[:n], "downloaded") {
-		return
+		return nil, "", false
 	}
 	demo := io.MultiReader(bytes.NewReader(header[:n]), opened)
 
@@ -275,24 +274,20 @@ func (h *Handlers) ImportShareCode(w http.ResponseWriter, r *http.Request) {
 	if acc, err := h.loadSteamAccount(); err == nil {
 		target = acc.SteamID
 	}
-	created, err := h.persistAndEnqueueDemo(r.Context(), demo, fileName, target, "", rules.Default())
+	created, err := h.persistAndEnqueueDemo(ctx, demo, fileName, target, "", rules.Default())
 	if errors.Is(err, parser.ErrTruncatedDemo) {
 		writeCodedError(w, http.StatusBadRequest, codeTruncatedDemo, "downloaded file is an incomplete CS2 demo")
-		return
+		return nil, "", false
 	}
 	if err != nil {
 		internalError(w, "admit downloaded demo", err)
-		return
+		return nil, "", false
 	}
-	h.rememberSteamSession(session)
+	h.recordFunnel("funnel.demo_imported")
 	if h.steamAccounts != nil {
-		_ = h.steamAccounts.RememberCode(req.Code)
+		_ = h.steamAccounts.RememberCode(code)
 	}
-	writeJSON(w, http.StatusCreated, map[string]any{
-		"id":      created.ID,
-		"status":  created.Status,
-		"matchId": strconv.FormatUint(res.MatchID, 10),
-	})
+	return created, strconv.FormatUint(res.MatchID, 10), true
 }
 
 func (h *Handlers) loadSteamAccount() (steamresolve.Account, error) {

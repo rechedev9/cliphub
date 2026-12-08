@@ -71,7 +71,7 @@
     "typeAware": true
   },
   "overrides": [
-    { "files": ["lib/api/real.ts"], "rules": { "max-lines": ["error", { "max": 1342 }] } },
+    { "files": ["lib/api/real.ts"], "rules": { "max-lines": ["error", { "max": 1320 }] } },
     {
       "files": ["app/**", "components/**", "hooks/**", "lib/**"],
       "rules": {
@@ -110,6 +110,7 @@
         "components/clips-hub/clip-card.tsx",
         "components/clips-hub/clips-lens.tsx",
         "components/clips-hub/now-section.tsx",
+        "components/clips-hub/publication-badge.tsx",
         "components/clips-hub/visor.tsx",
         "components/clips-hub/visor-actions.tsx",
         "components/clips-hub/visor-platform-layer.tsx",
@@ -118,6 +119,7 @@
         "components/videos/library-music-dialog.tsx",
         "components/videos/publish-guidance-panel.tsx",
         "components/videos/publish-steps.tsx",
+        "components/videos/thumbnail-picker.tsx",
         "components/videos/video-player-dialog.tsx",
         "components/videos/video-poster.tsx",
         "components/videos/video-versions-dialog.tsx",
@@ -141,6 +143,7 @@
         "components/players/ranking-panel.tsx",
         "components/players/ranking-picker.tsx",
         "components/settings/assistant-settings.tsx",
+        "components/settings/autopilot-settings.tsx",
         "components/settings/playback-diagnostics.tsx",
         "components/settings/settings-index.tsx",
         "components/settings/settings-section.tsx",
@@ -148,7 +151,8 @@
         "components/settings/studio-info.tsx",
         "components/settings/teamspeak-settings.tsx",
         "components/settings/telemetry-settings.tsx",
-        "components/settings/update-check.tsx"
+        "components/settings/update-check.tsx",
+        "components/settings/youtube-account.tsx"
       ],
       "rules": {
         "no-restricted-imports": [

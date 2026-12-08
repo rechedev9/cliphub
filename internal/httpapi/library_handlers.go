@@ -259,6 +259,9 @@ func (h *Handlers) ImportLibraryDemos(w http.ResponseWriter, r *http.Request) {
 			if result.Status == libraryImportRejected && result.ErrorCode != codeTruncatedDemo {
 				log.Printf("httpapi: refuse library demo %q code=%s: %s", result.FileName, result.ErrorCode, result.Error)
 			}
+			if result.Status == libraryImportImported {
+				h.recordFunnel("funnel.demo_imported")
+			}
 			results = append(results, result)
 			playedAt = nil
 		}

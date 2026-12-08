@@ -686,6 +686,12 @@ func (q *inlineQueue) recordAttemptSpan(name string, err error, duration time.Du
 		Result:     result,
 		DurationMS: duration.Milliseconds(),
 	})
+	switch name {
+	case tasks.TypeRecordDemo:
+		_ = q.observability.RecordFunnel(obs.FunnelEvent{Name: "funnel.capture_completed", Outcome: result})
+	case tasks.TypeRenderVariant, tasks.TypeComposeFinal, tasks.TypeRenderStreamClip, tasks.TypeRenderTimeline:
+		_ = q.observability.RecordFunnel(obs.FunnelEvent{Name: "funnel.render_completed", Outcome: result})
+	}
 }
 
 func executeTracedTask(ctx context.Context, task *asynq.Task, handler taskHandler) (err error) {

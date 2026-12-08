@@ -79,6 +79,12 @@ func TestRecordFailureReason(t *testing.T) {
 			want:      "capture_stalled: cs2.exe kept running but made no capture progress for 5m0s",
 		},
 		{
+			name:      "invalid picture keeps the recorder's capture_picture_invalid line",
+			err:       errors.New("zv-recorder.exe failed: exit status 1: error: capture_picture_invalid: seg-002 (black picture (mean luma 16.0)); disable overlays or check CS2 video settings and retry"),
+			requested: []string{"seg-001", "seg-002"},
+			want:      "capture_picture_invalid: seg-002 (black picture (mean luma 16.0)); disable overlays or check CS2 video settings and retry",
+		},
+		{
 			name:      "steam not running outranks the missing attestation",
 			err:       errors.New(steamExitRecorderError),
 			requested: []string{"seg-001"},

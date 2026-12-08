@@ -2,9 +2,10 @@ import type { EditConfig, Video } from './types.ts';
 import type { IndexedJob } from './jobs-index.ts';
 import { canHaveRenderState } from './reel-reconcile.ts';
 import { DEFAULT_EDIT_CONFIG, FULL_DEMO_REEL_SUFFIX } from './reel-store.ts';
-import { pinRenderRevision, renderRevisionFromPrefix } from './render-revision.ts';
+import { pinCoverRevision, pinRenderRevision, renderRevisionFromPrefix } from './render-revision.ts';
 import { dataPlane } from './dataplane.ts';
 import { autoShortsTitle, reelPlaysSuffix } from './reel-identity.ts';
+import { buildHookVariantOutputs } from './render-hydration.ts';
 import { isLandscapeHighlights } from '../reel-brief.ts';
 import { reelStyleLabel } from './reel-style-label.ts';
 
@@ -34,6 +35,7 @@ export type RecoveryRender = {
   videoNames?: string[];
   coverName?: string;
   coverNames?: string[];
+  selectedCovers?: Record<string, { killIndex: number; timeSeconds: number; updatedAt?: string }>;
   artifactPrefix?: string;
   segmentIds?: string[];
   editConfig?: EditConfig;
@@ -110,8 +112,13 @@ export function recoveredVideo(
     createdAt: Number.isFinite(created) ? created : 0,
     downloadUrl: pinRenderRevision(dp.videoUrl(job.jobId, variant, render.videoName), revision),
   };
+  const hookVariants = buildHookVariantOutputs({ jobId: job.jobId, variant, videoNames: render.videoNames, revision });
+  if (hookVariants) video.hookVariants = hookVariants;
   if (job.summary?.target?.name) video.targetName = job.summary.target.name;
   if (revision) video.artifactRevision = revision;
-  if (cover) video.thumbnailUrl = pinRenderRevision(dp.coverUrl(job.jobId, variant, cover), revision);
+  if (cover) {
+    const version = render.selectedCovers?.[cover]?.updatedAt;
+    video.thumbnailUrl = pinCoverRevision(dp.coverUrl(job.jobId, variant, cover), revision, version);
+  }
   return { video, jobId: job.jobId, variant, videoName: render.videoName };
 }

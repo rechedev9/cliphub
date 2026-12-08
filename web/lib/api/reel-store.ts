@@ -7,11 +7,13 @@ import {
   isAffiliateStyle,
   isCaptureHud,
   isDemoSource,
+  isHookMode,
   isKeyDropStyle,
   isOverlayTheme,
   isPreRollSeconds,
   isVictimReplaySpeed,
   normalizeAffiliateFamily,
+  HOOK_MODES,
   type EditConfig,
   type RenderMode,
   type Video,
@@ -221,6 +223,17 @@ export function coerceEditConfig(value: unknown): EditConfig {
   };
   if (raw.deathReel === true) cfg.deathReel = true;
   if (raw.separateShorts === true) cfg.separateShorts = true;
+  if (!cfg.deathReel && !cfg.matchRecap) {
+    if (Array.isArray(raw.hookVariants)) {
+      const variants = HOOK_MODES.filter((mode) => raw.hookVariants?.includes(mode));
+      if (variants.length >= 2 && !cfg.separateShorts) cfg.hookVariants = variants;
+      else if (variants.length === 1) cfg.hook = variants[0];
+    }
+    if (!cfg.hookVariants && isHookMode(raw.hook)) {
+      cfg.hook = raw.hook;
+      if (raw.hook === 'text') cfg.hookText = true;
+    }
+  }
   if (raw.centeredKillfeed === true) cfg.centeredKillfeed = true;
   if (raw.verticalHud === true) cfg.verticalHud = true;
   if (cfg.verticalHud && isCustomHudTheme(raw.verticalHudTheme)) cfg.verticalHudTheme = raw.verticalHudTheme;

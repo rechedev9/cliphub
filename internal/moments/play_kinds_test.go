@@ -184,3 +184,71 @@ func TestPlayKindsBecomeReasonsFiltersAndWeighTheScore(t *testing.T) {
 		t.Fatalf("flick events = %+v, plain reasons = %v", got["flick"].Events, got["plain"].ReasonCodes)
 	}
 }
+
+func makeRounds(ctWins int, tWins int) []killplan.RoundResult {
+	var out []killplan.RoundResult
+	round := 1
+	for i := 0; i < ctWins; i++ {
+		out = append(out, killplan.RoundResult{Number: round, Winner: SideCT, TargetSide: SideCT})
+		round++
+	}
+	for i := 0; i < tWins; i++ {
+		out = append(out, killplan.RoundResult{Number: round, Winner: SideT, TargetSide: SideCT})
+		round++
+	}
+	return out
+}
+
+func TestDecisiveRoundReasonPreservesScoreAndRequiresCompleteHistory(t *testing.T) {
+	seg := func(round int) killplan.Segment {
+		return killplan.Segment{
+			ID:        "seg-001",
+			Round:     round,
+			TickStart: 0,
+			TickEnd:   640,
+			Kills:     []killplan.Kill{{Tick: 100, Weapon: "ak47"}},
+		}
+	}
+
+	plainPlan := killplan.NewPlan()
+	plainPlan.Demo.Tickrate = 64
+	plainPlan.Segments = []killplan.Segment{seg(15)}
+	baseline := Rank(plainPlan)[0]
+	if hasReason(baseline.ReasonCodes, ReasonDecisiveRound) {
+		t.Fatalf("without rounds history, decisive_round leaked: %v", baseline.ReasonCodes)
+	}
+
+	cases := []struct {
+		name   string
+		round  int
+		rounds []killplan.RoundResult
+		want   bool
+	}{
+		{"mid game 5-4", 10, makeRounds(5, 4), false},
+		{"match point 12-8", 21, makeRounds(12, 8), true},
+		{"match point against 8-12", 21, makeRounds(8, 12), true},
+		{"tied late 10-10", 21, makeRounds(10, 10), true},
+		{"tied late 11-11", 23, makeRounds(11, 11), true},
+		{"overtime 12-12", 25, makeRounds(12, 12), true},
+		{"overtime 14-13", 28, makeRounds(14, 13), true},
+		{"gap in history", 21, makeRounds(12, 8)[1:], false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			plan := killplan.NewPlan()
+			plan.Demo.Tickrate = 64
+			plan.Rounds = tc.rounds
+			plan.Segments = []killplan.Segment{seg(tc.round)}
+			m := Rank(plan)[0]
+			if got := hasReason(m.ReasonCodes, ReasonDecisiveRound); got != tc.want {
+				t.Fatalf("decisive_round = %v, want %v (reasons=%v)", got, tc.want, m.ReasonCodes)
+			}
+			if m.Score != baseline.Score {
+				t.Fatalf("score changed to %v, want baseline %v", m.Score, baseline.Score)
+			}
+		})
+	}
+	if _, err := ParseFilter("", []string{ReasonDecisiveRound}, ""); err != nil {
+		t.Fatalf("ParseFilter(%q) failed: %v", ReasonDecisiveRound, err)
+	}
+}

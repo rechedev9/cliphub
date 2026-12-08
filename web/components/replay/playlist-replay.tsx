@@ -4,20 +4,24 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ListVideo } from 'lucide-react';
-import { parseReplayRefs } from '@/lib/analysis/replay-link';
+import { parseJobReplayQuery, parseReplayRefs } from '@/lib/analysis/replay-link';
 import { listLibraryMatches } from '@/lib/api/library';
 import type { LibraryMatch } from '@/lib/api/library';
 import { formatShortDate, prettyMapName } from '@/lib/format';
 import { matchTitle } from '@/lib/library/partidas';
 import { teamFocusFromQuery } from '@/lib/replay/player-focus';
 import { entryKey, indexOfKey } from '@/lib/replay/playlist';
-import { PLAYLISTS_HREF, PLAYLIST_QUERY, isPlaylistId, playlistRefs } from '@/lib/replay/saved-playlist';
+import { PLAYLISTS_HREF, PLAYLIST_QUERY, isPlaylistId, playlistRefs, playlistVideoSources } from '@/lib/replay/saved-playlist';
+import { currentEdition } from '@/lib/edition-routes';
+import type { VideoSource } from '@/lib/library/analysis-video';
+import { AnalysisVideoDialog } from '@/components/analysis-video/analysis-video-dialog';
 import { isWholeRound, tramoFromQuery } from '@/lib/replay/tramo';
 import { zonesFromQuery } from '@/lib/replay/zone-marks';
 import { EmptyState } from '@/components/records/empty-state';
 import { useDocumentTitle, useRouteTitle } from '@/components/shell/route-title';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { JobPlayReplay } from './job-play-replay';
 import { LazyReplayWorkspace } from './lazy-replay-workspace';
 import { PlaylistRoundCard } from './playlist-round-card';
 import { TeamReplayHome } from './team-replay-home';
@@ -69,6 +73,15 @@ export function PlaylistReplay(): ReactNode {
   const search = useSearchParams();
   const saved = search.get(PLAYLIST_QUERY);
   if (isPlaylistId(saved)) return <SavedPlaylistReplay key={saved} id={saved} />;
+  const jobTarget = parseJobReplayQuery(search);
+  if (jobTarget !== null) {
+    return (
+      <JobPlayReplay
+        key={`${jobTarget.jobId}:${jobTarget.round}:${jobTarget.fromTick ?? ''}`}
+        target={jobTarget}
+      />
+    );
+  }
   return <PassingPlaylistReplay />;
 }
 
@@ -77,7 +90,9 @@ function SavedPlaylistReplay({ id }: { id: string }): ReactNode {
   const { playlist, replace } = useOpenPlaylist(id);
   const matches = useLibraryMatches();
   const [currentKey, setCurrentKey] = useState<string | null>(null);
+  const [video, setVideo] = useState<VideoSource[] | null>(null);
   const entries = useMemo(() => (playlist ? playlistRefs(playlist) : []), [playlist]);
+  const videoSources = useMemo(() => (playlist ? playlistVideoSources(playlist) : []), [playlist]);
   const index = indexOfKey(entries, currentKey);
   const entry = entries[index];
   const name = playlist?.name ?? 'Playlist';
@@ -126,18 +141,28 @@ function SavedPlaylistReplay({ id }: { id: string }): ReactNode {
     );
   }
   return (
-    <LazyReplayWorkspace
-      source="library"
-      entries={entries}
-      index={index}
-      onIndexChange={(next) => setCurrentKey(entries[next] === undefined ? null : entryKey(entries[next]))}
-      groupLabel={groupLabel}
-      matchDate={matchDate}
-      title={playlist.name}
-      back={{ href: PLAYLISTS_HREF, label: 'Volver' }}
-      openPlaylistId={playlist.id}
-      roundCard={<PlaylistRoundCard playlist={playlist} current={entry} onChange={replace} />}
-    />
+    <>
+      <LazyReplayWorkspace
+        source="library"
+        entries={entries}
+        index={index}
+        onIndexChange={(next) => setCurrentKey(entries[next] === undefined ? null : entryKey(entries[next]))}
+        groupLabel={groupLabel}
+        matchDate={matchDate}
+        title={playlist.name}
+        back={{ href: PLAYLISTS_HREF, label: 'Volver' }}
+        openPlaylistId={playlist.id}
+        roundCard={
+          <PlaylistRoundCard
+            playlist={playlist}
+            current={entry}
+            onChange={replace}
+            onCreateVideo={currentEdition() === 'desktop' && videoSources.length > 0 ? () => setVideo(videoSources) : undefined}
+          />
+        }
+      />
+      {video ? <AnalysisVideoDialog title={`Crear vídeo de «${playlist.name}»`} sources={video} onClose={() => setVideo(null)} /> : null}
+    </>
   );
 }
 

@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/rechedev9/cliphub/internal/diskfiles"
+	"github.com/rechedev9/cliphub/internal/events"
 	"github.com/rechedev9/cliphub/internal/generateintent"
 )
 
@@ -140,6 +141,7 @@ func (h *Handlers) DeleteStorageFile(w http.ResponseWriter, r *http.Request) {
 	delete(idx.files, file.Path)
 	idx.demos = slices.DeleteFunc(idx.demos, func(demo diskfiles.File) bool { return demo.Path == file.Path })
 	idx.mu.Unlock()
+	h.publishEvent(events.TopicVideos, "storage_deleted", file.JobID)
 	writeJSON(w, http.StatusOK, map[string]any{"freed_bytes": file.Size})
 }
 

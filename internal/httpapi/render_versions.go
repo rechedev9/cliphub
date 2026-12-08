@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/rechedev9/cliphub/internal/artifacts"
+	"github.com/rechedev9/cliphub/internal/events"
 	"github.com/rechedev9/cliphub/internal/generateintent"
 	"github.com/rechedev9/cliphub/internal/renderplan"
 	"github.com/rechedev9/cliphub/internal/storage"
@@ -180,6 +181,7 @@ func (h *Handlers) DeleteRenderVersion(w http.ResponseWriter, r *http.Request) {
 	})
 	switch {
 	case err == nil:
+		h.publishEvent(events.TopicVideos, "version_deleted", j.ID.String())
 		writeJSON(w, http.StatusOK, map[string]any{"deleted": revision})
 	case errors.Is(err, errVersionCurrent):
 		writeCodedError(w, http.StatusConflict, versionCurrentCode, "the current version stays; delete the whole video instead")

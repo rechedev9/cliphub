@@ -1,6 +1,7 @@
 import { REPLAY_MAX_REFS } from '../analysis/replay-link.ts';
 import type { ReplayRef } from '../analysis/replay-link.ts';
 import type { PlaylistRound, PlaylistRoundInput, SavedPlaylist } from '../api/playlists.ts';
+import type { RoundTitleEntry, VideoSource } from '../library/analysis-video.ts';
 
 /** Where the Replay kept the rounds set aside with B before playlists were saved in the library. */
 export const LEGACY_PLAYLIST_KEY = 'cliphub.replay.playlist';
@@ -77,4 +78,37 @@ export function legacyRoundsToSave(refs: readonly ReplayRef[], roundCounts: Read
 /** The playlist B adds to: the one picked last, else the newest. */
 export function targetPlaylist(list: readonly SavedPlaylist[], picked: string | null): SavedPlaylist | undefined {
   return list.find((p) => p.id === picked) ?? list[0];
+}
+
+export function playlistVideoSources(playlist: Pick<SavedPlaylist, 'rounds'>): VideoSource[] {
+  const order: string[] = [];
+  const roundsByMatch = new Map<string, Set<number>>();
+  const titlesByMatch = new Map<string, Map<number, string>>();
+  for (const r of playlist.rounds) {
+    if (r.missing === true) continue;
+    let roundSet = roundsByMatch.get(r.match_id);
+    if (roundSet === undefined) {
+      roundSet = new Set();
+      roundsByMatch.set(r.match_id, roundSet);
+      order.push(r.match_id);
+    }
+    roundSet.add(r.round);
+    const comment = r.comment.trim();
+    if (comment !== '') {
+      let titleMap = titlesByMatch.get(r.match_id);
+      if (titleMap === undefined) {
+        titleMap = new Map();
+        titlesByMatch.set(r.match_id, titleMap);
+      }
+      titleMap.set(r.round, comment.slice(0, 240));
+    }
+  }
+  return order.map((matchId) => {
+    const rounds = [...(roundsByMatch.get(matchId) ?? [])].sort((a, b) => a - b);
+    const titleMap = titlesByMatch.get(matchId);
+    const roundTitles: RoundTitleEntry[] = titleMap
+      ? [...titleMap.entries()].sort((a, b) => a[0] - b[0]).map(([round, title]) => ({ round, title }))
+      : [];
+    return roundTitles.length > 0 ? { matchId, rounds, roundTitles } : { matchId, rounds };
+  });
 }

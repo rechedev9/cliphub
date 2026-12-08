@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/rechedev9/cliphub/internal/captureretention"
+	"github.com/rechedev9/cliphub/internal/events"
 	"github.com/rechedev9/cliphub/internal/generateintent"
 	"github.com/rechedev9/cliphub/internal/recording"
 )
@@ -104,6 +105,7 @@ func (h *Handlers) DeleteJobCaptures(w http.ResponseWriter, r *http.Request) {
 	})
 	switch {
 	case err == nil:
+		h.publishEvent(events.TopicJobs, "captures_deleted", j.ID.String())
 		writeJSON(w, http.StatusOK, map[string]any{"freed_bytes": freed})
 	case errors.Is(err, captureretention.ErrNotCovered):
 		writeCodedError(w, http.StatusConflict, noFullDemoRenderCode, "the long video has no finished render; its captures are still needed")

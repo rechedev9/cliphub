@@ -10,6 +10,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/rechedev9/cliphub/internal/renderplan"
 	"github.com/rechedev9/cliphub/internal/tuiclient"
 )
 
@@ -29,6 +30,7 @@ type listVideosIn struct {
 type videoOut struct {
 	Variant         string  `json:"variant"`
 	Name            string  `json:"name"`
+	HookMode        string  `json:"hook_mode,omitempty"`
 	Status          string  `json:"status"`
 	DurationSeconds float64 `json:"duration_seconds,omitempty"`
 	URL             string  `json:"url,omitempty"`
@@ -138,6 +140,9 @@ func registerVideoTools(server *mcp.Server, s *studio) {
 						continue
 					}
 					v := videoOut{Variant: p.Name, Name: name, Status: state.Status, DurationSeconds: durations[name]}
+					if hookMode, ok := strings.CutPrefix(name, "hook-"); ok && slices.Contains(renderplan.HookModes, hookMode) {
+						v.HookMode = hookMode
+					}
 					if originErr == nil {
 						v.URL = videoURL(origin, in.JobID, p.Name, name)
 					}
@@ -170,6 +175,9 @@ func registerVideoTools(server *mcp.Server, s *studio) {
 			}
 			return nil, describePublishCopy(pa), nil
 		})
+
+	registerVideoThumbnailTools(server, s)
+	registerPublicationTools(server, s)
 }
 
 func renderReady(status string) bool {

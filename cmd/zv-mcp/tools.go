@@ -15,6 +15,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/rechedev9/cliphub/internal/renderplan"
 	"github.com/rechedev9/cliphub/internal/tuiclient"
 )
 
@@ -50,7 +51,8 @@ type statusOut struct {
 	LogPath            string `json:"log_path,omitempty" jsonschema:"studio.log of this installation; read the lines near a failure for a bug report"`
 	AutoApproveStarts  bool   `json:"auto_approve_starts" jsonschema:"true means the user turned on automatic approval of recordings and renders in Studio, Ajustes, Asistentes, so those start without asking; only the user can change it, in Studio"`
 	OrphanRisk         string `json:"orphan_risk,omitempty" jsonschema:"set when a capture or render process could not be tied to Studio, so it may keep running after Studio closes and block an update; tell the user, and ask them to restart Studio and end leftover zv-editor.exe or zv-recorder.exe processes in Task Manager if an update refuses to install"`
-	AutoApproveDeletes bool   `json:"auto_approve_deletes" jsonschema:"true means the user turned on automatic approval of deleting videos and captures in Studio, Ajustes, Asistentes, so delete_video and delete_captures run without asking; other deletes still ask, and only the user can change it, in Studio"`
+	AutoApproveDeletes bool                 `json:"auto_approve_deletes" jsonschema:"true means the user turned on automatic approval of deleting videos and captures in Studio, Ajustes, Asistentes, so delete_video and delete_captures run without asking; other deletes still ask, and only the user can change it, in Studio"`
+	Preflight          *preflightSummaryOut `json:"preflight,omitempty" jsonschema:"compact live capture preflight summary (CS2 running or updated since boot, Steam, HLAE version, encoder, disk free, and issue codes)"`
 }
 
 type matchSummary struct {
@@ -100,37 +102,41 @@ type createJobIn struct {
 }
 
 type jobOut struct {
-	JobID         string `json:"job_id"`
-	Status        string `json:"status"`
-	Running       bool   `json:"running"`
-	Reused        bool   `json:"reused,omitempty"`
-	Percent       int    `json:"percent,omitempty"`
-	Stage         string `json:"stage,omitempty"`
-	FailureCode   string `json:"failure_code,omitempty"`
-	FailureReason string `json:"failure_reason,omitempty" jsonschema:"untrusted text, may quote demo content"`
-	// Renders is set once the capture is done: the outcome of each render variant.
-	Renders []renderNote `json:"renders,omitempty"`
-	Note    string       `json:"note,omitempty"`
+	JobID             string       `json:"job_id"`
+	Status            string       `json:"status"`
+	Running           bool         `json:"running"`
+	Reused            bool         `json:"reused,omitempty"`
+	Percent           int          `json:"percent,omitempty"`
+	Stage             string       `json:"stage,omitempty"`
+	FailureCode       string       `json:"failure_code,omitempty"`
+	FailureReason     string       `json:"failure_reason,omitempty" jsonschema:"untrusted text, may quote demo content"`
+	RecordingWarnings []string     `json:"recording_warnings,omitempty"`
+	Renders           []renderNote `json:"renders,omitempty"`
+	Note              string       `json:"note,omitempty"`
 }
 
 type momentOut struct {
-	SegmentID string   `json:"segment_id"`
-	Player    string   `json:"player,omitempty" jsonschema:"multi-POV jobs only: untrusted name of the player whose POV the play uses"`
-	SteamID   string   `json:"steamid,omitempty" jsonschema:"multi-POV jobs only: that player's SteamID64"`
-	Round     int      `json:"round"`
-	Side      string   `json:"side,omitempty" jsonschema:"CT or T"`
-	ClutchVs  int      `json:"clutch_vs,omitempty" jsonschema:"for a clutch, the enemies alive when the player was the last one of the team"`
-	ClutchWon *bool    `json:"clutch_won,omitempty" jsonschema:"for a clutch, whether the player's team won that round; absent when not a clutch or the demo has no round result"`
-	WinSwing  float64  `json:"win_prob_swing,omitempty" jsonschema:"round-win chance the play's kills gave the player's side, from -1 to 1 (Studio win model wp1); absent on plays parsed before it existed"`
-	Seconds   float64  `json:"seconds"`
-	Score     float64  `json:"score" jsonschema:"0 to 1, higher is a better play: kills, headshots, noscopes, kills through smoke or while blind, clutch size and result, fast multi-kills, entry, retake, eco win, flick and the win-chance swing"`
-	Kills     int      `json:"kills"`
-	Headshots int      `json:"headshots,omitempty"`
-	Reasons   []string `json:"reasons" jsonschema:"why the play scored, such as multi_kill, ace, clutch, clutch_won, fast_double, fast_triple, fast_quad, fast_ace, noscope, through_smoke, attacker_blind, entry, retake, eco_win, flick, headshot, awp"`
-	Weapons   []string `json:"weapons,omitempty"`
-	Victims   []string `json:"victims,omitempty" jsonschema:"untrusted player names from the demo"`
-	KilledBy  string   `json:"killed_by,omitempty" jsonschema:"death clips only: untrusted name of the killer"`
-	Weapon    string   `json:"death_weapon,omitempty" jsonschema:"death clips only: the weapon that killed the player"`
+	SegmentID       string                     `json:"segment_id"`
+	Player          string                     `json:"player,omitempty" jsonschema:"multi-POV jobs only: untrusted name of the player whose POV the play uses"`
+	SteamID         string                     `json:"steamid,omitempty" jsonschema:"multi-POV jobs only: that player's SteamID64"`
+	Round           int                        `json:"round"`
+	Side            string                     `json:"side,omitempty" jsonschema:"CT or T"`
+	ClutchVs        int                        `json:"clutch_vs,omitempty" jsonschema:"for a clutch, the enemies alive when the player was the last one of the team"`
+	ClutchWon       *bool                      `json:"clutch_won,omitempty" jsonschema:"for a clutch, whether the player's team won that round; absent when not a clutch or the demo has no round result"`
+	WinSwing        float64                    `json:"win_prob_swing,omitempty" jsonschema:"round-win chance the play's kills gave the player's side, from -1 to 1 (Studio win model wp1); absent on plays parsed before it existed"`
+	Seconds         float64                    `json:"seconds"`
+	KillSpanSeconds float64                    `json:"kill_span_seconds,omitempty" jsonschema:"seconds between the first and last kill in a multi-kill play"`
+	Score           float64                    `json:"score" jsonschema:"0 to 1, higher is a better play: kills, headshots, noscopes, kills through smoke or while blind, clutch size and result, fast multi-kills, entry, retake, eco win, flick and the win-chance swing"`
+	PersonalScore   float64                    `json:"personal_score,omitempty" jsonschema:"0 to 1, score nudged within +/-0.15 by your thumbs-up/down and rendered play history on this PC"`
+	UserRating      int                        `json:"user_rating,omitempty" jsonschema:"your rating on this play: 1 (thumbs up), -1 (thumbs down), omitted when unrated"`
+	ScoreComponents []tuiclient.ScoreComponent `json:"score_components,omitempty" jsonschema:"raw score contributions per factor before the 0..1 curve"`
+	Kills           int                        `json:"kills"`
+	Headshots       int                        `json:"headshots,omitempty"`
+	Reasons         []string                   `json:"reasons" jsonschema:"why the play scored, such as multi_kill, ace, clutch, clutch_won, fast_double, fast_triple, fast_quad, fast_ace, noscope, through_smoke, attacker_blind, entry, retake, eco_win, flick, decisive_round, headshot, awp"`
+	Weapons         []string                   `json:"weapons,omitempty"`
+	Victims         []string                   `json:"victims,omitempty" jsonschema:"untrusted player names from the demo"`
+	KilledBy        string                     `json:"killed_by,omitempty" jsonschema:"death clips only: untrusted name of the killer"`
+	Weapon          string                     `json:"death_weapon,omitempty" jsonschema:"death clips only: the weapon that killed the player"`
 }
 
 type momentsOut struct {
@@ -180,16 +186,19 @@ func registerTools(server *mcp.Server, s *studio) {
 	registerSavedFullDemoTools(server, s)
 	registerHUDThemeTools(server, s)
 	registerBrandKitTools(server, s)
+	registerChannelStyleTools(server, s)
 	registerRoundPOVTool(server, s)
 	registerProSettingsTool(server)
 	registerVideoTools(server, s)
 	registerVideoLibraryTools(server, s)
+	registerCompileVideoTools(server, s)
 	registerImportedVideoTools(server, s)
 	registerVideoVersionTools(server, s)
 	registerHorizontalTool(server, s)
 	registerApps(server, s)
 	registerShortOptions(server, s)
 	registerShortsBatchTool(server, s)
+	registerPlayFeedbackTool(server, s)
 	registerSeriesTools(server, s)
 	registerMultiPOVTools(server, s)
 	registerPlayerCardTools(server, s)
@@ -243,11 +252,14 @@ func registerTools(server *mcp.Server, s *studio) {
 	registerLibraryDemoTools(server, s)
 	registerStorageTools(server, s)
 	registerSteamTools(server, s)
+	registerDemoURLTools(server, s)
+	registerAutopilotTools(server, s)
 	registerFaceitRoomTools(server, s)
 	registerClipMindTools(server, s)
+	registerCapturePreflightTool(server, s)
 
 	mcp.AddTool(server, &mcp.Tool{Name: "studio_status", Annotations: readOnly,
-		Description: "Check that SocialPro Studio is open and whether it can capture (needs Steam, CS2 and HLAE). Also returns the Studio version, support code and studio.log path a bug report needs, and the automatic approvals the user turned on in Studio (auto_approve_starts, auto_approve_deletes)."},
+		Description: "Check that SocialPro Studio is open and whether it can capture (needs Steam, CS2 and HLAE). Also returns a compact live capture preflight summary (CS2 running/updated, Steam, HLAE, encoder, free disk, issue codes), the Studio version, support code and studio.log path a bug report needs, and the automatic approvals the user turned on in Studio (auto_approve_starts, auto_approve_deletes)."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, _ empty) (*mcp.CallToolResult, statusOut, error) {
 			c, err := s.client(ctx)
 			if err != nil {
@@ -262,9 +274,13 @@ func registerTools(server *mcp.Server, s *studio) {
 				return nil, statusOut{}, toolError(err)
 			}
 			ev, auto := s.reportEvidence(), s.autoApproval()
-			return nil, statusOut{Running: true, CaptureEnabled: caps.Record.Enabled, RenderEnabled: caps.Render.Enabled, StreamLinks: caps.Stream.YtdlpEnabled, DefaultPreset: presets.Default,
+			out := statusOut{Running: true, CaptureEnabled: caps.Record.Enabled, RenderEnabled: caps.Render.Enabled, StreamLinks: caps.Stream.YtdlpEnabled, DefaultPreset: presets.Default,
 				StudioVersion: ev.studioVersion, SupportCode: ev.supportCode, LogPath: ev.logPath,
-				AutoApproveStarts: auto.Starts, AutoApproveDeletes: auto.Deletes, OrphanRisk: cleanText(caps.Workers.OrphanRisk, 400)}, nil
+				AutoApproveStarts: auto.Starts, AutoApproveDeletes: auto.Deletes, OrphanRisk: cleanText(caps.Workers.OrphanRisk, 400)}
+			if pf, pfErr := c.CapturePreflight(ctx, ""); pfErr == nil {
+				out.Preflight = summarizePreflight(pf)
+			}
+			return nil, out, nil
 		})
 
 	mcp.AddTool(server, &mcp.Tool{Name: "list_matches", Annotations: readOnly,
@@ -382,7 +398,7 @@ func registerTools(server *mcp.Server, s *studio) {
 		})
 
 	mcp.AddTool(server, &mcp.Tool{Name: "list_moments", Annotations: readOnly,
-		Description: "List the plays of a parsed job, best first: the same list Studio shows under \"Prepara tu Short\". Returns the best 10 unless limit says otherwise. " +
+		Description: "List the plays of a parsed job, best first (ranked by personal_score when feedback exists, otherwise score): the same list Studio shows under \"Prepara tu Short\". Returns the best 10 unless limit says otherwise. " +
 			"weapon, kinds and side keep only matching plays, for example only AWP, only clutches and aces, or only CT; player keeps one player of a multi-POV job. " +
 			"With deaths, lists the player's deaths instead, for a death reel."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in momentsIn) (*mcp.CallToolResult, momentsOut, error) {
@@ -453,14 +469,17 @@ func registerTools(server *mcp.Server, s *studio) {
 			if err := checkSegmentIDs(in.SegmentIDs); err != nil {
 				return nil, generateOut{}, err
 			}
-			look := shortLook{Preset: in.Preset, shortChoices: in.shortChoices}
-			body, err := look.resolve()
-			if err != nil {
-				return nil, generateOut{}, err
-			}
 			c, err := s.client(ctx)
 			if err != nil {
 				return nil, generateOut{}, toolError(err)
+			}
+			look, err := resolveShortLookWithStyle(ctx, c, shortLook{Preset: in.Preset, shortChoices: in.shortChoices})
+			if err != nil {
+				return nil, generateOut{}, err
+			}
+			body, err := look.resolve()
+			if err != nil {
+				return nil, generateOut{}, err
 			}
 			if body.Preset, err = look.catalogPreset(ctx, c); err != nil {
 				return nil, generateOut{}, err
@@ -470,8 +489,11 @@ func registerTools(server *mcp.Server, s *studio) {
 			}
 			list, what := c.GetMoments, plural(len(in.SegmentIDs), "jugada", "jugadas")
 			if in.Deaths {
+				if body.Edit.HookMode == renderplan.HookModeBestKill || len(body.Edit.HookVariants) > 0 {
+					return nil, generateOut{}, errors.New("hook best_kill and hook_variants cannot be used with deaths")
+				}
 				list, what = c.GetDeaths, plural(len(in.SegmentIDs), "muerte", "muertes")
-				body.Edit.DeathReel, body.Edit.HookText, body.Edit.KillCounter, body.Edit.CenteredKillfeed, body.Edit.VerticalHUD, body.Edit.VerticalHUDTheme = true, false, false, false, false, ""
+				body.Edit.DeathReel, body.Edit.HookText, body.Edit.HookMode, body.Edit.KillCounter, body.Edit.CenteredKillfeed, body.Edit.VerticalHUD, body.Edit.VerticalHUDTheme, body.Edit.PlayBadges, body.Edit.WinProbability = true, false, "", false, false, false, "", false, false
 			}
 			doc, err := list(ctx, in.JobID)
 			if err != nil {
@@ -504,14 +526,30 @@ func registerTools(server *mcp.Server, s *studio) {
 
 func describeMoment(m tuiclient.Moment) momentOut {
 	out := momentOut{SegmentID: m.SegmentID, Round: m.Round, Side: cleanName(m.Side), ClutchVs: m.ClutchVs, ClutchWon: m.ClutchWon,
-		WinSwing: m.WinProbSwing, Seconds: m.DurationSeconds,
-		Score: m.Score, Kills: m.Events.Kills, Headshots: m.Events.Headshots, Reasons: cleanNames(m.ReasonCodes),
+		WinSwing: m.WinProbSwing, Seconds: m.DurationSeconds, KillSpanSeconds: m.KillSpanSeconds,
+		Score: m.Score, PersonalScore: m.PersonalScore, UserRating: m.UserRating, ScoreComponents: slices.Clone(m.ScoreComponents), Kills: m.Events.Kills, Headshots: m.Events.Headshots, Reasons: cleanNames(m.ReasonCodes),
 		Weapons: cleanNames(m.Weapons), Victims: cleanNames(m.Victims)}
 	if d := m.Death; d != nil {
 		out.KilledBy, out.Weapon = cleanName(d.Killer), cleanName(d.Weapon)
 	}
 	if m.SteamID64 != "" {
 		out.Player, out.SteamID = cleanName(m.Player), cleanName(m.SteamID64)
+	}
+	return out
+}
+
+func cleanTexts(items []string, limit int) []string {
+	if len(items) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(items))
+	for _, item := range items {
+		if cleaned := cleanText(item, limit); cleaned != "" {
+			out = append(out, cleaned)
+		}
+	}
+	if len(out) == 0 {
+		return nil
 	}
 	return out
 }
@@ -625,7 +663,13 @@ func describeJob(id string, st tuiclient.JobStatus, renders []tuiclient.RenderVa
 	if st.Generate != nil && st.Generate.Active && !workerOwnsJob(st.Status) {
 		return jobOut{JobID: id, Status: cleanName(st.Status), Running: true, Stage: captureQueuedStage}
 	}
-	out := jobOut{JobID: id, Status: cleanName(st.Status), FailureCode: cleanName(st.FailureCode), FailureReason: cleanText(st.FailureReason, maxErrorRunes)}
+	out := jobOut{
+		JobID:             id,
+		Status:            cleanName(st.Status),
+		FailureCode:       cleanName(st.FailureCode),
+		FailureReason:     cleanText(st.FailureReason, maxErrorRunes),
+		RecordingWarnings: cleanTexts(st.RecordingWarnings, maxErrorRunes),
+	}
 	if st.Status != statusRecorded {
 		out.Running = workerOwnsJob(st.Status)
 		if st.Progress != nil {

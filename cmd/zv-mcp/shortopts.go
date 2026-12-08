@@ -13,6 +13,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/rechedev9/cliphub/internal/keydropbanner"
+	"github.com/rechedev9/cliphub/internal/renderplan"
 	"github.com/rechedev9/cliphub/internal/tuiclient"
 )
 
@@ -53,6 +54,11 @@ var (
 		{ID: "dip", Label: "Fundido", Description: "Fundido suave entre una jugada y otra"},
 		{ID: "glitch", Label: "Glitch", Description: "Distorsión digital entre una jugada y otra"},
 		{ID: "zoom-whip", Label: "Zoom-whip", Description: "Zoom con barrido entre una jugada y otra"},
+	}
+	hookOptions = []shortOption{
+		{ID: renderplan.HookModeNone, Label: "Sin gancho", Description: "Arranca directo con la primera jugada", Default: true},
+		{ID: renderplan.HookModeBestKill, Label: "Mejor kill al inicio", Description: "Adelanta ~2 s de la mejor kill al comienzo del Short sin grabaciones extra"},
+		{ID: renderplan.HookModeText, Label: "Título automático", Description: "Texto gancho automático al inicio del vídeo"},
 	}
 )
 
@@ -130,9 +136,10 @@ type musicOption struct {
 }
 
 type shortOptionsOut struct {
-	Format     []shortOption  `json:"format"`
-	KillEffect []shortOption  `json:"kill_effect"`
-	Transition []shortOption  `json:"transition"`
+	Format          []shortOption  `json:"format"`
+	KillEffect      []shortOption  `json:"kill_effect"`
+	Transition      []shortOption  `json:"transition"`
+	Hook            []shortOption  `json:"hook"`
 	Music      []musicOption  `json:"music" jsonschema:"track ids for the music field; leaving music unset renders without music"`
 	Toggles    []shortToggle  `json:"toggles" jsonschema:"on/off extras; unset keeps each default"`
 	Banners    []bannerFamily `json:"banners" jsonschema:"affiliate banner (Banner afiliado) families and styles; no banner unless banner_style is set"`
@@ -151,14 +158,17 @@ type shortOptionsOut struct {
 
 // shortChoices are the optional edit fields of generate_short. Unset fields keep the product defaults.
 type shortChoices struct {
+	Style        string `json:"style,omitempty" jsonschema:"pass channel to start from the creator's saved channel style (get_channel_style) beneath any explicit options; leave empty for product defaults"`
 	Format       string `json:"format,omitempty" jsonschema:"output format id from list_short_options; default short-9x16"`
 	KillEffect   string `json:"kill_effect,omitempty" jsonschema:"kill effect id from list_short_options; default punch-in"`
 	Transition   string `json:"transition,omitempty" jsonschema:"transition id from list_short_options; default flash"`
 	Music        string `json:"music,omitempty" jsonschema:"music track id from list_short_options; default no music"`
-	Intro        *bool  `json:"intro,omitempty" jsonschema:"opening card; default false"`
-	Outro        *bool  `json:"outro,omitempty" jsonschema:"closing card; default false"`
-	HookText     *bool  `json:"hook_text,omitempty" jsonschema:"automatic hook title; default false"`
-	KillCounter  *bool  `json:"kill_counter,omitempty" jsonschema:"kill counter overlay; default false"`
+	Intro        *bool    `json:"intro,omitempty" jsonschema:"opening card; default false"`
+	Outro        *bool    `json:"outro,omitempty" jsonschema:"closing card; default false"`
+	HookText     *bool    `jsonschema:"automatic hook title; default false" json:"hook_text,omitempty"`
+	Hook         string   `json:"hook,omitempty" jsonschema:"initial hook mode from list_short_options hook: none, best_kill or text"`
+	HookVariants []string `json:"hook_variants,omitempty" jsonschema:"render 2 or 3 distinct hook modes (none, best_kill, text) in one revision for side-by-side comparison; reuses the same capture; not with generate_shorts_batch"`
+	KillCounter  *bool    `json:"kill_counter,omitempty" jsonschema:"kill counter overlay; default false"`
 	VoiceComms   *bool  `json:"voice_comms,omitempty" jsonschema:"mix team voice comms; default false"`
 	NativeHUD    *bool  `json:"native_hud,omitempty" jsonschema:"record with the native game HUD; default false"`
 	VictimReplay *bool  `json:"victim_replay,omitempty" jsonschema:"after each play, replay its last kill from the victim's view; default false"`
@@ -217,7 +227,7 @@ func registerShortOptions(server *mcp.Server, s *studio) {
 			if err != nil {
 				return nil, shortOptionsOut{}, toolError(err)
 			}
-			return nil, shortOptionsOut{Format: formatOptions, KillEffect: killEffectOptions, Transition: transitionOptions,
+			return nil, shortOptionsOut{Format: formatOptions, KillEffect: killEffectOptions, Transition: transitionOptions, Hook: hookOptions,
 				Music: musicOptions(songs), Toggles: toggleOptions, ReplaySpeed: replaySpeedOptions, Banners: bannerFamilies, VerticalHUDThemes: verticalHUDThemes(),
 				RadarPositions: radarPositionOptions, RadarSizes: radarSizeOptions, PreRoll: preRollOptions, CaptureHUD: captureHUDOptions, PlayerCards: playerCardOptions(),
 				OverlayLanguage: overlayLanguageOptions}, nil
@@ -319,6 +329,9 @@ func resolveEdit(c shortChoices) (tuiclient.ShortEdit, error) {
 	}
 	edit.Intro, edit.Outro = orDefault(c.Intro, false), orDefault(c.Outro, false)
 	edit.HookText, edit.KillCounter = orDefault(c.HookText, false), orDefault(c.KillCounter, false)
+	if err := resolveHookChoices(&edit, c); err != nil {
+		return edit, err
+	}
 	edit.VoiceComms, edit.NativeHUD = orDefault(c.VoiceComms, false), orDefault(c.NativeHUD, false)
 	edit.VictimReplay = orDefault(c.VictimReplay, false)
 	edit.CenteredKillfeed = orDefault(c.CenteredKillfeed, edit.Format == "short-9x16")
@@ -368,6 +381,40 @@ func resolveEdit(c shortChoices) (tuiclient.ShortEdit, error) {
 }
 
 // resolveReplaySpeed keeps the default half speed unset, as the Studio UI sends it.
+func resolveHookChoices(edit *tuiclient.ShortEdit, c shortChoices) error {
+	if c.Hook != "" {
+		if _, err := pickOption("hook", c.Hook, hookOptions); err != nil {
+			return err
+		}
+		edit.HookMode = c.Hook
+		edit.HookText = c.Hook == renderplan.HookModeText
+	}
+	if len(c.HookVariants) == 0 {
+		return nil
+	}
+	if c.Hook != "" {
+		return errors.New("hook and hook_variants cannot be set together")
+	}
+	seen := make(map[string]bool, len(c.HookVariants))
+	variants := make([]string, 0, len(c.HookVariants))
+	for _, raw := range c.HookVariants {
+		if _, err := pickOption("hook_variants", raw, hookOptions); err != nil {
+			return err
+		}
+		if !seen[raw] {
+			seen[raw] = true
+			variants = append(variants, raw)
+		}
+	}
+	if len(variants) == 1 {
+		edit.HookMode = variants[0]
+		edit.HookText = variants[0] == renderplan.HookModeText
+		return nil
+	}
+	edit.HookVariants = variants
+	return nil
+}
+
 func resolveReplaySpeed(edit *tuiclient.ShortEdit, speed *float64) error {
 	if speed == nil {
 		return nil
@@ -509,6 +556,11 @@ func describeShortRequest(req tuiclient.GenerateRequest) string {
 	}
 	if e.VerticalHUD && e.VerticalHUDTheme != "" {
 		out += ", diseño del HUD vertical " + e.VerticalHUDTheme
+	}
+	if len(e.HookVariants) >= 2 {
+		out += ", variantes de gancho: " + strings.Join(e.HookVariants, ", ")
+	} else if e.HookMode != "" && e.HookMode != renderplan.HookModeNone {
+		out += ", gancho " + e.HookMode
 	}
 	out += describeRadar(e) + describeSummaryChoices(e) + describePlayerCards(e) + describeSubtitles(e.Subtitles, len(e.SubtitlesHidden)) + describeOverlayLanguage(e)
 	if e.IntroText != "" {

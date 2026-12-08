@@ -75,6 +75,7 @@ func (a *API) AdminHandler() http.Handler {
 	mux.HandleFunc("GET /healthz", a.adminHealth)
 	mux.HandleFunc("GET /v1/incidents", a.incidents)
 	mux.HandleFunc("GET /v1/stats", a.stats)
+	mux.HandleFunc("GET /v1/funnel", a.funnel)
 	mux.HandleFunc("GET /v1/logs", a.queryLogs)
 	return securityHeaders(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !secureEqual(bearerToken(r.Header.Get("Authorization")), a.adminToken) {
@@ -213,6 +214,31 @@ func (a *API) stats(w http.ResponseWriter, r *http.Request) {
 		summary.Spans = []SpanGroup{}
 	}
 	writeJSON(w, http.StatusOK, summary)
+}
+
+func (a *API) funnel(w http.ResponseWriter, r *http.Request) {
+	weeks, err := boundedInt(r.URL.Query().Get("weeks"), 4, 1, 12)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_weeks")
+		return
+	}
+	now := a.now().UTC()
+	since := startOfWeekUTC(now).AddDate(0, 0, -7*(weeks-1))
+	queryContext, cancel := context.WithTimeout(r.Context(), adminQueryTimeout)
+	defer cancel()
+	report, err := a.store.Funnel(queryContext, since, now, weeks)
+	if err != nil {
+		a.logf("telemetry stage=admin class=funnel_query_failed error=%v", err)
+		writeError(w, http.StatusInternalServerError, "storage_unavailable")
+		return
+	}
+	writeJSON(w, http.StatusOK, report)
+}
+
+func startOfWeekUTC(t time.Time) time.Time {
+	u := t.UTC()
+	offset := (int(u.Weekday()) + 6) % 7
+	return time.Date(u.Year(), u.Month(), u.Day()-offset, 0, 0, 0, 0, time.UTC)
 }
 
 func securityHeaders(next http.Handler) http.Handler {

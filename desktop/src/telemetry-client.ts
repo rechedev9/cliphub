@@ -1,8 +1,18 @@
 import { createHash, randomUUID } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { TelemetrySettingsStore, type TelemetrySettings } from './telemetry-settings.ts';
+import { TelemetrySettingsStore, type TelemetrySettings, type TelemetrySettingsUpdate } from './telemetry-settings.ts';
 import { diagnosticMessage } from './diagnostic-message.ts';
+
+export const ALLOWED_FUNNEL_NAMES = new Set([
+  'funnel.demo_imported',
+  'funnel.job_created',
+  'funnel.capture_completed',
+  'funnel.render_completed',
+  'funnel.video_exported',
+  'funnel.publish_prepared',
+]);
+export const ALLOWED_FUNNEL_OUTCOMES = new Set(['ok', 'error', 'timeout', 'cancelled']);
 
 const SCHEMA_VERSION = 1;
 const MAX_QUEUE_EVENTS = 200;
@@ -43,11 +53,18 @@ export interface TelemetrySpanInput {
   occurredAt?: Date;
 }
 
+export interface TelemetryFunnelInput {
+  component: string;
+  name: string;
+  outcome?: string;
+  occurredAt?: Date;
+}
+
 interface TelemetryEvent {
   schema_version: typeof SCHEMA_VERSION;
   id: string;
   occurred_at: string;
-  kind: 'error' | 'span';
+  kind: 'error' | 'span' | 'funnel';
   support_code: string;
   session_id: string;
   release: string;
@@ -134,20 +151,17 @@ export class TelemetryClient {
     };
   }
 
-  update(enabled: boolean): PublicTelemetryStatus {
-    if (!enabled) {
+  update(input: TelemetrySettingsUpdate): PublicTelemetryStatus {
+    this.activeRequest?.abort();
+    try {
+      const updated = this.settings.update(input);
+      this.runtimeRevoked = !updated.enabled && !updated.usageEnabled;
+    } catch (error) {
       this.runtimeRevoked = true;
-      this.activeRequest?.abort();
-      try {
-        this.settings.update(false);
-      } finally {
-        this.clearQueue();
-      }
-      return this.status();
+      throw error;
+    } finally {
+      this.clearQueue();
     }
-    this.settings.update(true);
-    this.runtimeRevoked = false;
-    this.clearQueue();
     return this.status();
   }
 
@@ -166,24 +180,44 @@ export class TelemetryClient {
   }
 
   recordError(input: TelemetryErrorInput): void {
-    if (!this.canRecord()) return;
+    if (!this.canRecordDiagnostics()) return;
     this.enqueue(this.errorEvent(input));
   }
 
   recordSpan(input: TelemetrySpanInput): void {
-    if (!this.canRecord()) return;
+    if (!this.canRecordDiagnostics()) return;
     const event = this.spanEvent(input);
     if (event !== null) this.enqueue(event);
   }
 
+  recordFunnel(input: TelemetryFunnelInput): void {
+    if (!this.canRecordUsage()) return;
+    const event = this.funnelEvent(input);
+    if (event !== null) this.enqueue(event);
+  }
+
   /** Publish a journal poll once. Errors propagate so its cursors cannot outrun persistence. */
-  recordBatch(errors: readonly TelemetryErrorInput[], spans: readonly TelemetrySpanInput[]): void {
-    if (!this.canRecord()) return;
+  recordBatch(
+    errors: readonly TelemetryErrorInput[],
+    spans: readonly TelemetrySpanInput[],
+    funnel: readonly TelemetryFunnelInput[] = [],
+  ): void {
+    const canDiagnostics = this.canRecordDiagnostics();
+    const canUsage = this.canRecordUsage();
+    if (!canDiagnostics && !canUsage) return;
     const events: TelemetryEvent[] = [];
-    for (const input of errors) events.push(this.errorEvent(input));
-    for (const input of spans) {
-      const event = this.spanEvent(input);
-      if (event !== null) events.push(event);
+    if (canDiagnostics) {
+      for (const input of errors) events.push(this.errorEvent(input));
+      for (const input of spans) {
+        const event = this.spanEvent(input);
+        if (event !== null) events.push(event);
+      }
+    }
+    if (canUsage) {
+      for (const input of funnel) {
+        const event = this.funnelEvent(input);
+        if (event !== null) events.push(event);
+      }
     }
     this.enqueueBatch(events);
   }
@@ -196,8 +230,16 @@ export class TelemetryClient {
     return this.flushPromise;
   }
 
-  private canRecord(): boolean {
+  private canRecordDiagnostics(): boolean {
     return !this.runtimeRevoked && this.config !== null && this.settings.eligible();
+  }
+
+  private canRecordUsage(): boolean {
+    return !this.runtimeRevoked && this.config !== null && this.settings.usageEligible();
+  }
+
+  private canFlush(): boolean {
+    return !this.runtimeRevoked && this.config !== null && this.settings.anyEligible();
   }
 
   private errorEvent(input: TelemetryErrorInput): TelemetryEvent {
@@ -217,6 +259,16 @@ export class TelemetryClient {
     event.stage = safeLabel(input.stage, 'unknown');
     event.outcome = safeLabel(input.outcome, 'unknown');
     event.duration_ms = Math.max(1, Math.min(86_400_000, Math.round(input.durationMS)));
+    return event;
+  }
+
+  private funnelEvent(input: TelemetryFunnelInput): TelemetryEvent | null {
+    if (!ALLOWED_FUNNEL_NAMES.has(input.name)) return null;
+    const event = this.baseEvent('funnel', input.component, input.name, input.occurredAt);
+    event.stage = 'funnel';
+    if (input.outcome !== undefined && ALLOWED_FUNNEL_OUTCOMES.has(input.outcome)) {
+      event.outcome = input.outcome;
+    }
     return event;
   }
 
@@ -258,12 +310,13 @@ export class TelemetryClient {
   }
 
   private async flushNow(): Promise<void> {
-    if (!this.canRecord() || this.config === null || Date.now() < this.nextAttemptAt) return;
+    if (!this.canFlush() || this.config === null || Date.now() < this.nextAttemptAt) return;
     const queue = this.readQueue();
-    // JSON escaping can make a full diagnostic batch exceed the collector's
-    // 64 KiB request limit. Split by serialized bytes before sending it.
+    const eligibleEvents = queue.events.filter((event) =>
+      event.kind === 'funnel' ? this.settings.usageEligible() : this.settings.eligible(),
+    );
     const pending: TelemetryEvent[] = [];
-    for (const event of queue.events.slice(0, this.batchLimit)) {
+    for (const event of eligibleEvents.slice(0, this.batchLimit)) {
       if (Buffer.byteLength(JSON.stringify({ events: [...pending, event] }), 'utf8') > 60 * 1024) break;
       pending.push(event);
     }
@@ -303,7 +356,7 @@ export class TelemetryClient {
       this.nextAttemptAt = 0;
       if (remaining > 0) this.scheduleFlush();
     } catch (error) {
-      if (!this.settings.eligible()) return;
+      if (!this.settings.anyEligible()) return;
       this.failures++;
       const backoff = Math.min(MAX_BACKOFF_MS, FLUSH_INTERVAL_MS * (2 ** Math.min(this.failures - 1, 6)));
       this.nextAttemptAt = Date.now() + backoff;
@@ -386,16 +439,22 @@ function parseQueueFile(value: unknown, consentEpoch: string): QueueFile | null 
 }
 
 function isTelemetryEvent(value: unknown): value is TelemetryEvent {
-  if (!isRecord(value) || (value.kind !== 'error' && value.kind !== 'span')) return false;
+  if (!isRecord(value) || (value.kind !== 'error' && value.kind !== 'span' && value.kind !== 'funnel')) return false;
   const commonKeys = [
     'schema_version', 'id', 'occurred_at', 'kind', 'support_code', 'session_id',
     'release', 'component', 'name', 'stage', 'os', 'arch',
   ];
-  const expectedKeys = value.kind === 'error'
-    ? [...commonKeys, 'class']
-    : [...commonKeys, 'outcome', 'duration_ms'];
-  if (value.kind === 'error' && 'message' in value) expectedKeys.push('message');
-  if (value.kind === 'error' && 'job_id' in value) expectedKeys.push('job_id');
+  let expectedKeys: string[];
+  if (value.kind === 'error') {
+    expectedKeys = [...commonKeys, 'class'];
+    if ('message' in value) expectedKeys.push('message');
+    if ('job_id' in value) expectedKeys.push('job_id');
+  } else if (value.kind === 'span') {
+    expectedKeys = [...commonKeys, 'outcome', 'duration_ms'];
+  } else {
+    expectedKeys = [...commonKeys];
+    if ('outcome' in value) expectedKeys.push('outcome');
+  }
   const keys = Object.keys(value).sort();
   expectedKeys.sort();
   if (keys.length !== expectedKeys.length || keys.some((key, index) => key !== expectedKeys[index])) return false;
@@ -419,6 +478,12 @@ function isTelemetryEvent(value: unknown): value is TelemetryEvent {
   if (value.kind === 'error') return isLabel(value.class)
     && (value.message === undefined || (typeof value.message === 'string' && value.message.length <= 64 * 1024))
     && (value.job_id === undefined || isUUID(value.job_id));
+  if (value.kind === 'funnel') {
+    return typeof value.name === 'string'
+      && ALLOWED_FUNNEL_NAMES.has(value.name)
+      && value.stage === 'funnel'
+      && (value.outcome === undefined || (typeof value.outcome === 'string' && ALLOWED_FUNNEL_OUTCOMES.has(value.outcome)));
+  }
   return isLabel(value.outcome)
     && typeof value.duration_ms === 'number'
     && Number.isSafeInteger(value.duration_ms)

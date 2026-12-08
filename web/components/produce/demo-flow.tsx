@@ -344,7 +344,9 @@ export function DemoFlow({ format, query }: { format: ProduceFormat; query: Demo
       if (!activity.windowActive) return false;
       if (q.state.error) return IMPORT_RETRY_MS;
       const scan = q.state.data;
-      if (scan && SCAN_PENDING_STATUSES.has(scan.status)) return IMPORT_POLL_MS;
+      if (scan && SCAN_PENDING_STATUSES.has(scan.status)) {
+        return activity.sseConnected ? 60_000 : IMPORT_POLL_MS;
+      }
       return false;
     },
   });

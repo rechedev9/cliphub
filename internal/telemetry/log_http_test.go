@@ -217,7 +217,7 @@ func TestLogRetentionAndRestartPreserveOldEventAPI(t *testing.T) {
 		t.Fatalf("admin query: %d %s", w.Code, w.Body.String())
 	}
 	var version int
-	if err := store.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 2 {
+	if err := store.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 3 {
 		t.Fatalf("legacy schema changed: %d %v", version, err)
 	}
 }

@@ -99,6 +99,13 @@ func (h *Handlers) planFullDemo(ctx context.Context, j job.Job, options recappla
 		if err != nil {
 			return recapplan.Document{}, &recapplan.Error{Code: recapplan.ErrVoiceDecode, Detail: err.Error()}
 		}
+		if stored.Result.Availability == voicecomms.NoPackets {
+			if tsStored, ok, tsErr := h.teamSpeakFallbackVoice(ctx, j, facts.DemoSHA256, facts.TickRate); tsErr != nil {
+				return recapplan.Document{}, &recapplan.Error{Code: recapplan.ErrVoiceDecode, Detail: tsErr.Error()}
+			} else if ok {
+				stored = tsStored
+			}
+		}
 		voice = recapplan.VoiceFromExtraction(stored)
 	}
 	assets := []recapplan.AssetEvidence{}
@@ -244,6 +251,52 @@ func (h *Handlers) withDetectedProSettings(ctx context.Context, id uuid.UUID, op
 		}
 	}
 	return options
+}
+
+func (h *Handlers) teamSpeakFallbackVoice(ctx context.Context, j job.Job, demoHash string, tickrate int) (voicecomms.StoredExtraction, bool, error) {
+	if h.libraryRepo == nil || h.voice == nil || h.voice.deps.Dir == "" {
+		return voicecomms.StoredExtraction{}, false, nil
+	}
+	demo, err := h.libraryRepo.DemoForJob(ctx, j.ID)
+	if err != nil || demo.MatchID == nil {
+		return voicecomms.StoredExtraction{}, false, nil
+	}
+	v, err := h.libraryRepo.GetMatchVoice(ctx, *demo.MatchID)
+	if err != nil || len(v.Tracks) == 0 {
+		return voicecomms.StoredExtraction{}, false, nil
+	}
+	tracks := make([]voicecomms.TeamSpeakTrack, 0, len(v.Tracks))
+	for _, t := range v.Tracks {
+		path, err := h.voice.trackPath(t)
+		if err != nil {
+			return voicecomms.StoredExtraction{}, false, err
+		}
+		speech := make([][2]int64, 0, len(t.Speech))
+		for _, s := range t.Speech {
+			speech = append(speech, [2]int64{s.StartMS, s.EndMS})
+		}
+		tracks = append(tracks, voicecomms.TeamSpeakTrack{
+			Track:      t.Track,
+			SteamID64:  t.SteamID64,
+			Label:      t.Label,
+			Path:       path,
+			DurationMS: t.DurationMS,
+			Speech:     speech,
+		})
+	}
+	stored, err := voicecomms.EnsureTeamSpeakStored(ctx, h.storage, voicecomms.TeamSpeakInput{
+		JobID:    j.ID,
+		DemoHash: demoHash,
+		Target:   j.TargetSteamID,
+		Tickrate: tickrate,
+		OffsetMS: v.Sync.OffsetMS,
+		Tracks:   tracks,
+		FFmpeg:   h.fullDemoFFmpeg(),
+	})
+	if err != nil {
+		return voicecomms.StoredExtraction{}, false, err
+	}
+	return stored, true, nil
 }
 
 func (h *Handlers) fullDemoFFmpeg() string {

@@ -41,6 +41,7 @@ test('createStudioQueryClient configures bounded GC and refetchOnWindowFocus', (
 
 test('studioQueryKeys builds hierarchical keys across all domains', () => {
   assert.deepEqual(studioQueryKeys.activity, ['activity']);
+  assert.deepEqual(studioQueryKeys.shellActivity, ['shell-activity']);
   assert.deepEqual(studioQueryKeys.status.captureReadiness, ['status', 'capture-readiness']);
   assert.deepEqual(studioQueryKeys.demos.detail('job-1'), ['demos', 'detail', 'job-1']);
   assert.deepEqual(studioQueryKeys.videos.list(), ['videos', 'list']);
@@ -53,4 +54,14 @@ test('studioQueryKeys builds hierarchical keys across all domains', () => {
   assert.deepEqual(studioQueryKeys.storage.space(60, 30), ['storage', 'space', 60, 30]);
   assert.deepEqual(studioQueryKeys.settings.steamAccount, ['settings', 'steam']);
   assert.deepEqual(studioQueryKeys.drafts.short('job-1'), ['drafts', 'short', 'job-1']);
+  assert.deepEqual(studioQueryKeys.library.list, ['library', 'list']);
+  assert.deepEqual(studioQueryKeys.library.teams, ['library', 'teams']);
+  assert.deepEqual(studioQueryKeys.library.povJobs('j1,j2'), ['library', 'pov-jobs', 'j1,j2']);
+  assert.deepEqual(studioQueryKeys.library.demo('demo-1'), ['library', 'demo', 'demo-1']);
+  assert.deepEqual(
+    studioQueryKeys.proMatches.page({ days: 7, team: '', event: '', map: '', page: 1 }),
+    ['pro-matches', 'page', { days: 7, team: '', event: '', map: '', page: 1 }],
+  );
+  assert.deepEqual(studioQueryKeys.tactical.status('job-1'), ['tactical', 'status', 'job-1']);
+  assert.deepEqual(studioQueryKeys.clipmind.account, ['clipmind', 'account']);
 });

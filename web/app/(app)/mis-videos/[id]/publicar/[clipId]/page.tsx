@@ -29,13 +29,16 @@ import {
 } from '@/lib/clips/routes';
 import { renderVideoFile } from '@/lib/clips/video-file';
 import { prettyMapName, timeAgo } from '@/lib/format';
+import { enrichHookVariantsWithPublications } from '@/lib/api/publications';
 import { publishSummary } from '@/lib/publish-summary';
 import { useMatch } from '@/lib/studio-query/use-demos';
+import { useVideoPublications } from '@/lib/studio-query/use-publications';
 import { useRevealStorageFileMutation } from '@/lib/studio-query/use-storage';
 import { useVideo } from '@/lib/studio-query/use-videos';
 import { cn } from '@/lib/utils';
 import { MapCover } from '@/components/brand/map-cover';
 import { ReelCover } from '@/components/brand/reel-cover';
+import { HookVariantsCompare } from '@/components/clips-hub/hook-variants-compare';
 import { Badge } from '@/components/ds/badge';
 import { Button, DS_FOCUS_RING } from '@/components/ds/button';
 import { EmptyState } from '@/components/ds/empty-state';
@@ -73,6 +76,10 @@ export default function PublishPage({ params, searchParams }: PublishPageProps):
 
   const videoQuery = useVideo(clipId);
   const matchQuery = useMatch(orphan ? null : id);
+  const publicationsQuery = useVideoPublications(
+    { jobId: videoQuery.data?.jobId },
+    { enabled: videoQuery.data?.jobId !== undefined },
+  );
   const activity = useStudioActivity();
   const revealMutation = useRevealStorageFileMutation();
 
@@ -89,6 +96,9 @@ export default function PublishPage({ params, searchParams }: PublishPageProps):
   const video = videoQuery.data ?? null;
   const match = matchQuery.data ?? null;
   const loteView = useAutoShortsFiles(video);
+  const hookVariantsWithStats = video
+    ? enrichHookVariantsWithPublications({ video, publications: publicationsQuery.data ?? [] })
+    : [];
 
   if (!mounted || videoQuery.isLoading) {
     return <LoadingState />;
@@ -258,12 +268,15 @@ export default function PublishPage({ params, searchParams }: PublishPageProps):
           </Surface>
 
           <AutoShortsList video={video} view={loteView} />
+          {hookVariantsWithStats.length >= 2 ? (
+            <HookVariantsCompare variants={hookVariantsWithStats} title={title} />
+          ) : null}
           <PublishGuidancePanel format={isShort ? '9:16' : '16:9'} />
         </div>
       }
     >
       <div className="flex flex-col gap-4">
-        <PublishSteps video={video} file={shown} />
+        <PublishSteps video={video} file={shown} short={short} onCoverSelected={() => void videoQuery.refetch()} />
         <FullDemoEvidence video={video} />
       </div>
 

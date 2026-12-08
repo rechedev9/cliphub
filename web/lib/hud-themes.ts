@@ -13,9 +13,31 @@ export type HudOptions = { compact_header?: boolean; hide_loadout?: boolean; rou
 export type HudTeamNames = { ct_start?: string; t_start?: string };
 
 export const HUD_THEMES_API = '/api/full-demo/hud-themes';
+export const HUD_THEME_EXPORT_VERSION = '1.0';
 export const MAX_HUD_THEME_NAME = 40;
+export const MAX_HUD_THEME_AUTHOR = 40;
+export const MAX_HUD_THEME_DESCRIPTION = 160;
 export const MAX_HUD_RADIUS = 15;
 export const MAX_HUD_TEAM_NAME = 32;
+
+export type HudThemeExport = HudStyle & { schema_version: string; base: string };
+export type CommunityHudTheme = HudStyle & {
+  id: string;
+  slug: string;
+  base: string;
+  author: string;
+  description: string;
+  status: string;
+  created_at: string;
+  approved_at?: string;
+};
+export type CommunityHudGallery = {
+  status: 'ok' | 'disabled' | 'unavailable';
+  themes: CommunityHudTheme[];
+  total: number;
+  page: number;
+  pages: number;
+};
 const COLOR = /^[0-9A-F]{6}$/;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
@@ -42,6 +64,75 @@ export function isHudTeamNames(value: unknown): value is HudTeamNames {
 
 function isUserHudTheme(value: unknown): value is UserHudTheme {
   return record(value) && typeof value.id === 'string' && UUID.test(value.id) && typeof value.base === 'string' && customHudTheme(value.base) !== undefined && isHudStyle(value);
+}
+
+export function isHudThemeExport(value: unknown): value is HudThemeExport {
+  return record(value)
+    && value.schema_version === HUD_THEME_EXPORT_VERSION
+    && typeof value.base === 'string'
+    && customHudTheme(value.base) !== undefined
+    && isHudStyle(value);
+}
+
+export function isCommunityHudTheme(value: unknown): value is CommunityHudTheme {
+  return record(value)
+    && typeof value.id === 'string'
+    && typeof value.slug === 'string'
+    && typeof value.base === 'string'
+    && customHudTheme(value.base) !== undefined
+    && typeof value.author === 'string'
+    && typeof value.description === 'string'
+    && typeof value.status === 'string'
+    && typeof value.created_at === 'string'
+    && isHudStyle(value);
+}
+
+export function hudThemeExportPayload(base: string, style: HudStyle): HudThemeExport {
+  return { schema_version: HUD_THEME_EXPORT_VERSION, base, ...hudStyleOf(style) };
+}
+
+export function parseHudThemeExportJson(raw: string): HudThemeExport {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error('El texto no es un JSON válido.');
+  }
+  if (!record(parsed)) throw new Error('El JSON debe ser un objeto de tema de HUD.');
+  if (parsed.schema_version !== HUD_THEME_EXPORT_VERSION) {
+    throw new Error(`La versión del formato debe ser "${HUD_THEME_EXPORT_VERSION}".`);
+  }
+  if (typeof parsed.base !== 'string' || customHudTheme(parsed.base.trim()) === undefined) {
+    throw new Error('El campo base debe ser un diseño válido del catálogo.');
+  }
+  const name = typeof parsed.name === 'string' ? parsed.name.trim() : '';
+  const ct = typeof parsed.ct === 'string' ? hudColor(parsed.ct.trim()) : '';
+  const t = typeof parsed.t === 'string' ? hudColor(parsed.t.trim()) : '';
+  const background = typeof parsed.background === 'string' ? hudColor(parsed.background.trim()) : '';
+  const radius = parsed.radius === undefined ? undefined : parsed.radius;
+  const candidate: unknown = {
+    schema_version: HUD_THEME_EXPORT_VERSION,
+    base: parsed.base.trim(),
+    name,
+    ct,
+    t,
+    background,
+    ...(radius === undefined ? {} : { radius }),
+  };
+  if (!isHudThemeExport(candidate)) {
+    throw new Error('El JSON del tema tiene un nombre, color hex o radio no válidos.');
+  }
+  return candidate;
+}
+
+export function hudThemeFilename(name: string): string {
+  const slug = name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+  return slug === '' ? 'hud-theme.json' : `hud-theme-${slug}.json`;
 }
 
 /** Only the style fields, so a theme's id and dates never reach a plan. */
@@ -102,6 +193,9 @@ async function call(path: string, init?: RequestInit): Promise<unknown> {
   const body: unknown = response.status === 204 ? null : await response.json().catch(() => null);
   if (!response.ok) {
     if (record(body) && body.code === 'hud_theme_limit') throw new Error('Ya tienes 10 temas, el máximo. Borra uno para crear otro.');
+    if (record(body) && body.code === 'community_disabled') throw serverError('La galería de la comunidad está desactivada en esta configuración.', response, body.code);
+    if (record(body) && body.code === 'community_unavailable') throw serverError('No se pudo conectar con la galería de la comunidad.', response, body.code);
+    if (record(body) && body.code === 'rate_limited') throw serverError('Has enviado varios temas hace poco. Espera un momento antes de enviar otro.', response, body.code);
     throw serverError(record(body) && typeof body.error === 'string' ? body.error : 'No se pudo guardar el tema.', response);
   }
   return body;
@@ -132,4 +226,55 @@ export async function updateHudTheme(id: string, style: HudStyle): Promise<UserH
 
 export async function deleteHudTheme(id: string): Promise<void> {
   await call(`${HUD_THEMES_API}/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export async function exportHudTheme(id: string): Promise<HudThemeExport> {
+  const body = await call(`${HUD_THEMES_API}/${encodeURIComponent(id)}/export`);
+  if (!isHudThemeExport(body)) throw new Error('Studio devolvió un JSON de tema que no se puede leer.');
+  return body;
+}
+
+export async function importHudTheme(payload: HudThemeExport): Promise<UserHudTheme> {
+  return theme(await call(`${HUD_THEMES_API}/import`, json('POST', payload)));
+}
+
+export async function listHudGallery(options?: { base?: string; query?: string; page?: number; signal?: AbortSignal }): Promise<CommunityHudGallery> {
+  const query = new URLSearchParams();
+  if (options?.base) query.set('base', options.base);
+  if (options?.query) query.set('q', options.query);
+  if (options?.page && options.page > 0) query.set('page', String(options.page));
+  const suffix = query.size > 0 ? `?${query.toString()}` : '';
+  const body = await call(`${HUD_THEMES_API}/gallery${suffix}`, { signal: options?.signal });
+  if (
+    !record(body)
+    || (body.status !== 'ok' && body.status !== 'disabled' && body.status !== 'unavailable')
+    || !Array.isArray(body.themes)
+    || typeof body.total !== 'number'
+    || typeof body.page !== 'number'
+    || typeof body.pages !== 'number'
+  ) {
+    throw new Error('Studio devolvió una galería de temas que no se puede leer.');
+  }
+  return {
+    status: body.status,
+    themes: body.themes.filter(isCommunityHudTheme),
+    total: body.total,
+    page: body.page,
+    pages: body.pages,
+  };
+}
+
+export async function shareHudTheme(
+  id: string,
+  options?: { author?: string; description?: string },
+): Promise<CommunityHudTheme> {
+  const body = await call(
+    `${HUD_THEMES_API}/${encodeURIComponent(id)}/share`,
+    json('POST', {
+      ...(options?.author ? { author: options.author } : {}),
+      ...(options?.description ? { description: options.description } : {}),
+    }),
+  );
+  if (!isCommunityHudTheme(body)) throw new Error('Studio devolvió un envío que no se puede leer.');
+  return body;
 }

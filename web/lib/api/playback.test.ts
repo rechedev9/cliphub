@@ -24,6 +24,10 @@ test('demo playback identity includes its immutable artifact revision', () => {
   assert.equal(item?.revision, '123e4567-e89b-42d3-a456-426614174000');
   assert.equal(item?.revision.includes('jobs/'), false);
   assert.equal(item?.playbackUrl, '/api/demos/job-1/renders/viral-60-clean/revisions/123e4567-e89b-42d3-a456-426614174000/videos/ace.mp4');
+  assert.equal(
+    item?.thumbnailDownloadUrl,
+    '/api/demos/job-1/renders/viral-60-clean/covers/ace/thumbnail?revision=123e4567-e89b-42d3-a456-426614174000',
+  );
   // QA warnings are informational: they ride along without a pending review.
   assert.equal(item?.review, PLAYBACK_REVIEW.ready);
   assert.deepEqual(item?.warnings, video.warnings);

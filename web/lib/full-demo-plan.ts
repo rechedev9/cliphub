@@ -93,6 +93,8 @@ const proPlayer = object({
   viewmodel: record, source: string, updated: string, settings: proSettings,
 }, ['aliases']);
 export type FullDemoProPlayer = Guarded<typeof proPlayer>;
+const roundTitle = object({ round: integerRange(1, 999), title: string });
+export type FullDemoRoundTitle = Guarded<typeof roundTitle>;
 const optionsShape = object({
   profile_id: oneOf(FULL_DEMO_PROFILE), source_kind: oneOf('demo', 'premier', 'professional', 'faceit'),
   capture: object({
@@ -135,12 +137,13 @@ const optionsShape = object({
   bumpers: bumperOptions,
   // Mirrors recapplan.Options.Rounds: Go omits it when every round is in the video.
   rounds: array(integerRange(1, 999), 60),
+  round_titles: array(roundTitle, 60),
   // Mirrors recapplan.SubtitleOptions: render only, and Go omits it when off. english is the retired
   // translation of 5.25.0 plans: still readable, but currentFullDemoOptions drops it.
   subtitles: object({ enabled: boolean, english: boolean, hidden: array(string, 2000) }, ['english', 'hidden']),
   hook: object({ enabled: boolean }),
   second_camera: object({ enabled: boolean, max_windows: integerRange(0, FULL_DEMO_CAMERA_MAX), removed: array(string, FULL_DEMO_CAMERA_REMOVED_MAX), selected: array(string, FULL_DEMO_CAMERA_MAX) }, ['removed', 'selected']),
-}, ['transitions', 'bumpers', 'sponsor', 'rounds', 'subtitles', 'hook', 'second_camera']);
+}, ['transitions', 'bumpers', 'sponsor', 'rounds', 'round_titles', 'subtitles', 'hook', 'second_camera']);
 export type FullDemoOptions = Guarded<typeof optionsShape>;
 
 /** Old drafts stay readable, but cannot restore voice-driven or adjustable freezes. */
@@ -156,7 +159,7 @@ export function fixedFullDemoFreeze(options: FullDemoOptions): FullDemoOptions {
  * finely tuned transition after the corresponding controls disappeared.
  */
 export function currentFullDemoOptions(options: FullDemoOptions): FullDemoOptions {
-  const { sponsor: legacySponsor, subtitles, hook, second_camera: secondCamera, ...fixed } = fixedFullDemoFreeze(options);
+  const { sponsor: legacySponsor, subtitles, hook, second_camera: secondCamera, round_titles: roundTitles, ...fixed } = fixedFullDemoFreeze(options);
   // Mirrors Go's CanonicalNewOptions: a native capture without a theme keeps
   // the player's own CS2 HUD; any other missing theme gets the default one.
   const nativeHud = !fixed.overlays.hud_theme && (fixed.capture.hud_profile === NATIVE_HUD_CAPTURE_PROFILE || fixed.capture.hud_profile === 'native');
@@ -216,7 +219,30 @@ export function currentFullDemoOptions(options: FullDemoOptions): FullDemoOption
     ...subtitleOptions(subtitles),
     ...(hook?.enabled ? { hook: { enabled: true } } : {}),
     ...canonicalSecondCamera(secondCamera),
+    ...canonicalRoundTitles(roundTitles),
   };
+}
+
+function canonicalRoundTitles(roundTitles: FullDemoOptions['round_titles']): Pick<FullDemoOptions, 'round_titles'> {
+  if (!roundTitles || roundTitles.length === 0) return {};
+  const map = new Map<number, string>();
+  for (const rt of roundTitles) {
+    const trimmed = rt.title.trim();
+    if (rt.round >= 1 && rt.round <= 999 && trimmed !== '') {
+      map.set(rt.round, trimmed.slice(0, 240));
+    }
+  }
+  if (map.size === 0) return {};
+  return {
+    round_titles: [...map.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([round, title]) => ({ round, title })),
+  };
+}
+
+export function withFullDemoRoundTitles(options: FullDemoOptions, roundTitles: readonly FullDemoRoundTitle[]): FullDemoOptions {
+  const { round_titles: _previous, ...rest } = options;
+  return { ...rest, ...canonicalRoundTitles([...roundTitles]) };
 }
 
 function canonicalSecondCamera(camera: FullDemoOptions['second_camera']): Pick<FullDemoOptions, 'second_camera'> {

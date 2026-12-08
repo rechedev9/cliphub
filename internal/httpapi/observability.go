@@ -29,3 +29,15 @@ func (h *Handlers) Metrics(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 	obs.WritePrometheus(w, rec.Snapshot())
 }
+
+func WithObservability(rec *obs.Recorder) Option {
+	return func(h *Handlers) {
+		h.observability = rec
+	}
+}
+
+func (h *Handlers) recordFunnel(name string) {
+	if h.observability != nil {
+		_ = h.observability.RecordFunnel(obs.FunnelEvent{Name: name, Outcome: "ok"})
+	}
+}

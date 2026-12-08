@@ -6,6 +6,7 @@ import {
   Download,
   FolderOpen,
   History,
+  ImageDown,
   Music,
   Pencil,
   Trash2,
@@ -14,16 +15,20 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
+import { findMatchingPublication, publicationTargetForVideo } from '@/lib/api/publications';
 import { VISOR_ACTION, type VisorAction } from '@/lib/clips/visor-actions';
 import type { VisorEntry } from '@/lib/clips/visor-queue';
 import { PRODUCE_FORMAT } from '@/lib/clips/routes';
+import { downloadPublishThumbnail, publishThumbnailFileName } from '@/lib/publish-actions';
 import { renderVideoFile } from '@/lib/clips/video-file';
 import { deleteErrorMessage } from '@/lib/delete-error';
 import { useRevealStorageFileMutation } from '@/lib/studio-query/use-storage';
+import { useVideoPublications, useYouTubeStatus } from '@/lib/studio-query/use-publications';
 import { useDeleteStreamVideoMutation } from '@/lib/studio-query/use-streams';
 import { useDeleteLoteShortMutation, useDeleteVideoMutation } from '@/lib/studio-query/use-videos';
 import { cn } from '@/lib/utils';
 import { downloadMP4, downloadVideoMP4 } from '@/components/clips-hub/output-item';
+import { PublicationSummaryRow } from '@/components/clips-hub/publication-badge';
 import { visorCutHandoffMetadata } from '@/components/clips-hub/visor-reel';
 import { Badge } from '@/components/ds/badge';
 import { Button } from '@/components/ds/button';
@@ -77,9 +82,23 @@ export function VisorActions({
   const deleteLoteMutation = useDeleteLoteShortMutation();
   const deleteStreamMutation = useDeleteStreamVideoMutation();
   const revealMutation = useRevealStorageFileMutation();
+  const publicationsQuery = useVideoPublications();
+  const youtubeStatusQuery = useYouTubeStatus();
 
   const cutHandoff = visorCutHandoffMetadata(entry);
   const demoVideo = source.kind === 'demo' ? source.video : null;
+  const pubTarget =
+    source.kind === 'demo'
+      ? publicationTargetForVideo({ video: source.video, short: source.loteShort?.name })
+      : {
+          jobId: item.jobId,
+          variant: item.variant,
+          revision: item.revision,
+          segmentId: source.clipId,
+        };
+  const publication = findMatchingPublication(publicationsQuery.data ?? [], pubTarget);
+  const isPublished = publication?.status === 'published' && publication.url !== '';
+  const youtubeConnected = youtubeStatusQuery.data?.connected === true;
   const canReveal = demoVideo !== null && demoVideo.jobId !== undefined && !entry.rendering;
   const canVersions =
     source.kind === 'demo' &&
@@ -168,6 +187,15 @@ export function VisorActions({
         </Badge>
       ) : null}
 
+      {publication && isPublished ? (
+        <Surface level="z1" radius="control" className="flex flex-col gap-1.5 px-2.5 py-2">
+          <Badge tone="success" dot className="self-start">
+            Publicado en YouTube
+          </Badge>
+          <PublicationSummaryRow publication={publication} youtubeConnected={youtubeConnected} />
+        </Surface>
+      ) : null}
+
       <div className="flex flex-col gap-1 max-md:flex-row max-md:flex-wrap max-md:justify-center">
         {publishAction && 'href' in publishAction ? (
           <Button asChild variant="primary" className={cn(ACTION_CLASS, 'mb-1')}>
@@ -203,6 +231,23 @@ export function VisorActions({
             </Button>
           );
         })}
+
+        {item.thumbnailDownloadUrl ? (
+          <Button
+            type="button"
+            variant="ghost"
+            className={ACTION_CLASS}
+            onClick={() => {
+              const url = item.thumbnailDownloadUrl;
+              if (!url) return;
+              downloadPublishThumbnail({ url, title: entry.title });
+              toast('Descargando miniatura', { description: `${publishThumbnailFileName(entry.title)} (1280×720)` });
+            }}
+          >
+            <ImageDown aria-hidden />
+            <span>Descargar miniatura</span>
+          </Button>
+        ) : null}
 
         {canReveal ? (
           <Button

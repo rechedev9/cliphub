@@ -160,3 +160,37 @@ func TestResolveMusicMapsPercentsToGains(t *testing.T) {
 		t.Errorf("no track gave %+v", music)
 	}
 }
+
+func TestResolveEditHookAndHookVariants(t *testing.T) {
+	edit, err := resolveEdit(shortChoices{Hook: "best_kill"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if edit.HookMode != "best_kill" || edit.HookText {
+		t.Fatalf("best_kill edit = %+v", edit)
+	}
+	if err := decodeEdit(t, edit).Validate(); err != nil {
+		t.Fatalf("best_kill rejected by renderplan: %v", err)
+	}
+
+	edit, err = resolveEdit(shortChoices{HookVariants: []string{"none", "best_kill", "text", "none"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(edit.HookVariants) != 3 || edit.HookMode != "" {
+		t.Fatalf("variants edit = %+v", edit)
+	}
+	if err := decodeEdit(t, edit).Validate(); err != nil {
+		t.Fatalf("hook_variants rejected by renderplan: %v", err)
+	}
+	if _, err := resolveEdit(shortChoices{Hook: "none", HookVariants: []string{"none", "best_kill"}}); err == nil {
+		t.Fatal("hook and hook_variants together accepted")
+	}
+
+	if _, err := resolveEdit(shortChoices{Hook: "nope"}); err == nil {
+		t.Fatal("unknown hook accepted")
+	}
+	if _, err := resolveEdit(shortChoices{HookVariants: []string{"none", "nope"}}); err == nil {
+		t.Fatal("unknown hook_variants entry accepted")
+	}
+}

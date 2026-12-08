@@ -27,10 +27,13 @@ import (
 	"github.com/hibiken/asynq"
 
 	"github.com/rechedev9/cliphub/internal/artifacts"
+	"github.com/rechedev9/cliphub/internal/autopilot"
+	"github.com/rechedev9/cliphub/internal/capturepreflight"
 	"github.com/rechedev9/cliphub/internal/composition"
 	"github.com/rechedev9/cliphub/internal/deathplan"
 	"github.com/rechedev9/cliphub/internal/demozstd"
 	"github.com/rechedev9/cliphub/internal/editor"
+	"github.com/rechedev9/cliphub/internal/events"
 	"github.com/rechedev9/cliphub/internal/faceit"
 	"github.com/rechedev9/cliphub/internal/generateintent"
 	"github.com/rechedev9/cliphub/internal/job"
@@ -151,6 +154,8 @@ type Handlers struct {
 	summaries                  streamSummaries
 	musicDir                   string
 	capabilities               Capabilities
+	preflightMu                sync.Mutex
+	preflight                  *capturepreflight.Checker
 	youtubeTrends              YouTubeTrends
 	publishAssistant           *publishAssistantCache
 	faceit                     *faceit.Client
@@ -165,8 +170,6 @@ type Handlers struct {
 	steamAccounts              *steamresolve.AccountStore
 	steamHistory               *steamresolve.HistoryClient
 	steamFetcher               *steamresolve.Fetcher
-	steamSessionMu             sync.Mutex
-	steamSessionCache          steamresolve.Session
 	labBundles                 LabBundlePreparer
 	labBundleRoot              string
 	captureCheck               CaptureCheck
@@ -174,12 +177,23 @@ type Handlers struct {
 	libraryRepo                LibraryRepository
 	hudThemes                  HUDThemeRepository
 	brandKit                   BrandKitRepository
+	channelStyle               ChannelStyleRepository
+	publications               PublicationRepository
+	youtube                    YouTubeService
+	playFeedback               PlayFeedbackRepository
+	autopilotRepo              AutopilotRepository
+	autopilotSettings          *autopilot.SettingsStore
+	autopilotDownloadsDir      string
+	autopilotWake              chan struct{}
 	lineups                    lineups.Catalog
 	practiceGame               practice.Game
 	references                 referenceCaches
 	voice                      *voiceService
 	replayVideo                *ReplayVideoDeps
+	compileVideos              *CompileVideosDeps
 	syncLog                    *store.SyncLog
+	observability              *obs.Recorder
+	events                     *events.Broker
 	clipmind                   clipmindOptions
 	// labBundleMu serializes bundle writes: bundles of one job share a directory.
 	labBundleMu sync.Mutex
@@ -236,6 +250,7 @@ func WithGenerateIntentStore(store *generateintent.Store) Option {
 func WithCapabilities(c Capabilities) Option {
 	return func(h *Handlers) {
 		h.capabilities = c
+		h.preflight = newCapturePreflightChecker(c, h.dataDiskFree)
 	}
 }
 
@@ -268,6 +283,9 @@ func NewHandlers(repo JobRepository, store storage.Storage, queue Enqueuer, opts
 	}
 	for _, opt := range opts {
 		opt(h)
+	}
+	if h.events == nil {
+		h.events = events.NewBroker()
 	}
 	return h
 }
@@ -374,6 +392,7 @@ func (h *Handlers) CreateJob(w http.ResponseWriter, r *http.Request) {
 		internalError(w, "admit uploaded demo", err)
 		return
 	}
+	h.recordFunnel("funnel.demo_imported")
 	writeJSON(w, http.StatusCreated, map[string]any{
 		"id":     created.ID,
 		"status": created.Status,
@@ -461,6 +480,7 @@ func (h *Handlers) admitDemoJob(ctx context.Context, j *job.Job) (*job.Job, erro
 	}
 	// The job's own task goes first, so the library scan never delays it.
 	h.linkJobToLibrary(ctx, *j)
+	h.recordFunnel("funnel.job_created")
 	return j, nil
 }
 
@@ -623,11 +643,12 @@ func (h *Handlers) jobStatusView(ctx context.Context, id uuid.UUID) (jobStatusRe
 }
 
 type jobStatusResponse struct {
-	Status        job.Status           `json:"status"`
-	FailureReason string               `json:"failure_reason,omitempty"`
-	FailureCode   string               `json:"failure_code,omitempty"`
-	Progress      *captureProgressView `json:"progress,omitempty"`
-	Generate      *generateRunView     `json:"generate,omitempty"`
+	Status            job.Status           `json:"status"`
+	FailureReason     string               `json:"failure_reason,omitempty"`
+	FailureCode       string               `json:"failure_code,omitempty"`
+	Progress          *captureProgressView `json:"progress,omitempty"`
+	Generate          *generateRunView     `json:"generate,omitempty"`
+	RecordingWarnings []string             `json:"recording_warnings,omitempty"`
 }
 
 // jobResponse is the GET /api/jobs/{id} body: the job plus optional capture
@@ -636,12 +657,16 @@ type jobStatusResponse struct {
 // the response is byte-for-byte the raw job as before.
 type jobResponse struct {
 	job.Job
-	Progress *captureProgressView `json:"progress,omitempty"`
+	Progress          *captureProgressView `json:"progress,omitempty"`
+	RecordingWarnings []string             `json:"recording_warnings,omitempty"`
 }
 
 func (h *Handlers) jobResponse(j job.Job) jobResponse {
 	j.FailureCode = jobFailureCode(j.FailureReason, j.FailureCode)
-	resp := jobResponse{Job: j}
+	resp := jobResponse{
+		Job:               j,
+		RecordingWarnings: readRecordingWarnings(h.storage, j.ID, j.Status),
+	}
 	if progress, ok := captureProgress(h.storage, j); ok {
 		resp.Progress = &progress
 	}
@@ -725,16 +750,22 @@ func (h *Handlers) GetMoments(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	feedback, err := h.loadPlayFeedback(r.Context())
+	if err != nil {
+		internalError(w, "list play feedback", err)
+		return
+	}
 	// A filter reads side and clutch, which a moments file stored before they existed lacks.
 	if !filter.Empty() && j.KillPlan != nil {
 		doc := moments.Build(j.ID, *j.KillPlan)
+		doc.Moments = moments.ApplyPersonalRanking(j.ID, doc.Moments, feedback)
 		doc.Moments = moments.Apply(doc.Moments, filter)
 		writeJSON(w, http.StatusOK, doc)
 		return
 	}
 	if rc, err := h.storage.Open(moments.ArtifactKey(j.ID)); err == nil {
 		defer rc.Close()
-		if filter.Empty() {
+		if filter.Empty() && len(feedback) == 0 {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusOK)
 			_, _ = io.Copy(w, rc)
@@ -745,6 +776,7 @@ func (h *Handlers) GetMoments(w http.ResponseWriter, r *http.Request) {
 			internalError(w, "decode moments artifact", err)
 			return
 		}
+		doc.Moments = moments.ApplyPersonalRanking(j.ID, doc.Moments, feedback)
 		doc.Moments = moments.Apply(doc.Moments, filter)
 		writeJSON(w, http.StatusOK, doc)
 		return
@@ -757,6 +789,7 @@ func (h *Handlers) GetMoments(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	doc := moments.Build(j.ID, *j.KillPlan)
+	doc.Moments = moments.ApplyPersonalRanking(j.ID, doc.Moments, feedback)
 	doc.Moments = moments.Apply(doc.Moments, filter)
 	writeJSON(w, http.StatusOK, doc)
 }
@@ -1264,6 +1297,9 @@ func (h *Handlers) StartGenerate(w http.ResponseWriter, r *http.Request) {
 		internalError(w, "enqueue record task", err)
 		return
 	}
+	if !intent.Edit.DeathReel && !useRecapPlan && intent.Edit.FullDemo == nil && len(segmentIDs) > 0 {
+		h.recordRenderedPlays(r.Context(), j, segmentIDs)
+	}
 	writeJSON(w, http.StatusAccepted, map[string]any{"id": j.ID, "task": tasks.TypeRecordDemo, "variant": intent.Variant})
 }
 
@@ -1592,6 +1628,9 @@ func (h *Handlers) StartRenderVariant(w http.ResponseWriter, r *http.Request) {
 		}
 		internalError(w, "enqueue render task", err)
 		return
+	}
+	if editRequest.FullDemo == nil && !editRequest.MatchRecap && !editRequest.DeathReel && len(segmentIDs) > 0 {
+		h.recordRenderedPlays(r.Context(), j, segmentIDs)
 	}
 	writeJSON(w, http.StatusAccepted, map[string]any{
 		"id":         j.ID,

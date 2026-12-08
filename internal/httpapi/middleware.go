@@ -212,7 +212,7 @@ func (h *Handlers) boundHTTPResources(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		controller := http.NewResponseController(w)
 		multipartUpload := isMultipartUpload(r)
-		if !isMediaResponse(r.Method, r.URL.Path) && !multipartUpload {
+		if !isMediaResponse(r.Method, r.URL.Path) && !multipartUpload && !isSSEResponse(r.Method, r.URL.Path) {
 			_ = controller.SetWriteDeadline(time.Now().Add(controlResponseTimeout))
 			defer func() { _ = controller.SetWriteDeadline(time.Time{}) }()
 		}

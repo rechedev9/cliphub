@@ -39,6 +39,7 @@ import {
 import { CREATE_FLOW } from '@/lib/produce/create-flow';
 import { LONG_VIDEO_KIND, longVideoKind, longVideoKindHref, longVideoKinds, parseHorizontalParam } from '@/lib/produce/long-video-kind';
 import { isSeriesId } from '@/lib/series-status';
+import { STUDIO_POLL_INTERVALS } from '@/lib/studio-query/activity';
 import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import { useClips, useDeathClips } from '@/lib/studio-query/use-demos';
 import { useHorizontalDraft } from '@/hooks/use-horizontal-draft';
@@ -52,6 +53,7 @@ import { StageMonitor } from '@/components/ds/stage-monitor';
 import { Surface } from '@/components/ds/surface';
 import { WorkspaceSplitLayout } from '@/components/ds/workspace-split-layout';
 import { FullPovProducer } from '@/components/produce/full-pov-producer';
+import { CapturePreflightBanner } from '@/components/produce/capture-preflight-banner';
 import { LongVideoKindSwitch } from '@/components/produce/long-video-kind-switch';
 import { ShortProducer } from '@/components/produce/short-producer';
 import { useProduceBack } from '@/components/produce/use-produce-back';
@@ -103,6 +105,7 @@ export function ProducePage({
       if (!activity.windowActive) return false;
       const m = q.state.data;
       if (m && matchRowStage(m.status) === HUB_ROW_STAGE.parsing) {
+        if (activity.sseConnected) return STUDIO_POLL_INTERVALS.sseFallbackMs;
         return activity.captureActive ? CAPTURE_POLL_MS : FAST_POLL_MS;
       }
       return false;
@@ -123,6 +126,7 @@ export function ProducePage({
       if (format !== PRODUCE_FORMAT.full || povCount >= 2) return false;
       const rounds = q.state.data;
       if (rounds !== undefined && rounds.length === 0) {
+        if (activity.sseConnected) return STUDIO_POLL_INTERVALS.sseFallbackMs;
         return activity.captureActive ? CAPTURE_POLL_MS : FAST_POLL_MS;
       }
       return false;
@@ -238,6 +242,8 @@ export function ProducePage({
       </Surface>
     ) : null;
 
+  const preflightBanner = <CapturePreflightBanner jobId={id} />;
+
   if (stage === HUB_ROW_STAGE.ready && format === PRODUCE_FORMAT.full && kind === LONG_VIDEO_KIND.match) {
     return (
       <FullPovProducer
@@ -251,7 +257,12 @@ export function ProducePage({
         selectedRounds={focusRounds}
         edit={videoEdit?.variant === FULL_DEMO_CAPTURE_VARIANT ? videoEdit : null}
         stepper={stepper}
-        topBanner={pollBanner}
+        topBanner={
+          <>
+            {pollBanner}
+            {preflightBanner}
+          </>
+        }
       />
     );
   }
@@ -316,6 +327,7 @@ export function ProducePage({
     const warningBanner = (
       <>
         {pollBanner}
+        {preflightBanner}
         {shortEdit.status === 'failed' ? (
           <p role="alert" className="text-xs text-(--sp-warning)">
             No se pudo abrir esa versión del vídeo: el productor empieza con la selección habitual.

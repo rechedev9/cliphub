@@ -28,8 +28,11 @@ type replayVideoIn struct {
 	Speed        float64  `json:"speed,omitempty" jsonschema:"how fast the video plays the tramo: 0.25, 0.5, 1 (default), 2 or 4; the voice follows"`
 	FPS          int      `json:"fps,omitempty" jsonschema:"frames a second: 24, 30 (default) or 60"`
 	Size         int      `json:"size,omitempty" jsonschema:"side of the square video in pixels, from 256 to 1024; 1024 by default"`
-	IncludeVoice bool     `json:"include_voice,omitempty" jsonschema:"true adds the match's synced team voice (TeamSpeak recording), cut to each round's tramo"`
-	FreezeOnly   bool     `json:"freeze_only,omitempty" jsonschema:"with include_voice, only the freeze-time comms: the voice goes quiet once the round is live, as the Replay's Solo tiempo de compra"`
+	IncludeVoice     bool     `json:"include_voice,omitempty" jsonschema:"true adds the match's synced team voice (TeamSpeak recording), cut to each round's tramo"`
+	IncludeSubtitles bool     `json:"include_subtitles,omitempty" jsonschema:"true burns the match's ready TeamSpeak transcript subtitles over the video"`
+	Title            string   `json:"title,omitempty" jsonschema:"optional title burned onto the top of the video"`
+	Note             string   `json:"note,omitempty" jsonschema:"optional note text burned onto the video"`
+	FreezeOnly       bool     `json:"freeze_only,omitempty" jsonschema:"with include_voice, only the freeze-time comms: the voice goes quiet once the round is live, as the Replay's Solo tiempo de compra"`
 	Layers       []string `json:"layers,omitempty" jsonschema:"what to draw: players, utility, bomb, drawings and clock; every layer by default"`
 	Path         string   `json:"path" jsonschema:"absolute path of a new .mp4 file on this PC"`
 }
@@ -41,8 +44,9 @@ type replayVideoOut struct {
 	FPS      int     `json:"fps"`
 	Seconds  float64 `json:"seconds" jsonschema:"how long the video plays"`
 	Rounds   []int   `json:"rounds"`
-	Voice    bool    `json:"voice" jsonschema:"whether the MP4 carries the team voice"`
-	Radar    bool    `json:"radar" jsonschema:"false when Studio has no CS2 radar for the map: the players are drawn on a plain plate"`
+	Voice     bool    `json:"voice" jsonschema:"whether the MP4 carries the team voice"`
+	Subtitles bool    `json:"subtitles" jsonschema:"whether the MP4 burned TeamSpeak subtitles"`
+	Radar     bool    `json:"radar" jsonschema:"false when Studio has no CS2 radar for the map: the players are drawn on a plain plate"`
 	Drawings int     `json:"drawings" jsonschema:"saved drawings of the rounds, each shown at its moment"`
 }
 
@@ -184,10 +188,11 @@ func renderFrames(ctx context.Context, scenes []replaygif.Scene, fps int) tuicli
 
 func registerReplayVideoTool(server *mcp.Server, s *studio) {
 	mcp.AddTool(server, &mcp.Tool{Name: "export_replay_video", Annotations: &mcp.ToolAnnotations{},
-		Description: "Save a tramo of the 2D Replay as an H.264 MP4 on this PC, as Exportar MP4 does under the Replay's map bar: CS2's radar, " +
+		Description: "Save a tramo of the 2D Replay as an H.264 MP4 on this PC, matching Exportar MP4 in the Replay UI: CS2's radar, " +
 			"the players, smokes, fires, the planted bomb, the round clock and the drawings saved on the rounds' notes (pick them with layers). " +
 			"rounds plays several rounds one after another with the same tramo. include_voice adds the team's TeamSpeak recording, " +
 			"cut to each round's tramo with the match's saved sync offset; the match needs a synced recording (import_voice, sync_voice). " +
+			"title and note burn optional text overlays, and include_subtitles burns the ready TeamSpeak transcript. " +
 			"Studio encodes it with FFmpeg; 120 s at most."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in replayVideoIn) (*mcp.CallToolResult, replayVideoOut, error) {
 			in, err := checkVideoIn(in)
@@ -206,7 +211,17 @@ func registerReplayVideoTool(server *mcp.Server, s *studio) {
 			if err != nil {
 				return nil, replayVideoOut{}, err
 			}
-			spec := tuiclient.ReplayVideoSpec{FPS: in.FPS, Width: in.Size, Height: in.Size, Speed: in.Speed, IncludeVoice: in.IncludeVoice, Segments: segments}
+			spec := tuiclient.ReplayVideoSpec{
+				FPS:              in.FPS,
+				Width:            in.Size,
+				Height:           in.Size,
+				Speed:            in.Speed,
+				IncludeVoice:     in.IncludeVoice,
+				IncludeSubtitles: in.IncludeSubtitles,
+				Title:            in.Title,
+				Note:             in.Note,
+				Segments:         segments,
+			}
 			got, err := c.CreateReplayVideo(ctx, in.MatchID, spec, renderFrames(ctx, scenes, in.FPS))
 			if err != nil {
 				return nil, replayVideoOut{}, toolError(err)
@@ -223,6 +238,6 @@ func registerReplayVideoTool(server *mcp.Server, s *studio) {
 				drawings += drawnNotes(sc.Notes)
 			}
 			return nil, replayVideoOut{Path: in.Path, Bytes: int64(mp4.Len()), Frames: got.Frames, FPS: in.FPS, Seconds: got.Seconds,
-				Rounds: rounds, Voice: got.Voice, Radar: scenes[0].Radar != nil, Drawings: drawings}, nil
+				Rounds: rounds, Voice: got.Voice, Subtitles: got.Subtitles, Radar: scenes[0].Radar != nil, Drawings: drawings}, nil
 		})
 }

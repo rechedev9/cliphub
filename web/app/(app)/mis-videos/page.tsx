@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ChevronDown, Film, PlugZap, Plus, RefreshCw, Smartphone } from 'lucide-react';
+import { ChevronDown, Clapperboard, Film, PlugZap, Plus, RefreshCw, Smartphone } from 'lucide-react';
 import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui';
 import { toast } from 'sonner';
 import { streamPlaybackItem } from '@/lib/api/playback';
@@ -41,8 +41,10 @@ import { BRAND_NAME } from '@/lib/product-name';
 import { useMatches } from '@/lib/studio-query/use-demos';
 import { useStreamJobs } from '@/lib/studio-query/use-streams';
 import { useVideos } from '@/lib/studio-query/use-videos';
+import { currentEdition } from '@/lib/edition-routes';
 import { cn } from '@/lib/utils';
 import { ClipsLens } from '@/components/clips-hub/clips-lens';
+import { CompileVideosDialog, compileCandidatesFromVideos } from '@/components/videos/compile-videos-dialog';
 import { useLoteShorts } from '@/components/clips-hub/use-lote-shorts';
 import { useWebMCPLibrary } from '@/components/clips-hub/use-webmcp-library';
 import { Visor } from '@/components/clips-hub/visor';
@@ -91,6 +93,7 @@ function ResultsView(): ReactNode {
     setMounted(true);
   }, []);
   const [filter, setFilter] = useState<VisorFilter>(EVERY_SHORT);
+  const [compileOpen, setCompileOpen] = useState(false);
   const [listOrigin, setListOrigin] = useState<VisorFilter | null>(null);
   const [seenVisorId, setSeenVisorId] = useState(visorId);
   const [visorShown, setVisorShown] = useState<readonly VisorEntry[]>([]);
@@ -302,6 +305,7 @@ function ResultsView(): ReactNode {
 
   const listQueue = buildVisorQueue({ clips: model.clips, streams, filter, requestedId: null, lotes });
   const openVisor = (entryId: string): void => openVisorOn(entryId, filter);
+  const compileCandidates = compileCandidatesFromVideos(videos ?? []);
 
   return (
     <HubLayout
@@ -310,6 +314,12 @@ function ResultsView(): ReactNode {
       meta={activeMeta}
       actions={
         <div className="flex flex-wrap items-center gap-2">
+          {currentEdition() === 'desktop' && compileCandidates.length >= 2 ? (
+            <Button type="button" variant="secondary" onClick={() => setCompileOpen(true)}>
+              <Clapperboard aria-hidden />
+              Unir vídeos
+            </Button>
+          ) : null}
           {listQueue.start === null ? null : (
             <Button
               type="button"
@@ -346,6 +356,9 @@ function ResultsView(): ReactNode {
           onChange={onChange}
         />
       )}
+      {currentEdition() === 'desktop' && compileCandidates.length >= 2 ? (
+        <CompileVideosDialog open={compileOpen} onOpenChange={setCompileOpen} candidates={compileCandidates} />
+      ) : null}
     </HubLayout>
   );
 }

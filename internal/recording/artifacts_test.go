@@ -2,6 +2,7 @@ package recording
 
 import (
 	"context"
+	"math"
 	"os"
 	"path/filepath"
 	"sync/atomic"
@@ -196,6 +197,50 @@ func TestApplyProbeOutputVideo(t *testing.T) {
 	}
 	if artifact.SizeBytes != 12345 {
 		t.Fatalf("SizeBytes = %d, want 12345", artifact.SizeBytes)
+	}
+	wantBPP := float64(12345) * 8 / 8.016667 / (1920 * 1080 * 60)
+	if math.Abs(artifact.BitsPerPixel-wantBPP) > 1e-9 {
+		t.Fatalf("BitsPerPixel = %g, want %g", artifact.BitsPerPixel, wantBPP)
+	}
+}
+
+func TestParseFrameRateAndComputeBitsPerPixel(t *testing.T) {
+	rateCases := []struct {
+		raw  string
+		want float64
+	}{
+		{raw: "60/1", want: 60},
+		{raw: "60000/1001", want: 60000.0 / 1001.0},
+		{raw: "59.94", want: 59.94},
+		{raw: "0/0", want: 0},
+		{raw: "", want: 0},
+		{raw: "invalid", want: 0},
+		{raw: "-30/1", want: 0},
+	}
+	for _, tc := range rateCases {
+		got := parseFrameRate(tc.raw)
+		if math.Abs(got-tc.want) > 1e-9 {
+			t.Errorf("parseFrameRate(%q) = %g, want %g", tc.raw, got, tc.want)
+		}
+	}
+
+	if got := computeBitsPerPixel(0, 10, 1920, 1080, 60); got != 0 {
+		t.Errorf("computeBitsPerPixel(zero size) = %g, want 0", got)
+	}
+	if got := computeBitsPerPixel(1000, 0, 1920, 1080, 60); got != 0 {
+		t.Errorf("computeBitsPerPixel(zero duration) = %g, want 0", got)
+	}
+	if got := computeBitsPerPixel(1000, 10, 0, 1080, 60); got != 0 {
+		t.Errorf("computeBitsPerPixel(zero width) = %g, want 0", got)
+	}
+	if got := computeBitsPerPixel(1000, 10, 1920, 1080, 0); got != 0 {
+		t.Errorf("computeBitsPerPixel(zero fps) = %g, want 0", got)
+	}
+
+	normalBPP := computeBitsPerPixel(50_000_000, 10, 1920, 1080, 60)
+	wantNormal := (50_000_000.0 * 8.0 / 10.0) / (1920.0 * 1080.0 * 60.0)
+	if math.Abs(normalBPP-wantNormal) > 1e-9 {
+		t.Errorf("normal 40Mb/s bpp = %g, want %g", normalBPP, wantNormal)
 	}
 }
 

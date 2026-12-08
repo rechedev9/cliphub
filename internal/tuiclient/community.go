@@ -217,3 +217,48 @@ func (c *Client) LaunchBotReplay(ctx context.Context, req BotReplayRequest) (Bot
 	err := c.doJSON(ctx, http.MethodPost, path, req, &out)
 	return out, err
 }
+
+type FaceitMatchRoom struct {
+	ID               string                `json:"id"`
+	RoomURL          string                `json:"room_url"`
+	Game             string                `json:"game,omitempty"`
+	Region           string                `json:"region,omitempty"`
+	Competition      string                `json:"competition,omitempty"`
+	Status           string                `json:"status,omitempty"`
+	Map              string                `json:"map,omitempty"`
+	StartedAt        time.Time             `json:"started_at,omitempty"`
+	FinishedAt       time.Time             `json:"finished_at,omitempty"`
+	DemoURL          string                `json:"demo_url,omitempty"`
+	DemoResourceURLs []string              `json:"demo_resource_urls"`
+	Teams            []FaceitMatchRoomTeam `json:"teams"`
+}
+
+type FaceitMatchRoomTeam struct {
+	Key     string                  `json:"key"`
+	Name    string                  `json:"name"`
+	Score   *int                    `json:"score,omitempty"`
+	Won     bool                    `json:"won,omitempty"`
+	Players []FaceitMatchRoomPlayer `json:"players"`
+}
+
+type FaceitMatchRoomPlayer struct {
+	PlayerID   string  `json:"player_id"`
+	Nickname   string  `json:"nickname"`
+	SteamID64  string  `json:"steam_id64,omitempty"`
+	Avatar     string  `json:"avatar,omitempty"`
+	SkillLevel int     `json:"skill_level,omitempty"`
+	Kills      int     `json:"kills,omitempty"`
+	Deaths     int     `json:"deaths,omitempty"`
+	Assists    int     `json:"assists,omitempty"`
+	ADR        float64 `json:"adr,omitempty"`
+	KD         float64 `json:"kd,omitempty"`
+	HSPct      float64 `json:"hs_pct,omitempty"`
+}
+
+func (c *Client) GetFaceitMatch(ctx context.Context, roomID string) (FaceitMatchRoom, error) {
+	var out struct {
+		Match FaceitMatchRoom `json:"match"`
+	}
+	err := c.getJSON(ctx, "/api/faceit/matches/"+url.PathEscape(roomID), &out)
+	return out.Match, err
+}

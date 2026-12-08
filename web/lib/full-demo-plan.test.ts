@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
   approveFullDemo, bumperSummary, currentFullDemoOptions, fixedFullDemoFreeze, fullDemoApprovalKey, fullDemoOptionsKey, fullDemoOverlaySource, fullDemoPlanEdit, isFullDemoOptions, isFullDemoSnapshot,
-  loadFullDemoPlan, localFileProvenance, saveFullDemoPlan, uploadFullDemoAsset, uploadFullDemoBumper, withFullDemoCameraAuto, withFullDemoCameraMax, withFullDemoCameraRemoved, withFullDemoCameraSelection, withFullDemoHook, withFullDemoRounds, withFullDemoSecondCamera, withFullDemoStoryOverlay, type FullDemoOptions, type FullDemoSnapshot,
+  loadFullDemoPlan, localFileProvenance, saveFullDemoPlan, uploadFullDemoAsset, uploadFullDemoBumper, withFullDemoCameraAuto, withFullDemoCameraMax, withFullDemoCameraRemoved, withFullDemoCameraSelection, withFullDemoHook, withFullDemoRoundTitles, withFullDemoRounds, withFullDemoSecondCamera, withFullDemoStoryOverlay, type FullDemoOptions, type FullDemoSnapshot,
 } from './full-demo-plan.ts';
 import { buildEditRequest, editConfigsEqual } from './api/edit-request.ts';
 import { coerceEditConfig, coerceIntents } from './api/reel-store.ts';
@@ -590,4 +590,23 @@ test('a plan document carries its second camera moments', () => {
   const window = { id: `${round.round_id}-camera-${kill}`, round_id: round.round_id, round: round.source_round_number, kill_tick: kill, start_tick: kill - 320, end_tick: kill + 64, enemy_steamid64: '76561198000000001', enemy_name: 'Rival', score: 0.8, move_units: 12 };
   assert.ok(isFullDemoSnapshot({ ...snapshot, document: { ...snapshot.document, second_camera: { windows: [window] } } }));
   assert.equal(isFullDemoSnapshot({ ...snapshot, document: { ...snapshot.document, second_camera: { windows: [{ ...window, enemy_name: 3 }] } } }), false);
+});
+
+test('round_titles canonicalizes, sorts, drops empty values, and preserves approval when empty', () => {
+  const snapshot = fixture();
+  const base = snapshot.document.options;
+  assert.equal(fullDemoOptionsKey(withFullDemoRoundTitles(base, [])), fullDemoOptionsKey(base));
+  assert.equal(Object.hasOwn(withFullDemoRoundTitles(base, [{ round: 1, title: '   ' }]), 'round_titles'), false);
+
+  const titled = withFullDemoRoundTitles(base, [
+    { round: 5, title: '  Execute B  ' },
+    { round: 2, title: '  Eco rapido  ' },
+    { round: 5, title: '  Reemplazo B  ' },
+  ]);
+  assert.deepEqual(titled.round_titles, [
+    { round: 2, title: 'Eco rapido' },
+    { round: 5, title: 'Reemplazo B' },
+  ]);
+  assert.ok(isFullDemoOptions(titled));
+  assert.notEqual(fullDemoOptionsKey(titled), fullDemoOptionsKey(base));
 });

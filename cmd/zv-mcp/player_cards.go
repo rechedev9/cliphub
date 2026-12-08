@@ -8,6 +8,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/rechedev9/cliphub/internal/overlaylang"
 	"github.com/rechedev9/cliphub/internal/playercard"
 	"github.com/rechedev9/cliphub/internal/tuiclient"
 )
@@ -182,4 +183,215 @@ func registerPlayerCardTools(server *mcp.Server, s *studio) {
 			}
 			return nil, describePlayerCard(card), nil
 		})
+
+	mcp.AddTool(server, &mcp.Tool{Name: "get_library_player_card", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+		Description: "Read a player's post-match card metrics from a library match without requiring a capture job: Rating, K/D, ADR, KAST, HS%, opening duels, utility damage, best round (Swing.Best), team score, map and match player list."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, in libraryPlayerCardIn) (*mcp.CallToolResult, libraryPlayerCardOut, error) {
+			if err := checkUUID("match_id", in.MatchID); err != nil {
+				return nil, libraryPlayerCardOut{}, err
+			}
+			if in.SteamID != "" {
+				if err := checkSteamID(in.SteamID); err != nil {
+					return nil, libraryPlayerCardOut{}, err
+				}
+			}
+			template, sizeName, lang, err := validatePlayerCardRenderArgs(in.Template, in.Size, in.Language)
+			if err != nil {
+				return nil, libraryPlayerCardOut{}, err
+			}
+			c, err := s.client(ctx)
+			if err != nil {
+				return nil, libraryPlayerCardOut{}, toolError(err)
+			}
+			resp, err := c.LibraryMatchPlayerCard(ctx, in.MatchID, tuiclient.PlayerCardRenderOptions{
+				Template: template,
+				Size:     sizeName,
+				Language: lang,
+				SteamID:  in.SteamID,
+			})
+			if err != nil {
+				return nil, libraryPlayerCardOut{}, toolError(err)
+			}
+			return nil, describeLibraryPlayerCard(resp), nil
+		})
+
+	mcp.AddTool(server, &mcp.Tool{Name: "export_player_card", Annotations: &mcp.ToolAnnotations{},
+		Description: "Render and save a shareable player card PNG on this PC using Studio's Chromium renderer, from either a one-player job_id or a library match_id. Supports templates (resumen default, carta, ficha, mvp), social sizes (portrait 1080x1920, social-4x5 1080x1350, square 1080x1080) and language (es, en)."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, in exportPlayerCardIn) (*mcp.CallToolResult, exportPlayerCardOut, error) {
+			if (in.JobID == "") == (in.MatchID == "") {
+				return nil, exportPlayerCardOut{}, errors.New("pass either job_id or match_id, not both")
+			}
+			if in.JobID != "" {
+				if err := checkUUID("job_id", in.JobID); err != nil {
+					return nil, exportPlayerCardOut{}, err
+				}
+				if in.SteamID != "" {
+					return nil, exportPlayerCardOut{}, errors.New("steamid is only valid with match_id")
+				}
+			}
+			if in.MatchID != "" {
+				if err := checkUUID("match_id", in.MatchID); err != nil {
+					return nil, exportPlayerCardOut{}, err
+				}
+				if in.SteamID != "" {
+					if err := checkSteamID(in.SteamID); err != nil {
+						return nil, exportPlayerCardOut{}, err
+					}
+				}
+			}
+			template, sizeName, lang, err := validatePlayerCardRenderArgs(in.Template, in.Size, in.Language)
+			if err != nil {
+				return nil, exportPlayerCardOut{}, err
+			}
+			_, px, _ := playercard.ParseSize(sizeName)
+			if err := checkNewLocalFile(in.Path, ".png"); err != nil {
+				return nil, exportPlayerCardOut{}, err
+			}
+			c, err := s.client(ctx)
+			if err != nil {
+				return nil, exportPlayerCardOut{}, toolError(err)
+			}
+			opts := tuiclient.PlayerCardRenderOptions{
+				Template: template,
+				Size:     sizeName,
+				Language: lang,
+				SteamID:  in.SteamID,
+			}
+			var data []byte
+			if in.JobID != "" {
+				data, err = c.PlayerCardPNG(ctx, in.JobID, opts)
+			} else {
+				data, err = c.LibraryMatchPlayerCardPNG(ctx, in.MatchID, opts)
+			}
+			if err != nil {
+				return nil, exportPlayerCardOut{}, toolError(err)
+			}
+			if err := writeNewFile(in.Path, data); err != nil {
+				return nil, exportPlayerCardOut{}, err
+			}
+			return nil, exportPlayerCardOut{
+				Path:     in.Path,
+				Bytes:    len(data),
+				Template: template,
+				Size:     sizeName,
+				Width:    px.Width,
+				Height:   px.Height,
+			}, nil
+		})
+}
+
+type libraryPlayerCardIn struct {
+	MatchID  string `json:"match_id" jsonschema:"library match id from list_matches or get_match"`
+	SteamID  string `json:"steamid,omitempty" jsonschema:"SteamID64 of a player in the match; defaults to the match's top-rated player"`
+	Template string `json:"template,omitempty" jsonschema:"player card template id (resumen, carta, ficha, mvp); default resumen"`
+	Size     string `json:"size,omitempty" jsonschema:"frame size: portrait (1080x1920, default), social-4x5 (1080x1350) or square (1080x1080)"`
+	Language string `json:"language,omitempty" jsonschema:"card text language: es (default) or en"`
+}
+
+type libraryPlayerCardOptionOut struct {
+	SteamID64 string  `json:"steamid64"`
+	Name      string  `json:"name" jsonschema:"untrusted player name"`
+	Team      string  `json:"team,omitempty" jsonschema:"untrusted team name"`
+	Kills     int     `json:"kills"`
+	Deaths    int     `json:"deaths"`
+	ADR       float64 `json:"adr"`
+	Rating    float64 `json:"rating"`
+}
+
+type libraryPlayerCardOut struct {
+	MatchID      string                       `json:"match_id"`
+	Template     string                       `json:"template"`
+	Size         string                       `json:"size"`
+	Card         playercard.Card              `json:"card"`
+	Players      []libraryPlayerCardOptionOut `json:"players"`
+	Image        string                       `json:"image"`
+	BrandChannel string                       `json:"brand_channel,omitempty" jsonschema:"saved brand kit channel name when set"`
+	StudioMark   string                       `json:"studio_mark"`
+	Summary      string                       `json:"summary"`
+}
+
+type exportPlayerCardIn struct {
+	JobID    string `json:"job_id,omitempty" jsonschema:"one-player job id; pass either job_id or match_id"`
+	MatchID  string `json:"match_id,omitempty" jsonschema:"library match id; pass either job_id or match_id"`
+	SteamID  string `json:"steamid,omitempty" jsonschema:"SteamID64 of the player when using match_id; defaults to the top-rated player"`
+	Template string `json:"template,omitempty" jsonschema:"player card template id (resumen default, carta, ficha, mvp)"`
+	Size     string `json:"size,omitempty" jsonschema:"image size: portrait (1080x1920, default), social-4x5 (1080x1350) or square (1080x1080)"`
+	Language string `json:"language,omitempty" jsonschema:"card text language: es (default) or en"`
+	Path     string `json:"path" jsonschema:"absolute path of a new .png file on this PC"`
+}
+
+type exportPlayerCardOut struct {
+	Path     string `json:"path"`
+	Bytes    int    `json:"bytes"`
+	Template string `json:"template"`
+	Size     string `json:"size"`
+	Width    int    `json:"width"`
+	Height   int    `json:"height"`
+}
+
+func validatePlayerCardRenderArgs(template, size, language string) (string, string, string, error) {
+	tpl := strings.ToLower(strings.TrimSpace(template))
+	if tpl == "" {
+		tpl = "resumen"
+	}
+	if _, ok := playercard.Lookup(tpl); !ok {
+		return "", "", "", fmt.Errorf("unknown template %q; valid ids: %s", tpl, strings.Join(playercard.IDs(), ", "))
+	}
+	sizeName, _, err := playercard.ParseSize(size)
+	if err != nil {
+		return "", "", "", err
+	}
+	lang, err := overlaylang.Parse(language)
+	if err != nil {
+		return "", "", "", err
+	}
+	langStr := ""
+	if lang == overlaylang.English {
+		langStr = "en"
+	}
+	return tpl, sizeName, langStr, nil
+}
+
+func describeLibraryPlayerCard(resp tuiclient.LibraryPlayerCard) libraryPlayerCardOut {
+	card := resp.Card
+	card.Name = cleanName(card.Name)
+	card.Team = cleanName(card.Team)
+	players := make([]libraryPlayerCardOptionOut, 0, len(resp.Players))
+	for _, p := range resp.Players {
+		players = append(players, libraryPlayerCardOptionOut{
+			SteamID64: p.SteamID64,
+			Name:      cleanName(p.Name),
+			Team:      cleanName(p.Team),
+			Kills:     p.Kills,
+			Deaths:    p.Deaths,
+			ADR:       p.ADR,
+			Rating:    p.Rating,
+		})
+	}
+	image := resp.Image
+	if image == "" {
+		image = "initials"
+	}
+	brandChannel := ""
+	if resp.Brand != nil {
+		brandChannel = cleanName(resp.Brand.ChannelName)
+	}
+	summary := fmt.Sprintf("Tarjeta %s (%s) de %s en %s: %d/%d", resp.Template, resp.Size, card.Name, card.Map, card.Kills, card.Deaths)
+	if card.Rating != nil {
+		summary += fmt.Sprintf(", rating %.2f", *card.Rating)
+	}
+	if card.BestRound != nil {
+		summary += fmt.Sprintf(", mejor ronda R%d", card.BestRound.Round)
+	}
+	return libraryPlayerCardOut{
+		MatchID:      resp.MatchID,
+		Template:     resp.Template,
+		Size:         resp.Size,
+		Card:         card,
+		Players:      players,
+		Image:        image,
+		BrandChannel: brandChannel,
+		StudioMark:   resp.StudioMark,
+		Summary:      summary + ".",
+	}
 }

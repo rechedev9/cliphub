@@ -2,9 +2,11 @@
 
 import { useRef, useState, type DragEvent, type ReactNode } from 'react';
 import Link from 'next/link';
-import { FileUp } from 'lucide-react';
+import { FileUp, Link2 } from 'lucide-react';
+import { demoUrlErrorMessage, importDemoByUrl, validateDemoImportUrl } from '@/lib/api/demo-url';
 import { importLibraryDemo, isLibraryOffline, LibraryApiError, type LibraryImportResult } from '@/lib/api/library';
-import { matchHref, reportHref } from '@/lib/clips/routes';
+import { flowHref, matchHref, PRODUCE_FORMAT, reportHref } from '@/lib/clips/routes';
+import { currentEdition } from '@/lib/edition-routes';
 import { importErrorLabel } from '@/lib/library/partidas';
 import { importSharePackage } from '@/lib/api/share-package';
 import { SHARE_FILE, shareErrorLabel, shareImportSummary, type SharePackageImport } from '@/lib/library/share';
@@ -64,7 +66,13 @@ export function DemoImport({ onImported, trigger }: { onImported: () => void; tr
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [offline, setOffline] = useState(false);
+  const [demoUrl, setDemoUrl] = useState('');
+  const [urlBusy, setUrlBusy] = useState(false);
+  const [urlError, setUrlError] = useState<string | null>(null);
+  const [urlImportedJobId, setUrlImportedJobId] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const desktop = currentEdition() === 'desktop';
+  const anyBusy = busy || urlBusy;
 
   function choose(list: FileList | null): void {
     const picked = Array.from(list ?? []).filter((file) => DEMO_FILE.test(file.name) || SHARE_FILE.test(file.name));
@@ -100,12 +108,36 @@ export function DemoImport({ onImported, trigger }: { onImported: () => void; tr
   }
 
   function close(next: boolean): void {
-    if (busy) return;
+    if (anyBusy) return;
     setOpen(next);
     if (!next) {
       setFiles([]);
       setResults([]);
       setTag('');
+      setDemoUrl('');
+      setUrlError(null);
+      setUrlImportedJobId(null);
+    }
+  }
+
+  async function importFromUrl(): Promise<void> {
+    const check = validateDemoImportUrl(demoUrl);
+    if (!check.ok) {
+      setUrlError(check.message);
+      return;
+    }
+    setUrlBusy(true);
+    setUrlError(null);
+    setUrlImportedJobId(null);
+    try {
+      const importedJob = await importDemoByUrl({ url: check.url });
+      setUrlImportedJobId(importedJob.id);
+      setDemoUrl('');
+      onImported();
+    } catch (error) {
+      setUrlError(demoUrlErrorMessage(error));
+    } finally {
+      setUrlBusy(false);
     }
   }
 
@@ -122,7 +154,7 @@ export function DemoImport({ onImported, trigger }: { onImported: () => void; tr
         trigger(() => setOpen(true))
       )}
       <Dialog open={open} onOpenChange={close}>
-        <DialogContent className="sm:max-w-xl" showCloseButton={!busy}>
+        <DialogContent className="sm:max-w-xl" showCloseButton={!anyBusy}>
           <DialogHeader>
             <DialogTitle>Importar demos</DialogTitle>
             <DialogDescription>
@@ -143,7 +175,7 @@ export function DemoImport({ onImported, trigger }: { onImported: () => void; tr
             )}
           >
             <p className="text-body-sm text-fg-2">Arrastra aquí las demos o los paquetes, o elígelos en el PC.</p>
-            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => input.current?.click()}>
+            <Button type="button" variant="outline" size="sm" disabled={anyBusy} onClick={() => input.current?.click()}>
               Elegir archivos
             </Button>
             <input
@@ -168,8 +200,53 @@ export function DemoImport({ onImported, trigger }: { onImported: () => void; tr
 
           <label className="flex flex-col gap-1.5 text-body-sm text-fg-2">
             Etiqueta (opcional)
-            <Input value={tag} maxLength={60} disabled={busy} onChange={(event) => setTag(event.target.value)} placeholder="Rival: Vitality" />
+            <Input value={tag} maxLength={60} disabled={anyBusy} onChange={(event) => setTag(event.target.value)} placeholder="Rival: Vitality" />
           </label>
+
+          {desktop ? (
+            <div className="flex flex-col gap-2 rounded-md border border-border-subtle bg-surface-1 p-3">
+              <label htmlFor="demo-import-url-input" className="text-body-sm font-medium text-fg-1">
+                Importar desde URL
+              </label>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Input
+                  id="demo-import-url-input"
+                  type="url"
+                  value={demoUrl}
+                  disabled={anyBusy}
+                  onChange={(event) => setDemoUrl(event.target.value)}
+                  placeholder="https://.../partida.dem.zst"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={anyBusy || demoUrl.trim() === ''}
+                  onClick={() => void importFromUrl()}
+                >
+                  <Link2 aria-hidden className="size-4" />
+                  {urlBusy ? 'Descargando…' : 'Importar desde URL'}
+                </Button>
+              </div>
+              {urlError ? (
+                <p role="alert" className="text-meta text-destructive">
+                  {urlError}
+                </p>
+              ) : null}
+              {urlImportedJobId ? (
+                <p role="status" className="text-meta text-fg-2">
+                  Demo en cola de análisis.{' '}
+                  <Link
+                    href={flowHref(PRODUCE_FORMAT.short, { job: urlImportedJobId })}
+                    className="text-fg-1 underline decoration-fg-4 underline-offset-4 hover:decoration-fg-1"
+                  >
+                    Abrir en Shorts
+                  </Link>
+                </p>
+              ) : null}
+            </div>
+          ) : null}
 
           {results.length > 0 ? (
             <ul aria-label="Resultado de la importación" className="flex max-h-64 flex-col divide-y divide-border-subtle overflow-y-auto rounded-md border border-border">
@@ -185,10 +262,10 @@ export function DemoImport({ onImported, trigger }: { onImported: () => void; tr
           ) : null}
 
           <DialogFooter>
-            <Button type="button" variant="outline" disabled={busy} onClick={() => close(false)}>
+            <Button type="button" variant="outline" disabled={anyBusy} onClick={() => close(false)}>
               {results.length > 0 && !busy ? 'Cerrar' : 'Cancelar'}
             </Button>
-            <Button type="button" disabled={busy || files.length === 0} onClick={() => void run()}>
+            <Button type="button" disabled={anyBusy || files.length === 0} onClick={() => void run()}>
               {busy ? `Importando ${results.filter((entry) => entry.result !== 'pending').length + 1} de ${results.length}` : 'Importar'}
             </Button>
           </DialogFooter>

@@ -113,6 +113,17 @@ test('resolveActivityPollInterval selects 1500ms active, 4000ms capture-active, 
     }),
     false,
   );
+
+  assert.equal(
+    resolveActivityPollInterval({
+      isDocumentHidden: false,
+      windowActivity: 'active',
+      captureActiveAttr: true,
+      hasActiveJobs: true,
+      sseConnected: true,
+    }),
+    STUDIO_POLL_INTERVALS.sseFallbackMs,
+  );
 });
 
 test('diffActivityTransitions returns empty plan on first snapshot and unchanged snapshots', () => {

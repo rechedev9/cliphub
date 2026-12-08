@@ -370,3 +370,14 @@ test('a document is served only on the literal path the sandbox header rule matc
   assert.equal(isLiteralDocumentPath(`/api/library/documents/${ID}/%63ontent`, path), false);
   assert.equal(isLiteralDocumentPath(`/api/library/%64ocuments/${ID}/content`, path), false);
 });
+
+test('library match player card routes expose analysis JSON and desktop PNG stream', () => {
+  const card = matchLibraryRoute('GET', ['matches', ID, 'player-card']);
+  assert.ok(card && card.response.kind === 'json');
+  assert.equal(
+    libraryUpstreamQuery(card, new URLSearchParams('steamid=76561198000000001&template=resumen&size=social-4x5&language=en&token=x')),
+    'steamid=76561198000000001&template=resumen&size=social-4x5&language=en',
+  );
+  const png = matchLibraryRoute('GET', ['matches', ID, 'player-card', 'png']);
+  assert.ok(png && png.response.kind === 'stream');
+});

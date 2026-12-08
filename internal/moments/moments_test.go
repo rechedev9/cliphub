@@ -1,6 +1,7 @@
 package moments
 
 import (
+	"math"
 	"testing"
 
 	"github.com/google/uuid"
@@ -195,5 +196,44 @@ func TestBuildDeathsKeepsMatchOrderAndNamesTheKiller(t *testing.T) {
 	}
 	if len(first.Warnings) != 0 {
 		t.Fatalf("a death clip without kills is not empty: %v", first.Warnings)
+	}
+}
+
+func TestScoreComponentsSumMatchesScoreAndReportsKillSpan(t *testing.T) {
+	plan := killplan.NewPlan()
+	plan.Demo.Tickrate = 64
+	plan.Segments = []killplan.Segment{{
+		ID:        "seg-001",
+		Round:     7,
+		TickStart: 640,
+		TickEnd:   1280,
+		Kills: []killplan.Kill{
+			{Tick: 700, Weapon: "awp", Headshot: true, Entry: true, WinProbSwing: 0.2},
+			{Tick: 969, Weapon: "awp", NoScope: true, ClutchVs: 2, ClutchResult: killplan.ClutchWon, WinProbSwing: 0.1},
+		},
+	}}
+
+	got := Rank(plan)[0]
+
+	if got.KillSpanSeconds != 4.203 {
+		t.Fatalf("kill_span_seconds = %v, want 4.203", got.KillSpanSeconds)
+	}
+	byCode := map[string]float64{}
+	sum := 0.0
+	for _, c := range got.ScoreComponents {
+		byCode[c.Code] = c.Points
+		sum += c.Points
+	}
+	wantScore := math.Round((1-math.Exp(-sum))*1000) / 1000
+	if got.Score != wantScore {
+		t.Fatalf("score = %v, want %v from components %+v", got.Score, wantScore, got.ScoreComponents)
+	}
+	for _, code := range []string{"base", "kills", "headshots", "noscopes", "compact_duration", "clutch", "clutch_won", "entry", "win_prob_swing"} {
+		if byCode[code] <= 0 {
+			t.Fatalf("missing or non-positive component %q in %+v", code, got.ScoreComponents)
+		}
+	}
+	if _, hasWallbangs := byCode["wallbangs"]; hasWallbangs {
+		t.Fatalf("unexpected zero-count component wallbangs in %+v", got.ScoreComponents)
 	}
 }

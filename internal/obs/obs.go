@@ -91,6 +91,12 @@ type Span struct {
 	DurationMS int64     `json:"duration_ms"`
 }
 
+type FunnelEvent struct {
+	Time    time.Time `json:"time"`
+	Name    string    `json:"name"`
+	Outcome string    `json:"outcome,omitempty"`
+}
+
 // Recorder accumulates Prometheus-style counters and appends error events to a
 // JSONL journal under dir. It is safe for concurrent use.
 type Recorder struct {
@@ -203,6 +209,8 @@ func ReadJournal(path string) ([]Event, error) {
 // SpansPath is the newline-delimited local duration journal.
 func (r *Recorder) SpansPath() string { return filepath.Join(r.dir, "spans.jsonl") }
 
+func (r *Recorder) FunnelPath() string { return filepath.Join(r.dir, "funnel.jsonl") }
+
 // MetricsPromPath is the Prometheus text exposition snapshot.
 func (r *Recorder) MetricsPromPath() string { return filepath.Join(r.dir, "metrics.prom") }
 
@@ -267,6 +275,27 @@ func (r *Recorder) RecordSpan(span Span) error {
 	}
 	if err := appendJSONLine(r.SpansPath(), span); err != nil {
 		return fmt.Errorf("append spans journal: %w", err)
+	}
+	return nil
+}
+
+func (r *Recorder) RecordFunnel(ev FunnelEvent) error {
+	if ev.Time.IsZero() {
+		ev.Time = time.Now().UTC()
+	}
+	if ev.Name == "" {
+		ev.Name = "unknown"
+	}
+	if ev.Outcome == "" {
+		ev.Outcome = "ok"
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := rotateFileAtSize(r.FunnelPath(), maxSpansJournalBytes); err != nil {
+		return fmt.Errorf("rotate funnel journal: %w", err)
+	}
+	if err := appendJSONLine(r.FunnelPath(), ev); err != nil {
+		return fmt.Errorf("append funnel journal: %w", err)
 	}
 	return nil
 }

@@ -37,11 +37,13 @@ export type Match = {
 /** A player of a multi-POV match: the one whose POV a play uses. */
 export type PlayPlayer = { steamId: string; name: string };
 type PlayKind = 'clean' | 'highlight';
+export type ScoreComponent = { code: string; points: number };
 export type Play = {
   id: string; matchId: string; label: string; kind: PlayKind; round: number; kills: number;
   weapon?: string; thumbnailUrl?: string;
   /** Source-demo clock, only present when its tick rate and range are known. */
   startSeconds?: number; endSeconds?: number; headshots?: number;
+  tickStart?: number; tickEnd?: number; focusSteamId?: string;
   /** Source-demo second of the first kill, where a pre-roll is measured from. */
   firstKillSeconds?: number;
   /** Engine ids of every kill's weapon ("awp"), the side the player was on, and the enemies of a clutch. */
@@ -53,7 +55,7 @@ export type Play = {
   /** Multi-POV matches only: whose POV the play uses. */
   player?: PlayPlayer;
   /** From the server moments (internal/moments): 0 to 1 rank, reason codes, clutch result and win chance swing. */
-  score?: number; reasons?: string[]; clutchWon?: boolean; winProbSwing?: number;
+  score?: number; personalScore?: number; userRating?: -1 | 0 | 1; scoreComponents?: ScoreComponent[]; killSpanSeconds?: number; reasons?: string[]; clutchWon?: boolean; winProbSwing?: number;
 };
 export type PlayDeath = { killer?: string; weapon?: string; headshot: boolean };
 export type PlaySide = 'CT' | 'T';
@@ -267,6 +269,31 @@ export function isOverlayTheme(value: unknown): value is OverlayTheme {
   return value === OVERLAY_THEME.faceitOrange || value === OVERLAY_THEME.neonViolet || value === OVERLAY_THEME.hud;
 }
 
+export const HOOK_MODES = ['none', 'best_kill', 'text'] as const;
+export type HookMode = (typeof HOOK_MODES)[number];
+
+export function isHookMode(value: unknown): value is HookMode {
+  return value === 'none' || value === 'best_kill' || value === 'text';
+}
+
+export const HOOK_MODE_LABEL: Record<HookMode, string> = {
+  none: 'Sin gancho',
+  best_kill: 'Mejor kill al inicio',
+  text: 'Título automático',
+};
+
+export type HookVariantStat = {
+  avgViewPercentage?: number;
+  viewCount?: number;
+};
+
+export type HookVariantOutput = {
+  mode: HookMode;
+  name: string;
+  url: string;
+  stats?: HookVariantStat;
+};
+
 export type EditConfig = {
   fullDemo?: FullDemoSnapshot;
   format: RenderFormat;
@@ -275,6 +302,8 @@ export type EditConfig = {
   intro: boolean;
   outro: boolean;
   hookText: boolean;
+  hook?: HookMode;
+  hookVariants?: HookMode[];
   killCounter: boolean;
   /** Short only: kill notices drawn by ClipHub, centered near the top. */
   centeredKillfeed?: boolean;
@@ -368,6 +397,7 @@ export type JobStatusView = {
   failureCode?: string;
   captureProgress?: CaptureProgress;
   generateRun?: GenerateRun;
+  recordingWarnings?: string[];
 };
 export type GenerateFailure = { variant: string; reason: string; code?: string; failedAt?: string };
 export type GenerateRun = { variant: string; active: true } | (GenerateFailure & { active: false });
@@ -395,6 +425,7 @@ export type Video = {
   availableForSec?: number;
   thumbnailUrl?: string;
   downloadUrl?: string;
+  hookVariants?: HookVariantOutput[];
   failureReason?: string;
   /** Stable failure class from the orchestrator job when the job itself failed. */
   failureCode?: string;

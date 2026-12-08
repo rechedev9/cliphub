@@ -3,6 +3,13 @@ import { api } from '../api/index.ts';
 import type { PublishAssistant } from '../api/publish-assistant.ts';
 import type { MusicChoice } from '../api/reel-music.ts';
 import type { EditConfig, Preset, RenderMode, Song, Video } from '../api/types.ts';
+import {
+  fetchCoverCandidates,
+  selectCoverFrame,
+  type CoverCandidates,
+  type CoverTarget,
+  type SelectCoverInput,
+} from '../api/thumbnails.ts';
 import { deleteVideoVersion, listVideoVersions, type VideoVersion } from '../api/video-edit.ts';
 import { currentEdition } from '../edition-routes.ts';
 import { studioQueryKeys } from './query-keys.ts';
@@ -162,19 +169,6 @@ export function useRerenderVideoMusicMutation() {
   });
 }
 
-export function useSelectVideoCoverMutation() {
-  const queryClient = useQueryClient();
-  return useMutation<Video, unknown, { id: string; coverName: string }>({
-    mutationFn: ({ id, coverName }) => api.selectVideoCover(id, coverName),
-    onSuccess: async (_data, variables) => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: studioQueryKeys.videos.all }),
-        queryClient.invalidateQueries({ queryKey: studioQueryKeys.videos.detail(variables.id) }),
-      ]);
-    },
-  });
-}
-
 export function useDeleteVideoVersionMutation() {
   const queryClient = useQueryClient();
   return useMutation<void, unknown, { jobId: string; variant: string; revision: string }>({
@@ -184,6 +178,42 @@ export function useDeleteVideoVersionMutation() {
         queryClient.invalidateQueries({ queryKey: studioQueryKeys.demos.versions(variables.jobId, variables.variant) }),
         queryClient.invalidateQueries({ queryKey: studioQueryKeys.videos.all }),
         queryClient.invalidateQueries({ queryKey: studioQueryKeys.storage.all }),
+      ]);
+    },
+  });
+}
+
+export function useCoverCandidates(
+  target: CoverTarget | null | undefined,
+  options?: { readonly enabled?: boolean },
+) {
+  return useQuery<CoverCandidates>({
+    queryKey: studioQueryKeys.demos.coverCandidates(target?.jobId ?? '', target?.variant ?? '', target?.name ?? ''),
+    queryFn: ({ signal }) =>
+      fetchCoverCandidates({
+        jobId: target?.jobId ?? '',
+        variant: target?.variant ?? '',
+        name: target?.name ?? '',
+        revision: target?.revision,
+        signal,
+      }),
+    enabled: isDesktop() && Boolean(target?.jobId && target?.variant && target?.name) && (options?.enabled ?? true),
+    staleTime: 30_000,
+  });
+}
+
+export function useSelectVideoCoverMutation() {
+  const queryClient = useQueryClient();
+  return useMutation<CoverCandidates, Error, SelectCoverInput>({
+    mutationFn: (input) => selectCoverFrame(input),
+    onSuccess: async (data, variables) => {
+      queryClient.setQueryData(
+        studioQueryKeys.demos.coverCandidates(variables.jobId, variables.variant, variables.name),
+        data,
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: studioQueryKeys.videos.all }),
+        queryClient.invalidateQueries({ queryKey: studioQueryKeys.activity }),
       ]);
     },
   });

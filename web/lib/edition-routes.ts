@@ -8,6 +8,7 @@ const DESKTOP_PAGE_ROUTES = [
   '/shorts',
   '/streams',
   '/jugadores/faceit',
+  '/partidas/faceit',
   '/mis-videos',
   '/series',
   '/almacenamiento',
@@ -16,9 +17,12 @@ const DESKTOP_PAGE_ROUTES = [
 ] as const;
 
 const DESKTOP_API_PREFIXES = [
+  '/api/events',
+  '/api/capture/preflight',
   '/api/editor',
   '/api/full-demo',
   '/api/brand-kit',
+  '/api/channel-style',
   '/api/streams',
   '/api/imported-videos',
   '/api/songs',
@@ -27,7 +31,10 @@ const DESKTOP_API_PREFIXES = [
   '/api/voice-plugin',
   '/api/steam',
   '/api/demos',
+  '/api/videos',
+  '/api/youtube',
   '/api/clipmind',
+  '/api/autopilot',
 ] as const;
 
 function matchesPrefix(pathname: string, prefix: string): boolean {

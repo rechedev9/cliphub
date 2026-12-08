@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/hibiken/asynq"
@@ -26,8 +27,12 @@ import (
 	"github.com/rechedev9/cliphub/internal/parser"
 	"github.com/rechedev9/cliphub/internal/recapplan"
 	"github.com/rechedev9/cliphub/internal/storage"
+	"github.com/rechedev9/cliphub/internal/tactical"
+	"github.com/rechedev9/cliphub/internal/tacticalplan"
 	"github.com/rechedev9/cliphub/internal/tasks"
 )
+
+const autoTacticalUniqueTTL = 24 * time.Hour
 
 // JobRepository is the subset of *job.Repository the worker needs.
 type JobRepository interface {
@@ -38,13 +43,18 @@ type JobRepository interface {
 
 // ParserWorker handles the "parse:demo" Asynq task.
 type ParserWorker struct {
-	repo    JobRepository
-	storage storage.Storage
+	repo     JobRepository
+	storage  storage.Storage
+	enqueuer Enqueuer
 }
 
 // NewParserWorker returns a worker that processes parse:demo tasks.
 func NewParserWorker(repo JobRepository, store storage.Storage) *ParserWorker {
 	return &ParserWorker{repo: repo, storage: store}
+}
+
+func (w *ParserWorker) UseEnqueuer(e Enqueuer) {
+	w.enqueuer = e
 }
 
 // HandleParseDemo is the Asynq handler signature.
@@ -92,7 +102,38 @@ func (w *ParserWorker) runParse(ctx context.Context, j job.Job) error {
 	if err := w.repo.UpdateStatus(ctx, j.ID, job.StatusParsed, ""); err != nil {
 		return fmt.Errorf("mark parsed: %w", err)
 	}
+	w.enqueueTactical(j.ID)
 	return nil
+}
+
+func (w *ParserWorker) enqueueTactical(id uuid.UUID) {
+	if w.enqueuer == nil {
+		return
+	}
+	ready, err := tacticalArtifactsReady(w.storage, artifacts.TacticalStatusKey(id), tactical.DefaultSampleHZ, artifacts.TacticalIndexKey(id), artifacts.TacticalPositionsKey(id))
+	if err == nil && ready {
+		return
+	}
+	task, err := tasks.NewAnalyzeTacticalTask(id, tactical.DefaultSampleHZ)
+	if err != nil {
+		logWorkerError(id, "build auto tactical task", err)
+		return
+	}
+	status := artifacts.TacticalStatus{
+		State:         artifacts.TacticalStateQueued,
+		GeneratedAt:   time.Now().UTC(),
+		SchemaVersion: tacticalplan.SchemaVersion,
+		SampleHZ:      tactical.DefaultSampleHZ,
+	}
+	_, err = w.enqueuer.EnqueueWithTransition(task, func(decision error) error {
+		if decision != nil {
+			return nil
+		}
+		return putJSONToStorage(w.storage, artifacts.TacticalStatusKey(id), status)
+	}, asynq.Unique(autoTacticalUniqueTTL))
+	if err != nil && !errors.Is(err, asynq.ErrDuplicateTask) {
+		logWorkerError(id, "enqueue auto tactical analysis", err)
+	}
 }
 
 // HandleScanRoster is the Asynq handler for scan:roster.

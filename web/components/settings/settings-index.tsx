@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { Activity, Bot, ChevronDown, Info, Mic, RefreshCw, ShieldCheck, Video } from 'lucide-react';
+import { Activity, BarChart2, Bot, ChevronDown, Info, Mic, Radar, RefreshCw, ShieldCheck, Video } from 'lucide-react';
 import type { CaptureStatus } from '@/lib/api/types';
 import { VOICE_SETTINGS_ANCHOR } from '@/lib/nav-groups';
 import { BRAND_NAME, PRODUCT_NAME } from '@/lib/product-name';
@@ -12,17 +12,21 @@ import { Button } from '@/components/ds/button';
 import { SettingsLayout, type SettingsNavItem } from '@/components/ds/settings-layout';
 import { Surface } from '@/components/ds/surface';
 import { AssistantSettings } from './assistant-settings';
+import { AutopilotSettings } from './autopilot-settings';
 import { SettingsSection } from './settings-section';
 import { SteamAccount } from './steam-account';
 import { StudioInfo } from './studio-info';
 import { TeamSpeakSettings } from './teamspeak-settings';
 import { TelemetrySettings } from './telemetry-settings';
+import { YouTubeAccount } from './youtube-account';
 
 export type SettingsIndexEntry = { id: string; label: string };
 
 const DESKTOP_SECTION_IDS = [
   'capture',
+  'autopilot',
   'steam',
+  'youtube',
   VOICE_SETTINGS_ANCHOR,
   'assistants',
   'telemetry-settings',
@@ -33,7 +37,9 @@ type DesktopSectionId = (typeof DESKTOP_SECTION_IDS)[number];
 
 const HASH_TO_SECTION: Record<string, DesktopSectionId> = {
   capture: 'capture',
+  autopilot: 'autopilot',
   steam: 'steam',
+  youtube: 'youtube',
   [VOICE_SETTINGS_ANCHOR]: VOICE_SETTINGS_ANCHOR,
   assistants: 'assistants',
   'telemetry-settings': 'telemetry-settings',
@@ -119,7 +125,9 @@ export function DesktopSettings(): ReactNode {
       icon: <Video aria-hidden />,
       badge: <span aria-hidden className={`size-2 shrink-0 rounded-full ${dotClass(readinessTone)}`} />,
     },
+    { id: 'autopilot', label: 'Piloto automático', icon: <Radar aria-hidden /> },
     { id: 'steam', label: 'Cuenta Steam', icon: <ShieldCheck aria-hidden /> },
+    { id: 'youtube', label: 'YouTube', icon: <BarChart2 aria-hidden /> },
     { id: VOICE_SETTINGS_ANCHOR, label: 'TeamSpeak y voz', icon: <Mic aria-hidden /> },
     { id: 'assistants', label: 'Asistente IA', icon: <Bot aria-hidden /> },
     { id: 'telemetry-settings', label: 'Telemetría', icon: <Activity aria-hidden /> },
@@ -131,8 +139,14 @@ export function DesktopSettings(): ReactNode {
     case 'capture':
       panel = <DesktopCaptureSettings />;
       break;
+    case 'autopilot':
+      panel = <AutopilotSettings />;
+      break;
     case 'steam':
       panel = <SteamAccount />;
+      break;
+    case 'youtube':
+      panel = <YouTubeAccount />;
       break;
     case VOICE_SETTINGS_ANCHOR:
       panel = <TeamSpeakSettings />;

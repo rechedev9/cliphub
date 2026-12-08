@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'none'"/>
+<title>{{.Title}}</title>
+<style>
+{{range .Fonts}}@font-face{font-family:'{{.Family}}';src:url('{{.URL}}') format('truetype');font-weight:{{.Weight}};font-display:block}
+{{end}}*{box-sizing:border-box}
+html,body{width:{{.Width}}px;height:{{.Height}}px;margin:0;padding:0;overflow:hidden;background:#080B14}
+body{position:relative;font-family:'Thumbnail Sans',Arial,sans-serif;color:#FFFFFF;-webkit-font-smoothing:antialiased}
+.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;display:block}
+.scrim-bottom{position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,11,20,0.24) 0%,rgba(8,11,20,0.10) 36%,rgba(8,11,20,0.68) 70%,rgba(8,11,20,0.94) 100%)}
+.scrim-side{position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,11,20,0.72) 0%,rgba(8,11,20,0.32) 52%,rgba(8,11,20,0.04) 100%)}
+.brand{position:absolute;top:40px;left:52px;display:inline-flex;align-items:center;gap:14px;padding:10px 20px 10px 12px;border-radius:18px;background:rgba(10,14,24,0.82);border:2px solid rgba(255,255,255,0.20);box-shadow:0 16px 38px rgba(0,0,0,0.55);max-width:680px}
+.brand.logo-only{padding:10px}
+.brand.text-only{padding:12px 22px}
+.brand-logo{width:52px;height:52px;border-radius:12px;object-fit:cover;display:block;flex-shrink:0;background:rgba(255,255,255,0.06)}
+.brand-name{font-family:'Thumbnail Sans',Arial,sans-serif;font-weight:700;font-size:28px;line-height:1.1;letter-spacing:0.05em;text-transform:uppercase;color:#F7F9FC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.content{position:absolute;left:52px;right:52px;bottom:46px;display:flex;flex-direction:column;align-items:flex-start}
+.accent{width:88px;height:8px;border-radius:999px;background:linear-gradient(90deg,#FFC83D,#FF7A2F);margin-bottom:18px;box-shadow:0 4px 18px rgba(255,200,61,0.45)}
+.headline{margin:0;font-family:'Thumbnail Display',Arial,sans-serif;font-weight:800;font-size:84px;line-height:1.02;letter-spacing:-0.02em;text-transform:uppercase;color:#FFFFFF;text-shadow:0 8px 28px rgba(0,0,0,0.88),0 2px 6px rgba(0,0,0,0.95);max-width:1140px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.headline.size-md{font-size:68px}
+.headline.size-sm{font-size:56px}
+</style>
+</head>
+<body>
+<img class="bg" src="{{.Background}}" alt=""/>
+<div class="scrim-bottom"></div>
+<div class="scrim-side"></div>
+{{if or .BrandLogo .BrandChannel}}<div class="brand{{if and .BrandLogo (not .BrandChannel)}} logo-only{{else if and .BrandChannel (not .BrandLogo)}} text-only{{end}}">{{if .BrandLogo}}<img class="brand-logo" src="{{.BrandLogo}}" alt=""/>{{end}}{{if .BrandChannel}}<span class="brand-name">{{.BrandChannel}}</span>{{end}}</div>{{end}}
+{{if .Title}}<div class="content"><div class="accent"></div><h1 class="headline{{if .TitleSizeClass}} {{.TitleSizeClass}}{{end}}">{{.Title}}</h1></div>{{end}}
+</body>
+</html>

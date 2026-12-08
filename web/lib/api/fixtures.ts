@@ -93,11 +93,63 @@ type PlaySeed = Omit<Play, 'id' | 'matchId'>;
 /** Highlight plays keyed by match id; each becomes a "decent play" card. */
 const playSeedsByMatch: Record<string, PlaySeed[]> = {
   'm-inferno': [
-    { label: '5K - Pistol round', kind: 'highlight', round: 1, kills: 5, weapon: 'USP-S' },
-    { label: '4K - AWP flick', kind: 'highlight', round: 14, kills: 4, weapon: 'AWP' },
+    {
+      label: '5K - Pistol round',
+      kind: 'highlight',
+      round: 1,
+      kills: 5,
+      weapon: 'USP-S',
+      side: 'CT',
+      score: 0.85,
+      killSpanSeconds: 11.4,
+      reasons: ['ace', 'multi_kill', 'fast_ace', 'headshot'],
+      scoreComponents: [
+        { code: 'kills', points: 1.1 },
+        { code: 'fast_ace', points: 0.25 },
+        { code: 'headshots', points: 0.24 },
+        { code: 'base', points: 0.2 },
+        { code: 'compact_duration', points: 0.08 },
+      ],
+    },
+    {
+      label: '4K - AWP flick',
+      kind: 'highlight',
+      round: 14,
+      kills: 4,
+      weapon: 'AWP',
+      side: 'T',
+      score: 0.78,
+      killSpanSeconds: 6.2,
+      reasons: ['quad', 'multi_kill', 'fast_quad', 'flick'],
+      scoreComponents: [
+        { code: 'kills', points: 0.88 },
+        { code: 'base', points: 0.2 },
+        { code: 'fast_quad', points: 0.18 },
+        { code: 'compact_duration', points: 0.08 },
+        { code: 'flicks', points: 0.06 },
+      ],
+    },
   ],
   'm-mirage': [
-    { label: '3K - Connector hold', kind: 'highlight', round: 9, kills: 3, weapon: 'AK-47' },
+    {
+      label: '3K - Connector hold',
+      kind: 'highlight',
+      round: 24,
+      kills: 3,
+      weapon: 'AK-47',
+      side: 'CT',
+      score: 0.76,
+      killSpanSeconds: 4.2,
+      reasons: ['multi_kill', 'fast_triple', 'decisive_round', 'retake'],
+      scoreComponents: [
+        { code: 'kills', points: 0.66 },
+        { code: 'base', points: 0.2 },
+        { code: 'win_prob_swing', points: 0.24 },
+        { code: 'fast_triple', points: 0.12 },
+        { code: 'retake', points: 0.12 },
+        { code: 'compact_duration', points: 0.08 },
+      ],
+    },
   ],
   'm-nuke': [
     { label: '4K - Ramp peek', kind: 'highlight', round: 6, kills: 4, weapon: 'M4A1-S' },
@@ -138,7 +190,23 @@ const rosterMapPool = ['de_inferno', 'de_mirage', 'de_nuke', 'de_ancient', 'de_d
 
 /** Highlight templates an uploaded demo's plays are drawn from (first N used). */
 const uploadPlaySeeds: PlaySeed[] = [
-  { label: '4K - Site retake', kind: 'highlight', round: 12, kills: 4, weapon: 'AK-47' },
+  {
+    label: '4K - Site retake',
+    kind: 'highlight',
+    round: 12,
+    kills: 4,
+    weapon: 'AK-47',
+    score: 0.77,
+    killSpanSeconds: 5.8,
+    reasons: ['quad', 'multi_kill', 'fast_quad', 'retake'],
+    scoreComponents: [
+      { code: 'kills', points: 0.88 },
+      { code: 'base', points: 0.2 },
+      { code: 'fast_quad', points: 0.18 },
+      { code: 'retake', points: 0.12 },
+      { code: 'compact_duration', points: 0.08 },
+    ],
+  },
   { label: '3K - Clutch hold', kind: 'highlight', round: 7, kills: 3, weapon: 'M4A1-S' },
   { label: '5K - Eco frags', kind: 'highlight', round: 3, kills: 5, weapon: 'USP-S' },
 ];

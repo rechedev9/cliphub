@@ -1,10 +1,11 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronRight, Layers } from 'lucide-react';
+import { ChevronRight, Clapperboard, Layers } from 'lucide-react';
 import { api } from '@/lib/api';
+import { currentEdition } from '@/lib/edition-routes';
 import { SERVICE_UNAVAILABLE_CODE } from '@/lib/api/types';
 import type { RosterMatch, SeriesDemo, Video } from '@/lib/api/types';
 import {
@@ -24,6 +25,7 @@ import { outputType } from '@/lib/clips/hub';
 import { flowHref, PRODUCE_FORMAT, produceHref, type ProduceFormat } from '@/lib/clips/routes';
 import { prettyMapName } from '@/lib/format';
 import { groupSeriesDemos, representativeSeriesStatus, type SeriesGroup } from '@/lib/series-grouping';
+import { STUDIO_POLL_INTERVALS } from '@/lib/studio-query/activity';
 import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import { useVideos } from '@/lib/studio-query/use-videos';
 import { cn } from '@/lib/utils';
@@ -34,6 +36,7 @@ import { EmptyState } from '@/components/ds/empty-state';
 import { PageHeader } from '@/components/ds/page-header';
 import { Surface } from '@/components/ds/surface';
 import { LoadErrorPanel, OperationProgress } from '@/components/produce/workspace-status';
+import { CompileVideosDialog, compileCandidatesFromVideos } from '@/components/videos/compile-videos-dialog';
 
 const FAST_MS = 2500;
 const CAPTURE_MS = 4000;
@@ -120,6 +123,7 @@ export function SeriesProgress({ id, format }: { id: string; format: ProduceForm
   const valid = isSeriesId(id);
   const activity = useStudioActivity();
   const videosQuery = useVideos({ enabled: valid });
+  const [compileOpen, setCompileOpen] = useState(false);
 
   const seriesQuery = useQuery<SeriesDemo[]>({
     queryKey: studioQueryKeys.jobs.series(id),
@@ -134,6 +138,7 @@ export function SeriesProgress({ id, format }: { id: string; format: ProduceForm
         list.some((d) => seriesStatusIsPending(d.status)) ||
         Array.from(reels.values()).some((v) => seriesReelIsActive(v.status));
       if (!pending) return false;
+      if (activity.sseConnected) return STUDIO_POLL_INTERVALS.sseFallbackMs;
       return activity.captureActive ? CAPTURE_MS : FAST_MS;
     },
   });
@@ -191,6 +196,13 @@ export function SeriesProgress({ id, format }: { id: string; format: ProduceForm
 
   const reelByJob = latestReelPerJob({ demos: list, videos: videosQuery.data ?? [], format });
   const groups = groupSeriesDemos(list);
+  const orderedSeriesVideos = groups.flatMap((group) =>
+    group.demos.flatMap((demo) => {
+      const reel = reelByJob.get(demo.jobId);
+      return reel ? [reel] : [];
+    }),
+  );
+  const compileCandidates = compileCandidatesFromVideos(orderedSeriesVideos);
   const mapStatuses = groups.map((g) => representativeSeriesStatus(g.demos.map((d) => d.status)));
   const workingTitles = groups
     .map((group, index) => ({ group, index }))
@@ -208,11 +220,22 @@ export function SeriesProgress({ id, format }: { id: string; format: ProduceForm
         title={seriesTitle(groups.length)}
         description={seriesDescription(mapStatuses)}
         actions={
-          <Button asChild variant="secondary" size="sm">
-            <Link href={loadHref}>Cargar otra serie</Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {currentEdition() === 'desktop' && compileCandidates.length >= 2 ? (
+              <Button type="button" variant="primary" size="sm" onClick={() => setCompileOpen(true)}>
+                <Clapperboard aria-hidden />
+                Unir vídeos
+              </Button>
+            ) : null}
+            <Button asChild variant="secondary" size="sm">
+              <Link href={loadHref}>Cargar otra serie</Link>
+            </Button>
+          </div>
         }
       />
+      {currentEdition() === 'desktop' && compileCandidates.length >= 2 ? (
+        <CompileVideosDialog open={compileOpen} onOpenChange={setCompileOpen} candidates={compileCandidates} />
+      ) : null}
 
       {workingTitles.length > 0 ? (
         <Surface level="z2" radius="card" className="px-4 py-3.5">

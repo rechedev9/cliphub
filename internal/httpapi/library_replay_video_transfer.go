@@ -70,7 +70,7 @@ func encodeReplayVideo(e replayVideoEncode) (replayVideoResult, error) {
 	if err != nil {
 		return replayVideoResult{}, err
 	}
-	return replayVideoResult{Bytes: info.Size(), Frames: want, Seconds: e.plan.Seconds(), Voice: voice}, nil
+	return replayVideoResult{Bytes: info.Size(), Frames: want, Seconds: e.plan.Seconds(), Voice: voice, Subtitles: len(e.plan.Subtitles) > 0}, nil
 }
 
 // countingWriter remembers the status and how many body bytes went out.

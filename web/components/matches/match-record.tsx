@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Layers, MonitorPlay, Smartphone, Swords, Users, type LucideIcon } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { IdCard, Layers, MonitorPlay, Smartphone, Swords, Users, type LucideIcon } from 'lucide-react';
 import { api } from '@/lib/api';
 import { parseFailureReason } from '@/lib/api/failure-reason';
 import type { LibraryDemo } from '@/lib/api/library';
@@ -11,14 +12,18 @@ import type { Match, Video } from '@/lib/api/types';
 import { changeNotice } from '@/lib/clips/change-notice';
 import { OUTPUT_STATE, OUTPUT_TYPE, isHighlightsVideo, isWorking, outputLabel, outputState, outputType, toOutput, type OutputState } from '@/lib/clips/hub';
 import { MATCHES_HREF, PRODUCE_FORMAT, produceHref, publishHref, type ProduceFormat } from '@/lib/clips/routes';
+import { currentEdition } from '@/lib/edition-routes';
 import { matchDateLabel, prettyMapName, timeAgo } from '@/lib/format';
 import { withoutDemo, withoutDemoReason } from '@/lib/library/partidas';
-import { startPollLoop } from '@/lib/poll-loop';
 import { matchSourceLabel } from '@/lib/records/matches';
+import { resolveMatchVideosPollInterval } from '@/lib/studio-query/poll-cadence';
+import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import { cn } from '@/lib/utils';
 import { ReelCover } from '@/components/brand/reel-cover';
 import { OutputActions } from '@/components/clips-hub/output-item';
 import { OpenInCrearButton } from '@/components/matches/open-in-crear-button';
+import { PostMatchCardDialog } from '@/components/matches/post-match-card-dialog';
+import { useStudioActivity } from '@/components/providers/studio-activity-provider';
 import { RecordHeader, type RecordField } from '@/components/records/record-header';
 import { RecordTabs } from '@/components/records/record-tabs';
 import { RelatedList } from '@/components/records/related-list';
@@ -48,8 +53,10 @@ const KIND_CHIP: Record<VideoKind, string> = { short: 'Shorts', summary: 'Resúm
 // Radix refuses an empty item value, so "every kind" travels as this sentinel inside the chips only.
 const ALL_KINDS = '__all__';
 
-const VIDEO_POLL_MS = 3_000;
-const VIDEO_IDLE_MS = 15_000;
+function filterVideosForMatch(list: readonly Video[], jobKey: string): Video[] {
+  const jobs = new Set(jobKey.split(','));
+  return list.filter((video) => video.jobId !== undefined && jobs.has(video.jobId));
+}
 
 function videoKind(video: Video): VideoKind {
   if (outputType(video) === OUTPUT_TYPE.short) return 'short';
@@ -78,6 +85,7 @@ export function MatchRecord({ matchId }: { matchId: string }): ReactNode {
   const [match, setMatch] = useState<Match | null>(null);
   // `undefined` while loading, `null` when the list could not be read.
   const [videos, setVideos] = useState<Video[] | null | undefined>(undefined);
+  const [cardOpen, setCardOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -107,6 +115,12 @@ export function MatchRecord({ matchId }: { matchId: string }): ReactNode {
         fields={matchFields(match)}
         actions={
           <>
+            {currentEdition() === 'desktop' && match?.player ? (
+              <Button type="button" variant="outline" size="sm" onClick={() => setCardOpen(true)}>
+                <IdCard aria-hidden />
+                Tarjeta de partida
+              </Button>
+            ) : null}
             <Button asChild variant="outline" size="sm">
               <Link href={produceHref(matchId, PRODUCE_FORMAT.short)}>
                 <Smartphone aria-hidden />
@@ -133,6 +147,9 @@ export function MatchRecord({ matchId }: { matchId: string }): ReactNode {
           },
         ]}
       />
+      {currentEdition() === 'desktop' ? (
+        <PostMatchCardDialog open={cardOpen} onOpenChange={setCardOpen} source={{ kind: 'job', jobId: matchId }} />
+      ) : null}
     </div>
   );
 }
@@ -152,28 +169,42 @@ export type MatchVideosProps = {
 
 /** The videos made from a partida, or the ways to make the first one. */
 export function MatchVideos({ matchId, videos, onVideosChange, demo, onOpenRounds }: MatchVideosProps): ReactNode {
+  const activity = useStudioActivity();
+  const isDesktop = currentEdition() === 'desktop';
   const loaded = videos !== undefined && videos !== null;
   const jobKey = [matchId, ...(demo?.job_ids ?? []), ...(videos ?? []).flatMap((video) => (video.jobId ? [video.jobId] : []))].join(',');
+  const working = videos?.some((video) => isWorking(outputState(video.status))) ?? false;
+
+  const { data: queryVideos, dataUpdatedAt, refetch: refetchVideos } = useQuery<Video[]>({
+    queryKey: studioQueryKeys.videos.list(),
+    queryFn: () => api.listVideos(),
+    enabled: isDesktop && loaded,
+    refetchOnMount: false,
+    refetchOnWindowFocus: working,
+    refetchInterval: () =>
+      resolveMatchVideosPollInterval({
+        windowActive: activity.windowActive,
+        working,
+        sseConnected: activity.sseConnected,
+      }),
+  });
+
+  const lastSyncedAtRef = useRef(dataUpdatedAt);
+
+  useEffect(() => {
+    if (!loaded || queryVideos === undefined || dataUpdatedAt <= lastSyncedAtRef.current) return;
+    lastSyncedAtRef.current = dataUpdatedAt;
+    onVideosChange(filterVideosForMatch(queryVideos, jobKey));
+  }, [loaded, queryVideos, dataUpdatedAt, jobKey, onVideosChange]);
 
   const refresh = useCallback(async () => {
-    if (!loaded) return;
-    const jobs = new Set(jobKey.split(','));
-    const list = await api.listVideos();
-    onVideosChange(list.filter((video) => video.jobId !== undefined && jobs.has(video.jobId)));
-  }, [loaded, jobKey, onVideosChange]);
-
-  const working = videos?.some((video) => isWorking(outputState(video.status))) ?? false;
-  useEffect(() => {
-    if (!working) return undefined;
-    return startPollLoop({
-      tick: async () => {
-        await refresh();
-        return 'fast';
-      },
-      fastMs: VIDEO_POLL_MS,
-      idleMs: VIDEO_IDLE_MS,
-    });
-  }, [working, refresh]);
+    if (!loaded || !isDesktop) return;
+    const result = await refetchVideos();
+    if (result.data !== undefined) {
+      lastSyncedAtRef.current = result.dataUpdatedAt;
+      onVideosChange(filterVideosForMatch(result.data, jobKey));
+    }
+  }, [loaded, isDesktop, refetchVideos, jobKey, onVideosChange]);
 
   if (videos === undefined || videos === null) {
     return (

@@ -12,7 +12,7 @@ import { DesktopNavigation } from '@/components/shell/desktop-navigation';
 import { TelemetryNotice } from '@/components/shell/telemetry-notice';
 import { SIDEBAR_COOKIE_NAME } from '@/components/shell/shell-cookies';
 import { DesktopShell } from '@/components/shell-desktop/desktop-shell';
-import { StudioProviders } from '@/components/providers/studio-activity-provider';
+import { StudioProviders, StudioQueryProvider } from '@/components/providers/studio-activity-provider';
 import { currentEdition } from '@/lib/edition-routes';
 
 const SHELL_VARS: CSSProperties & { '--sidebar-width': string } = { '--sidebar-width': '224px' };
@@ -35,20 +35,22 @@ export default async function AppLayout({ children }: { children: ReactNode }): 
   }
 
   return (
-    <ShellSidebarProvider defaultOpen={sidebarOpen} style={SHELL_VARS}>
-      <ShellActivityMonitor />
-      <DesktopNavigation />
-      <TelemetryNotice />
-      <AppTour />
-      <AppSidebar />
-      <SidebarInset>
-        <RouteTitleProvider>
-          <CommandStrip />
-          <main className="@container/content mr-auto w-full max-w-[1440px] flex-1 px-(--shell-gutter) py-4 [&:has([data-produce-workspace])]:max-w-none [&:has([data-produce-workspace])]:px-6 [&:has([data-produce-workspace])]:py-4 [&:has([data-replay-workspace])]:max-w-none [&:has([data-replay-workspace])]:px-3 [&:has([data-replay-workspace])]:py-3 [&:has([data-map-viewers])]:max-w-none [&:has([data-map-viewers])]:px-3 [&:has([data-map-viewers])]:py-3">
-            <RouteFrame>{children}</RouteFrame>
-          </main>
-        </RouteTitleProvider>
-      </SidebarInset>
-    </ShellSidebarProvider>
+    <StudioQueryProvider>
+      <ShellSidebarProvider defaultOpen={sidebarOpen} style={SHELL_VARS}>
+        <ShellActivityMonitor />
+        <DesktopNavigation />
+        <TelemetryNotice />
+        <AppTour />
+        <AppSidebar />
+        <SidebarInset>
+          <RouteTitleProvider>
+            <CommandStrip />
+            <main className="@container/content mr-auto w-full max-w-[1440px] flex-1 px-(--shell-gutter) py-4 [&:has([data-produce-workspace])]:max-w-none [&:has([data-produce-workspace])]:px-6 [&:has([data-produce-workspace])]:py-4 [&:has([data-replay-workspace])]:max-w-none [&:has([data-replay-workspace])]:px-3 [&:has([data-replay-workspace])]:py-3 [&:has([data-map-viewers])]:max-w-none [&:has([data-map-viewers])]:px-3 [&:has([data-map-viewers])]:py-3">
+              <RouteFrame>{children}</RouteFrame>
+            </main>
+          </RouteTitleProvider>
+        </SidebarInset>
+      </ShellSidebarProvider>
+    </StudioQueryProvider>
   );
 }

@@ -6,10 +6,11 @@ export interface StudioCloseOptions {
   quitting(): boolean;
   orchestrator(): OrchestratorTarget | null;
   reportError(error: string): void;
+  shouldHideToTray?: () => boolean;
 }
 
 export function guardStudioClose(win: BrowserWindow, options: StudioCloseOptions): void {
-  win.on('close', createCloseGuard({
+  const guard = createCloseGuard({
     quitting: options.quitting,
     runningWork: async () => {
       const work = await readOrchestratorWork(options.orchestrator(), options.reportError);
@@ -19,5 +20,13 @@ export function guardStudioClose(win: BrowserWindow, options: StudioCloseOptions
     closeWindow: () => {
       if (!win.isDestroyed()) win.close();
     },
-  }));
+  });
+  win.on('close', (event) => {
+    if (!options.quitting() && options.shouldHideToTray?.()) {
+      event.preventDefault();
+      win.hide();
+      return;
+    }
+    guard(event);
+  });
 }

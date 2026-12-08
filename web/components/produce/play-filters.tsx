@@ -25,6 +25,7 @@ const KIND_LABELS: Record<PlayKindFilter, string> = {
   retake: 'Retake',
   eco_win: 'Eco ganada',
   flick: 'Flick',
+  decisive_round: 'Ronda decisiva',
 };
 
 export type PlayFiltersProps = {

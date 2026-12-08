@@ -177,6 +177,7 @@ func serve(ctx context.Context, s *store, address string) error {
 	a := newAPI(s)
 	a.clipsDir = os.Getenv("CLIPHUB_COMMUNITY_CLIPS_DIR")
 	a.analysesDir = os.Getenv("CLIPHUB_COMMUNITY_ANALYSES_DIR")
+	a.adminToken = os.Getenv("CLIPHUB_COMMUNITY_ADMIN_TOKEN")
 	listener, err := net.Listen("tcp", address)
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)

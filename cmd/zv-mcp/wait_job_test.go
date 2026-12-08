@@ -108,4 +108,11 @@ func TestWaitForJobNeverReportsTheEarlierRenderAsTheNewOne(t *testing.T) {
 	if idle := waitJob(t, cs, "viral-60-clean"); idle["running"] != false || idle["failure_code"] != nil {
 		t.Fatalf("a finished render with no generate run = %v, want it finished", idle)
 	}
+
+	status = `{"status":"recorded","recording_warnings":["segment seg-001 picture frozen for 0.800s from 2.000s"]}`
+	warned := waitJob(t, cs, "viral-60-clean")
+	warnings, _ := warned["recording_warnings"].([]any)
+	if len(warnings) != 1 || warnings[0] != "segment seg-001 picture frozen for 0.800s from 2.000s" {
+		t.Fatalf("recording_warnings = %v, want frozen warning forwarded", warned["recording_warnings"])
+	}
 }

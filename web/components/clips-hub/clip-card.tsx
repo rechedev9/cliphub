@@ -6,7 +6,10 @@ import {
   Download,
   Ellipsis,
   FolderOpen,
+  GitCompareArrows,
   History,
+  ImageDown,
+  Images,
   Music,
   Pencil,
   Play,
@@ -19,8 +22,15 @@ import {
 import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
+import { isLote } from '@/lib/api/auto-shorts';
 import { prettifyMap } from '@/lib/api/map';
 import { PLAYBACK_REVIEW, demoPlaybackItem, type MediaPlaybackItem } from '@/lib/api/playback';
+import {
+  enrichHookVariantsWithPublications,
+  findMatchingPublication,
+  publicationTargetForVideo,
+  type VideoPublication,
+} from '@/lib/api/publications';
 import { changeNotice } from '@/lib/clips/change-notice';
 import { CLIP_SIZE, OUTPUT_TYPE, type ClipSize, type HubModel } from '@/lib/clips/hub';
 import { CREATE_AGAIN_LABEL, videoDisplayTitle, videoKind, type VideoKind } from '@/lib/clips/results';
@@ -29,7 +39,12 @@ import { renderVideoFile } from '@/lib/clips/video-file';
 import { deleteErrorMessage } from '@/lib/delete-error';
 import { timeAgo } from '@/lib/format';
 import { horizontalHref } from '@/lib/produce/long-video-kind';
-import { PUBLISH_PREP_HINT, PUBLISH_PREP_LABEL } from '@/lib/publish-actions';
+import {
+  PUBLISH_PREP_HINT,
+  PUBLISH_PREP_LABEL,
+  downloadPublishThumbnail,
+  publishThumbnailFileName,
+} from '@/lib/publish-actions';
 import { useDeleteStreamVideoMutation } from '@/lib/studio-query/use-streams';
 import { useRevealStorageFileMutation } from '@/lib/studio-query/use-storage';
 import { useDeleteVideoMutation, useRetryVideoMutation } from '@/lib/studio-query/use-videos';
@@ -37,12 +52,16 @@ import { cn } from '@/lib/utils';
 import { MapCover } from '@/components/brand/map-cover';
 import { ReelCover } from '@/components/brand/reel-cover';
 import { downloadMP4, downloadVideoMP4 } from '@/components/clips-hub/output-item';
+import { LotePublishedBadge, PublicationSummaryRow } from '@/components/clips-hub/publication-badge';
+import { HookVariantsCompare } from '@/components/clips-hub/hook-variants-compare';
 import { Badge } from '@/components/ds/badge';
 import { Button, DS_FOCUS_RING } from '@/components/ds/button';
 import { ConfirmDialog } from '@/components/ds/confirm-dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ds/dialog';
 import { MediaCard } from '@/components/ds/media-card';
 import { Surface } from '@/components/ds/surface';
 import { LibraryMusicDialog } from '@/components/videos/library-music-dialog';
+import { ThumbnailPickerDialog } from '@/components/videos/thumbnail-picker';
 import { VideoVersionsDialog } from '@/components/videos/video-versions-dialog';
 
 type HubClip = HubModel['clips'][number];
@@ -71,16 +90,33 @@ function durationLabel(seconds: number): string {
   return `${minutes}:${String(total % 60).padStart(2, '0')}`;
 }
 
+function hookBadgeLabel(video: HubClip['video']): string | null {
+  if ((video.hookVariants?.length ?? 0) >= 2) return `${video.hookVariants?.length} ganchos A/B`;
+  if (video.editConfig?.hook === 'best_kill') return 'Mejor kill';
+  return null;
+}
+
 export type ClipCardProps = {
   clip: HubClip;
   size: ClipSize;
   viewMode?: ClipsViewMode;
+  publications?: readonly VideoPublication[];
+  youtubeConnected?: boolean;
   onChange: () => void;
   onPlay: (item: MediaPlaybackItem, button: HTMLElement) => void;
   onOpenVisor: (() => void) | null;
 };
 
-export function ClipCard({ clip, size, viewMode = 'grid', onChange, onPlay, onOpenVisor }: ClipCardProps): ReactNode {
+export function ClipCard({
+  clip,
+  size,
+  viewMode = 'grid',
+  publications = [],
+  youtubeConnected = false,
+  onChange,
+  onPlay,
+  onOpenVisor,
+}: ClipCardProps): ReactNode {
   const { video } = clip;
   const kind = videoKind(video);
   const isShort = clip.type === OUTPUT_TYPE.short;
@@ -91,6 +127,8 @@ export function ClipCard({ clip, size, viewMode = 'grid', onChange, onPlay, onOp
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [musicOpen, setMusicOpen] = useState(false);
   const [versionsOpen, setVersionsOpen] = useState(false);
+  const [thumbPickerOpen, setThumbPickerOpen] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
 
   const deleteMutation = useDeleteVideoMutation();
   const retryMutation = useRetryVideoMutation();
@@ -109,6 +147,21 @@ export function ClipCard({ clip, size, viewMode = 'grid', onChange, onPlay, onOp
   const title = videoDisplayTitle(video, player);
   const canReveal = playback !== null && video.jobId !== undefined;
   const notice = changeNotice(video);
+  const pubTarget = publicationTargetForVideo({ video });
+  const loteBatch = isLote(video);
+  const lotePublications = loteBatch
+    ? publications.filter(
+        (pub) =>
+          pub.jobId === pubTarget.jobId &&
+          pub.variant === pubTarget.variant &&
+          (pub.revision === pubTarget.revision || pubTarget.revision === '' || pub.revision === ''),
+      )
+    : [];
+  const publication = loteBatch ? null : findMatchingPublication(publications, pubTarget);
+  const isPublished = publication?.status === 'published' && publication.url !== '';
+  const lotePublishedCount = lotePublications.filter((pub) => pub.status === 'published' && pub.url !== '').length;
+  const hookBadge = hookBadgeLabel(video);
+  const hookVariantsWithStats = enrichHookVariantsWithPublications({ video, publications });
   const knownMap = video.map.trim() !== '' && video.map !== 'Unknown';
   const fallback = knownMap ? <MapCover map={video.map} /> : <ReelCover seed={video.id} plain />;
   const metaText = [prettifyMap(video.map), player, timeAgo(video.createdAt)].filter(Boolean).join(' · ');
@@ -149,6 +202,17 @@ export function ClipCard({ clip, size, viewMode = 'grid', onChange, onPlay, onOp
     if (playback !== null) onPlay(playback, button);
   };
 
+  const thumbnailDownloadUrl = playback?.thumbnailDownloadUrl;
+  const coverTarget =
+    playback !== null && video.jobId !== undefined
+      ? {
+          jobId: playback.jobId,
+          variant: playback.variant,
+          name: playback.artifactName.replace(/\.mp4$/, ''),
+          revision: video.artifactRevision,
+        }
+      : null;
+
   const moreMenu = (
     <DropdownMenuPrimitive.Root>
       <DropdownMenuPrimitive.Trigger asChild>
@@ -158,6 +222,24 @@ export function ClipCard({ clip, size, viewMode = 'grid', onChange, onPlay, onOp
       </DropdownMenuPrimitive.Trigger>
       <DropdownMenuPrimitive.Portal>
         <DropdownMenuPrimitive.Content align="end" sideOffset={6} className={MENU_CONTENT_CLASS}>
+          {thumbnailDownloadUrl ? (
+            <DropdownMenuPrimitive.Item
+              className={MENU_ITEM_CLASS}
+              onSelect={() => {
+                downloadPublishThumbnail({ url: thumbnailDownloadUrl, title });
+                toast('Descargando miniatura', { description: `${publishThumbnailFileName(title)} (1280×720)` });
+              }}
+            >
+              <ImageDown aria-hidden />
+              Descargar miniatura
+            </DropdownMenuPrimitive.Item>
+          ) : null}
+          {coverTarget ? (
+            <DropdownMenuPrimitive.Item className={MENU_ITEM_CLASS} onSelect={() => setThumbPickerOpen(true)}>
+              <Images aria-hidden />
+              Elegir miniatura
+            </DropdownMenuPrimitive.Item>
+          ) : null}
           {playback === null || !canReveal ? null : (
             <DropdownMenuPrimitive.Item className={MENU_ITEM_CLASS} onSelect={() => void revealFile()}>
               <FolderOpen aria-hidden />
@@ -250,6 +332,19 @@ export function ClipCard({ clip, size, viewMode = 'grid', onChange, onPlay, onOp
           <Smartphone aria-hidden />
         </Button>
       ) : null}
+      {(video.hookVariants?.length ?? 0) >= 2 ? (
+        <Button
+          type="button"
+          size={iconOnly ? 'icon-sm' : 'sm'}
+          variant="secondary"
+          aria-label={iconOnly ? 'Comparar ganchos' : undefined}
+          title="Comparar variantes de gancho"
+          onClick={() => setCompareOpen(true)}
+        >
+          <GitCompareArrows aria-hidden />
+          {iconOnly ? null : 'Comparar'}
+        </Button>
+      ) : null}
       {moreMenu}
     </div>
   );
@@ -281,6 +376,30 @@ export function ClipCard({ clip, size, viewMode = 'grid', onChange, onPlay, onOp
           variant={editTarget.variant}
           format={produceFormat}
         />
+      ) : null}
+      {coverTarget && playback ? (
+        <ThumbnailPickerDialog
+          open={thumbPickerOpen}
+          onOpenChange={setThumbPickerOpen}
+          target={coverTarget}
+          title={title}
+          format={playback.format}
+          thumbnailDownloadUrl={thumbnailDownloadUrl}
+          onSelected={onChange}
+        />
+      ) : null}
+      {video.hookVariants && video.hookVariants.length >= 2 ? (
+        <Dialog open={compareOpen} onOpenChange={setCompareOpen}>
+          <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-4xl">
+            <DialogHeader>
+              <DialogTitle>Comparar variantes de gancho</DialogTitle>
+              <DialogDescription>
+                {title} · {video.hookVariants.length} variantes generadas sobre la misma captura.
+              </DialogDescription>
+            </DialogHeader>
+            <HookVariantsCompare variants={hookVariantsWithStats} title={title} compact />
+          </DialogContent>
+        </Dialog>
       ) : null}
     </>
   );
@@ -317,9 +436,15 @@ export function ClipCard({ clip, size, viewMode = 'grid', onChange, onPlay, onOp
             <div className="flex flex-wrap items-center gap-2">
               <span className="truncate text-[14px] font-semibold text-(--sp-ink-1)">{title}</span>
               <Badge tone="neutral">{KIND_LABEL[kind]}</Badge>
+              {hookBadge ? <Badge tone="brand">{hookBadge}</Badge> : null}
               {notice ? <Badge tone="warning">Pendiente</Badge> : null}
+              {!notice && isPublished ? <Badge tone="success" dot>Publicado</Badge> : null}
+              {!notice && lotePublishedCount > 0 ? <LotePublishedBadge publications={lotePublications} /> : null}
             </div>
             <span className="truncate text-xs text-(--sp-ink-2)">{metaText}</span>
+            {publication && isPublished ? (
+              <PublicationSummaryRow publication={publication} youtubeConnected={youtubeConnected} />
+            ) : null}
             {notice ? (
               <div className="mt-1 flex flex-wrap items-center gap-2">
                 <span className="text-xs text-(--sp-warning)">{notice.message}</span>
@@ -359,6 +484,15 @@ export function ClipCard({ clip, size, viewMode = 'grid', onChange, onPlay, onOp
     );
   }
 
+  let cardStatus: ReactNode;
+  if (notice) {
+    cardStatus = <Badge tone="warning">Pendiente</Badge>;
+  } else if (isPublished) {
+    cardStatus = <Badge tone="success" dot>Publicado</Badge>;
+  } else if (lotePublishedCount > 0) {
+    cardStatus = <LotePublishedBadge publications={lotePublications} />;
+  }
+
   return (
     <>
       <MediaCard
@@ -367,19 +501,20 @@ export function ClipCard({ clip, size, viewMode = 'grid', onChange, onPlay, onOp
           notice ? (
             <span className="text-(--sp-warning)">{notice.message}</span>
           ) : (
-            metaText
+            <div className="flex flex-col gap-1">
+              <span className="truncate">{metaText}</span>
+              {publication && isPublished ? (
+                <PublicationSummaryRow publication={publication} youtubeConnected={youtubeConnected} compact />
+              ) : null}
+            </div>
           )
         }
         posterUrl={video.thumbnailUrl}
         posterAlt={title}
         fallback={fallback}
         aspect={isShort ? '9:16' : '16:9'}
-        badge={<Badge tone="neutral">{KIND_LABEL[kind]}</Badge>}
-        status={
-          notice ? (
-            <Badge tone="warning">Pendiente</Badge>
-          ) : undefined
-        }
+        badge={hookBadge ? <Badge tone="brand">{hookBadge}</Badge> : <Badge tone="neutral">{KIND_LABEL[kind]}</Badge>}
+        status={cardStatus}
         actions={
           playback !== null || onOpenVisor !== null ? (
             <div className="flex items-center gap-2">
@@ -420,6 +555,8 @@ export type StreamClipCardProps = {
   item: MediaPlaybackItem;
   size: ClipSize;
   viewMode?: ClipsViewMode;
+  publications?: readonly VideoPublication[];
+  youtubeConnected?: boolean;
   onChange: () => void;
   onPlay: (button: HTMLElement) => void;
   onOpenVisor: (() => void) | null;
@@ -429,6 +566,8 @@ export function StreamClipCard({
   item,
   size,
   viewMode = 'grid',
+  publications = [],
+  youtubeConnected = false,
   onChange,
   onPlay,
   onOpenVisor,
@@ -439,6 +578,13 @@ export function StreamClipCard({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const deleteStreamMutation = useDeleteStreamVideoMutation();
   const clipId = item.artifactName.replace(/\.mp4$/, '');
+  const publication = findMatchingPublication(publications, {
+    jobId: item.jobId,
+    variant: item.variant,
+    revision: item.revision,
+    segmentId: clipId,
+  });
+  const isPublished = publication?.status === 'published' && publication.url !== '';
 
   const handleDelete = async (): Promise<void> => {
     try {
@@ -569,11 +715,15 @@ export function StreamClipCard({
               <span className="truncate text-[14px] font-semibold text-(--sp-ink-1)">{item.title}</span>
               <Badge tone="neutral">{KIND_LABEL.stream}</Badge>
               {warning ? <Badge tone="warning">Desactualizado</Badge> : null}
+              {!warning && isPublished ? <Badge tone="success" dot>Publicado</Badge> : null}
             </div>
             <span className="truncate text-xs text-(--sp-ink-2)">
               {isShort ? 'Short vertical' : 'Vídeo horizontal'}
               {item.durationSeconds !== undefined ? ` · ${durationLabel(item.durationSeconds)}` : ''}
             </span>
+            {publication && isPublished ? (
+              <PublicationSummaryRow publication={publication} youtubeConnected={youtubeConnected} />
+            ) : null}
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">{footerControls}</div>
@@ -583,17 +733,31 @@ export function StreamClipCard({
     );
   }
 
+  let streamStatus: ReactNode;
+  if (warning) {
+    streamStatus = <Badge tone="warning">Desactualizado</Badge>;
+  } else if (isPublished) {
+    streamStatus = <Badge tone="success" dot>Publicado</Badge>;
+  }
+
   return (
     <>
       <MediaCard
         title={item.title}
-        subtitle={isShort ? 'Short vertical' : 'Vídeo horizontal'}
+        subtitle={
+          <div className="flex flex-col gap-1">
+            <span className="truncate">{isShort ? 'Short vertical' : 'Vídeo horizontal'}</span>
+            {publication && isPublished ? (
+              <PublicationSummaryRow publication={publication} youtubeConnected={youtubeConnected} compact />
+            ) : null}
+          </div>
+        }
         posterUrl={item.posterUrl}
         posterAlt={item.title}
         fallback={<ReelCover seed={item.id} plain />}
         aspect={item.format}
         duration={item.durationSeconds === undefined ? undefined : durationLabel(item.durationSeconds)}
-        status={warning ? <Badge tone="warning">Desactualizado</Badge> : undefined}
+        status={streamStatus}
         badge={<Badge tone="neutral">{KIND_LABEL.stream}</Badge>}
         actions={
           <Button type="button" size="sm" variant="primary" onClick={(event) => onPlay(event.currentTarget)}>

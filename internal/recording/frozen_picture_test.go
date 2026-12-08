@@ -57,10 +57,11 @@ func TestFrozenPictureDetection(t *testing.T) {
 		{clip: "frozen-across-keyframe", wantStart: 2.0, wantSeconds: 6.0},
 	} {
 		t.Run(tc.clip, func(t *testing.T) {
-			runs, err := DetectFrozenRuns(ctx, ffmpeg, clips[tc.clip])
+			analysis, err := AnalyzeClipPicture(ctx, ffmpeg, clips[tc.clip])
 			if err != nil {
 				t.Fatal(err)
 			}
+			runs := analysis.FrozenRuns
 			if tc.wantSeconds == 0 {
 				if len(runs) != 0 {
 					t.Fatalf("frozen runs = %+v, want none", runs)
@@ -99,6 +100,48 @@ func TestFrozenPictureDetection(t *testing.T) {
 		}
 		if got := FrozenPictureWarnings(ctx, "", artifacts); len(got) != 1 || !strings.Contains(got[0], "ffmpeg not found") {
 			t.Fatalf("warnings without FFmpeg = %q, want the skipped check reported", got)
+		}
+	})
+
+	t.Run("picture quality distinguishes warnings from invalid black and frozen clips", func(t *testing.T) {
+		black := encode("black", "color=c=black:size=320x180:rate=60:duration=2")
+		blackWithHUD := encode("black-hud", "color=c=black:size=320x180:rate=60:duration=2[bg];color=c=white:size=40x20:rate=60:duration=2[hud];[bg][hud]overlay=x=10:y=10")
+		darkScene := encode("dark-scene", "color=c=#181818:size=320x180:rate=60:duration=2[bg];color=c=#303030:size=40x40:rate=60:duration=2[box];[bg][box]overlay=x='mod(n,120)':y=40")
+		briefFade := encode("brief-fade", "testsrc2=size=320x180:rate=60:duration=4,fade=t=out:st=3.2:d=0.4")
+
+		artifacts := []RecordingArtifact{
+			{SegmentID: "seg-moving", Role: "segment", Type: "video", Path: clips["moving"], SizeBytes: 1, DurationSeconds: 3},
+			{SegmentID: "seg-low", Role: "segment", Type: "video", Path: clips["low-motion"], SizeBytes: 1, DurationSeconds: 3},
+			{SegmentID: "seg-hitch", Role: "segment", Type: "video", Path: clips["short-hitch"], SizeBytes: 1, DurationSeconds: 3},
+			{SegmentID: "seg-tail", Role: "segment", Type: "video", Path: clips["frozen-tail"], SizeBytes: 1, DurationSeconds: 3},
+			{SegmentID: "seg-dark", Role: "segment", Type: "video", Path: darkScene, SizeBytes: 1, DurationSeconds: 2},
+			{SegmentID: "seg-fade", Role: "segment", Type: "video", Path: briefFade, SizeBytes: 1, DurationSeconds: 4},
+			{SegmentID: "seg-black", Role: "segment", Type: "video", Path: black, SizeBytes: 1, DurationSeconds: 2},
+			{SegmentID: "seg-hud", Role: "segment", Type: "video", Path: blackWithHUD, SizeBytes: 1, DurationSeconds: 2},
+			{SegmentID: "seg-frozen", Role: "segment", Type: "video", Path: clips["frozen-across-keyframe"], SizeBytes: 1, DurationSeconds: 8},
+		}
+
+		report := EvaluatePictureQuality(ctx, ffmpeg, artifacts)
+		if len(report.Invalid) != 3 {
+			t.Fatalf("invalid segments = %+v, want 3 (seg-black, seg-hud, seg-frozen)", report.Invalid)
+		}
+		gotInvalid := map[string]string{}
+		for _, item := range report.Invalid {
+			gotInvalid[item.SegmentID] = item.Reason
+		}
+		for _, id := range []string{"seg-black", "seg-hud", "seg-frozen"} {
+			if _, ok := gotInvalid[id]; !ok {
+				t.Fatalf("expected %s in invalid segments, got %+v", id, report.Invalid)
+			}
+		}
+		for _, id := range []string{"seg-moving", "seg-low", "seg-hitch", "seg-tail", "seg-dark", "seg-fade"} {
+			if reason, ok := gotInvalid[id]; ok {
+				t.Fatalf("unexpected invalid segment %s: %s", id, reason)
+			}
+		}
+		err := FormatPictureInvalidError(report.Invalid)
+		if err == nil || !strings.HasPrefix(err.Error(), PictureInvalidPrefix) {
+			t.Fatalf("FormatPictureInvalidError = %v, want prefix %q", err, PictureInvalidPrefix)
 		}
 	})
 }

@@ -1,14 +1,14 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { Download, Play } from 'lucide-react';
+import { Download, ImageDown, Play } from 'lucide-react';
 import { toast } from 'sonner';
 import { autoShortsFiles, isLote, type AutoShortsFiles } from '@/lib/api/auto-shorts';
 import { dataPlane } from '@/lib/api/dataplane';
 import { apiFetch } from '@/lib/api/edition-fetch';
 import { demoPlaybackItem } from '@/lib/api/playback';
 import type { Video } from '@/lib/api/types';
-import { downloadPublishMP4 } from '@/lib/publish-actions';
+import { downloadPublishMP4, downloadPublishThumbnail, publishThumbnailFileName } from '@/lib/publish-actions';
 import { Button } from '@/components/ds/button';
 import { SectionHeader } from '@/components/ds/section-header';
 import { Surface } from '@/components/ds/surface';
@@ -95,6 +95,25 @@ export function AutoShortsList({ video, view }: { video: Video; view: AutoShorts
                   >
                     <Play aria-hidden />
                     Reproducir
+                  </Button>
+                ) : null}
+                {item?.thumbnailDownloadUrl ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    title="Descargar miniatura 1280×720"
+                    onClick={() => {
+                      const url = item.thumbnailDownloadUrl;
+                      if (!url) return;
+                      downloadPublishThumbnail({ url, title: `${video.title} ${index + 1}` });
+                      toast('Descargando miniatura', {
+                        description: `${publishThumbnailFileName(`${video.title} ${index + 1}`)} (1280×720)`,
+                      });
+                    }}
+                  >
+                    <ImageDown aria-hidden />
+                    Miniatura
                   </Button>
                 ) : null}
                 <Button

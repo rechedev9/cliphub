@@ -29,7 +29,7 @@ type fullDemoStoryWindow struct {
 
 func fullDemoStoryOverlayEffects(manifest *Manifest, short ShortEdit) ([]Effect, error) {
 	overlays := short.FullDemo.Effective.Options.Overlays
-	if !overlays.Halftime && !overlays.Subscribe {
+	if !overlays.Halftime && !overlays.Subscribe && len(short.FullDemo.Effective.Options.RoundTitles) == 0 {
 		return nil, nil
 	}
 	palette := demooverlay.DesignPalette(overlays)
@@ -45,6 +45,14 @@ func fullDemoStoryOverlayEffects(manifest *Manifest, short ShortEdit) ([]Effect,
 			effects = append(effects, fullDemoHalftimeEffect(short, path, window))
 			busy = append(busy, window)
 		}
+	}
+	roundTitles, err := fullDemoRoundTitleEffects(manifest, short)
+	if err != nil {
+		return nil, err
+	}
+	for _, rt := range roundTitles {
+		effects = append(effects, rt)
+		busy = append(busy, fullDemoStoryWindow{start: rt.StartSeconds, end: rt.EndSeconds})
 	}
 	if !overlays.Subscribe {
 		return effects, nil

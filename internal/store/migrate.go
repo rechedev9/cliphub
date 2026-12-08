@@ -63,6 +63,10 @@ var migrations = []func(tx *sql.Tx) error{
 	migrateV37StreamVoiceVocab,
 	migrateV38VoiceCorrectedBy,
 	migrateV39BrandKitChannelName,
+	migrateV40ChannelStyle,
+	migrateV41VideoPublications,
+	migrateV41PlayFeedback,
+	migrateV43AutopilotMatches,
 }
 
 // sqliteMaxOpenConns is the connection pool size. WAL lets readers run while

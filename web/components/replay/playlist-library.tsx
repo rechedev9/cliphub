@@ -1,14 +1,16 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
-import { FileDown, FileUp, ListVideo, PenLine, Plus, Star } from 'lucide-react';
+import { Clapperboard, FileDown, FileUp, ListVideo, PenLine, Plus, Star } from 'lucide-react';
+import { currentEdition } from '@/lib/edition-routes';
 import { isLibraryOffline } from '@/lib/api/library';
 import { createPlaylist, deletePlaylist, exportPlaylists, importPlaylists, listPlaylists, patchPlaylist, type SavedPlaylist } from '@/lib/api/playlists';
 import { formatShortDate, prettyMapName } from '@/lib/format';
 import type { CountNoun } from '@/lib/records/selection';
 import { FILTER_ANY, SEARCH_FILTER, filterRows } from '@/lib/records/table-view';
 import { missingRounds, onShelf, parsePlaylistFile, playlistFileName, playlistFolders, playlistImportMessage, playlistSearchText, type PlaylistShelf } from '@/lib/replay/playlist-library';
-import { savedPlaylistHref } from '@/lib/replay/saved-playlist';
+import { playlistVideoSources, savedPlaylistHref } from '@/lib/replay/saved-playlist';
+import { AnalysisVideoDialog } from '@/components/analysis-video/analysis-video-dialog';
 import { downloadJson } from '@/components/libreta/play-list';
 import { DataTable, type DataTableColumn } from '@/components/records/data-table';
 import { DeleteChosenButton } from '@/components/records/delete-chosen-button';
@@ -31,7 +33,7 @@ function sameShelf(a: PlaylistShelf, b: PlaylistShelf): boolean {
   return a.kind === b.kind;
 }
 
-function playlistColumns(input: { onStar: (p: SavedPlaylist) => void; onEdit: (p: SavedPlaylist) => void }): DataTableColumn<SavedPlaylist>[] {
+function playlistColumns(input: { onStar: (p: SavedPlaylist) => void; onEdit: (p: SavedPlaylist) => void; onVideo?: (p: SavedPlaylist) => void }): DataTableColumn<SavedPlaylist>[] {
   return [
     { id: 'name', header: 'Nombre', required: true, cell: (p) => p.name, sortValue: (p) => p.name },
     {
@@ -82,11 +84,18 @@ function playlistColumns(input: { onStar: (p: SavedPlaylist) => void; onEdit: (p
     },
     {
       id: 'edit',
-      header: 'Editar',
+      header: 'Acciones',
       cell: (p) => (
-        <Button type="button" size="icon-xs" variant="ghost" aria-label={`Editar «${p.name}»`} title="Nombre, carpeta y autor" onClick={() => input.onEdit(p)}>
-          <PenLine aria-hidden />
-        </Button>
+        <div className="flex items-center gap-1">
+          {input.onVideo && p.rounds.some((r) => r.missing !== true) ? (
+            <Button type="button" size="icon-xs" variant="ghost" aria-label={`Crear vídeo de «${p.name}»`} title="Crear vídeo de esta playlist" onClick={() => input.onVideo?.(p)}>
+              <Clapperboard aria-hidden />
+            </Button>
+          ) : null}
+          <Button type="button" size="icon-xs" variant="ghost" aria-label={`Editar «${p.name}»`} title="Nombre, carpeta y autor" onClick={() => input.onEdit(p)}>
+            <PenLine aria-hidden />
+          </Button>
+        </div>
       ),
     },
   ];
@@ -127,6 +136,7 @@ export function PlaylistLibrary(): ReactNode {
   const [shelf, setShelf] = useState<PlaylistShelf>(ALL);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState<Editing>(null);
+  const [videoPlaylist, setVideoPlaylist] = useState<SavedPlaylist | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -144,6 +154,7 @@ export function PlaylistLibrary(): ReactNode {
             .catch(() => setMessage('No se pudo cambiar la favorita. Comprueba que Studio sigue abierto.'));
         },
         onEdit: (p) => setEditing({ kind: 'edit', playlist: p }),
+        onVideo: currentEdition() === 'desktop' ? (p) => setVideoPlaylist(p) : undefined,
       }),
     [reload],
   );
@@ -352,6 +363,13 @@ export function PlaylistLibrary(): ReactNode {
         />
         {fileInput}
         {dialog}
+        {videoPlaylist ? (
+          <AnalysisVideoDialog
+            title={`Crear vídeo de «${videoPlaylist.name}»`}
+            sources={playlistVideoSources(videoPlaylist)}
+            onClose={() => setVideoPlaylist(null)}
+          />
+        ) : null}
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Hourglass, Radar, RefreshCw, TriangleAlert } from 'lucide-react';
 import {
   TACTICAL_STATES,
@@ -9,111 +10,54 @@ import {
   startTacticalAnalysis,
 } from '@/lib/api/tactical';
 import type { TacticalStatus } from '@/lib/api/tactical';
+import { useStudioActivity } from '@/components/providers/studio-activity-provider';
 import { EmptyState } from '@/components/records/empty-state';
 import { LoadErrorState } from '@/components/records/load-error-state';
 import { TacticalAnalysis } from '@/components/tactical/tactical-analysis';
 import { TacticalWorkspaceSkeleton } from '@/components/tactical/tactical-workspace-skeleton';
 import { Button } from '@/components/ui/button';
 import { loadErrorMessage } from '@/lib/load-error';
-import { startPollLoop } from '@/lib/poll-loop';
-import { browserWindowActivity } from '@/lib/window-activity';
+import { isTacticalSettled, resolveTacticalPollInterval } from '@/lib/studio-query/poll-cadence';
+import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import { stateLabel } from '@/lib/tactical-labels';
 
-// The scan is a few seconds of work on a queue, so poll it briskly while it runs
-// and let the loop idle once nothing is in flight.
-const FAST_POLL_MS = 1200;
-const IDLE_POLL_MS = 15000;
-
-/**
- * The tactical analysis of one demo, from "never scanned" to the workspace.
- *
- * Every lifecycle state the status endpoint can report has a screen here. The
- * `none` state deliberately has a button and no automatic POST: the scan re-parses
- * the whole demo, so it is always an explicit decision.
- */
 export function TacticalWorkspace({ jobId }: { jobId: string }): ReactNode {
-  // Tagged with its job, so another job never starts from this one's state.
-  const [tagged, setTagged] = useState<{ jobId: string; value: TacticalStatus } | null>(null);
-  const status = tagged?.jobId === jobId ? tagged.value : null;
-  const setStatus = useCallback((value: TacticalStatus) => setTagged({ jobId, value }), [jobId]);
-  const [offline, setOffline] = useState(false);
+  const queryClient = useQueryClient();
+  const activity = useStudioActivity();
   const [startError, setStartError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
-  // Bumped to restart the poll loop immediately after a start or a manual retry,
-  // instead of waiting out the idle beat the previous state settled into.
-  const [pollToken, setPollToken] = useState(0);
 
-  const state = status?.state;
-  const settled = state === TACTICAL_STATES.ready || state === TACTICAL_STATES.failed;
+  const { data, error, refetch } = useQuery<TacticalStatus>({
+    queryKey: studioQueryKeys.tactical.status(jobId),
+    queryFn: () => fetchTacticalStatus(jobId),
+    refetchOnWindowFocus: (query) => !isTacticalSettled(query.state.data?.state),
+    refetchInterval: (query) =>
+      resolveTacticalPollInterval({
+        windowActive: activity.windowActive,
+        state: query.state.data?.state,
+        sseConnected: activity.sseConnected,
+      }),
+  });
 
-  // The poll loop suspends itself while the window is unfocused, which is the
-  // right cadence for a refresh and the wrong one for a first paint: a workspace
-  // opened on a second monitor would sit on its skeleton until it was clicked.
-  // So the first read always happens, and the loop only maintains it.
-  useEffect(() => {
-    if (browserWindowActivity.isActive()) return;
-    let active = true;
-    void fetchTacticalStatus(jobId)
-      .then((next) => {
-        if (active) setStatus(next);
-      })
-      .catch((error: unknown) => {
-        if (active) setOffline(isServiceUnavailableError(error));
-      });
-    return () => {
-      active = false;
-    };
-  }, [jobId, pollToken, setStatus]);
-
-  useEffect(() => {
-    if (settled) return;
-    let active = true;
-
-    const stop = startPollLoop({
-      tick: async () => {
-        try {
-          const next = await fetchTacticalStatus(jobId);
-          if (!active) return 'idle';
-          setStatus(next);
-          setOffline(false);
-          return next.state === TACTICAL_STATES.queued || next.state === TACTICAL_STATES.running
-            ? 'fast'
-            : 'idle';
-        } catch (error) {
-          // A transient status failure keeps the loop alive at the idle cadence;
-          // only a reachability failure changes what the screen says.
-          if (active) setOffline(isServiceUnavailableError(error));
-          return 'idle';
-        }
-      },
-      fastMs: FAST_POLL_MS,
-      idleMs: IDLE_POLL_MS,
-    });
-
-    return () => {
-      active = false;
-      stop();
-    };
-  }, [jobId, settled, pollToken, setStatus]);
+  const status = data ?? null;
+  const offline = error !== null && isServiceUnavailableError(error);
 
   const start = useCallback(async () => {
     setStarting(true);
     setStartError(null);
     try {
-      setStatus(await startTacticalAnalysis(jobId));
-      setOffline(false);
-      setPollToken((token) => token + 1);
-    } catch (error) {
-      setStartError(loadErrorMessage({ error, lead: 'No se pudo empezar el análisis.' }));
+      const next = await startTacticalAnalysis(jobId);
+      queryClient.setQueryData(studioQueryKeys.tactical.status(jobId), next);
+    } catch (err) {
+      setStartError(loadErrorMessage({ error: err, lead: 'No se pudo empezar el análisis.' }));
     } finally {
       setStarting(false);
     }
-  }, [jobId, setStatus]);
+  }, [jobId, queryClient]);
 
   const retryStatus = useCallback(() => {
-    setOffline(false);
-    setPollToken((token) => token + 1);
-  }, []);
+    void refetch();
+  }, [refetch]);
 
   return (
     <div className="flex flex-col gap-6">

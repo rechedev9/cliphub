@@ -98,7 +98,7 @@ func describeHorizontalDraft(jobID string, d tuiclient.HorizontalDraft) horizont
 func horizontalArguments(jobID string, d tuiclient.HorizontalDraft) generateIn {
 	var e draftEdit
 	_ = json.Unmarshal(d.Edit, &e)
-	c := shortChoices{Format: e.Format, KillEffect: e.KillEffect, Transition: e.Transition, IntroText: e.IntroText, OutroText: e.OutroText, CaptureHUD: e.CaptureHUD}
+	c := shortChoices{Format: e.Format, KillEffect: e.KillEffect, Transition: e.Transition, Hook: e.HookMode, IntroText: e.IntroText, OutroText: e.OutroText, CaptureHUD: e.CaptureHUD}
 	for _, f := range []struct {
 		on  bool
 		dst **bool

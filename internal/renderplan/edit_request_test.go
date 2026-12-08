@@ -329,3 +329,53 @@ func TestEditRequestValidateWorldOverlayOnlyForPlays(t *testing.T) {
 		t.Error("match recap with grenade trails was accepted")
 	}
 }
+
+func TestNormalizeAndValidateHookModesAndVariants(t *testing.T) {
+	legacy := NormalizeEditRequest(EditRequest{HookText: true})
+	if !legacy.HookText || legacy.HookMode != "" || len(legacy.HookVariants) != 0 {
+		t.Fatalf("legacy HookText changed: %+v", legacy)
+	}
+
+	textHook := NormalizeEditRequest(EditRequest{HookMode: " TEXT "})
+	if textHook.HookMode != HookModeText || !textHook.HookText {
+		t.Fatalf("text hook = %+v, want HookMode=%q HookText=true", textHook, HookModeText)
+	}
+
+	bestKillHook := NormalizeEditRequest(EditRequest{HookMode: HookModeBestKill, HookText: true})
+	if bestKillHook.HookMode != HookModeBestKill || bestKillHook.HookText {
+		t.Fatalf("best_kill hook = %+v, want HookMode=%q HookText=false", bestKillHook, HookModeBestKill)
+	}
+
+	singleVariant := NormalizeEditRequest(EditRequest{HookVariants: []string{"none", "none"}})
+	if singleVariant.HookMode != HookModeNone || len(singleVariant.HookVariants) != 0 || singleVariant.HookText {
+		t.Fatalf("single hook variant = %+v, want collapsed to HookMode=none", singleVariant)
+	}
+
+	multi := NormalizeEditRequest(EditRequest{HookVariants: []string{"none", "BEST_KILL", "text", "none"}})
+	if len(multi.HookVariants) != 3 || multi.HookMode != "" || multi.HookText {
+		t.Fatalf("multi hook variants = %+v, want 3 distinct variants", multi)
+	}
+	if err := multi.Validate(); err != nil {
+		t.Fatalf("valid hook_variants failed: %v", err)
+	}
+
+	invalidCases := []struct {
+		name string
+		req  EditRequest
+	}{
+		{name: "unknown hook", req: EditRequest{Format: FormatShort9x16, KillEffect: KillEffectPunchIn, Transition: TransitionFlash, HookMode: "bogus"}},
+		{name: "unknown variant", req: EditRequest{Format: FormatShort9x16, KillEffect: KillEffectPunchIn, Transition: TransitionFlash, HookVariants: []string{"none", "bogus"}}},
+		{name: "separate shorts with hook_variants", req: EditRequest{Format: FormatShort9x16, KillEffect: KillEffectPunchIn, Transition: TransitionFlash, SeparateShorts: true, HookVariants: []string{"none", "text"}}},
+		{name: "death reel with hook_variants", req: EditRequest{Format: FormatShort9x16, KillEffect: KillEffectPunchIn, Transition: TransitionFlash, DeathReel: true, HookVariants: []string{"none", "text"}}},
+		{name: "match recap with hook_variants", req: EditRequest{Format: FormatLandscape16x9, KillEffect: KillEffectClean, Transition: TransitionCut, MatchRecap: true, HookVariants: []string{"none", "text"}}},
+		{name: "hook and hook_variants", req: EditRequest{Format: FormatShort9x16, KillEffect: KillEffectPunchIn, Transition: TransitionFlash, HookMode: HookModeText, HookVariants: []string{"none", "text"}}},
+		{name: "duplicate hook_variants", req: EditRequest{Format: FormatShort9x16, KillEffect: KillEffectPunchIn, Transition: TransitionFlash, HookVariants: []string{"none", "none"}}},
+	}
+	for _, tc := range invalidCases {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := tc.req.Validate(); err == nil {
+				t.Fatalf("%s unexpectedly passed Validate", tc.name)
+			}
+		})
+	}
+}

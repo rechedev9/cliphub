@@ -1,10 +1,12 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -14,6 +16,7 @@ import (
 	"github.com/rechedev9/cliphub/internal/job"
 	"github.com/rechedev9/cliphub/internal/killplan"
 	"github.com/rechedev9/cliphub/internal/obs"
+	"github.com/rechedev9/cliphub/internal/recording"
 	"github.com/rechedev9/cliphub/internal/storage"
 	"github.com/rechedev9/cliphub/internal/streamclips"
 )
@@ -248,5 +251,50 @@ func TestGetJobStatusReportsCaptureSelectionProgressWithoutKillPlan(t *testing.T
 	// a previous reel and must not be counted, and total is the selection size.
 	if got.Progress == nil || got.Progress.Done != 1 || got.Progress.Total != 2 || got.Progress.Percent != 50 {
 		t.Fatalf("progress = %+v, want 1/2 50%%", got.Progress)
+	}
+}
+
+func TestGetJobExposesRecordingWarnings(t *testing.T) {
+	repo := newFakeRepo()
+	store := newFakeStorage()
+	id := uuid.New()
+	want := []string{"segment seg-001 picture frozen for 0.800s from 2.000s (48 repeated frames)"}
+	body, err := json.Marshal(recording.RecordingResult{Warnings: want})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Put(recording.ResultArtifactKey(id), bytes.NewReader(body)); err != nil {
+		t.Fatal(err)
+	}
+	repo.jobs[id] = job.Job{ID: id, Status: job.StatusRecorded}
+
+	h := NewHandlers(repo, store, &fakeQueue{})
+	router := chi.NewRouter()
+	router.Get("/api/jobs/{id}", h.GetJob)
+
+	full := httptest.NewRecorder()
+	router.ServeHTTP(full, httptest.NewRequest(http.MethodGet, "/api/jobs/"+id.String(), nil))
+	if full.Code != http.StatusOK {
+		t.Fatalf("full GET status = %d: %s", full.Code, full.Body.String())
+	}
+	var gotFull jobResponse
+	if err := json.Unmarshal(full.Body.Bytes(), &gotFull); err != nil {
+		t.Fatalf("decode full job: %v", err)
+	}
+	if !reflect.DeepEqual(gotFull.RecordingWarnings, want) {
+		t.Fatalf("full recording_warnings = %v, want %v", gotFull.RecordingWarnings, want)
+	}
+
+	status := httptest.NewRecorder()
+	router.ServeHTTP(status, httptest.NewRequest(http.MethodGet, "/api/jobs/"+id.String()+"?view=status", nil))
+	if status.Code != http.StatusOK {
+		t.Fatalf("status GET = %d: %s", status.Code, status.Body.String())
+	}
+	var gotStatus jobStatusResponse
+	if err := json.Unmarshal(status.Body.Bytes(), &gotStatus); err != nil {
+		t.Fatalf("decode status: %v", err)
+	}
+	if !reflect.DeepEqual(gotStatus.RecordingWarnings, want) {
+		t.Fatalf("status recording_warnings = %v, want %v", gotStatus.RecordingWarnings, want)
 	}
 }

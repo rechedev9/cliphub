@@ -262,9 +262,12 @@ func BuildCompilationFFmpegCommand(ffmpegPath string, short ShortEdit) []string 
 		"-v", "error",
 	}
 	for _, part := range short.Parts {
+		if part.SourceStartSeconds > 0 {
+			command = append(command, "-ss", fmt.Sprintf("%.3f", part.SourceStartSeconds))
+		}
 		// Input-level trim keeps the concat filtergraph untouched while the
 		// tail-trimmed part durations stay the timeline source of truth.
-		if short.TailTrimSeconds > 0 && len(part.Kills) > 0 {
+		if part.IsHook || (short.TailTrimSeconds > 0 && len(part.Kills) > 0) {
 			command = append(command, "-t", fmt.Sprintf("%.3f", part.DurationSeconds))
 		}
 		command = append(command, "-i", part.Input)
@@ -308,7 +311,7 @@ func CompilationFilter(short ShortEdit) string {
 		partShort.SegmentOrdinal = i + 1
 		partShort.SegmentTotal = len(short.Parts)
 		world := ""
-		if !isVictimReplayPart(part) {
+		if !isVictimReplayPart(part) && !part.IsHook {
 			world = worldOverlayFilter(short, part.SegmentID)
 		}
 		partDuration := compilationPartDuration(short, part)
@@ -721,7 +724,7 @@ func voiceMixWindow(part ShortPart, tickrate int, partDuration float64) (start, 
 
 func voiceMixFilter(short ShortEdit, partIdx int, part ShortPart, gameLabel string, partDuration float64) string {
 	start, end := voiceMixWindow(part, short.VoiceTickrate, partDuration)
-	if len(short.VoiceTracks) == 0 || short.VoiceTickrate <= 0 || end <= start || isSlowMotion(part) || isVictimReplayPart(part) {
+	if len(short.VoiceTracks) == 0 || short.VoiceTickrate <= 0 || end <= start || isSlowMotion(part) || isVictimReplayPart(part) || part.IsHook {
 		return ""
 	}
 	base := voiceInputStart(short)

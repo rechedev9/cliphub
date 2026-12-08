@@ -225,7 +225,7 @@ export async function forwardError(res: Response): Promise<Response> {
 const NO_STORE_CACHE_CONTROL = 'no-store';
 
 const STREAM_REQUEST_HEADERS = ['range', 'if-modified-since', 'if-none-match', 'if-range'] as const;
-const STREAM_RESPONSE_HEADERS = ['content-length', 'content-range', 'accept-ranges', 'last-modified', 'etag'] as const;
+const STREAM_RESPONSE_HEADERS = ['content-length', 'content-range', 'accept-ranges', 'last-modified', 'etag', 'content-disposition'] as const;
 
 /**
  * Cache-Control for a proxied binary whose durable key can never be rewritten,

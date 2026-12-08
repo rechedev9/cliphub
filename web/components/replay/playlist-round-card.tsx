@@ -2,7 +2,7 @@
 
 import { useId, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { ChevronDown, ExternalLink, SendHorizontal, Trash2 } from 'lucide-react';
+import { ChevronDown, Clapperboard, ExternalLink, SendHorizontal, Trash2 } from 'lucide-react';
 import type { ReplayRef } from '@/lib/analysis/replay-link';
 import { MAX_PLAYLIST_COMMENT, patchPlaylistRound, removePlaylistRound, type PlaylistRound, type SavedPlaylist } from '@/lib/api/playlists';
 import { PLAYLISTS_HREF, playlistRound } from '@/lib/replay/saved-playlist';
@@ -28,13 +28,13 @@ const SAVE_COPY: Record<SaveState, string> = {
  * The card over the map for the round on screen: the playlist's name, take the
  * round out, open the playlists, fold, and the comment the team reads while it plays.
  */
-export function PlaylistRoundCard({ playlist, current, onChange }: { playlist: SavedPlaylist; current: ReplayRef | undefined; onChange: (next: SavedPlaylist) => void }): ReactNode {
+export function PlaylistRoundCard({ playlist, current, onChange, onCreateVideo }: { playlist: SavedPlaylist; current: ReplayRef | undefined; onChange: (next: SavedPlaylist) => void; onCreateVideo?: () => void }): ReactNode {
   const round = current === undefined ? undefined : playlistRound(playlist, current);
   if (round === undefined) return null;
-  return <RoundCard key={roundKey(round)} playlist={playlist} round={round} onChange={onChange} />;
+  return <RoundCard key={roundKey(round)} playlist={playlist} round={round} onChange={onChange} onCreateVideo={onCreateVideo} />;
 }
 
-function RoundCard({ playlist, round, onChange }: { playlist: SavedPlaylist; round: PlaylistRound; onChange: (next: SavedPlaylist) => void }): ReactNode {
+function RoundCard({ playlist, round, onChange, onCreateVideo }: { playlist: SavedPlaylist; round: PlaylistRound; onChange: (next: SavedPlaylist) => void; onCreateVideo?: () => void }): ReactNode {
   const [open, setOpen] = useState(true);
   const [text, setText] = useState(round.comment);
   const [state, setState] = useState<SaveState>('idle');
@@ -71,6 +71,11 @@ function RoundCard({ playlist, round, onChange }: { playlist: SavedPlaylist; rou
         <h3 className="min-w-0 flex-1 truncate text-meta font-semibold tracking-wide text-fg-1 uppercase" title={playlist.name}>
           {playlist.name}
         </h3>
+        {onCreateVideo ? (
+          <Button type="button" size="icon-xs" variant="ghost" aria-label={`Crear vídeo de ${playlist.name}`} title="Crear vídeo de esta playlist" onClick={onCreateVideo}>
+            <Clapperboard aria-hidden />
+          </Button>
+        ) : null}
         <Button type="button" size="icon-xs" variant="ghost" disabled={removing} aria-label={`Quitar la ronda ${round.round} de la playlist`} title="Quitar de la playlist" onClick={() => void remove()}>
           <Trash2 aria-hidden />
         </Button>

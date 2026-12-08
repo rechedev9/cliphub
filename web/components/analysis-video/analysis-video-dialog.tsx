@@ -10,14 +10,17 @@ import {
   actionBlocker,
   analysisVideoHref,
   defaultVideoPlayer,
+  saveReviewRoundTitles,
   videoPlayers,
   type AnalysisVideoAction,
+  type RoundTitleEntry,
   type VideoSource,
 } from '@/lib/library/analysis-video';
 import { matchTitle, teamByKey, teamLabel, withoutDemo, withoutDemoReason } from '@/lib/library/partidas';
 import { formatShortDate } from '@/lib/format';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
@@ -51,6 +54,8 @@ export function AnalysisVideoDialog({ sources, onClose, selected, teamId, steamI
   const [match, setMatch] = useState<LibraryMatch | null | 'failed' | 'offline'>(null);
   const [checked, setChecked] = useState<ReadonlySet<number>>(() => new Set(selected ?? source?.rounds ?? []));
   const [player, setPlayer] = useState<string>('');
+  const [roundTitles, setRoundTitles] = useState<ReadonlyMap<number, string>>(() => initialRoundTitles(source));
+  const [showTitles, setShowTitles] = useState<boolean>(() => (source?.roundTitles?.length ?? 0) > 0);
   const [busy, setBusy] = useState<AnalysisVideoAction | null>(null);
   const [error, setError] = useState<string | null>(null);
   const matchId = source?.matchId ?? '';
@@ -74,9 +79,21 @@ export function AnalysisVideoDialog({ sources, onClose, selected, teamId, steamI
   }, [matchId, teamId, steamId]);
 
   function chooseSource(index: number): void {
+    const nextSource = sources[index];
     setSourceIndex(index);
-    setChecked(new Set(sources[index]?.rounds ?? []));
+    setChecked(new Set(nextSource?.rounds ?? []));
+    setRoundTitles(initialRoundTitles(nextSource));
+    setShowTitles((nextSource?.roundTitles?.length ?? 0) > 0);
     setError(null);
+  }
+
+  function updateRoundTitle(round: number, value: string): void {
+    setRoundTitles((current) => {
+      const next = new Map(current);
+      if (value === '') next.delete(round);
+      else next.set(round, value);
+      return next;
+    });
   }
 
   function toggle(round: number): void {
@@ -96,6 +113,14 @@ export function AnalysisVideoDialog({ sources, onClose, selected, teamId, steamI
     setError(null);
     try {
       const job = await createPlayerJob(match.demo_id, player);
+      if (action === 'review') {
+        const entries: RoundTitleEntry[] = [];
+        for (const r of rounds) {
+          const text = (roundTitles.get(r) ?? '').trim();
+          if (text !== '') entries.push({ round: r, title: text });
+        }
+        saveReviewRoundTitles(job.job_id, entries);
+      }
       router.push(analysisVideoHref(action, job.job_id, rounds));
     } catch (failure) {
       setError(isLibraryOffline(failure) ? offlineMessage() : 'No se pudo preparar el vídeo de esta partida.');
@@ -191,6 +216,35 @@ export function AnalysisVideoDialog({ sources, onClose, selected, teamId, steamI
               )}
             </div>
 
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-meta text-fg-3">Tarjetas de título por ronda (opcional)</span>
+                <button
+                  type="button"
+                  onClick={() => setShowTitles((current) => !current)}
+                  className="text-meta text-primary hover:underline"
+                >
+                  {showTitles ? 'Ocultar' : 'Añadir notas'}
+                </button>
+              </div>
+              {showTitles && rounds.length > 0 ? (
+                <div className="flex max-h-36 flex-col gap-1.5 overflow-y-auto rounded-md border border-border-subtle p-2">
+                  {rounds.map((round) => (
+                    <label key={round} className="flex items-center gap-2 text-meta">
+                      <span className="w-9 shrink-0 font-mono tabular-nums text-fg-2">R{round}</span>
+                      <Input
+                        value={roundTitles.get(round) ?? ''}
+                        maxLength={240}
+                        placeholder="Título o comentario breve al inicio de la ronda"
+                        onChange={(event) => updateRoundTitle(round, event.target.value)}
+                        className="h-7 text-body-sm"
+                      />
+                    </label>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+
             <ul className="flex flex-col gap-2">
               {ANALYSIS_VIDEO_ACTIONS.map((action) => {
                 const meta = ANALYSIS_VIDEO_ACTION[action];
@@ -229,6 +283,15 @@ export function AnalysisVideoDialog({ sources, onClose, selected, teamId, steamI
       </DialogContent>
     </Dialog>
   );
+}
+
+function initialRoundTitles(source: VideoSource | undefined): Map<number, string> {
+  const map = new Map<number, string>();
+  for (const item of source?.roundTitles ?? []) {
+    const trimmed = item.title.trim();
+    if (trimmed !== '') map.set(item.round, trimmed);
+  }
+  return map;
 }
 
 function MatchPending({ state }: { state: null | 'failed' | 'offline' | LibraryMatch }): ReactNode {

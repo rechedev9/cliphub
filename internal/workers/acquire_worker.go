@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/hibiken/asynq"
 
+	"github.com/rechedev9/cliphub/internal/events"
 	"github.com/rechedev9/cliphub/internal/obs"
 	"github.com/rechedev9/cliphub/internal/storage"
 	"github.com/rechedev9/cliphub/internal/streamclips"
@@ -60,6 +61,7 @@ type AcquireWorker struct {
 	fetcher vodfetch.Fetcher
 	prober  streamclips.Prober
 	runner  commandRunner
+	events  events.Publisher
 }
 
 func NewAcquireWorker(repo StreamAcquireRepository, store storage.Storage, cfg AcquireWorkerConfig) *AcquireWorker {
@@ -138,8 +140,17 @@ func (w *AcquireWorker) acquire(ctx context.Context, j streamclips.Job) error {
 		}
 		defer cancel()
 		fetcher := w.fetcher
-		fetcher.OnProgress = func(p vodfetch.Progress) { cfg.Progress.Set(j.ID, p) }
-		defer cfg.Progress.Clear(j.ID)
+		throttle := newProgressEventThrottle(time.Second)
+		fetcher.OnProgress = func(p vodfetch.Progress) {
+			cfg.Progress.Set(j.ID, p)
+			if throttle.allow(j.ID) {
+				publishWorkerEvent(w.events, events.TopicStreams, "acquire_progress", j.ID.String())
+			}
+		}
+		defer func() {
+			cfg.Progress.Clear(j.ID)
+			throttle.clear(j.ID)
+		}()
 		result, err := fetcher.Download(runCtx, j.SourceURL, destPath)
 		if err != nil {
 			return err

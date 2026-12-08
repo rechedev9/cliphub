@@ -6,7 +6,9 @@ import {
   DEMO_INCOMPATIBLE_PREFIX,
   FAILED_STRIP_LABEL,
   JOB_CAPTURE_FAILURE_MESSAGE,
+  JOB_CAPTURE_PICTURE_INVALID_MESSAGE,
   JOB_CAPTURE_STALLED_MESSAGE,
+  JOB_CS2_RUNNING_MESSAGE,
   JOB_FAILED_TITLE,
   JOB_GENERIC_FAILURE_MESSAGE,
   JOB_RECAPTURE_FAILURE_MESSAGE,
@@ -374,4 +376,46 @@ test('recorder exit 6 asks for a Studio restart to fetch the new HLAE, with no p
     }
     assert.equal(jobFailureTitle(reason), FAILED_STRIP_LABEL.capture, reason);
   }
+});
+
+test('cs2 already running tells the user to close CS2 and is retryable on reels', () => {
+  const reasons = [
+    'cs2.exe is already running; close it before recording',
+    'cs2.exe is already running; close it before starting an HLAE capture',
+    'recorder failed: cs2.exe is already running; close it before recording',
+    'cs2_running: close cs2.exe before recording',
+  ];
+  for (const reason of reasons) {
+    for (const context of [{}, { fullDemo: true, fullDemoPlannerVersion: 'full-demo-editorial-v1' }]) {
+      const reel = parseFailureReason(reason, context);
+      assert.equal(reel.kind, 'cs2-running', reason);
+      assert.equal(reel.retryCanHelp, true, reason);
+      assert.match(reel.message, /^Cierra CS2 para grabar\./, reason);
+    }
+    const job = parseFailureReason(reason, { job: true });
+    assert.equal(job.kind, 'cs2-running', reason);
+    assert.equal(job.retryCanHelp, false, reason);
+    assert.equal(job.message, JOB_CS2_RUNNING_MESSAGE, reason);
+    assert.doesNotMatch(job.message, /Elimínala de Partidas|Reintenta|reintenta/, reason);
+    assert.equal(jobFailureTitle(reason), FAILED_STRIP_LABEL.capture, reason);
+  }
+});
+
+test('invalid picture capture explains overlays and offers retry on reels, not on failed jobs', () => {
+  const reason = 'capture_picture_invalid: seg-002 (black picture (mean luma 16.0)); disable overlays or check CS2 video settings and retry';
+  const reel = parseFailureReason(reason);
+  assert.equal(reel.kind, 'capture-picture-invalid');
+  assert.equal(reel.retryCanHelp, true);
+  assert.match(reel.message, /negro o congelada/);
+  assert.doesNotMatch(reel.message, /seg-002|\u2014|\u2013/);
+
+  const fullDemo = parseFailureReason(reason, { fullDemo: true, fullDemoPlannerVersion: 'full-demo-editorial-v1' });
+  assert.equal(fullDemo.kind, 'capture-picture-invalid');
+  assert.equal(fullDemo.retryCanHelp, true);
+
+  const job = parseFailureReason(reason, { job: true });
+  assert.equal(job.kind, 'capture-picture-invalid');
+  assert.equal(job.retryCanHelp, false);
+  assert.equal(job.message, JOB_CAPTURE_PICTURE_INVALID_MESSAGE);
+  assert.equal(jobFailureTitle(reason), FAILED_STRIP_LABEL.capture);
 });
