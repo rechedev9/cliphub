@@ -118,6 +118,8 @@ func registerHUDThemeTools(server *mcp.Server, s *studio) {
 			return approveAndDelete(req, approvalSpec{Tool: "delete_hud_theme", JobID: in.ID, Request: theme.UpdatedAt, Summary: summary, Given: in.Approve, Question: "¿Borrar ahora?"},
 				func() error { return c.DeleteHUDTheme(ctx, in.ID) })
 		})
+
+	registerHUDGalleryTools(server, s)
 }
 
 // resolveUserHUD turns a user theme id in hud into its catalog base and style.

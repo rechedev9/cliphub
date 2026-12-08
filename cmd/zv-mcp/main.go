@@ -107,7 +107,9 @@ A Full Demo (the whole match): choose_hud or list_hud_themes, plan_full_demo, th
 Every custom HUD design also draws round facts from the demo: players alive per side, a win streak of 4 or more,
 3K/4K/ACE, the defuse bar with or without kit and the round MVP (list_hud_themes shows).
 The user's own HUD themes (list_hud_themes custom) copy a catalog design with other colours and corner radius:
-save_hud_theme creates or edits one (up to 10), delete_hud_theme removes one, and its id goes in plan_full_demo hud.
+save_hud_theme creates or edits one (up to 10), delete_hud_theme removes one, export_hud_theme and import_hud_theme
+exchange them as versioned JSON, list_hud_gallery reads curated community themes, share_hud_theme submits one for
+moderation, and its id goes in plan_full_demo hud.
 plan_full_demo also takes compact_header, hide_inventory, round_win_banner, win_probability and the team names team_ct_start and
 team_t_start for the custom HUD scoreboard; they change only the render, never the capture.
 plan_full_demo intro_design picks the look of the player intro and final scoreboard: neon (default) or hud,
