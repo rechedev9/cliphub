@@ -55,7 +55,7 @@ export type Play = {
   /** Multi-POV matches only: whose POV the play uses. */
   player?: PlayPlayer;
   /** From the server moments (internal/moments): 0 to 1 rank, reason codes, clutch result and win chance swing. */
-  score?: number; scoreComponents?: ScoreComponent[]; killSpanSeconds?: number; reasons?: string[]; clutchWon?: boolean; winProbSwing?: number;
+  score?: number; personalScore?: number; userRating?: -1 | 0 | 1; scoreComponents?: ScoreComponent[]; killSpanSeconds?: number; reasons?: string[]; clutchWon?: boolean; winProbSwing?: number;
 };
 export type PlayDeath = { killer?: string; weapon?: string; headshot: boolean };
 export type PlaySide = 'CT' | 'T';

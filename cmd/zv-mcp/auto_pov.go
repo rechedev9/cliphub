@@ -78,6 +78,7 @@ func describeDirection(d moments.Direction) autoPOVOut {
 	for _, p := range d.Plays {
 		m := tuiclient.Moment{SegmentID: p.SegmentID, Player: p.Player, SteamID64: p.SteamID64, Round: p.Round, Side: p.Side,
 			ClutchVs: p.ClutchVs, ClutchWon: p.ClutchWon, WinProbSwing: p.WinProbSwing, DurationSeconds: p.DurationSeconds, Score: p.Score,
+			PersonalScore: p.PersonalScore, UserRating: p.UserRating,
 			ReasonCodes: p.ReasonCodes, Events: tuiclient.MomentEvents{Kills: p.Events.Kills, Headshots: p.Events.Headshots}, Weapons: p.Weapons, Victims: p.Victims}
 		out.Plays = append(out.Plays, autoPOVPlayOut{momentOut: describeMoment(m), Interest: p.Interest, Cues: p.Cues})
 	}

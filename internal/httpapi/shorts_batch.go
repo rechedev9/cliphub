@@ -33,7 +33,12 @@ func (h *Handlers) GetShortsBatch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, fmt.Sprintf("job moments are not ready (status=%s)", j.Status))
 		return
 	}
-	picked := moments.PickBatch(moments.Rank(*j.KillPlan), opts)
+	ranked, err := h.applyPersonalRanking(r.Context(), j.ID, moments.Rank(*j.KillPlan))
+	if err != nil {
+		internalError(w, "apply personal ranking", err)
+		return
+	}
+	picked := moments.PickBatch(ranked, opts)
 	out := shortsBatchResponse{MinScore: opts.MinScore, Limit: opts.Limit, SegmentIDs: make([]string, 0, len(picked)), Moments: picked}
 	for _, m := range picked {
 		out.SegmentIDs = append(out.SegmentIDs, m.SegmentID)

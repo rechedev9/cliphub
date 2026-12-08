@@ -20,6 +20,8 @@ function signedPoints(points: number): string {
 
 export function PlayScorePopover({ play }: { play: Play }): ReactNode {
   if (play.score === undefined) return null;
+  const displayScore = play.personalScore ?? play.score;
+  const personalDelta = play.personalScore !== undefined ? play.personalScore - play.score : 0;
   const components = play.scoreComponents ? sortedComponents(play.scoreComponents) : [];
   const maxPoints = components.reduce((acc, item) => Math.max(acc, Math.abs(item.points)), 0.01);
   const decisive = play.reasons?.includes('decisive_round') === true;
@@ -38,7 +40,7 @@ export function PlayScorePopover({ play }: { play: Play }): ReactNode {
             'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
           )}
         >
-          <span>{formatPlayScore(play.score)}</span>
+          <span>{formatPlayScore(displayScore)}</span>
           <HelpCircle aria-hidden className="size-3 text-fg-3" />
           <span className="font-sans font-medium text-fg-3">Por qué</span>
         </button>
@@ -47,8 +49,16 @@ export function PlayScorePopover({ play }: { play: Play }): ReactNode {
         <div className="flex flex-col gap-2.5">
           <div className="flex items-center justify-between gap-2 border-b border-border-subtle pb-2">
             <span className="font-display text-body-sm font-semibold text-fg-1">Puntuación</span>
-            <span className="font-mono text-body-sm font-bold tabular-nums text-fg-1">{formatPlayScore(play.score)}</span>
+            <span className="font-mono text-body-sm font-bold tabular-nums text-fg-1">{formatPlayScore(displayScore)}</span>
           </div>
+          {personalDelta !== 0 ? (
+            <div className="flex items-center justify-between gap-2 rounded-md bg-surface-2 px-2 py-1 text-meta">
+              <span className="text-fg-2">Base {formatPlayScore(play.score)}</span>
+              <span className={cn('font-mono tabular-nums', personalDelta > 0 ? 'text-primary' : 'text-destructive')}>
+                Personal {signedPoints(personalDelta)}
+              </span>
+            </div>
+          ) : null}
           {decisive || span ? (
             <div className="flex flex-wrap items-center gap-1.5">
               {decisive ? <StatusTag tone="primary">Ronda decisiva</StatusTag> : null}

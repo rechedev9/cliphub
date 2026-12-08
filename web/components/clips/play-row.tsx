@@ -1,10 +1,14 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Radar } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Radar, ThumbsDown, ThumbsUp } from 'lucide-react';
 import type { Play, PlaySide } from '@/lib/api/types';
 import { canPreviewPlay2D, playReplayHref } from '@/lib/analysis/replay-link';
+import { canRatePlay, submitPlayFeedback, type PlayRating } from '@/lib/api/play-feedback';
 import { currentEdition } from '@/lib/edition-routes';
+import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import { Button } from '@/components/ui/button';
 import { PlayThumbnail } from './play-thumbnail';
 import { playDescription, playSourceRange } from '@/lib/produce/play-details';
@@ -48,9 +52,34 @@ export type PlayRowProps = {
 
 /** A selectable play card; each selected card shows its output position. */
 export function PlayRow({ play, selected, reelPosition, ordinal, clashWith, note, tone = 'short', onToggle, onPreview2D }: PlayRowProps) {
+  const queryClient = useQueryClient();
+  const [pendingRating, setPendingRating] = useState<PlayRating | null>(null);
+  const [savingRating, setSavingRating] = useState(false);
   const blocked = !selected && clashWith !== undefined;
   const toneClasses = FORMAT_TONE[tone];
-  const canPreview = currentEdition() === 'desktop' && canPreviewPlay2D(play);
+  const isDesktop = currentEdition() === 'desktop';
+  const canPreview = isDesktop && canPreviewPlay2D(play);
+  const canRate = isDesktop && canRatePlay(play);
+  const activeRating: PlayRating = pendingRating ?? play.userRating ?? 0;
+
+  useEffect(() => {
+    setPendingRating(null);
+  }, [play.userRating]);
+
+  const handleRate = async (target: 1 | -1) => {
+    if (!canRate || savingRating) return;
+    const next: PlayRating = activeRating === target ? 0 : target;
+    setPendingRating(next);
+    setSavingRating(true);
+    try {
+      await submitPlayFeedback({ jobId: play.matchId, segmentId: play.id, rating: next });
+      await queryClient.invalidateQueries({ queryKey: studioQueryKeys.demos.clips(play.matchId) });
+    } catch {
+      setPendingRating(null);
+    } finally {
+      setSavingRating(false);
+    }
+  };
   return (
     <div
       className={cn(
@@ -109,6 +138,42 @@ export function PlayRow({ play, selected, reelPosition, ordinal, clashWith, note
         </span>
       </button>
       {play.score !== undefined ? <PlayScorePopover play={play} /> : null}
+      {canRate ? (
+        <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Valorar jugada">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            disabled={savingRating}
+            aria-pressed={activeRating === 1}
+            aria-label={activeRating === 1 ? 'Quitar me gusta' : 'Me gusta esta jugada'}
+            title="Buena jugada: prioriza jugadas parecidas"
+            onClick={() => void handleRate(1)}
+            className={cn(
+              'text-fg-3 hover:text-fg-1',
+              activeRating === 1 && 'bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary',
+            )}
+          >
+            <ThumbsUp aria-hidden />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            disabled={savingRating}
+            aria-pressed={activeRating === -1}
+            aria-label={activeRating === -1 ? 'Quitar no me gusta' : 'No me gusta esta jugada'}
+            title="No me convence: baja jugadas parecidas"
+            onClick={() => void handleRate(-1)}
+            className={cn(
+              'text-fg-3 hover:text-fg-1',
+              activeRating === -1 && 'bg-destructive/15 text-destructive hover:bg-destructive/20 hover:text-destructive',
+            )}
+          >
+            <ThumbsDown aria-hidden />
+          </Button>
+        </div>
+      ) : null}
       {canPreview && onPreview2D !== undefined ? (
         <Button
           type="button"

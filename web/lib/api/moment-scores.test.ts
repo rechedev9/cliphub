@@ -14,6 +14,8 @@ test('moments join plays by segment id and skip malformed rows', () => {
       {
         segment_id: 'seg-002',
         score: 0.7,
+        personal_score: 0.81,
+        user_rating: 1,
         score_components: [{ code: 'base', points: 0.2 }, { code: 'kills', points: 0.22 }, { code: 4, points: 1 }],
         kill_span_seconds: 3.6,
         reason_codes: ['clutch', 'clutch_won', 3],
@@ -29,6 +31,8 @@ test('moments join plays by segment id and skip malformed rows', () => {
   assert.deepEqual(
     {
       score: second.score,
+      personalScore: second.personalScore,
+      userRating: second.userRating,
       scoreComponents: second.scoreComponents,
       killSpanSeconds: second.killSpanSeconds,
       reasons: second.reasons,
@@ -37,6 +41,8 @@ test('moments join plays by segment id and skip malformed rows', () => {
     },
     {
       score: 0.7,
+      personalScore: 0.81,
+      userRating: 1,
       scoreComponents: [{ code: 'base', points: 0.2 }, { code: 'kills', points: 0.22 }],
       killSpanSeconds: 3.6,
       reasons: ['clutch', 'clutch_won'],

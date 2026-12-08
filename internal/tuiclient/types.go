@@ -165,6 +165,8 @@ type Moment struct {
 	DurationSeconds float64          `json:"duration_seconds"`
 	KillSpanSeconds float64          `json:"kill_span_seconds,omitempty"`
 	Score           float64          `json:"score"`
+	PersonalScore   float64          `json:"personal_score,omitempty"`
+	UserRating      int              `json:"user_rating,omitempty"`
 	ScoreComponents []ScoreComponent `json:"score_components,omitempty"`
 	ReasonCodes     []string         `json:"reason_codes"`
 	Events          MomentEvents     `json:"events"`

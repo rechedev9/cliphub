@@ -46,6 +46,13 @@ func (h *Handlers) GetAutoPOV(w http.ResponseWriter, r *http.Request) {
 		}
 		plan = parser.WithPreRoll(plan, preRoll, parser.FactsRoundStarts(facts))
 	}
+	feedback, err := h.loadPlayFeedback(r.Context())
+	if err != nil {
+		internalError(w, "list play feedback", err)
+		return
+	}
+	opts.JobID = j.ID
+	opts.Feedback = feedback
 	writeJSON(w, http.StatusOK, moments.Direct(plan, opts))
 }
 

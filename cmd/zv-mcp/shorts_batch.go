@@ -53,7 +53,7 @@ func (l shortLook) catalogPreset(ctx context.Context, c *tuiclient.Client) (stri
 
 type shortsBatchIn struct {
 	JobID    string  `json:"job_id"`
-	MinScore float64 `json:"min_score,omitempty" jsonschema:"lowest play score, 0 to 1, the score list_moments gives; 0 or unset uses 0.6 (about a triple kill, or a double with a clutch or a big win-chance swing)"`
+	MinScore float64 `json:"min_score,omitempty" jsonschema:"lowest play score, 0 to 1, using personal_score when available or score from list_moments; 0 or unset uses 0.6 (about a triple kill, or a double with a clutch or a big win-chance swing)"`
 	Limit    int     `json:"limit,omitempty" jsonschema:"most Shorts to make, 1 to 10; default 5"`
 	Preset   string  `json:"preset,omitempty" jsonschema:"preset name from list_presets; empty uses the default"`
 	Approve  string  `json:"approve,omitempty" jsonschema:"only when asked: the approval code from a previous call, after the user agreed"`
@@ -69,7 +69,7 @@ type shortsBatchOut struct {
 
 func registerShortsBatchTool(server *mcp.Server, s *studio) {
 	mcp.AddTool(server, &mcp.Tool{Name: "generate_shorts_batch", Meta: appToolMeta(jobProgressAppURI),
-		Description: "Auto-Shorts: one Short per great play of a parsed job, without picking plays by hand. Studio keeps the best play of each round whose score reaches min_score, " +
+		Description: "Auto-Shorts: one Short per great play of a parsed job, without picking plays by hand. Studio keeps the best play of each round whose personal_score (or score when unrated) reaches min_score, " +
 			"then the limit best of those, captures them all in one CS2 session and renders each as its own Short in one variant (list_videos lists them). " +
 			"The look takes the same options as generate_short (list_short_options). Not for death reels or a Full Demo. This opens CS2 full screen and records for minutes. " + startApprovalNote +
 			"If the result says needs_approval, show the summary and the plays, ask the user, and call again with the same arguments and approve set to approval_code only if they agree. " +

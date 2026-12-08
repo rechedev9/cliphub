@@ -91,6 +91,8 @@ func Routes(h *Handlers) chi.Router {
 	r.Get("/api/jobs/{id}/faceit-scoreboard", h.GetFaceitScoreboard)
 	r.Post("/api/jobs/{id}/parse", h.StartParse)
 	r.Get("/api/jobs/{id}/moments", h.GetMoments)
+	r.Put("/api/jobs/{id}/moments/{segment_id}/feedback", h.SetPlayFeedback)
+	r.Delete("/api/jobs/{id}/moments/{segment_id}/feedback", h.DeletePlayFeedback)
 	r.Get("/api/jobs/{id}/deaths", h.GetDeaths)
 	r.Post("/api/jobs/{id}/tactical", h.StartTacticalAnalysis)
 	r.Get("/api/jobs/{id}/tactical", h.GetTacticalDocument)

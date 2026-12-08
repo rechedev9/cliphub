@@ -173,6 +173,7 @@ type Handlers struct {
 	hudThemes                  HUDThemeRepository
 	brandKit                   BrandKitRepository
 	channelStyle               ChannelStyleRepository
+	playFeedback               PlayFeedbackRepository
 	lineups                    lineups.Catalog
 	practiceGame               practice.Game
 	references                 referenceCaches
@@ -732,16 +733,22 @@ func (h *Handlers) GetMoments(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	feedback, err := h.loadPlayFeedback(r.Context())
+	if err != nil {
+		internalError(w, "list play feedback", err)
+		return
+	}
 	// A filter reads side and clutch, which a moments file stored before they existed lacks.
 	if !filter.Empty() && j.KillPlan != nil {
 		doc := moments.Build(j.ID, *j.KillPlan)
+		doc.Moments = moments.ApplyPersonalRanking(j.ID, doc.Moments, feedback)
 		doc.Moments = moments.Apply(doc.Moments, filter)
 		writeJSON(w, http.StatusOK, doc)
 		return
 	}
 	if rc, err := h.storage.Open(moments.ArtifactKey(j.ID)); err == nil {
 		defer rc.Close()
-		if filter.Empty() {
+		if filter.Empty() && len(feedback) == 0 {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusOK)
 			_, _ = io.Copy(w, rc)
@@ -752,6 +759,7 @@ func (h *Handlers) GetMoments(w http.ResponseWriter, r *http.Request) {
 			internalError(w, "decode moments artifact", err)
 			return
 		}
+		doc.Moments = moments.ApplyPersonalRanking(j.ID, doc.Moments, feedback)
 		doc.Moments = moments.Apply(doc.Moments, filter)
 		writeJSON(w, http.StatusOK, doc)
 		return
@@ -764,6 +772,7 @@ func (h *Handlers) GetMoments(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	doc := moments.Build(j.ID, *j.KillPlan)
+	doc.Moments = moments.ApplyPersonalRanking(j.ID, doc.Moments, feedback)
 	doc.Moments = moments.Apply(doc.Moments, filter)
 	writeJSON(w, http.StatusOK, doc)
 }
@@ -1271,6 +1280,9 @@ func (h *Handlers) StartGenerate(w http.ResponseWriter, r *http.Request) {
 		internalError(w, "enqueue record task", err)
 		return
 	}
+	if !intent.Edit.DeathReel && !useRecapPlan && intent.Edit.FullDemo == nil && len(segmentIDs) > 0 {
+		h.recordRenderedPlays(r.Context(), j, segmentIDs)
+	}
 	writeJSON(w, http.StatusAccepted, map[string]any{"id": j.ID, "task": tasks.TypeRecordDemo, "variant": intent.Variant})
 }
 
@@ -1599,6 +1611,9 @@ func (h *Handlers) StartRenderVariant(w http.ResponseWriter, r *http.Request) {
 		}
 		internalError(w, "enqueue render task", err)
 		return
+	}
+	if editRequest.FullDemo == nil && !editRequest.MatchRecap && !editRequest.DeathReel && len(segmentIDs) > 0 {
+		h.recordRenderedPlays(r.Context(), j, segmentIDs)
 	}
 	writeJSON(w, http.StatusAccepted, map[string]any{
 		"id":         j.ID,
