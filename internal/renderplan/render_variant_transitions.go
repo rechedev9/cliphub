@@ -33,4 +33,5 @@ func (s *RenderVariantState) KeepPublishedArtifacts(previous *RenderVariantState
 	if previous.ArtifactPrefix != "" {
 		s.ArtifactPrefix = previous.ArtifactPrefix
 	}
+	s.SelectedCovers = cloneSelectedCovers(previous.SelectedCovers)
 }

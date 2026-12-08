@@ -21,6 +21,7 @@ export type RawRenderView = {
   warnings?: string[];
   videos?: string[];
   covers?: string[];
+  selected_covers?: Record<string, { kill_index?: number; time_seconds?: number; updated_at?: string }>;
   artifact_prefix?: string;
   segment_ids?: unknown;
   music?: unknown;
@@ -53,6 +54,7 @@ export type RenderView = {
   videoNames?: string[];
   coverName?: string;
   coverNames?: string[];
+  selectedCovers?: Record<string, { killIndex: number; timeSeconds: number; updatedAt?: string }>;
   artifactPrefix?: string;
   segmentIds?: string[];
   editConfig?: EditConfig;
@@ -91,6 +93,7 @@ export function parseRenderView(data: RawRenderView): RenderView {
   const videoNames = Array.isArray(data.videos)
     ? data.videos.filter((name): name is string => typeof name === 'string' && name.length > 0)
     : undefined;
+  const selectedCovers = parseSelectedCovers(data.selected_covers);
   return {
     status,
     failureReason: data.error,
@@ -99,11 +102,31 @@ export function parseRenderView(data: RawRenderView): RenderView {
     videoNames,
     coverName: coverNames?.[0],
     coverNames,
+    selectedCovers,
     artifactPrefix: data.artifact_prefix,
     segmentIds,
     editConfig: parseEffectiveEditConfig(data.edit),
     effectiveMusic: parseEffectiveRenderMusic(data.music),
   };
+}
+
+function parseSelectedCovers(
+  raw: RawRenderView['selected_covers'],
+): Record<string, { killIndex: number; timeSeconds: number; updatedAt?: string }> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out: Record<string, { killIndex: number; timeSeconds: number; updatedAt?: string }> = {};
+  let count = 0;
+  for (const [key, entry] of Object.entries(raw)) {
+    if (!entry || typeof entry !== 'object') continue;
+    if (typeof entry.kill_index !== 'number' || typeof entry.time_seconds !== 'number') continue;
+    out[key] = {
+      killIndex: entry.kill_index,
+      timeSeconds: entry.time_seconds,
+      updatedAt: typeof entry.updated_at === 'string' && entry.updated_at !== '' ? entry.updated_at : undefined,
+    };
+    count += 1;
+  }
+  return count > 0 ? out : undefined;
 }
 
 /**

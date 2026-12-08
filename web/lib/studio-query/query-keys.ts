@@ -52,6 +52,8 @@ export const studioQueryKeys = {
     fullDemoPlan: (jobId: string) => ['demos', 'detail', jobId, 'full-demo-plan'] as const,
     fullDemoCameraCandidates: (jobId: string) => ['demos', 'detail', jobId, 'full-demo-camera'] as const,
     versions: (jobId: string, variant: string) => ['demos', 'detail', jobId, 'versions', variant] as const,
+    coverCandidates: (jobId: string, variant: string, name: string) =>
+      ['demos', 'detail', jobId, 'cover-candidates', variant, name] as const,
   },
   videos: {
     all: ['videos'] as const,

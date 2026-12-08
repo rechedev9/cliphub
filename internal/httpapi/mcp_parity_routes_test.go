@@ -21,7 +21,6 @@ var routesWithoutMCPTool = map[Route]string{
 	get("/api/maps/{map}/calibration"):                                                   mediaFile,
 	get("/api/maps/{map}/shot"):                                                          mediaFile,
 	get("/api/jobs/{id}/renders/{variant}/captions/{name}"):                              mediaFile,
-	get("/api/jobs/{id}/renders/{variant}/covers/{name}"):                                mediaFile,
 	get("/api/jobs/{id}/renders/{variant}/gallery"):                                      mediaFile,
 	get("/api/jobs/{id}/renders/{variant}/revisions/{revision}/captions/{name}"):         mediaFile,
 	get("/api/jobs/{id}/renders/{variant}/revisions/{revision}/covers/{name}"):           mediaFile,

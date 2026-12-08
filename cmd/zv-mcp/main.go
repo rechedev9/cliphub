@@ -176,6 +176,9 @@ demo_incompatible, pov_demo and truncated_demo (the demo itself: use another one
 list_all_videos lists the videos of every recent job and stream (Mis vídeos) and the Shorts imported from the old cloud
 (delete_imported_video removes one); retry_video renders a failed Short
 again from its last finished version and change_video_music changes a Short's music, both without a new capture.
+For YouTube thumbnails on any finished video (Shorts or Full Demo): list_thumbnail_frames lists each kill moment's frame with
+preview URLs, select_video_cover picks one (or a timestamp) and persists it as the active cover, and export_thumbnail writes
+the active cover (falling back to the rendered MP4 for Full Demo) as a 1280x720 JPEG under 2 MB to a local .jpg file.
 Editing a finished video keeps every version: list_video_versions lists them with their options and MP4, and
 delete_video_version deletes an older one. To edit a Full Demo, call plan_full_demo with the changed options:
 needs_capture says whether render_full_demo opens CS2 (only missing_rounds are recorded) or only renders again; HUD

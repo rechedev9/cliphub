@@ -23,24 +23,31 @@ const (
 
 // RenderVariantState is the durable product-level state for one materialized
 // output variant. It intentionally stores artifact keys, not local paths.
+type SelectedCover struct {
+	KillIndex   int       `json:"kill_index"`
+	TimeSeconds float64   `json:"time_seconds"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
 type RenderVariantState struct {
-	FullDemo          *recapplan.Snapshot     `json:"full_demo,omitempty"`
-	SchemaVersion     string                  `json:"schema_version"`
-	JobID             uuid.UUID               `json:"job_id"`
-	Variant           string                  `json:"variant"`
-	Status            string                  `json:"status"`
-	Preset            string                  `json:"preset,omitempty"`
-	EditDocumentKey   string                  `json:"edit_document_key,omitempty"`
-	EditManifestKey   string                  `json:"edit_manifest_key,omitempty"`
-	RenderResultKey   string                  `json:"render_result_key,omitempty"`
-	PackManifestKey   string                  `json:"pack_manifest_key,omitempty"`
-	GalleryKey        string                  `json:"gallery_key,omitempty"`
-	PublishSummaryKey string                  `json:"publish_summary_key,omitempty"`
-	ArtifactPrefix    string                  `json:"artifact_prefix,omitempty"`
-	Warnings          []string                `json:"warnings,omitempty"`
-	Error             string                  `json:"error,omitempty"`
-	CreatedAt         time.Time               `json:"created_at"`
-	UpdatedAt         time.Time               `json:"updated_at"`
+	FullDemo          *recapplan.Snapshot      `json:"full_demo,omitempty"`
+	SchemaVersion     string                   `json:"schema_version"`
+	JobID             uuid.UUID                `json:"job_id"`
+	Variant           string                   `json:"variant"`
+	Status            string                   `json:"status"`
+	Preset            string                   `json:"preset,omitempty"`
+	EditDocumentKey   string                   `json:"edit_document_key,omitempty"`
+	EditManifestKey   string                   `json:"edit_manifest_key,omitempty"`
+	RenderResultKey   string                   `json:"render_result_key,omitempty"`
+	PackManifestKey   string                   `json:"pack_manifest_key,omitempty"`
+	GalleryKey        string                   `json:"gallery_key,omitempty"`
+	PublishSummaryKey string                   `json:"publish_summary_key,omitempty"`
+	ArtifactPrefix    string                   `json:"artifact_prefix,omitempty"`
+	SelectedCovers    map[string]SelectedCover `json:"selected_covers,omitempty"`
+	Warnings          []string                 `json:"warnings,omitempty"`
+	Error             string                   `json:"error,omitempty"`
+	CreatedAt         time.Time                `json:"created_at"`
+	UpdatedAt         time.Time                `json:"updated_at"`
 }
 
 type NewRenderVariantStateOptions struct {
@@ -56,6 +63,7 @@ type NewRenderVariantStateOptions struct {
 	GalleryKey        string
 	PublishSummaryKey string
 	ArtifactPrefix    string
+	SelectedCovers    map[string]SelectedCover
 	Warnings          []string
 	Error             string
 	Now               time.Time
@@ -162,6 +170,7 @@ func NewRenderVariantStateForLoadout(opts NewRenderVariantStateForLoadoutOptions
 	if err != nil {
 		return RenderVariantState{}, err
 	}
+	var selectedCovers map[string]SelectedCover
 	if opts.RevisionID == uuid.Nil &&
 		opts.Previous != nil &&
 		opts.Previous.ArtifactPrefix != "" &&
@@ -180,6 +189,7 @@ func NewRenderVariantStateForLoadout(opts NewRenderVariantStateForLoadoutOptions
 			GalleryKey:        opts.Previous.GalleryKey,
 			PublishSummaryKey: opts.Previous.PublishSummaryKey,
 		}
+		selectedCovers = cloneSelectedCovers(opts.Previous.SelectedCovers)
 	}
 	return NewRenderVariantState(NewRenderVariantStateOptions{
 		FullDemo:          opts.FullDemo,
@@ -194,6 +204,7 @@ func NewRenderVariantStateForLoadout(opts NewRenderVariantStateForLoadoutOptions
 		GalleryKey:        refs.GalleryKey,
 		PublishSummaryKey: refs.PublishSummaryKey,
 		ArtifactPrefix:    refs.Prefix,
+		SelectedCovers:    selectedCovers,
 		Warnings:          opts.Warnings,
 		Error:             opts.Error,
 		Now:               opts.Now,
@@ -229,9 +240,21 @@ func NewRenderVariantState(opts NewRenderVariantStateOptions) RenderVariantState
 		GalleryKey:        opts.GalleryKey,
 		PublishSummaryKey: opts.PublishSummaryKey,
 		ArtifactPrefix:    opts.ArtifactPrefix,
+		SelectedCovers:    cloneSelectedCovers(opts.SelectedCovers),
 		Warnings:          warnings,
 		Error:             opts.Error,
 		CreatedAt:         createdAt,
 		UpdatedAt:         now,
 	}
+}
+
+func cloneSelectedCovers(src map[string]SelectedCover) map[string]SelectedCover {
+	if len(src) == 0 {
+		return nil
+	}
+	out := make(map[string]SelectedCover, len(src))
+	for k, v := range src {
+		out[k] = v
+	}
+	return out
 }

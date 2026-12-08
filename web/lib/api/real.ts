@@ -1,5 +1,5 @@
 import type { ApiClient, ScanDemoOptions } from './client.ts';
-import { pinRenderRevision, renderRevisionFromPrefix } from './render-revision.ts';
+import { pinCoverRevision, pinRenderRevision, renderRevisionFromPrefix } from './render-revision.ts';
 import { applyMusicChoice, musicChoicesEqual, titleWithMusicSuffix, type MusicChoice } from './reel-music.ts';
 import type { Match, Play, Song, Video, FeedItem, RenderMode, DemoPlayer, Preset, EditConfig, CaptureReadiness, CaptureTool, CaptureStatus, RosterMatch, ScannedDemo, SeriesDemo, JobStatusView } from './types.ts';
 import { JOB_WAIT_TIMEOUT_CODE, MATCH_STATUS_FAILED, PLAN_READY_STATUSES, ROSTER_READY_STATUSES, SCAN_PENDING_STATUSES } from './types.ts';
@@ -165,7 +165,7 @@ export class RealApiClient implements ApiClient {
   private readonly jobGoneTicks = new Map<string, number>();
   private readonly readyWithoutVideoTicks = new Map<string, number>();
   private readonly captures = new RecordAdmissions();
-  private readonly artifactNames = new Map<string, { video: string; cover?: string; covers?: string[]; revision?: string }>();
+  private readonly artifactNames = new Map<string, { video: string; cover?: string; covers?: string[]; revision?: string; coverVersion?: string }>();
   private readonly seriesMatches = new Map<string, RosterMatch>();
   private readonly redrivenRevisions = new Map<string, RedrivenRevision>();
   private readonly driveLatch = new Map<string, { failureReason: string; retryAction: ReelAction }>();
@@ -870,7 +870,7 @@ export class RealApiClient implements ApiClient {
     const render = await this.renderForReconcile(intent, job.status, prefetched);
     // Use the editor's real artifact names instead of guessing from segment ids.
     if (render.videoName) {
-      const names: { video: string; cover?: string; covers?: string[]; revision?: string } = { video: render.videoName };
+      const names: { video: string; cover?: string; covers?: string[]; revision?: string; coverVersion?: string } = { video: render.videoName };
       if (intent.editConfig.fullDemo) names.revision = renderRevisionFromPrefix(render.artifactPrefix, intent.jobId, variantOf(intent));
       if (render.coverNames && render.coverNames.length > 0) {
         names.covers = render.coverNames;
@@ -879,6 +879,7 @@ export class RealApiClient implements ApiClient {
         names.cover = render.coverName;
         names.covers = [render.coverName];
       }
+      if (names.cover) names.coverVersion = render.selectedCovers?.[names.cover]?.updatedAt;
       this.artifactNames.set(intent.videoId, names);
     }
     // Job/render state would re-derive `record` every tick; the latch holds until an explicit action.
@@ -971,13 +972,10 @@ export class RealApiClient implements ApiClient {
         intent.selectedCoverName && names.covers?.includes(intent.selectedCoverName)
           ? intent.selectedCoverName
           : undefined;
-      if (approvedCover) {
-        next.selectedCoverName = approvedCover;
-        next.thumbnailUrl = pinRenderRevision(dp.coverUrl(intent.jobId, variant, approvedCover), names.revision);
-      } else if (names.cover) {
-        // Preview the first candidate without treating it as approved.
-        next.thumbnailUrl = pinRenderRevision(dp.coverUrl(intent.jobId, variant, names.cover), names.revision);
-      }
+      const cover = approvedCover ?? names.cover;
+      if (approvedCover) next.selectedCoverName = approvedCover;
+      // Preview the first candidate without treating it as approved.
+      if (cover) next.thumbnailUrl = pinCoverRevision(dp.coverUrl(intent.jobId, variant, cover), names.revision, names.coverVersion);
     }
     this.reels.set(intent.videoId, next);
   }

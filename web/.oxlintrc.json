@@ -118,6 +118,7 @@
         "components/videos/library-music-dialog.tsx",
         "components/videos/publish-guidance-panel.tsx",
         "components/videos/publish-steps.tsx",
+        "components/videos/thumbnail-picker.tsx",
         "components/videos/video-player-dialog.tsx",
         "components/videos/video-poster.tsx",
         "components/videos/video-versions-dialog.tsx",

@@ -263,7 +263,7 @@ export default function PublishPage({ params, searchParams }: PublishPageProps):
       }
     >
       <div className="flex flex-col gap-4">
-        <PublishSteps video={video} file={shown} />
+        <PublishSteps video={video} file={shown} onCoverSelected={() => void videoQuery.refetch()} />
         <FullDemoEvidence video={video} />
       </div>
 

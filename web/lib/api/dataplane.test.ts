@@ -34,6 +34,10 @@ test('targets the same-origin /api/demos proxy with no auth header', () => {
     `/api/demos/${JOB}/renders/viral-60-clean/videos/a_b/publish-assistant?days=7`,
   );
   assert.equal(dp.coverUrl(JOB, 'viral-60-clean', 'a_b'), `/api/demos/${JOB}/renders/viral-60-clean/covers/a_b`);
+  assert.equal(dp.thumbnailUrl(JOB, 'viral-60-clean', 'a_b'), `/api/demos/${JOB}/renders/viral-60-clean/covers/a_b/thumbnail`);
+  assert.equal(dp.coverCandidatesUrl(JOB, 'viral-60-clean', 'a_b'), `/api/demos/${JOB}/renders/viral-60-clean/covers/a_b/candidates`);
+  assert.equal(dp.coverCandidatePreviewUrl(JOB, 'viral-60-clean', 'a_b', 2), `/api/demos/${JOB}/renders/viral-60-clean/covers/a_b/candidates/2`);
+  assert.equal(dp.selectCoverUrl(JOB, 'viral-60-clean'), `/api/demos/${JOB}/renders/viral-60-clean/covers/select`);
   assert.equal(dp.capabilitiesUrl, '/api/capabilities');
 });
 test('reads the proxy scan response key and posts { steamId }', () => {

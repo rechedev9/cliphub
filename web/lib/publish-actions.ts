@@ -60,6 +60,11 @@ export function publishMP4FileName(title: string): string {
   return `${safeTitle}.mp4`;
 }
 
+export function publishThumbnailFileName(title: string): string {
+  const safeTitle = title.trim().replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-') || 'cliphub-reel';
+  return `${safeTitle}-miniatura.jpg`;
+}
+
 export function downloadPublishMP4({ url, title }: { url: string; title: string }): void {
   const anchor = document.createElement('a');
   anchor.href = url;
@@ -69,6 +74,16 @@ export function downloadPublishMP4({ url, title }: { url: string; title: string 
   anchor.click();
   anchor.remove();
   recordRendererFunnel('funnel.video_exported');
+}
+
+export function downloadPublishThumbnail({ url, title }: { url: string; title: string }): void {
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = publishThumbnailFileName(title);
+  anchor.rel = 'noopener';
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
 }
 
 export function openYouTubeStudio(): void {
