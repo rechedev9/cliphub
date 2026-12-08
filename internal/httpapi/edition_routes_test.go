@@ -22,6 +22,7 @@ var desktopOnlyRoutes = map[Route]string{
 	post("/api/library/jobs/{jobId}"):                                     "capture jobs",
 	post("/api/library/matches/{id}/tactical/rounds/{round}/bot-replay"):  "launches CS2",
 	post("/api/library/matches/{id}/replay-video"):                        "renders a video with FFmpeg",
+	get("/api/library/matches/{id}/player-card/png"):                      "renders a PNG with Studio's Chromium",
 	get("/api/library/replay-videos/{video}"):                             "a rendered video",
 	post("/api/library/matches/{id}/voice"):                               "imports audio from this PC",
 	get("/api/library/matches/{id}/voice/tracks/{track}/audio"):           "the audio stays on the PC that imported it",

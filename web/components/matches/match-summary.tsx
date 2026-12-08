@@ -20,6 +20,7 @@ export function MatchSummary({
   onMatchChange,
   onDemoChange,
   onOpenReplay,
+  onOpenCard,
 }: {
   match: LibraryMatch;
   demo: LibraryDemo;
@@ -27,6 +28,7 @@ export function MatchSummary({
   onMatchChange: (match: LibraryMatch) => void;
   onDemoChange: (demo: LibraryDemo) => void;
   onOpenReplay: () => void;
+  onOpenCard?: ((steamId: string) => void) | undefined;
 }): ReactNode {
   const rounds = useMatchRoundRows(match.id);
   const ctStart = teamByKey(match, 'ct-start');
@@ -62,6 +64,7 @@ export function MatchSummary({
             bestAdr={bestAdr}
             onMatchChange={onMatchChange}
             onOpenReplay={onOpenReplay}
+            onOpenCard={onOpenCard}
           />
         ))}
       </div>

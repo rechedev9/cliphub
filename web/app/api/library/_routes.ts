@@ -168,6 +168,9 @@ const MATCH_KEYS = [
   'teams', 'players', 'demo_title', 'created_at', 'updated_at',
 ];
 const SCOUT_QUERY = ['map', 'side', 'from', 'to', 'opponent_id', 'match_id', 'lineup'];
+const LIBRARY_PLAYER_CARD_KEYS = [
+  'match_id', 'template', 'size', 'templates', 'card', 'players', 'image', 'image_data', 'brand', 'studio_mark', 'svg',
+] as const;
 const TEAM_KEYS = ['id', 'name', 'aliases', 'match_count', 'roster', 'own', 'hltv_rank', 'created_at', 'updated_at'];
 const PLAYER_KEYS = [
   'steamid64', 'nick', 'nicks', 'faceit_player_id', 'faceit_nickname', 'match_count', 'teams', 'created_at', 'updated_at',
@@ -221,6 +224,8 @@ export const LIBRARY_ROUTES: readonly LibraryRoute[] = [
     response: json(BOT_REPLAY_KEYS),
   },
   { method: 'GET', segments: ['matches', UUID, 'metrics'], response: json(METRICS_KEYS) },
+  { method: 'GET', segments: ['matches', UUID, 'player-card'], query: ['steamid', 'template', 'size', 'language'], response: json(LIBRARY_PLAYER_CARD_KEYS) },
+  { method: 'GET', segments: ['matches', UUID, 'player-card', 'png'], query: ['steamid', 'template', 'size', 'language'], response: { kind: 'stream' } },
   { method: 'GET', segments: ['matches', UUID, 'voice'], response: json(VOICE_KEYS) },
   { method: 'POST', segments: ['matches', UUID, 'voice'], body: { kind: 'multipart', maxBytes: VOICE_UPLOAD_BYTES }, response: json(VOICE_IMPORT_KEYS) },
   { method: 'PATCH', segments: ['matches', UUID, 'voice'], body: fields(VOICE_SYNC_FIELDS), response: json(VOICE_KEYS) },

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Pencil, Radar } from 'lucide-react';
+import { IdCard, Pencil, Radar } from 'lucide-react';
 import {
   assignLibraryMatchTeam,
   listLibraryTeams,
@@ -47,6 +47,7 @@ export function MatchTeamPanel({
   bestAdr,
   onMatchChange,
   onOpenReplay,
+  onOpenCard,
 }: {
   match: LibraryMatch;
   team: LibraryMatchTeam;
@@ -55,6 +56,7 @@ export function MatchTeamPanel({
   bestAdr: { steamid64: string; adr: number } | null;
   onMatchChange: (match: LibraryMatch) => void;
   onOpenReplay: () => void;
+  onOpenCard?: ((steamId: string) => void) | undefined;
 }): ReactNode {
   const [editing, setEditing] = useState(false);
   const players = (match.players ?? [])
@@ -113,6 +115,7 @@ export function MatchTeamPanel({
                   maxAdr={bestAdr?.adr ?? 0}
                   pathname={pathname}
                   onOpenReplay={onOpenReplay}
+                  onOpenCard={onOpenCard}
                 />
               ))}
             </tbody>
@@ -139,12 +142,14 @@ function PlayerRow({
   maxAdr,
   pathname,
   onOpenReplay,
+  onOpenCard,
 }: {
   player: LibraryMatchPlayer;
   best: boolean;
   maxAdr: number;
   pathname: string;
   onOpenReplay: () => void;
+  onOpenCard?: ((steamId: string) => void) | undefined;
 }): ReactNode {
   const name = player.name || player.steamid64;
   const diff = player.kills - player.deaths;
@@ -159,12 +164,23 @@ function PlayerRow({
             {name}
           </Link>
           {best ? <Badge variant="outline" className="hidden @[30rem]/content:inline-flex">Mejor ADR</Badge> : null}
+          {onOpenCard ? (
+            <button
+              type="button"
+              onClick={() => onOpenCard(player.steamid64)}
+              aria-label={`Tarjeta post-partida de ${name}`}
+              title={`Tarjeta post-partida de ${name}`}
+              className={cn('ml-auto grid size-7 shrink-0 place-items-center rounded-sm text-fg-3 hover:bg-surface-4 hover:text-fg-1', FOCUS_RING)}
+            >
+              <IdCard aria-hidden className="size-3.5" />
+            </button>
+          ) : null}
           <Link
             href={rounds}
             onClick={onOpenReplay}
             aria-label={`Ver las ${player.rounds} rondas de ${name} en el Replay`}
             title={`Ver sus ${player.rounds} rondas en el Replay`}
-            className={cn('ml-auto grid size-7 shrink-0 place-items-center rounded-sm text-fg-3 hover:bg-surface-4 hover:text-fg-1', FOCUS_RING)}
+            className={cn(onOpenCard ? '' : 'ml-auto', 'grid size-7 shrink-0 place-items-center rounded-sm text-fg-3 hover:bg-surface-4 hover:text-fg-1', FOCUS_RING)}
           >
             <Radar aria-hidden className="size-3.5" />
           </Link>

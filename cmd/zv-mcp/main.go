@@ -93,9 +93,10 @@ Player cards (one-player 9:16 Shorts only): generate_short opening_card, end_car
 template from list_short_options player_cards (default none). The opening card covers the first seconds instead
 of the intro text card, the end card closes the Short in place of stats_card, and the cover card lies over the
 cover frame. A card shows that match's ClipHub rating, K/D, ADR, KAST, HS%, entries and utility damage, the
-library role and the FACEIT level and ELO when known, and changes only the render. get_player_card says whether a
+library role and the FACEIT level and ELO when known, and changes only the render (resumen also shows opening duels, utility damage, best round from Swing.Best and the brand kit). get_player_card says whether a
 job can carry them and which picture they show; set_player_card_image sets the player's own PNG or JPG, kept per
 SteamID for later cards, or none to remove it, falling back to the FACEIT avatar or the initials.
+export_player_card renders and saves a shareable PNG card on this PC from a job_id or a library match_id in portrait (1080x1920), social-4x5 (1080x1350) or square (1080x1080); get_library_player_card reads a library match's post-match card without a job.
 generate_short and generate_shorts_batch overlay_language (list_short_options overlay_language) sets the language of
 every text the Short burns in: es (default) or en, for a channel in English. It covers the hook and generated opening
 headline, play badges, win probability, stats card, player cards and vertical HUD; a custom intro_text or outro_text

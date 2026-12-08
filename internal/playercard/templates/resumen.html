@@ -1,0 +1,48 @@
+{{define "style"}}.resumen .top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.resumen .match-meta{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.resumen .result{display:inline-block;padding:8px 20px;border-radius:12px;font-weight:700;font-size:26px;letter-spacing:2px;background:#FFFFFF1A}
+.resumen .result.won{background:#16A34A33;color:#86EFAC}.resumen .result.lost{background:#DC262633;color:#FCA5A5}
+.resumen .map{font-size:26px;font-weight:700;letter-spacing:4px;color:#A9BACD}
+.resumen .identity{display:flex;align-items:center;gap:28px;margin-top:26px}
+.resumen .photo,.resumen .initials{width:176px;height:176px;border-radius:50%;border:6px solid #FFC83D;font-size:70px;flex:none}
+.resumen .id-meta{min-width:0;flex:1}
+.resumen .id-meta .name{margin-top:0;font-size:60px}
+.resumen .id-meta .team{margin-top:6px;font-size:30px}
+.resumen .badges{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+.resumen .badges .faceit{margin-top:0}
+.resumen .badges .role{font-size:24px;padding:7px 16px}
+.resumen .badges .faceit span{font-size:22px;padding:6px 14px}
+.resumen .rating-box{text-align:right;flex:none;padding:16px 22px;border-radius:22px;background:#FFC83D14;border:2px solid #FFC83D44}
+.resumen .rating-box .value{font-size:92px;line-height:.95;color:#FFC83D}
+.resumen .rating-box .label{font-size:18px;margin-top:6px;letter-spacing:2px}
+.resumen .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:26px}
+.resumen .stat{padding:18px 20px;border-radius:20px;background:#FFFFFF0D}
+.resumen .stat .label{font-size:21px;letter-spacing:2px}
+.resumen .stat .value{font-size:48px;margin-top:4px}
+.resumen .highlight{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:18px;padding:16px 22px;border-radius:20px;background:#FFC83D14;border:2px solid #FFC83D44}
+.resumen .highlight .label{font-size:21px;color:#FFC83D;letter-spacing:2px}
+.resumen .highlight .value{font-size:38px;color:#F5F7FB}
+.resumen .brand-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:24px;padding-top:18px;border-top:2px solid #FFFFFF14}
+.resumen .brand-kit{display:flex;align-items:center;gap:14px;min-width:0}
+.resumen .brand-logo{width:46px;height:46px;border-radius:10px;object-fit:contain;background:#FFFFFF0D;flex:none}
+.resumen .brand-channel{font-size:26px;font-weight:700;color:#F5F7FB;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.resumen .studio-mark{font-size:21px;font-weight:600;letter-spacing:2px;color:#A9BACD99;margin-left:auto}
+body.size-square .resumen .identity{margin-top:18px;gap:22px}
+body.size-square .resumen .photo,body.size-square .resumen .initials{width:138px;height:138px;font-size:56px}
+body.size-square .resumen .id-meta .name{font-size:50px}
+body.size-square .resumen .id-meta .team{font-size:26px}
+body.size-square .resumen .rating-box{padding:12px 18px}
+body.size-square .resumen .rating-box .value{font-size:74px}
+body.size-square .resumen .grid{margin-top:18px;gap:12px}
+body.size-square .resumen .stat{padding:14px 16px}
+body.size-square .resumen .stat .value{font-size:40px}
+body.size-square .resumen .highlight{margin-top:14px;padding:12px 18px}
+body.size-square .resumen .highlight .value{font-size:34px}
+body.size-square .resumen .brand-footer{margin-top:16px;padding-top:14px}{{end}}
+{{define "card"}}<main class="card resumen">
+<div class="top"><div class="match-meta">{{if .Result}}<span class="result {{.Outcome}}">{{.Result}}</span>{{end}}{{if .Map}}<span class="map">{{.Map}}</span>{{end}}</div></div>
+<div class="identity">{{template "portrait" .}}<div class="id-meta"><div class="name">{{.Name}}</div>{{if .Team}}<div class="team">{{.Team}}</div>{{end}}<div class="badges">{{if .Role}}<span class="role">{{.Role}}</span>{{end}}{{template "faceit" .}}</div></div>{{if .Rating}}<div class="rating-box"><span class="value">{{.Rating}}</span><span class="label">{{.Text.Rating}}</span></div>{{end}}</div>
+{{if .Stats}}<div class="grid">{{range .Stats}}<div class="stat"><span class="label">{{.Label}}</span><span class="value">{{.Value}}</span></div>{{end}}</div>{{end}}
+{{if .BestRound}}<div class="highlight"><span class="label">{{.Text.BestRound}}</span><span class="value">{{.BestRound}}</span></div>{{end}}
+<div class="brand-footer">{{if or .BrandLogo .BrandChannel}}<div class="brand-kit">{{if .BrandLogo}}<img class="brand-logo" src="{{.BrandLogo}}" alt=""/>{{end}}{{if .BrandChannel}}<span class="brand-channel">{{.BrandChannel}}</span>{{end}}</div>{{end}}<span class="studio-mark">{{.StudioMark}}</span></div>
+</main>{{end}}

@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/rechedev9/cliphub/internal/brandkit"
 	"github.com/rechedev9/cliphub/internal/mediaassets"
 	"github.com/rechedev9/cliphub/internal/overlayassets"
 	"github.com/rechedev9/cliphub/internal/storage"
@@ -99,4 +100,17 @@ func readImage(ctx context.Context, files storage.Storage, ref ImageRef) ([]byte
 	}
 	defer r.Close()
 	return io.ReadAll(io.LimitReader(r, overlayassets.MaxBytes+1))
+}
+
+func LoadBrand(ctx context.Context, files storage.Storage, kit brandkit.Kit) *Brand {
+	brand := &Brand{ChannelName: strings.TrimSpace(kit.ChannelName)}
+	if kit.Logo != nil && files != nil {
+		if data, err := readImage(ctx, files, ImageRef{ID: kit.Logo.ID, SHA256: kit.Logo.SHA256}); err == nil {
+			brand.Logo = data
+		}
+	}
+	if brand.ChannelName == "" && len(brand.Logo) == 0 {
+		return nil
+	}
+	return brand
 }

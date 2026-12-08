@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { Layers, MonitorPlay, Smartphone, Swords, Users, type LucideIcon } from 'lucide-react';
+import { IdCard, Layers, MonitorPlay, Smartphone, Swords, Users, type LucideIcon } from 'lucide-react';
 import { api } from '@/lib/api';
 import { parseFailureReason } from '@/lib/api/failure-reason';
 import type { LibraryDemo } from '@/lib/api/library';
@@ -22,6 +22,7 @@ import { cn } from '@/lib/utils';
 import { ReelCover } from '@/components/brand/reel-cover';
 import { OutputActions } from '@/components/clips-hub/output-item';
 import { OpenInCrearButton } from '@/components/matches/open-in-crear-button';
+import { PostMatchCardDialog } from '@/components/matches/post-match-card-dialog';
 import { useStudioActivity } from '@/components/providers/studio-activity-provider';
 import { RecordHeader, type RecordField } from '@/components/records/record-header';
 import { RecordTabs } from '@/components/records/record-tabs';
@@ -84,6 +85,7 @@ export function MatchRecord({ matchId }: { matchId: string }): ReactNode {
   const [match, setMatch] = useState<Match | null>(null);
   // `undefined` while loading, `null` when the list could not be read.
   const [videos, setVideos] = useState<Video[] | null | undefined>(undefined);
+  const [cardOpen, setCardOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -113,6 +115,12 @@ export function MatchRecord({ matchId }: { matchId: string }): ReactNode {
         fields={matchFields(match)}
         actions={
           <>
+            {currentEdition() === 'desktop' && match?.player ? (
+              <Button type="button" variant="outline" size="sm" onClick={() => setCardOpen(true)}>
+                <IdCard aria-hidden />
+                Tarjeta de partida
+              </Button>
+            ) : null}
             <Button asChild variant="outline" size="sm">
               <Link href={produceHref(matchId, PRODUCE_FORMAT.short)}>
                 <Smartphone aria-hidden />
@@ -139,6 +147,9 @@ export function MatchRecord({ matchId }: { matchId: string }): ReactNode {
           },
         ]}
       />
+      {currentEdition() === 'desktop' ? (
+        <PostMatchCardDialog open={cardOpen} onOpenChange={setCardOpen} source={{ kind: 'job', jobId: matchId }} />
+      ) : null}
     </div>
   );
 }

@@ -68,6 +68,7 @@ var analysisRoutes = []Route{
 	get("/api/library/matches/{id}"),
 	patch("/api/library/matches/{id}"),
 	get("/api/library/matches/{id}/metrics"),
+	get("/api/library/matches/{id}/player-card"),
 	get("/api/library/matches/{id}/patterns"),
 	get("/api/library/matches/{id}/pro"),
 	put("/api/library/matches/{id}/teams/{key}"),

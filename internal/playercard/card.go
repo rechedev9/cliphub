@@ -30,9 +30,17 @@ type Card struct {
 	KAST   *float64 `json:"kast,omitempty"`
 	HSPct  *float64 `json:"hs_pct,omitempty"`
 	// OpeningKills are the rounds the player won the first duel; UtilityDamage is the enemy damage of their grenades.
-	OpeningKills  *int    `json:"opening_kills,omitempty"`
-	UtilityDamage *int    `json:"utility_damage,omitempty"`
-	FACEIT        *FACEIT `json:"faceit,omitempty"`
+	OpeningKills  *int       `json:"opening_kills,omitempty"`
+	OpeningDeaths *int       `json:"opening_deaths,omitempty"`
+	UtilityDamage *int       `json:"utility_damage,omitempty"`
+	BestRound     *BestRound `json:"best_round,omitempty"`
+	FACEIT        *FACEIT    `json:"faceit,omitempty"`
+}
+
+type BestRound struct {
+	Round int     `json:"round"`
+	Delta float64 `json:"delta"`
+	Kind  string  `json:"kind,omitempty"`
 }
 
 type Result struct {
