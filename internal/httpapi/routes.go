@@ -172,6 +172,8 @@ func Routes(h *Handlers) chi.Router {
 	r.Delete("/api/jobs/{id}/player-card/image", h.DeletePlayerCardImage)
 	r.Get("/api/brand-kit", h.GetBrandKit)
 	r.Put("/api/brand-kit", h.SaveBrandKit)
+	r.Get("/api/channel-style", h.GetChannelStyle)
+	r.Put("/api/channel-style", h.SaveChannelStyle)
 	r.Post("/api/full-demo/hud-themes", h.CreateHUDTheme)
 	r.Get("/api/full-demo/hud-themes/preview", h.GetHUDThemePreview)
 	r.Get("/api/full-demo/overlay-designs/preview", h.GetOverlayDesignPreview)

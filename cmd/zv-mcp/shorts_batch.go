@@ -78,14 +78,17 @@ func registerShortsBatchTool(server *mcp.Server, s *studio) {
 			if err := checkUUID("job_id", in.JobID); err != nil {
 				return nil, shortsBatchOut{}, err
 			}
-			look := shortLook{Preset: in.Preset, shortChoices: in.shortChoices}
-			body, err := look.resolve()
-			if err != nil {
-				return nil, shortsBatchOut{}, err
-			}
 			c, err := s.client(ctx)
 			if err != nil {
 				return nil, shortsBatchOut{}, toolError(err)
+			}
+			look, err := resolveShortLookWithStyle(ctx, c, shortLook{Preset: in.Preset, shortChoices: in.shortChoices})
+			if err != nil {
+				return nil, shortsBatchOut{}, err
+			}
+			body, err := look.resolve()
+			if err != nil {
+				return nil, shortsBatchOut{}, err
 			}
 			if body.Preset, err = look.catalogPreset(ctx, c); err != nil {
 				return nil, shortsBatchOut{}, err

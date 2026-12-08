@@ -86,6 +86,9 @@ The kit also keeps the channel name (save_brand_kit channel_name). generate_shor
 a small like and SUBSCRIBE card once, 4.5 s from about a third of the Short: the like button fills, then SUBSCRIBE is pressed and
 turns SUBSCRIBED while its bell swings and rings with one ding; it carries the kit's logo and channel name when
 it has them; ask for the logo file and the name before saving them, never invent a logo.
+The channel style (get_channel_style, save_channel_style) keeps the creator's default look on this PC: the Short preset,
+overlays, music and volumes, plus Full Demo HUD, overlays and audio defaults. Pass style "channel" to generate_short or
+generate_shorts_batch to start from that saved Short style beneath any explicit options.
 Player cards (one-player 9:16 Shorts only): generate_short opening_card, end_card and cover_card each take a
 template from list_short_options player_cards (default none). The opening card covers the first seconds instead
 of the intro text card, the end card closes the Short in place of stats_card, and the cover card lies over the

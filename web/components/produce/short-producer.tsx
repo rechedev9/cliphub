@@ -45,6 +45,8 @@ import {
 } from '@/lib/produce/horizontal';
 import { filterPlays, NO_PLAY_FILTER, playFilterOptions, type PlayFilter } from '@/lib/produce/play-filter';
 import { useShortDraft } from '@/hooks/use-short-draft';
+import { useShortChannelStyle } from '@/hooks/use-short-channel-style';
+import { shortOverlaysSummary } from '@/lib/produce/channel-style';
 import {
   autoPickBestPlays,
   estimatedSelectionSeconds,
@@ -71,7 +73,6 @@ import { radarAllowed } from '@/lib/radar-overlay';
 import { MULTI_PLAYER_CARD_REASON } from '@/lib/player-cards';
 import { selectShortsFormat, selectShortsPreset, shortsPresetsForFormat } from '@/lib/reel-format';
 import { cn } from '@/lib/utils';
-import { englishOverlays } from '@/lib/overlay-language';
 import { presetDescription } from '@/lib/preset-copy';
 import { useCreateVideoMutation, usePresets } from '@/lib/studio-query/use-videos';
 import { Badge } from '@/components/ds/badge';
@@ -105,6 +106,7 @@ import { PlayFilters } from './play-filters';
 import { AutoShortsDialog } from './auto-shorts-dialog';
 import { PreRollPicker, SummaryStylePicker } from './summary-options';
 import { SubtitlesPanel } from './subtitles-panel';
+import { ChannelStyleBar } from './channel-style-bar';
 
 const SPACE_CHECK_DELAY_MS = 800;
 
@@ -169,7 +171,7 @@ export function ShortProducer({
     [presetsQuery.data, presetsQuery.isError],
   );
   const focusIds = focusRounds ? playsInRounds(killPlays, focusRounds) : [];
-  const { settings, updateSettings, resetSettings, discardDraft, loaded, restored } = useShortDraft({
+  const { settings, updateSettings, resetSettings, discardDraft, loaded, restored, userEdited } = useShortDraft({
     matchId,
     plays: killPlays,
     deathPlays,
@@ -180,6 +182,17 @@ export function ShortProducer({
   });
   const { variant, songId, songTitle, musicVolume, gameVolume } = settings;
   const deathReel = deathPlays.length > 0 && (settings.editConfig.deathReel === true || killPlays.length === 0);
+  const channelStyle = useShortChannelStyle({
+    enabled: !landscape,
+    seeded: editSeed !== null || horizontal !== null,
+    draftLoaded: loaded,
+    restored,
+    userEdited,
+    presets,
+    settings,
+    shapeSettings: (next) => ({ ...next, editConfig: shape(next.editConfig, deathReel) }),
+    updateSettings,
+  });
   const editConfig = shape(settings.editConfig, deathReel);
   const plays = deathReel ? deathPlays : killPlays;
   const selectedIds = useMemo(() => new Set(settings.selectedIds), [settings.selectedIds]);
@@ -378,10 +391,11 @@ export function ShortProducer({
 
   function startOver(): void {
     if (busy) return;
-    resetSettings({
+    const base = {
       ...defaultShortSettings(killPlays, { deathPlays, targetSeconds, summary: onePlayerSummary }),
       variant: selectShortsFormat(format, null, presets ?? []).variant,
-    });
+    };
+    resetSettings(channelStyle.withDefaultStyle(base));
     setReelSelections({ kills: null, deaths: null });
     setCreateError(null);
     setSongOpen(false);
@@ -696,6 +710,15 @@ export function ShortProducer({
         }
         inspector={
           <div className="flex flex-col gap-3.5">
+            {!landscape ? (
+              <ChannelStyleBar
+                hasStyle={channelStyle.hasStyle}
+                disabled={busy}
+                saving={channelStyle.saving}
+                onApply={channelStyle.applySavedStyle}
+                onSave={() => void channelStyle.saveCurrentAsStyle()}
+              />
+            ) : null}
             <Surface level="z3" radius="card" aria-labelledby="short-preset-title" className="flex flex-col gap-2.5 p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label id="short-preset-title" htmlFor="short-preset" className="text-[13px] font-semibold text-(--sp-ink-1)">
@@ -784,7 +807,7 @@ export function ShortProducer({
                 >
                   <span className="text-[13px] font-semibold text-(--sp-ink-1)">Textos y gráficos</span>
                   <span className="flex items-center gap-1.5 text-xs text-(--sp-ink-2)">
-                    <span className="wrap-anywhere">{overlaysSummary(withPresetLimits(editConfig, selectedPreset))}</span>
+                    <span className="wrap-anywhere">{shortOverlaysSummary(withPresetLimits(editConfig, selectedPreset))}</span>
                     <ChevronRight
                       aria-hidden
                       className="size-3.5 text-(--sp-ink-2) transition-transform duration-150 group-open/overlays:rotate-90"
@@ -953,29 +976,6 @@ function failedStartTitle(landscape: boolean, batch: boolean): string {
 function musicBriefFor(songTitle: string | null, volumePercent: number, gameVolumePercent: number): MusicBrief {
   if (songTitle) return { status: 'track', title: songTitle, volumePercent, gameVolumePercent };
   return { status: 'none' };
-}
-
-function overlaysSummary(edit: EditConfig): string {
-  const parts: string[] = [];
-  if (edit.killCounter) parts.push('Kill counter');
-  if (edit.verticalHud && edit.format === 'short-9x16' && !edit.deathReel) parts.push('HUD vertical');
-  if ((edit.centeredKillfeed || edit.verticalHud) && edit.format === 'short-9x16' && !edit.deathReel) parts.push('Kill feed centrada');
-  if (edit.radar) parts.push('Radar');
-  if (edit.hookText) parts.push('Título');
-  if (edit.intro || edit.outro) parts.push('Apertura / cierre');
-  if (edit.playBadges) parts.push('Insignias');
-  if (edit.winProbability) parts.push('Prob. de victoria');
-  if (edit.playerLabels) parts.push('Nombres y vida');
-  if (edit.grenadeTrails) parts.push('Estelas de granadas');
-  if (edit.endCard && edit.format === 'short-9x16') parts.push('Carta de jugador');
-  else if (edit.statsCard && edit.format === 'short-9x16') parts.push('Estadísticas');
-  if (edit.victimReplay) parts.push('Repetición');
-  if (edit.brandWatermark) parts.push('Marca de agua');
-  if (edit.brandBanner && !edit.keyDropStyle) parts.push('Sponsor');
-  if (edit.subscribeBanner) parts.push('Like y suscripción');
-  if (edit.keyDropStyle) parts.push('Afiliado');
-  if (englishOverlays(edit)) parts.push('Textos en inglés');
-  return parts.length > 0 ? parts.join(' + ') : 'Solo efectos';
 }
 
 function previewCaption(presetLabel: string | null, loading: boolean): string {
