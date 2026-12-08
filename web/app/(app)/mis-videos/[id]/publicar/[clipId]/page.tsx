@@ -76,10 +76,10 @@ export default function PublishPage({ params, searchParams }: PublishPageProps):
 
   const videoQuery = useVideo(clipId);
   const matchQuery = useMatch(orphan ? null : id);
-  const publicationsQuery = useVideoPublications({
-    jobId: videoQuery.data?.jobId,
-    enabled: videoQuery.data?.jobId !== undefined,
-  });
+  const publicationsQuery = useVideoPublications(
+    { jobId: videoQuery.data?.jobId },
+    { enabled: videoQuery.data?.jobId !== undefined },
+  );
   const activity = useStudioActivity();
   const revealMutation = useRevealStorageFileMutation();
 
