@@ -15,6 +15,7 @@ const (
 	ClassInterrupted            = "interrupted"
 	ClassTargetNotFound         = "target_not_found"
 	ClassCaptureIncompatible    = "capture_incompatible"
+	ClassCapturePictureInvalid  = "capture_picture_invalid"
 	ClassWorkerJobUnavailable   = "worker_job_unavailable"
 	ClassHolderJobUnavailable   = "holder_job_unavailable"
 	ClassCancelled              = "cancelled"
@@ -24,6 +25,7 @@ const (
 	ClassCS2Running             = "cs2_running"
 	PrefixCancelled             = "cancelled:"
 	PrefixCaptureIncompatible   = "capture_incompatible:"
+	PrefixCapturePictureInvalid = "capture_picture_invalid:"
 	PrefixParseTimeout          = "parse_timeout:"
 	PrefixCaptureStalled        = "capture_stalled:"
 	PrefixSteamNotRunning       = "steam_not_running:"
@@ -75,6 +77,8 @@ func ClassOf(message string) string {
 		return ClassSteamNotRunning
 	case strings.HasPrefix(message, PrefixCS2Running) || strings.Contains(message, ": "+PrefixCS2Running) || strings.Contains(message, phraseCS2Running):
 		return ClassCS2Running
+	case strings.HasPrefix(message, PrefixCapturePictureInvalid) || strings.Contains(message, ": "+PrefixCapturePictureInvalid):
+		return ClassCapturePictureInvalid
 	case strings.HasPrefix(message, PrefixParseTimeout):
 		return ClassParseTimeout
 	case strings.Contains(message, phrasePlateMissing):

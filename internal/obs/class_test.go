@@ -83,6 +83,12 @@ func TestClassOfCaptureIncompatible(t *testing.T) {
 			message: "cs2_running: close cs2.exe before recording",
 			want:    ClassCS2Running,
 		},
+		{
+			name:    "invalid picture captured by recorder",
+			message: "capture_picture_invalid: seg-002 (black picture (mean luma 16.0)); disable overlays or check CS2 video settings and retry",
+			want:    ClassCapturePictureInvalid,
+>>>>>>> feat/m1-capture-reliability
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -280,7 +280,7 @@ func probeArtifact(ctx context.Context, ffprobePath string, artifact *RecordingA
 	// #nosec G204 -- ffprobePath is configured locally and artifact path is passed as an argument.
 	cmd := exec.CommandContext(ctx, ffprobePath,
 		"-v", "error",
-		"-show_entries", "format=duration",
+		"-show_entries", "format=duration,size",
 		"-show_streams",
 		"-of", "json",
 		artifact.Path,
@@ -340,5 +340,42 @@ func ApplyProbeOutput(artifact *RecordingArtifact, out []byte) error {
 			artifact.SizeBytes = v
 		}
 	}
+	if artifact.Type == "video" {
+		artifact.BitsPerPixel = computeBitsPerPixel(
+			artifact.SizeBytes,
+			artifact.DurationSeconds,
+			artifact.Width,
+			artifact.Height,
+			parseFrameRate(artifact.FrameRate),
+		)
+	}
 	return nil
+}
+
+func parseFrameRate(raw string) float64 {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 0
+	}
+	if numStr, denStr, ok := strings.Cut(raw, "/"); ok {
+		num, err1 := strconv.ParseFloat(strings.TrimSpace(numStr), 64)
+		den, err2 := strconv.ParseFloat(strings.TrimSpace(denStr), 64)
+		if err1 != nil || err2 != nil || num <= 0 || den <= 0 {
+			return 0
+		}
+		return num / den
+	}
+	fps, err := strconv.ParseFloat(raw, 64)
+	if err != nil || fps <= 0 {
+		return 0
+	}
+	return fps
+}
+
+func computeBitsPerPixel(sizeBytes int64, durationSeconds float64, width, height int, fps float64) float64 {
+	if sizeBytes <= 0 || durationSeconds <= 0 || width <= 0 || height <= 0 || fps <= 0 {
+		return 0
+	}
+	bitrateBps := float64(sizeBytes) * 8 / durationSeconds
+	return bitrateBps / (float64(width) * float64(height) * fps)
 }

@@ -15,6 +15,7 @@ export type JobStatusUpstream = {
   failure_code?: string;
   progress?: RawCaptureProgress;
   generate?: GenerateRunUpstream | null;
+  recording_warnings?: unknown;
 };
 
 type JobStatusBody = {
@@ -23,6 +24,7 @@ type JobStatusBody = {
   failure_code?: string;
   progress?: CaptureProgress;
   generate?: GenerateRunBody;
+  recording_warnings?: string[];
 };
 
 export type BatchStatusUpstreamItem = {
@@ -79,6 +81,10 @@ export function projectJobStatus(
   if (progress) out.progress = progress;
   const generate = projectGenerateRun(job.generate);
   if (generate) out.generate = generate;
+  if (Array.isArray(job.recording_warnings)) {
+    const warnings = job.recording_warnings.filter((w): w is string => typeof w === 'string' && w.length > 0);
+    if (warnings.length > 0) out.recording_warnings = warnings;
+  }
   return out;
 }
 

@@ -621,11 +621,12 @@ func (h *Handlers) jobStatusView(ctx context.Context, id uuid.UUID) (jobStatusRe
 }
 
 type jobStatusResponse struct {
-	Status        job.Status           `json:"status"`
-	FailureReason string               `json:"failure_reason,omitempty"`
-	FailureCode   string               `json:"failure_code,omitempty"`
-	Progress      *captureProgressView `json:"progress,omitempty"`
-	Generate      *generateRunView     `json:"generate,omitempty"`
+	Status            job.Status           `json:"status"`
+	FailureReason     string               `json:"failure_reason,omitempty"`
+	FailureCode       string               `json:"failure_code,omitempty"`
+	Progress          *captureProgressView `json:"progress,omitempty"`
+	Generate          *generateRunView     `json:"generate,omitempty"`
+	RecordingWarnings []string             `json:"recording_warnings,omitempty"`
 }
 
 // jobResponse is the GET /api/jobs/{id} body: the job plus optional capture
@@ -634,12 +635,16 @@ type jobStatusResponse struct {
 // the response is byte-for-byte the raw job as before.
 type jobResponse struct {
 	job.Job
-	Progress *captureProgressView `json:"progress,omitempty"`
+	Progress          *captureProgressView `json:"progress,omitempty"`
+	RecordingWarnings []string             `json:"recording_warnings,omitempty"`
 }
 
 func (h *Handlers) jobResponse(j job.Job) jobResponse {
 	j.FailureCode = jobFailureCode(j.FailureReason, j.FailureCode)
-	resp := jobResponse{Job: j}
+	resp := jobResponse{
+		Job:               j,
+		RecordingWarnings: readRecordingWarnings(h.storage, j.ID, j.Status),
+	}
 	if progress, ok := captureProgress(h.storage, j); ok {
 		resp.Progress = &progress
 	}

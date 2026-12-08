@@ -368,6 +368,7 @@ export type JobStatusView = {
   failureCode?: string;
   captureProgress?: CaptureProgress;
   generateRun?: GenerateRun;
+  recordingWarnings?: string[];
 };
 export type GenerateFailure = { variant: string; reason: string; code?: string; failedAt?: string };
 export type GenerateRun = { variant: string; active: true } | (GenerateFailure & { active: false });

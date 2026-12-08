@@ -6,6 +6,7 @@ import {
   DEMO_INCOMPATIBLE_PREFIX,
   FAILED_STRIP_LABEL,
   JOB_CAPTURE_FAILURE_MESSAGE,
+  JOB_CAPTURE_PICTURE_INVALID_MESSAGE,
   JOB_CAPTURE_STALLED_MESSAGE,
   JOB_CS2_RUNNING_MESSAGE,
   JOB_FAILED_TITLE,
@@ -398,4 +399,23 @@ test('cs2 already running tells the user to close CS2 and is retryable on reels'
     assert.doesNotMatch(job.message, /Elimínala de Partidas|Reintenta|reintenta/, reason);
     assert.equal(jobFailureTitle(reason), FAILED_STRIP_LABEL.capture, reason);
   }
+});
+
+test('invalid picture capture explains overlays and offers retry on reels, not on failed jobs', () => {
+  const reason = 'capture_picture_invalid: seg-002 (black picture (mean luma 16.0)); disable overlays or check CS2 video settings and retry';
+  const reel = parseFailureReason(reason);
+  assert.equal(reel.kind, 'capture-picture-invalid');
+  assert.equal(reel.retryCanHelp, true);
+  assert.match(reel.message, /negro o congelada/);
+  assert.doesNotMatch(reel.message, /seg-002|\u2014|\u2013/);
+
+  const fullDemo = parseFailureReason(reason, { fullDemo: true, fullDemoPlannerVersion: 'full-demo-editorial-v1' });
+  assert.equal(fullDemo.kind, 'capture-picture-invalid');
+  assert.equal(fullDemo.retryCanHelp, true);
+
+  const job = parseFailureReason(reason, { job: true });
+  assert.equal(job.kind, 'capture-picture-invalid');
+  assert.equal(job.retryCanHelp, false);
+  assert.equal(job.message, JOB_CAPTURE_PICTURE_INVALID_MESSAGE);
+  assert.equal(jobFailureTitle(reason), FAILED_STRIP_LABEL.capture);
 });

@@ -78,11 +78,12 @@ type PlayerJobResponse struct {
 
 // JobStatus is the GET /api/jobs/{id}?view=status document.
 type JobStatus struct {
-	Status        string       `json:"status"`
-	FailureReason string       `json:"failure_reason,omitempty"`
-	FailureCode   string       `json:"failure_code,omitempty"`
-	Progress      *JobProgress `json:"progress,omitempty"`
-	Generate      *GenerateRun `json:"generate,omitempty"`
+	Status            string       `json:"status"`
+	FailureReason     string       `json:"failure_reason,omitempty"`
+	FailureCode       string       `json:"failure_code,omitempty"`
+	Progress          *JobProgress `json:"progress,omitempty"`
+	Generate          *GenerateRun `json:"generate,omitempty"`
+	RecordingWarnings []string     `json:"recording_warnings,omitempty"`
 }
 
 type GenerateRun struct {

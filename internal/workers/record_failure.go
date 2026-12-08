@@ -25,6 +25,8 @@ const captureStalledPrefix = "capture_stalled:"
 // steamNotRunningPrefix is the stable reason when CS2 could not reach the Steam client.
 const steamNotRunningPrefix = "steam_not_running:"
 
+const capturePictureInvalidPrefix = recording.PictureInvalidPrefix
+
 const captureIncompatibleReason = obs.PrefixCaptureIncompatible + " HLAE no longer matches the installed CS2 build"
 
 const recorderExitHookIncompatible = 6
@@ -96,6 +98,7 @@ func retryableCaptureCrash(runErr error, result recording.RecordingResult) bool 
 		!strings.Contains(text, playbackEndedMarker) &&
 		!strings.Contains(text, unplayableStartPrefix) &&
 		!strings.Contains(text, captureStalledPrefix) &&
+		!strings.Contains(text, capturePictureInvalidPrefix) &&
 		!steamUnreachable(text)
 }
 
@@ -143,6 +146,22 @@ func recordFailureReason(runErr error, result recording.RecordingResult, request
 			return line
 		}
 		return captureStalledPrefix + " cs2.exe kept running but made no capture progress"
+	}
+	if strings.Contains(text+"\n"+result.Error, capturePictureInvalidPrefix) {
+		if strings.HasPrefix(result.Error, capturePictureInvalidPrefix) {
+			return result.Error
+		}
+		if line, ok := lastErrorLine(text); ok && strings.HasPrefix(line, capturePictureInvalidPrefix) {
+			return line
+		}
+		if idx := strings.Index(text, capturePictureInvalidPrefix); idx >= 0 {
+			line := text[idx:]
+			if nl := strings.IndexByte(line, '\n'); nl >= 0 {
+				line = line[:nl]
+			}
+			return strings.TrimSpace(line)
+		}
+		return capturePictureInvalidPrefix + " CS2 captured an unusable (black or frozen) picture"
 	}
 	if line, ok := lastErrorLine(text); ok {
 		return "recorder failed: " + line

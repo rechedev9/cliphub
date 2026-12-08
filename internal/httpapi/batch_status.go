@@ -202,9 +202,10 @@ func (h *Handlers) batchStatusRows(ctx context.Context, ids []uuid.UUID) (map[uu
 // two must stay the same document.
 func (h *Handlers) jobStatusViewOf(id uuid.UUID, row job.StatusRow) jobStatusResponse {
 	resp := jobStatusResponse{
-		Status:        row.Status,
-		FailureReason: row.FailureReason,
-		FailureCode:   jobFailureCode(row.FailureReason, ""),
+		Status:            row.Status,
+		FailureReason:     row.FailureReason,
+		FailureCode:       jobFailureCode(row.FailureReason, ""),
+		RecordingWarnings: readRecordingWarnings(h.storage, id, row.Status),
 	}
 	if row.Status == job.StatusRecording {
 		if progress, ok := captureProgressWithTotal(h.storage, id, row.Status, row.SegmentCount); ok {
