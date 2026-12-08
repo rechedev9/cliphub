@@ -87,7 +87,6 @@ func TestClassOfCaptureIncompatible(t *testing.T) {
 			name:    "invalid picture captured by recorder",
 			message: "capture_picture_invalid: seg-002 (black picture (mean luma 16.0)); disable overlays or check CS2 video settings and retry",
 			want:    ClassCapturePictureInvalid,
->>>>>>> feat/m1-capture-reliability
 		},
 	}
 	for _, tc := range cases {
