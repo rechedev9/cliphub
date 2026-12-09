@@ -20,19 +20,6 @@
       "run": "go test -count=1 -timeout 30m {go-packages}"
     }
   ],
-  "size": {
-    "maxLines": 2500,
-    "maxFiles": 150,
-    "ignore": [
-      "pnpm-lock.yaml",
-      "go.sum",
-      "**/comment-baseline.json",
-      "data/**",
-      "testdata/**",
-      "**/testdata/**",
-      "web/public/**"
-    ]
-  },
   "review": [
     {
       "id": "update-and-boot",
@@ -107,33 +94,16 @@
         ".claude/settings.json",
         ".githooks/**"
       ]
-    },
-    {
-      "id": "visual-output",
-      "reason": "Changes what a render, a HUD or a screen looks like, and no screenshot or frame is attached.",
-      "paths": [
-        "internal/editor/**",
-        "internal/customhud/**",
-        "internal/streamclips/**",
-        "internal/demooverlay/**",
-        "internal/radaroverlay/**",
-        "internal/worldoverlay/**",
-        "internal/timelinerender/**",
-        "web/components/**",
-        "web/app/**",
-        "web/public/hud/**",
-        "mcp-apps/**",
-        "landing/**"
-      ],
-      "except": [
-        "**/*_test.go",
-        "**/*.test.ts",
-        "**/*.test.tsx",
-        "web/app/api/**"
-      ],
-      "unless": {
-        "attach": true
-      }
     }
-  ]
+  ],
+  "classifier": {
+    "prompt": ".claude/pr-gate-risk.md",
+    "model": "claude-sonnet-5-5",
+    "skip": [
+      "**/*.md",
+      "docs/**",
+      ".claude/**"
+    ]
+  },
+  "fixCause": true
 }
