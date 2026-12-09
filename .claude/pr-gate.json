@@ -98,7 +98,7 @@
   ],
   "classifier": {
     "prompt": ".claude/pr-gate-risk.md",
-    "model": "claude-sonnet-5-5",
+    "model": "claude-opus-5-5",
     "skip": [
       "**/*.md",
       "docs/**",
