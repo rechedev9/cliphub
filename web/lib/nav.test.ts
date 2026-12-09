@@ -78,6 +78,7 @@ test('nav: the proxy sends every retired door to its new section', () => {
     '/mis-videos/job%201/publicar?tag=a&tag=b',
   );
   assert.equal(retiredRedirect('/tactical', new URLSearchParams('round=4')), '/partidas?round=4');
+  assert.equal(retiredRedirect('/stratbook/play.v2', none), '/libreta/play.v2');
   assert.equal(retiredRedirect('/matches/abc', none), null);
   assert.equal(retiredRedirect('/full-demo/abc', none), null);
   assert.equal(retiredRedirect('/clips/abc', none), null);
