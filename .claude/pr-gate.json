@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "base": "origin/main",
+  "checks": [
+    {
+      "name": "check",
+      "run": "pnpm run check"
+    },
+    {
+      "name": "go vet",
+      "run": "go vet ./...",
+      "paths": [
+        "**/*.go",
+        "go.mod",
+        "go.sum"
+      ]
+    },
+    {
+      "name": "go tests of the touched packages",
+      "run": "go test -count=1 -timeout 30m {go-packages}"
+    }
+  ],
+  "review": [
+    {
+      "id": "update-and-boot",
+      "reason": "Touches the updater, the installer or Studio's boot. A broken update cannot be fixed by an update.",
+      "paths": [
+        "desktop/src/app-update*.ts",
+        "desktop/src/update-install-*.ts",
+        "desktop/src/boot-*.ts",
+        "desktop/src/main.ts",
+        "desktop/src/stable-ports.ts",
+        "desktop/build/installer.nsh"
+      ],
+      "except": [
+        "**/*.test.ts",
+        "**/*.test.mjs"
+      ]
+    },
+    {
+      "id": "store-migration",
+      "reason": "Changes a SQLite migration. Users' databases keep the result.",
+      "paths": [
+        "internal/store/migrate*.go"
+      ],
+      "except": [
+        "**/*_test.go"
+      ]
+    },
+    {
+      "id": "sync-and-accounts",
+      "reason": "Changes the Studio and ClipMind sync contract, accounts or stored credentials.",
+      "paths": [
+        "internal/store/sync_*.go",
+        "internal/syncclient/**",
+        "internal/httpapi/*sync_handlers.go",
+        "internal/clipmind/auth_handlers.go",
+        "internal/clipmind/tenants.go",
+        "internal/accounts/**",
+        "internal/secretbox/**",
+        "internal/youtubeoauth/**"
+      ],
+      "except": [
+        "**/*_test.go"
+      ]
+    },
+    {
+      "id": "telemetry",
+      "reason": "Changes what leaves the user's PC or how the collector stores it.",
+      "paths": [
+        "internal/telemetry/**",
+        "desktop/src/telemetry-*.ts",
+        "services/telemetry/**"
+      ],
+      "except": [
+        "**/*_test.go",
+        "**/*.test.ts"
+      ]
+    },
+    {
+      "id": "release-and-deploy",
+      "reason": "Changes the release workflow, the installer build or what runs on the VPS.",
+      "paths": [
+        ".github/workflows/**",
+        "deploy/**",
+        "scripts/build.ps1"
+      ]
+    },
+    {
+      "id": "gate-and-hooks",
+      "reason": "Changes the gate, the git hooks or the agent settings that enforce the rules.",
+      "paths": [
+        ".claude/pr-gate.json",
+        ".claude/settings.json",
+        ".githooks/**"
+      ]
+    }
+  ],
+  "classifier": {
+    "prompt": ".claude/pr-gate-risk.md",
+    "model": "claude-opus-5-5",
+    "skip": [
+      "**/*.md",
+      "docs/**",
+      ".claude/**"
+    ]
+  },
+  "fixCause": true
+}
