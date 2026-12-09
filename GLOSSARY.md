@@ -18,24 +18,6 @@ _Avoid_: Auto-Shorts as a name for the group, batch, tanda
 The full-window screen that plays the finished Shorts one after another as a phone shows them, so the user reviews each one and decides to publish it, change it or delete it.
 _Avoid_: Feed, vista previa, reproductor
 
-### Edición
-
-**SocialPro Cut**:
-The non-linear video editor that ships inside SocialPro Studio, where the user finishes a video that Studio prepared.
-_Avoid_: FilmCraft, editor externo, el editor de Studio
-
-**Preparar**:
-The one Studio workspace where the user picks the source, the format and the plays, and sets the look of the capas, before a render or a montaje.
-_Avoid_: Producir, editor, asistente
-
-**Montaje**:
-What Studio hands to SocialPro Cut: a timeline with the captures, the capas, the music and a marker per kill, ready to edit.
-_Avoid_: Proyecto, exportación, OTIO
-
-**Capa**:
-One overlay of a montaje (HUD, radar, kill feed, a badge) on its own track, so the user can move, change or remove it.
-_Avoid_: Overlay, pista, layer
-
 ### Clips de stream
 
 **Jugada**:
