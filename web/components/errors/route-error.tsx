@@ -13,10 +13,12 @@ import { currentEdition } from '@/lib/edition-routes';
 
 export type RouteErrorProps = { error: Error & { digest?: string }; reset: () => void };
 
-type Diagnostics = { text: string; copied: boolean; copy: () => void };
+type Diagnostics = { text: string; copyLabel: string; copy: () => void };
+
+const COPY_LABEL = { idle: 'Copiar diagnóstico', copied: 'Diagnóstico copiado', failed: 'No se pudo copiar' } as const;
 
 function useDiagnostics(error: RouteErrorProps['error']): Diagnostics {
-  const [copied, setCopied] = useState(false);
+  const [copy, setCopy] = useState<keyof typeof COPY_LABEL>('idle');
   const [path, setPath] = useState('');
 
   useEffect(() => {
@@ -29,7 +31,14 @@ function useDiagnostics(error: RouteErrorProps['error']): Diagnostics {
     .filter((line) => line !== null)
     .join('\n');
 
-  return { text, copied, copy: () => void writeClipboardText(text).then(() => setCopied(true)) };
+  return {
+    text,
+    copyLabel: COPY_LABEL[copy],
+    copy: () => void writeClipboardText(text).then(
+      () => setCopy('copied'),
+      () => setCopy('failed'),
+    ),
+  };
 }
 
 export function RouteError(props: RouteErrorProps): ReactElement {
@@ -69,7 +78,7 @@ function DesktopRouteError({ error, reset }: RouteErrorProps): ReactElement {
             {diagnostics.text}
           </pre>
           <DsButton type="button" variant="ghost" size="sm" className="mt-2" onClick={diagnostics.copy}>
-            {diagnostics.copied ? 'Diagnóstico copiado' : 'Copiar diagnóstico'}
+            {diagnostics.copyLabel}
           </DsButton>
         </details>
       </Surface>
@@ -108,7 +117,7 @@ function WebRouteError({ error, reset }: RouteErrorProps): ReactElement {
             {diagnostics.text}
           </pre>
           <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={diagnostics.copy}>
-            {diagnostics.copied ? 'Diagnóstico copiado' : 'Copiar diagnóstico'}
+            {diagnostics.copyLabel}
           </Button>
         </details>
       </section>
