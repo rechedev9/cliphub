@@ -2,23 +2,21 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { getTeamFirstDeath, type FirstDeathMovement, type FirstDeathPlayer, type FirstDeathZone, type TeamFirstDeath } from '@/lib/api/first-death';
+import { getTeamFirstDeath, type FirstDeathMovement, type FirstDeathZone, type TeamFirstDeath } from '@/lib/api/first-death';
 import type { TeamSpatialQuery } from '@/lib/api/library';
 import type { TacticalSide } from '@/lib/api/tactical';
-import { mapRoleChips } from '@/lib/analysis/map-role';
 import { evidenceRefs } from '@/lib/analysis/playbook';
 import { findingHref } from '@/lib/analysis/replay-link';
 import { formatShortDate, prettyMapName } from '@/lib/format';
 import { FIRST_DEATH_TRAMOS, type FirstDeathTramoId, type Tramo } from '@/lib/replay/tramo';
 import { placeLabel } from '@/lib/tactical-labels';
-import { PlayerAvatar } from '@/components/players/player-avatar';
 import { Button } from '@/components/ui/button';
-import { RoleChip } from '@/components/ui/role-chip';
 import { Segmented } from '@/components/ui/segmented';
 import { Skeleton } from '@/components/ui/skeleton';
 import { playerColor } from './ct-positions-map';
 import { FirstDeathMap } from './first-death-map';
-import { PrepSection, roleText } from './prep-sections';
+import { FirstDeathPlayerCard, type FirstDeathPick } from './first-death-player-card';
+import { PrepSection } from './prep-sections';
 
 const MOVEMENTS: readonly { value: FirstDeathMovement; label: string }[] = [
   { value: 'static', label: 'Estático' },
@@ -31,7 +29,6 @@ const SIDES: readonly { value: TacticalSide; label: string }[] = [
 ];
 /** The cards shown at once; stand-ins and rarer players wait behind "otros". */
 const MAIN_PLAYERS = 5;
-const SECONDS = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export type FirstDeathPositionsProps = {
   teamId: string;
@@ -41,7 +38,7 @@ export type FirstDeathPositionsProps = {
   scopeSide: '' | TacticalSide;
 };
 
-type Picked = { steamId: string; callout: string };
+type Picked = FirstDeathPick;
 
 /** "Posiciones en T hasta la primera muerte": each player's five zones with most time, and one zone's samples on the map. */
 export function FirstDeathPositions({ teamId, query, scopeSide }: FirstDeathPositionsProps): ReactNode {
@@ -117,11 +114,11 @@ function FirstDeathBody({ teamId, tramo, data, picked, onPick, showMap, onToggle
   return (
     <div className="flex flex-col gap-3">
       <p className="text-meta text-fg-3">Segundos por ronda con posiciones, leídos en {data.framed} rondas de {data.side} con posiciones.</p>
-      <div className="grid gap-2 sm:grid-cols-2 @[90rem]/content:grid-cols-5">
+      <ul className="grid gap-2 sm:grid-cols-2 @[90rem]/content:grid-cols-5">
         {shown.map((entry, position) => (
-          <FirstDeathPlayerCard key={entry.steamid64} player={entry} side={data.side} index={position} picked={picked} onPick={onPick} />
+          <FirstDeathPlayerCard key={entry.steamid64} player={entry} side={data.side} color={playerColor(position)} picked={picked} onPick={onPick} />
         ))}
-      </div>
+      </ul>
       {others > 0 ? (
         <Button type="button" variant="ghost" size="xs" className="self-start print:hidden" aria-expanded={showOthers} onClick={() => setShowOthers((value) => !value)}>
           {showOthers ? 'Ocultar otros' : `otros (${others})`}
@@ -162,54 +159,3 @@ function FirstDeathBody({ teamId, tramo, data, picked, onPick, showMap, onToggle
   );
 }
 
-type FirstDeathPlayerCardProps = { player: FirstDeathPlayer; side: TacticalSide; index: number; picked: Picked | null; onPick: (picked: Picked) => void };
-
-function FirstDeathPlayerCard({ player, side, index, picked, onPick }: FirstDeathPlayerCardProps): ReactNode {
-  const chips = mapRoleChips(side === 'T' ? { t: player.map_role } : { ct: player.map_role }, side);
-  const library = roleText(player.role);
-  return (
-    <article aria-label={player.name} className="studio-panel flex flex-col gap-2 px-3 py-2.5">
-      <header className="flex items-center gap-2">
-        <PlayerAvatar nickname={player.name} playerID={player.steamid64} size={32} />
-        <div className="flex min-w-0 flex-col">
-          <h4 className="flex items-center gap-1.5 truncate text-body font-semibold text-fg-1">
-            <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: playerColor(index) }} />
-            {player.name}
-          </h4>
-          {chips.length === 0 && library === '' ? null : (
-            <p className="flex flex-wrap items-center gap-1">
-              {chips.map((chip) => (
-                <RoleChip key={chip.side} side={chip.side} label={chip.label} />
-              ))}
-              {library === '' ? null : <RoleChip label={library} />}
-            </p>
-          )}
-        </div>
-      </header>
-      <p className="text-meta text-fg-2">Rondas con posiciones {player.rounds}</p>
-      {player.zones.length === 0 ? (
-        <p className="text-body-sm text-fg-3">Sin datos</p>
-      ) : (
-        <ol className="flex flex-col gap-0.5">
-          {player.zones.map((zone, rank) => {
-            const active = picked?.steamId === player.steamid64 && picked.callout === zone.callout;
-            return (
-              <li key={zone.callout}>
-                <button
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => onPick({ steamId: player.steamid64, callout: zone.callout })}
-                  className="flex w-full items-baseline gap-2 rounded-sm px-1 text-left text-body-sm hover:bg-surface-2 aria-pressed:bg-surface-3"
-                >
-                  <span className="w-3 shrink-0 text-fg-3 tabular-nums">{rank + 1}</span>
-                  <span className="min-w-0 flex-1 truncate text-fg-1">{placeLabel(zone.callout)}</span>
-                  <span className="shrink-0 text-fg-2 tabular-nums">{SECONDS.format(zone.seconds)} s</span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-      )}
-    </article>
-  );
-}
