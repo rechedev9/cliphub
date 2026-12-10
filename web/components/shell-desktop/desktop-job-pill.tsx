@@ -219,19 +219,21 @@ function JobRow({
         <span className="text-xs text-(--sp-ink-3)">{subtitle}</span>
       </Link>
 
-      {stall !== null && job.cancel !== undefined ? (
-        <StallCancelRow label={stall.label} jobId={job.cancel.jobId} kind={job.cancel.kind} />
+      {job.cancel !== undefined ? (
+        <CancelRow label={stall?.label ?? null} title={job.title} jobId={job.cancel.jobId} kind={job.cancel.kind} />
       ) : null}
     </div>
   );
 }
 
-function StallCancelRow({
+function CancelRow({
   label,
+  title,
   jobId,
   kind,
 }: {
-  label: string;
+  label: string | null;
+  title: string;
   jobId: string;
   kind?: 'job' | 'stream';
 }): ReactElement {
@@ -252,13 +254,15 @@ function StallCancelRow({
   };
 
   return (
-    <div className="flex flex-col gap-1.5 px-3.5 pb-3 text-xs" role="status">
+    <div className="flex flex-col gap-1.5 px-3.5 pb-3 text-xs" role={label === null ? undefined : 'status'}>
       <div className="flex items-center justify-between gap-2.5">
-        <span className="text-(--sp-warning)">{label}</span>
+        {label === null ? null : <span className="text-(--sp-warning)">{label}</span>}
         <Button
           type="button"
           size="sm"
           variant="secondary"
+          aria-label={`Cancelar ${title}`}
+          className="ml-auto"
           disabled={cancelling}
           onClick={() => void cancel()}
         >

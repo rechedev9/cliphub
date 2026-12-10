@@ -132,8 +132,10 @@ function useNow(active: boolean): number {
 function JobRow({ job, since, now, onNavigate }: { job: ShellJob; since: number | undefined; now: number; onNavigate: () => void }): ReactElement {
   const stall = stallNotice(job, since, now);
   let notice: ReactElement | null = null;
-  if (stall !== null) {
-    notice = job.cancel === undefined || currentEdition() !== 'desktop' ? <StallHint label={stall.label} /> : <StallRow label={stall.label} jobId={job.cancel.jobId} kind={job.cancel.kind} />;
+  if (job.cancel !== undefined && currentEdition() === 'desktop') {
+    notice = <CancelRow label={stall?.label ?? null} title={job.title} jobId={job.cancel.jobId} kind={job.cancel.kind} />;
+  } else if (stall !== null) {
+    notice = <StallHint label={stall.label} />;
   }
   return (
     <>
@@ -152,7 +154,7 @@ function StallHint({ label }: { label: string }): ReactElement {
   );
 }
 
-function StallRow({ label, jobId, kind }: { label: string; jobId: string; kind?: 'job' | 'stream' }): ReactElement {
+function CancelRow({ label, title, jobId, kind }: { label: string | null; title: string; jobId: string; kind?: 'job' | 'stream' }): ReactElement {
   const [state, setState] = useState<'idle' | 'cancelling' | 'failed'>('idle');
   const [error, setError] = useState('');
   const cancel = async (): Promise<void> => {
@@ -165,10 +167,10 @@ function StallRow({ label, jobId, kind }: { label: string; jobId: string; kind?:
     }
   };
   return (
-    <div className="flex flex-col gap-1.5 px-3.5 pb-3 text-meta" role="status">
+    <div className="flex flex-col gap-1.5 px-3.5 pb-3 text-meta" role={label === null ? undefined : 'status'}>
       <span className="flex items-center justify-between gap-2.5">
-        <span className="text-warning">{label}</span>
-        <Button type="button" size="sm" variant="outline" disabled={state === 'cancelling'} onClick={() => void cancel()}>
+        {label === null ? null : <span className="text-warning">{label}</span>}
+        <Button type="button" size="sm" variant="outline" aria-label={`Cancelar ${title}`} className="ml-auto" disabled={state === 'cancelling'} onClick={() => void cancel()}>
           {state === 'cancelling' ? 'Cancelando…' : 'Cancelar'}
         </Button>
       </span>
