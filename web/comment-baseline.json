@@ -5,7 +5,6 @@
   "app/(app)/editor/page.tsx": 1,
   "app/(app)/equipos/[id]/page.tsx": 1,
   "app/(app)/equipos/page.tsx": 1,
-  "app/(app)/error.tsx": 8,
   "app/(app)/feed/page.tsx": 1,
   "app/(app)/full-demo/[id]/page.tsx": 1,
   "app/(app)/full-demo/page.tsx": 1,
