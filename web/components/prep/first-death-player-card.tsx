@@ -1,22 +1,16 @@
 import type { ReactNode } from 'react';
 import type { FirstDeathPlayer } from '@/lib/api/first-death';
-import { LIBRARY_ROLES } from '@/lib/api/library';
 import type { TacticalSide } from '@/lib/api/tactical';
 import { mapRoleChips } from '@/lib/analysis/map-role';
-import { ROLE_LABEL } from '@/lib/library/partidas';
 import { placeLabel } from '@/lib/tactical-labels';
 import { CAPS_LABEL } from '@/components/analysis/scope-field-style';
 import { PlayerAvatar } from '@/components/players/player-avatar';
 import { RoleChip } from '@/components/ui/role-chip';
+import { roleText } from './prep-sections';
 
 export type FirstDeathPick = { steamId: string; callout: string };
 
 const SECONDS = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-function libraryRole(role: string): string {
-  const known = LIBRARY_ROLES.find((entry) => entry === role);
-  return known === undefined || known === 'unknown' ? '' : ROLE_LABEL[known];
-}
 
 export function FirstDeathPlayerCard({ player, side, color, picked, onPick }: {
   player: FirstDeathPlayer;
@@ -26,7 +20,7 @@ export function FirstDeathPlayerCard({ player, side, color, picked, onPick }: {
   onPick: (picked: FirstDeathPick) => void;
 }): ReactNode {
   const chips = mapRoleChips(side === 'T' ? { t: player.map_role } : { ct: player.map_role }, side);
-  const library = libraryRole(player.role);
+  const library = roleText(player.role);
   return (
     <li className="flex min-w-0 flex-col gap-2 border border-border bg-surface-2 p-3">
       <div className="flex items-center gap-2">
