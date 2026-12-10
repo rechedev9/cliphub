@@ -80,7 +80,7 @@ function ChipRow<T extends string>({
 
 type Picked = { steamId: string; callout: string };
 
-function PlayerCard({ player, side, index, picked, onPick }: {
+function FirstDeathPlayerCard({ player, side, index, picked, onPick }: {
   player: FirstDeathPlayer;
   side: TacticalSide;
   index: number;
@@ -275,7 +275,7 @@ export function TeamPositions({ teamId, scope, lineup }: TeamPositionsProps): Re
         <>
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2">
             {shown.map((player, index) => (
-              <PlayerCard key={player.steamid64} player={player} side={data.side} index={index} picked={picked} onPick={setPicked} />
+              <FirstDeathPlayerCard key={player.steamid64} player={player} side={data.side} index={index} picked={picked} onPick={setPicked} />
             ))}
           </ul>
           {others > 0 ? (
