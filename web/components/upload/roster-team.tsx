@@ -135,14 +135,14 @@ export function RosterTeam(props: RosterTeamProps): ReactNode {
       </Surface>
       <div className="flex flex-col gap-1.5">
         {roster.map((p) => (
-          <PlayerCard key={p.steamId} player={p} team={props} />
+          <RosterPlayerButton key={p.steamId} player={p} team={props} />
         ))}
       </div>
     </section>
   );
 }
 
-function PlayerCard({ player: p, team }: { player: PickerPlayer; team: RosterTeamProps }): ReactNode {
+function RosterPlayerButton({ player: p, team }: { player: PickerPlayer; team: RosterTeamProps }): ReactNode {
   const { chosen, recommendedId, recommendedLabel, seriesMapCount, onChoose, multi, showMvp } = team;
   const meta = TEAM_META[team.side];
   const active = chosen.has(p.steamId);
