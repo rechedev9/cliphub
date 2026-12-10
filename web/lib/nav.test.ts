@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { NAV_AREA_LABEL, NAV_SECTIONS, RETIRED_ROUTES, isToolPage, retiredHref, sectionForPath } from './nav.ts';
+import { NAV_AREA_LABEL, NAV_SECTIONS, RETIRED_ROUTES, isToolPage, retiredHref, retiredRedirect, sectionForPath } from './nav.ts';
 
 const RAIL = [
   ['create', 'Inicio', '/inicio'],
@@ -67,6 +67,24 @@ test('nav: a renamed section keeps the nested path and the query of the old URL'
   );
   assert.equal(retiredHref('/tactical', { rest: ['abc'], search: { round: '4' } }), '/partidas/abc?round=4');
   assert.equal(retiredHref('/resultados', { rest: ['job%201', '100%'] }), '/mis-videos/job%201/100%25');
+});
+
+test('nav: the proxy sends every retired door to its new section', () => {
+  const none = new URLSearchParams();
+  for (const [from, to] of Object.entries(RETIRED_ROUTES)) assert.equal(retiredRedirect(from, none), to, from);
+  assert.equal(retiredRedirect('/clips', new URLSearchParams('a=1')), '/mis-videos');
+  assert.equal(
+    retiredRedirect('/resultados/job%201/publicar', new URLSearchParams('tag=a&tag=b')),
+    '/mis-videos/job%201/publicar?tag=a&tag=b',
+  );
+  assert.equal(retiredRedirect('/tactical', new URLSearchParams('round=4')), '/partidas?round=4');
+  assert.equal(retiredRedirect('/stratbook/play.v2', none), '/libreta/play.v2');
+  assert.equal(retiredRedirect('/matches/abc', none), null);
+  assert.equal(retiredRedirect('/full-demo/abc', none), null);
+  assert.equal(retiredRedirect('/clips/abc', none), null);
+  assert.equal(retiredRedirect('/mis-videos', none), null);
+  assert.equal(retiredRedirect('/constructor', none), null);
+  assert.equal(retiredRedirect('/', none), null);
 });
 
 test('nav: the tool pages drop the breadcrumb and the record pages keep it', () => {

@@ -78,6 +78,34 @@ export const RETIRED_ROUTES = {
 export type RetiredRoute = keyof typeof RETIRED_ROUTES;
 type SearchValue = string | readonly string[] | undefined;
 
+const RETIRED_WITH_NESTED_PATHS: ReadonlySet<RetiredRoute> = new Set([
+  '/algoritmos',
+  '/players',
+  '/resultados',
+  '/stratbook',
+  '/tactical',
+]);
+
+function isRetiredRoute(path: string): path is RetiredRoute {
+  return Object.hasOwn(RETIRED_ROUTES, path);
+}
+
+export function retiredRedirect(pathname: string, search: URLSearchParams): string | null {
+  if (isRetiredRoute(pathname)) {
+    return RETIRED_WITH_NESTED_PATHS.has(pathname) ? retiredHref(pathname, { search: searchRecord(search) }) : RETIRED_ROUTES[pathname];
+  }
+  const [, head = '', ...rest] = pathname.split('/');
+  const from = `/${head}`;
+  if (!isRetiredRoute(from) || !RETIRED_WITH_NESTED_PATHS.has(from)) return null;
+  return retiredHref(from, { rest: rest.filter((segment) => segment !== ''), search: searchRecord(search) });
+}
+
+function searchRecord(search: URLSearchParams): Record<string, readonly string[]> {
+  const record: Record<string, string[]> = {};
+  for (const [key, value] of search) (record[key] ??= []).push(value);
+  return record;
+}
+
 function decodeSegment(segment: string): string {
   try {
     return decodeURIComponent(segment);

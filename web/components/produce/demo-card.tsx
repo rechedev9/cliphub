@@ -99,7 +99,7 @@ export function DemoCard({ row, format, library, hasDraft = false, onChange, onT
         map={match.map}
         thumbnailUrl={match.thumbnailUrl}
         striped={parsing}
-        badge={<ResultBadge row={row} />}
+        badge={<DemoStatusBadge row={row} />}
         dateLabel={matchDateLabel(match)}
         score={score}
       />
@@ -243,7 +243,7 @@ export function DemoCover({ map, thumbnailUrl, striped = false, badge, dateLabel
   );
 }
 
-function ResultBadge({ row }: { row: DemoRowGroup }): ReactNode {
+function DemoStatusBadge({ row }: { row: DemoRowGroup }): ReactNode {
   if (row.stage === HUB_ROW_STAGE.parsing) {
     return (
       <Badge tone="brand" dot pulse size="sm">

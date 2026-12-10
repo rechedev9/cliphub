@@ -50,6 +50,7 @@ test('proxy preserves the API matcher and streaming-route exclusions', () => {
     matcher: [
       '/api/((?!demos/scan/?$|library/demos/?$|library/uploads/?$|library/import-package/?$|library/matches/[^/]+/voice/?$|library/matches/[^/]+/replay-video/?$|streams/?$|editor/assets/?$|full-demo/overlay-images/?$|demos/[^/]+/player-card/image/?$|session/bootstrap/?$|voice-plugin/gamestate/?$).*)',
       '/((?!api|_next/|favicon|icon\\.svg|.*\\..*).*)',
+      '/(algoritmos|players|resultados|stratbook|tactical)/:path*',
     ],
   });
 });
