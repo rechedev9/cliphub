@@ -242,7 +242,7 @@ function DesktopMatchRow({ match }: { match: FaceitMatch }): ReactNode {
       <td className={DS_CELL}>
         <div className="flex items-center gap-2">
           <span className="min-w-[5ch] text-right font-mono font-semibold text-(--sp-ink-1)">{score}</span>
-          <ResultBadge result={stats?.result} desktop />
+          <FaceitResult result={stats?.result} desktop />
         </div>
       </td>
       <td className={cn(DS_CELL, 'text-right font-mono')}>
@@ -284,7 +284,7 @@ function DesktopMobileMatch({ match }: { match: FaceitMatch }): ReactNode {
             <p className="text-[13px] font-medium text-(--sp-ink-1)">{map}</p>
             <p className="text-xs text-(--sp-ink-3)">{match.finished_at ? formatShortDate(match.finished_at) : '-'}</p>
           </div>
-          <ResultBadge result={stats?.result} desktop />
+          <FaceitResult result={stats?.result} desktop />
         </div>
         <dl className="mt-3 grid grid-cols-3 gap-2 border-y border-(--sp-hairline) py-2.5 text-xs tabular-nums">
           <div>
@@ -457,7 +457,7 @@ function MatchRow({ match }: { match: FaceitMatch }): ReactNode {
       <td className={CELL}>
         <div className="flex items-center gap-2">
           <span className="min-w-[5ch] text-right font-semibold text-fg-1">{score}</span>
-          <ResultBadge result={stats?.result} />
+          <FaceitResult result={stats?.result} />
         </div>
       </td>
       <td className={cn(CELL, 'text-right')}>{stats ? `${stats.kills} / ${stats.deaths} / ${stats.assists}` : '-'}</td>
@@ -490,7 +490,7 @@ function adrTone(adr: number | undefined): string {
   return adr !== undefined && adr >= 100 ? 'text-success' : '';
 }
 
-function ResultBadge({ result, desktop = false }: { result?: FaceitMatchStats['result']; desktop?: boolean }): ReactNode {
+function FaceitResult({ result, desktop = false }: { result?: FaceitMatchStats['result']; desktop?: boolean }): ReactNode {
   const { label, tone, dsTone } = RESULTS[result ?? UNKNOWN];
   return <span className={cn(desktop ? 'text-[13px] font-medium' : 'text-body-sm font-medium', desktop ? dsTone : tone)}>{label}</span>;
 }
@@ -507,7 +507,7 @@ function MobileMatch({ match }: { match: FaceitMatch }): ReactNode {
           <p className="text-body-sm font-semibold text-fg-1">{map}</p>
           <p className="text-meta tracking-normal text-fg-3">{match.finished_at ? formatShortDate(match.finished_at) : '-'}</p>
         </div>
-        <ResultBadge result={stats?.result} />
+        <FaceitResult result={stats?.result} />
       </div>
       <dl className="mt-3 grid grid-cols-3 gap-2 border-y border-border-subtle py-3 text-meta tracking-normal tabular-nums">
         <div>

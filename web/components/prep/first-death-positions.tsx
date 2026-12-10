@@ -119,7 +119,7 @@ function FirstDeathBody({ teamId, tramo, data, picked, onPick, showMap, onToggle
       <p className="text-meta text-fg-3">Segundos por ronda con posiciones, leídos en {data.framed} rondas de {data.side} con posiciones.</p>
       <div className="grid gap-2 sm:grid-cols-2 @[90rem]/content:grid-cols-5">
         {shown.map((entry, position) => (
-          <PlayerCard key={entry.steamid64} player={entry} side={data.side} index={position} picked={picked} onPick={onPick} />
+          <FirstDeathPlayerCard key={entry.steamid64} player={entry} side={data.side} index={position} picked={picked} onPick={onPick} />
         ))}
       </div>
       {others > 0 ? (
@@ -162,9 +162,9 @@ function FirstDeathBody({ teamId, tramo, data, picked, onPick, showMap, onToggle
   );
 }
 
-type PlayerCardProps = { player: FirstDeathPlayer; side: TacticalSide; index: number; picked: Picked | null; onPick: (picked: Picked) => void };
+type FirstDeathPlayerCardProps = { player: FirstDeathPlayer; side: TacticalSide; index: number; picked: Picked | null; onPick: (picked: Picked) => void };
 
-function PlayerCard({ player, side, index, picked, onPick }: PlayerCardProps): ReactNode {
+function FirstDeathPlayerCard({ player, side, index, picked, onPick }: FirstDeathPlayerCardProps): ReactNode {
   const chips = mapRoleChips(side === 'T' ? { t: player.map_role } : { ct: player.map_role }, side);
   const library = roleText(player.role);
   return (
