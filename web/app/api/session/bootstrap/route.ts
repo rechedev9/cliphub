@@ -50,7 +50,7 @@ export async function POST(request: Request): Promise<Response> {
   // to Next's canonical localhost Request.url (or vice versa).
   const localOrigin = localAPIOrigin(request.headers);
   if (!localOrigin) return bootstrapErrorRedirect(request, 'unavailable');
-  const response = NextResponse.redirect(new URL('/upload', localOrigin), 303);
+  const response = NextResponse.redirect(new URL('/videos-largos', localOrigin), 303);
   response.cookies.set({
     name: PROXY_MUTATION_CAPABILITY_COOKIE,
     value: proxyCapability,
