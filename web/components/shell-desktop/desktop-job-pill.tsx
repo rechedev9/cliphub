@@ -254,14 +254,14 @@ function CancelRow({
   };
 
   return (
-    <div className="flex flex-col gap-1.5 px-3.5 pb-3 text-xs" role={label === null ? undefined : 'status'}>
+    <div className="flex flex-col gap-1.5 px-3.5 pb-3 text-xs" role="status">
       <div className="flex items-center justify-between gap-2.5">
         {label === null ? null : <span className="text-(--sp-warning)">{label}</span>}
         <Button
           type="button"
           size="sm"
           variant="secondary"
-          aria-label={`Cancelar ${title}`}
+          aria-label={`${cancelling ? 'Cancelando' : 'Cancelar'} ${title}`}
           className="ml-auto"
           disabled={cancelling}
           onClick={() => void cancel()}

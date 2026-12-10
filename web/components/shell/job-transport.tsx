@@ -167,10 +167,10 @@ function CancelRow({ label, title, jobId, kind }: { label: string | null; title:
     }
   };
   return (
-    <div className="flex flex-col gap-1.5 px-3.5 pb-3 text-meta" role={label === null ? undefined : 'status'}>
+    <div className="flex flex-col gap-1.5 px-3.5 pb-3 text-meta" role="status">
       <span className="flex items-center justify-between gap-2.5">
         {label === null ? null : <span className="text-warning">{label}</span>}
-        <Button type="button" size="sm" variant="outline" aria-label={`Cancelar ${title}`} className="ml-auto" disabled={state === 'cancelling'} onClick={() => void cancel()}>
+        <Button type="button" size="sm" variant="outline" aria-label={`${state === 'cancelling' ? 'Cancelando' : 'Cancelar'} ${title}`} className="ml-auto" disabled={state === 'cancelling'} onClick={() => void cancel()}>
           {state === 'cancelling' ? 'Cancelando…' : 'Cancelar'}
         </Button>
       </span>
