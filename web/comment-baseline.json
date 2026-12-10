@@ -2,7 +2,6 @@
   "app/(app)/descargar/page.tsx": 1,
   "app/(app)/equipos/[id]/page.tsx": 1,
   "app/(app)/equipos/page.tsx": 1,
-  "app/(app)/error.tsx": 8,
   "app/(app)/full-demo/[id]/page.tsx": 1,
   "app/(app)/informes/[id]/page.tsx": 1,
   "app/(app)/informes/page.tsx": 1,
