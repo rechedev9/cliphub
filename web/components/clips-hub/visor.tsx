@@ -19,6 +19,7 @@ import { claimMediaPlayback } from '@/lib/media-playback-owner';
 import { cn } from '@/lib/utils';
 import { MapCover } from '@/components/brand/map-cover';
 import { ReelCover } from '@/components/brand/reel-cover';
+import { CoverImage } from '@/components/ds/cover-image';
 import { useStudioActivity } from '@/components/providers/studio-activity-provider';
 import { VisorActions } from '@/components/clips-hub/visor-actions';
 import { PlatformLayerPicker, PlatformLayerShapes, usePlatformLayer } from '@/components/clips-hub/visor-platform-layer';
@@ -384,23 +385,10 @@ function ownsEvent(event: { target: EventTarget; currentTarget: Element }): bool
 }
 
 function NeighborPoster({ entry }: { entry: VisorEntry }): ReactNode {
-  if (entry.item.posterUrl !== undefined) {
-    return (
-      <img
-        src={entry.item.posterUrl}
-        alt=""
-        draggable={false}
-        loading="lazy"
-        decoding="async"
-        className="size-full object-cover"
-      />
-    );
-  }
-  const map = entry.source.kind === 'demo' ? entry.source.video.map : '';
-  if (map.trim() !== '' && map !== 'Unknown') {
-    return <MapCover map={map} />;
-  }
-  return <ReelCover seed={entry.id} plain />;
+  const fallback = entry.source.kind === 'demo'
+    ? <MapCover map={entry.source.video.map} />
+    : <ReelCover seed={entry.id} plain />;
+  return <CoverImage src={entry.item.posterUrl} fallback={fallback} />;
 }
 
 type ActiveShortProps = {

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, type ReactElement } from 'react';
 import { ArrowRight, Clapperboard, Film, Sparkles } from 'lucide-react';
+import { demoPlaybackItem } from '@/lib/api/playback';
 import type { Match, Video } from '@/lib/api/types';
 import type { StreamJob } from '@/lib/api/streams';
 import { videoDisplayTitle, videoKind, type VideoKind } from '@/lib/clips/results';
@@ -50,6 +51,7 @@ type RecentCardItem = {
   readonly subtitle: string;
   readonly href: string;
   readonly posterUrl?: string;
+  readonly videoUrl?: string;
   readonly map?: string;
   readonly kindLabel: string;
   readonly isDraft: boolean;
@@ -76,7 +78,8 @@ function buildVideoCard(video: Video): RecentCardItem {
     subtitle: subtitleParts.join(' · ') || 'Vídeo terminado',
     href: isShort ? visorHref(demoVisorEntryId(video.id)) : RESULTS_HREF,
     posterUrl: video.thumbnailUrl,
-    map: hasKnownMap(video.map) ? video.map : undefined,
+    videoUrl: demoPlaybackItem(video)?.playbackUrl,
+    map: video.map,
     kindLabel: VIDEO_KIND_LABEL[kind],
     isDraft: false,
   };
@@ -113,7 +116,7 @@ function buildDraftCard(
     subtitle: draft.savedAt !== null ? `Borrador guardado ${timeAgo(draft.savedAt)}` : 'Borrador listo para retomar',
     href: draft.href,
     posterUrl: match?.thumbnailUrl,
-    map: match && hasKnownMap(match.map) ? match.map : undefined,
+    map: match?.map,
     kindLabel: DRAFT_KIND_LABEL[draft.kind],
     isDraft: true,
   };
@@ -229,6 +232,7 @@ export function RecentItemsBand(): ReactElement | null {
             subtitle={item.subtitle}
             aspect="16:9"
             posterUrl={item.posterUrl}
+            videoUrl={item.videoUrl}
             posterAlt={item.title}
             href={item.href}
             status={
@@ -244,7 +248,7 @@ export function RecentItemsBand(): ReactElement | null {
             }
             badge={<Badge tone="neutral">{item.kindLabel}</Badge>}
             fallback={
-              item.map ? (
+              item.map !== undefined ? (
                 <MapCover map={item.map} />
               ) : (
                 <div className="grid size-full place-items-center bg-(--sp-surface-shell) text-(--sp-ink-3)">

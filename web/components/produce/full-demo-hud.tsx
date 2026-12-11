@@ -13,7 +13,6 @@ import {
 } from '@/lib/custom-hud';
 import { uploadFullDemoPortrait, type FullDemoAssetRef, type FullDemoOptions } from '@/lib/full-demo-plan';
 import { hudPreviewUrl, needsDrawnPreview, type HudOptions, type HudStyle, type HudTeamNames } from '@/lib/hud-themes';
-import { mapShotUrl } from '@/lib/api/game-assets';
 import { humanErrorText } from '@/lib/human-error';
 import { FULL_DEMO_RADAR_LABEL, FULL_DEMO_TRUEVIEW_LABEL } from '@/lib/produce/full-demo-brief';
 import { cn } from '@/lib/utils';
@@ -21,7 +20,6 @@ import { MapCover } from '@/components/brand/map-cover';
 import { Button, DS_FOCUS_RING } from '@/components/ds/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ds/dialog';
 import { StageMonitor } from '@/components/ds/stage-monitor';
-import { SafeCoverImage } from '@/components/produce/design-selector';
 import { FullDemoGroup } from './full-demo-fields';
 import { HudCompositionSwitches, HudTeamNameFields, HudThemePicker } from './full-demo-hud-look';
 import { NativeHudArt } from './full-demo-native-hud';
@@ -484,14 +482,7 @@ function HudPreview({
 }
 
 export function PreviewBackdrop(): ReactNode {
-  return (
-    <>
-      <MapCover map={PREVIEW_MAP} className="absolute inset-0 opacity-70" />
-      <span className="absolute inset-0">
-        <SafeCoverImage src={mapShotUrl(PREVIEW_MAP)} className="brightness-[0.8]" />
-      </span>
-    </>
-  );
+  return <MapCover map={PREVIEW_MAP} className="absolute inset-0" imageClassName="brightness-[0.8]" />;
 }
 
 function scrollParent(element: HTMLElement): Element {

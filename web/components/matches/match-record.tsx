@@ -19,7 +19,7 @@ import { matchSourceLabel } from '@/lib/records/matches';
 import { resolveMatchVideosPollInterval } from '@/lib/studio-query/poll-cadence';
 import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import { cn } from '@/lib/utils';
-import { ReelCover } from '@/components/brand/reel-cover';
+import { MapCover } from '@/components/brand/map-cover';
 import { OutputActions } from '@/components/clips-hub/output-item';
 import { OpenInCrearButton } from '@/components/matches/open-in-crear-button';
 import { PostMatchCardDialog } from '@/components/matches/post-match-card-dialog';
@@ -28,7 +28,7 @@ import { RecordHeader, type RecordField } from '@/components/records/record-head
 import { RecordTabs } from '@/components/records/record-tabs';
 import { RelatedList } from '@/components/records/related-list';
 import { useDocumentTitle, useRouteTitle } from '@/components/shell/route-title';
-import { CoverImage } from '@/components/studio/cover-image';
+import { VideoPoster } from '@/components/videos/video-poster';
 import { MediaPlayer } from '@/components/studio/media-player';
 import { StatusTag, type StatusTagTone } from '@/components/studio/status-tag';
 import { TacticalWorkspace } from '@/components/tactical/tactical-workspace';
@@ -392,10 +392,7 @@ function VideoRow({ video, matchId, onChange }: { video: Video; matchId: string;
     <li className="relative grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 px-4 py-3 hover:bg-surface-3 @[44rem]/content:grid-cols-[auto_minmax(0,1fr)_auto]">
       <div aria-hidden className="flex h-18 w-32 items-center justify-center overflow-hidden rounded-md border border-border-subtle bg-surface-0">
         <div className={cn('relative h-full overflow-hidden', isShort ? 'aspect-[9/16]' : 'aspect-video')}>
-          <ReelCover seed={video.id} plain />
-          <div className="absolute inset-0">
-            <CoverImage src={video.thumbnailUrl} />
-          </div>
+          <VideoPoster posterUrl={video.thumbnailUrl} videoUrl={playback?.playbackUrl} fallback={<MapCover map={video.map} />} />
         </div>
       </div>
       <div className="flex min-w-0 flex-col gap-1.5">

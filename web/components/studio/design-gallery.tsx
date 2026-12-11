@@ -3,7 +3,7 @@
 import { Check } from 'lucide-react';
 import { useId, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react';
 import type { DesignGalleryItem } from '@/lib/design-gallery';
-import { CoverImage } from '@/components/studio/cover-image';
+import { CoverImage } from '@/components/ds/cover-image';
 
 /** `video` is a 16:9 frame; `band` is the 628x186 strip of the Short scoreboard. */
 export type DesignGalleryShape = 'video' | 'band';

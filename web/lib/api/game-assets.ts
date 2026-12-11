@@ -136,11 +136,18 @@ const CS_PREFIX_MAPS: ReadonlySet<string> = new Set(['office', 'italy', 'agency'
 
 /** The engine name the map routes take, from itself or from the display name a job's match carries ("Mirage"); a map nothing serves answers 404 and the UI falls back. */
 export function engineMapName(map: string): string | undefined {
-  if (RADAR_MAP_NAME_RE.test(map)) return map;
-  const key = mapPlateKey(map);
-  if (key === 'unknown') return undefined;
+  const normalized = map.trim().toLowerCase();
+  if (RADAR_MAP_NAME_RE.test(normalized)) return normalized === 'de_dustii' ? 'de_dust2' : normalized;
+  const key = mapPlateKey(normalized);
+  if (key === 'unknown' || key === '') return undefined;
+  if (key === 'dustii') return 'de_dust2';
   const name = `${CS_PREFIX_MAPS.has(key) ? 'cs' : 'de'}_${key}`;
   return RADAR_MAP_NAME_RE.test(name) ? name : undefined;
+}
+
+export function mapCoverUrl(map: string): string | undefined {
+  const engine = engineMapName(map);
+  return engine ? mapShotUrl(engine) : undefined;
 }
 
 /** The longest team name the logo route accepts. */

@@ -8,6 +8,7 @@ import {
   isEquipmentIconName,
   isRadarLayer,
   engineMapName,
+  mapCoverUrl,
   radarImageUrl,
 } from './game-assets.ts';
 import { prettyMapName } from '../format.ts';
@@ -57,11 +58,22 @@ test('engineMapName takes engine and display names and drops what the map routes
   assert.equal(engineMapName('Unknown'), undefined);
 });
 
+test('map covers handle FACEIT aliases and omit missing map names', () => {
+  for (const name of ['Dust II', 'Dust 2', 'de_dustii', 'DE_DUST2']) {
+    assert.equal(mapCoverUrl(name), '/api/maps/de_dust2/shot', name);
+  }
+  assert.equal(mapCoverUrl('  Cache '), '/api/maps/de_cache/shot');
+  assert.equal(mapCoverUrl('cs_office'), '/api/maps/cs_office/shot');
+  for (const name of ['', '  ', 'Unknown', '???']) assert.equal(mapCoverUrl(name), undefined);
+});
+
 test('every map Studio bundles a picture for resolves from the name a match shows', () => {
   const shots = readdirSync(new URL('../../../data/maps/shots/', import.meta.url)).filter((file) => file.endsWith('.webp')).map((file) => file.replace(/\.webp$/, ''));
   assert.ok(shots.length > 0);
   for (const engine of shots) {
     const shown = prettyMapName(engine);
     assert.equal(engineMapName(shown), engine, shown);
+    assert.equal(mapCoverUrl(shown), `/api/maps/${engine}/shot`, shown);
+    assert.equal(mapCoverUrl(engine), mapCoverUrl(shown), engine);
   }
 });
