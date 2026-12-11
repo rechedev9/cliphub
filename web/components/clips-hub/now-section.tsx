@@ -13,7 +13,7 @@ import { deleteErrorMessage } from '@/lib/delete-error';
 import { useDeleteVideoMutation, useRetryVideoMutation } from '@/lib/studio-query/use-videos';
 import { cn } from '@/lib/utils';
 import { MapCover } from '@/components/brand/map-cover';
-import { ReelCover } from '@/components/brand/reel-cover';
+import { CoverImage } from '@/components/ds/cover-image';
 import { Badge } from '@/components/ds/badge';
 import { Button } from '@/components/ds/button';
 import { ConfirmDialog } from '@/components/ds/confirm-dialog';
@@ -261,21 +261,6 @@ function tickClass(index: number, done: number): string {
 
 function RowThumbnail({ clip }: { clip: HubClip }): ReactNode {
   const failed = clip.state === OUTPUT_STATE.failed;
-  const knownMap = clip.video.map.trim() !== '' && clip.video.map !== 'Unknown';
-  let media: ReactNode = <ReelCover seed={clip.video.id} plain />;
-  if (clip.video.thumbnailUrl) {
-    media = (
-      <img
-        src={clip.video.thumbnailUrl}
-        alt=""
-        loading="lazy"
-        decoding="async"
-        className="size-full object-cover"
-      />
-    );
-  } else if (knownMap) {
-    media = <MapCover map={clip.video.map} />;
-  }
   return (
     <span aria-hidden className="grid h-12 w-[4.25rem] shrink-0 place-items-center">
       <span
@@ -284,7 +269,7 @@ function RowThumbnail({ clip }: { clip: HubClip }): ReactNode {
           clip.type === OUTPUT_TYPE.short ? 'h-12 w-[1.6875rem]' : 'h-[2.375rem] w-[4.25rem]',
         )}
       >
-        {media}
+        <CoverImage src={clip.video.thumbnailUrl} fallback={<MapCover map={clip.video.map} />} />
         {failed ? (
           <span className="absolute inset-0 grid place-items-center bg-(--sp-danger)/80 text-white">
             <TriangleAlert className="size-4" />

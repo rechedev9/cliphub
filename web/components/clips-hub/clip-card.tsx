@@ -58,6 +58,7 @@ import { Badge } from '@/components/ds/badge';
 import { Button, DS_FOCUS_RING } from '@/components/ds/button';
 import { ConfirmDialog } from '@/components/ds/confirm-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ds/dialog';
+import { VideoPoster } from '@/components/videos/video-poster';
 import { MediaCard } from '@/components/ds/media-card';
 import { Surface } from '@/components/ds/surface';
 import { LibraryMusicDialog } from '@/components/videos/library-music-dialog';
@@ -162,8 +163,7 @@ export function ClipCard({
   const lotePublishedCount = lotePublications.filter((pub) => pub.status === 'published' && pub.url !== '').length;
   const hookBadge = hookBadgeLabel(video);
   const hookVariantsWithStats = enrichHookVariantsWithPublications({ video, publications });
-  const knownMap = video.map.trim() !== '' && video.map !== 'Unknown';
-  const fallback = knownMap ? <MapCover map={video.map} /> : <ReelCover seed={video.id} plain />;
+  const fallback = <MapCover map={video.map} />;
   const metaText = [prettifyMap(video.map), player, timeAgo(video.createdAt)].filter(Boolean).join(' · ');
 
   const revealFile = async (): Promise<void> => {
@@ -419,17 +419,7 @@ export function ClipCard({
               DS_FOCUS_RING,
             )}
           >
-            {video.thumbnailUrl ? (
-              <img
-                src={video.thumbnailUrl}
-                alt=""
-                loading="lazy"
-                decoding="async"
-                className="size-full object-cover"
-              />
-            ) : (
-              fallback
-            )}
+            <VideoPoster posterUrl={video.thumbnailUrl} videoUrl={playback?.playbackUrl} fallback={fallback} />
           </button>
 
           <div className="flex min-w-[12rem] flex-1 flex-col gap-1">
@@ -510,6 +500,7 @@ export function ClipCard({
           )
         }
         posterUrl={video.thumbnailUrl}
+        videoUrl={playback?.playbackUrl}
         posterAlt={title}
         fallback={fallback}
         aspect={isShort ? '9:16' : '16:9'}

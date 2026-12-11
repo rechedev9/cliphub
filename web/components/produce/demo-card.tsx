@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation';
 import { Trash2 } from 'lucide-react';
 import { jobFailureTitle, parseFailureReason } from '@/lib/api/failure-reason';
 import type { LibraryDemo } from '@/lib/api/library';
-import { engineMapName, mapShotUrl } from '@/lib/api/game-assets';
 import { MATCH_ROW_UNPICKED_CTA, MATCH_ROW_UNPICKED_HINT } from '@/lib/clips/copy';
 import {
   fullChipLabel,
@@ -28,7 +27,7 @@ import { MapCover } from '@/components/brand/map-cover';
 import { crearJobFor, toastCrearHandoffError } from '@/components/matches/open-in-crear-button';
 import { parseScore } from '@/components/matches/match-score';
 import { DemoCardHeading, DemoLabels } from '@/components/produce/demo-card-library';
-import { SafeCoverImage } from '@/components/produce/design-selector';
+import { CoverImage } from '@/components/ds/cover-image';
 import { Badge, type BadgeProps } from '@/components/ds/badge';
 import { Button } from '@/components/ds/button';
 import { ConfirmDialog } from '@/components/ds/confirm-dialog';
@@ -206,18 +205,10 @@ type DemoCoverProps = {
 
 export function DemoCover({ map, thumbnailUrl, striped = false, badge, dateLabel, score }: DemoCoverProps): ReactNode {
   const mapName = prettyMapName(map);
-  const engine = engineMapName(map);
-  const shotUrl = engine ? mapShotUrl(engine) : undefined;
   return (
     <div className="relative flex h-28 flex-col justify-between overflow-hidden bg-(--sp-canvas) px-3.5 py-3">
       <span aria-hidden className="absolute inset-0">
-        <MapCover map={map} />
-        <span className="absolute inset-0">
-          <SafeCoverImage src={shotUrl} className="brightness-[0.8]" />
-        </span>
-        <span className="absolute inset-0">
-          <SafeCoverImage src={thumbnailUrl} />
-        </span>
+        <CoverImage src={thumbnailUrl} fallback={<MapCover map={map} imageClassName="brightness-[0.8]" />} />
       </span>
       <span
         aria-hidden

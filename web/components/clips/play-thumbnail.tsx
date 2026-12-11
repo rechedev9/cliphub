@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Crosshair } from 'lucide-react';
 import type { Play } from '@/lib/api/types';
-import { CoverImage } from '@/components/studio/cover-image';
+import { CoverImage } from '@/components/ds/cover-image';
 import { cn } from '@/lib/utils';
 
 /** Use a captured frame when available; otherwise show real event data, not cover art. */

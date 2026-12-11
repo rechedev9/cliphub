@@ -22,8 +22,8 @@ import { publishHref, produceHref, PRODUCE_FORMAT } from '@/lib/clips/routes';
 import { prettyMapName, timeAgo } from '@/lib/format';
 import { downloadPublishMP4, PUBLISH_PREP_HINT, PUBLISH_PREP_LABEL } from '@/lib/publish-actions';
 import { cn } from '@/lib/utils';
-import { ReelCover } from '@/components/brand/reel-cover';
-import { CoverImage } from '@/components/studio/cover-image';
+import { MapCover } from '@/components/brand/map-cover';
+import { VideoPoster } from '@/components/videos/video-poster';
 import { Button } from '@/components/ui/button';
 import { MediaPlayer } from '@/components/studio/media-player';
 import { DeleteVideoButton } from '@/components/videos/delete-video-button';
@@ -90,10 +90,7 @@ function OutputItemCard({ output, matchId, onChange }: OutputItemProps): ReactNo
             BORDER_CLASS[output.state],
           )}
         >
-          <ReelCover seed={video.id} plain />
-          <span className="absolute inset-0">
-            <CoverImage src={video.thumbnailUrl} />
-          </span>
+          <VideoPoster posterUrl={video.thumbnailUrl} videoUrl={playback?.playbackUrl} fallback={<MapCover map={video.map} />} />
         </button>
 
         <span className="flex min-w-[10rem] flex-1 flex-col gap-1.5">

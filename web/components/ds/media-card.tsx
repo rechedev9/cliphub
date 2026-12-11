@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactElement, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
+import { VideoPoster } from '@/components/videos/video-poster';
 import { DS_FOCUS_RING } from './button';
 import { Surface } from './surface';
 
@@ -23,6 +24,7 @@ export type MediaCardProps = {
   subtitle?: ReactNode;
   posterUrl?: string | null;
   posterAlt?: string;
+  videoUrl?: string | undefined;
   fallback?: ReactNode;
   aspect?: MediaCardAspect;
   capHeight?: boolean;
@@ -42,6 +44,7 @@ export function MediaCard({
   subtitle,
   posterUrl,
   posterAlt,
+  videoUrl,
   fallback,
   aspect = '16:9',
   capHeight = true,
@@ -101,17 +104,12 @@ export function MediaCard({
           capHeight ? CAPPED_ASPECT_CLASS[aspect] : ASPECT_CLASS[aspect],
         )}
       >
-        {posterUrl ? (
-          <img
-            src={posterUrl}
-            alt={posterAlt ?? title}
-            loading="lazy"
-            decoding="async"
-            className="size-full object-cover"
-          />
-        ) : (
-          <div className="grid size-full place-items-center">{fallback}</div>
-        )}
+        <VideoPoster
+          posterUrl={posterUrl ?? undefined}
+          videoUrl={videoUrl}
+          alt={posterAlt ?? title}
+          fallback={videoUrl ? fallback : <div className="grid size-full place-items-center">{fallback}</div>}
+        />
 
         <span
           aria-hidden

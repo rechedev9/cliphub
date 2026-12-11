@@ -37,7 +37,6 @@ import { useRevealStorageFileMutation } from '@/lib/studio-query/use-storage';
 import { useVideo } from '@/lib/studio-query/use-videos';
 import { cn } from '@/lib/utils';
 import { MapCover } from '@/components/brand/map-cover';
-import { ReelCover } from '@/components/brand/reel-cover';
 import { HookVariantsCompare } from '@/components/clips-hub/hook-variants-compare';
 import { Badge } from '@/components/ds/badge';
 import { Button, DS_FOCUS_RING } from '@/components/ds/button';
@@ -147,8 +146,7 @@ export default function PublishPage({ params, searchParams }: PublishPageProps):
   const meta = [`${dims} · 60 fps`, mapName, score, timeAgo(video.createdAt)].filter((part) => part !== '').join(' · ');
   const shown = loteShortVideo(video, { short, files: loteView.status === 'ready' ? loteView.files : null });
   const playback = demoPlaybackItem(shown);
-  const knownMap = mapName !== '' && map !== 'Unknown';
-  const posterFallback = knownMap ? <MapCover map={map} /> : <ReelCover seed={video.id} label={mapName} />;
+  const posterFallback = <MapCover map={map} />;
 
   const revealFolder = async (): Promise<void> => {
     if (playback === null) return;
@@ -217,7 +215,7 @@ export default function PublishPage({ params, searchParams }: PublishPageProps):
                     DS_FOCUS_RING,
                   )}
                 >
-                  <VideoPoster posterUrl={shown.thumbnailUrl} loading="eager" fallback={posterFallback} />
+                  <VideoPoster posterUrl={shown.thumbnailUrl} videoUrl={playback.playbackUrl} loading="eager" fallback={posterFallback} />
                   <span aria-hidden className="absolute inset-0 flex items-center justify-center bg-black/35 transition-colors group-hover/poster:bg-black/50">
                     <span className="inline-flex items-center gap-1.5 rounded-[var(--sp-radius-control)] border border-(--sp-hairline-strong) bg-(--sp-surface-elevated)/90 px-2.5 py-1 text-xs font-medium text-(--sp-ink-1)">
                       <Play className="size-3.5" /> Reproducir
