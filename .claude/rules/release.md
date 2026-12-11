@@ -26,7 +26,16 @@ This file holds the bar a branch clears and the release steps. The checklist tha
 1. Bump the version in `desktop/package.json` and in `landing/lib/site.ts` (`DOWNLOAD_URL`, `RELEASE_VERSION`, `INSTALLER_SIZE`). `desktop/scripts/landing-version.test.mjs` fails when the two disagree.
 2. Commit `chore(release): prepare Studio X.Y.Z` on `main` and push it.
 3. Push an annotated tag `vX.Y.Z` ("SocialPro Studio X.Y.Z"). The workflow builds the installer and publishes the GitHub Release as `latest`, which the in-app updater reads.
-4. Once the release is published, deploy ClipMind and the landing from the same commit: [ClipMind and the VPS](clipmind.md). Until then web users run older code than Studio, and the sync contract can refuse Studio.
+4. Once the Store identity is set ([Microsoft Store package](#microsoft-store-package)), build the Store package from the same tagged commit with `pnpm --dir desktop run dist:store` and upload it in Partner Center.
+5. Once the release is published, deploy ClipMind and the landing from the same commit: [ClipMind and the VPS](clipmind.md). Until then web users run older code than Studio, and the sync contract can refuse Studio.
+
+## Microsoft Store package
+
+`pnpm --dir desktop run dist:store` builds an unsigned MSIX in `desktop/dist-store/` from the same commit as the installer; the Store signs it on upload. The manifest is `desktop/build/appxmanifest.xml`, the logos are in `desktop/build/appx/`, and `build.appx` in `desktop/package.json` holds the identity. While that identity is `SocialPro.StudioLocal` / `CN=SocialProLocal` the package only installs locally: replace both with the values Partner Center reserves before an upload.
+
+- Studio knows it runs from the Store package through `process.windowsStore` (`desktop/src/store-package.ts`). There it leaves updates to the Store (the updater reports `store`, and Ajustes says the Store updates Studio), leaves `socialpro://` to the manifest, and gives assistants the `socialpro-mcp.exe` execution alias instead of a copy of `zv-mcp.exe`. The alias runs `zv-mcp` inside the package, so it reads the same redirected `%APPDATA%` as Studio.
+- To try a package locally: `makeappx unpack` it into a folder, then `Add-AppxPackage -Register <folder>\AppxManifest.xml` with developer mode on; remove it with `Remove-AppxPackage`. A package and the installed Studio share the single-instance lock, so close Studio first, and the package reads the installed Studio's `%APPDATA%` files through Windows' redirection.
+- Studio still downloads HLAE, FFmpeg and yt-dlp at boot. Store certification may refuse that; the answer comes with the first submission.
 
 ## The one hosted workflow
 

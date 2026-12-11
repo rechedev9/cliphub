@@ -108,6 +108,16 @@ test('registerDeepLinkProtocol registers socialpro scheme for packaged and dev a
   assert.equal(devCalls[0]?.args?.length, 1);
 });
 
+test('registerDeepLinkProtocol leaves a Microsoft Store package to its manifest', () => {
+  let registered = false;
+  const ok = registerDeepLinkProtocol(
+    { setAsDefaultProtocolClient: () => { registered = true; return true; } },
+    { windowsStore: true },
+  );
+  assert.equal(ok, true);
+  assert.equal(registered, false);
+});
+
 test('deep link coordinator handles initial launch, booting second-instance, and live second-instance', async () => {
   const origin = 'http://127.0.0.1:4200';
   const win = fakeWindow({ url: `${origin}/inicio` });

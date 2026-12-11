@@ -92,6 +92,12 @@ test('Buscar actualizaciones names every outcome in words, the error with its ca
     appUpdateCheckOutcome({ state: APP_UPDATE_STATE.unavailable }),
     { tone: 'info', text: 'Las actualizaciones solo funcionan en Studio instalado.' },
   );
+  assert.deepEqual(parseAppUpdateStatus({ state: APP_UPDATE_STATE.store }), { state: APP_UPDATE_STATE.store });
+  assert.equal(appUpdateVisible({ state: APP_UPDATE_STATE.store }), false);
+  assert.deepEqual(
+    appUpdateCheckOutcome({ state: APP_UPDATE_STATE.store }),
+    { tone: 'info', text: 'Microsoft Store actualiza Studio por ti.' },
+  );
 });
 
 test('an error that names stray Studio processes offers to close them and update', () => {

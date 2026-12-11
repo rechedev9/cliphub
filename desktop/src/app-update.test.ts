@@ -476,6 +476,16 @@ test('controller stays idle on a quiet check failure and errors on a user check'
   assert.equal(unpackaged.status().state, APP_UPDATE_STATE.unavailable);
 });
 
+test('a Microsoft Store package leaves updates to the Store', async (t) => {
+  const fake = makeHost(t, { currentVersion: '2.4.28', latest: '2.4.29', installer: Buffer.from('unused'), digest: '00'.repeat(32) });
+  const controller = new AppUpdateController({ ...fake.host, storePackaged: true });
+  assert.equal(controller.status().state, APP_UPDATE_STATE.store);
+  await controller.check();
+  await controller.checkInBackground();
+  await controller.install();
+  assert.equal(controller.status().state, APP_UPDATE_STATE.store);
+});
+
 test('controller rejects a hash mismatch without leaving an installer', async (t) => {
   const payload = Buffer.from('cliphub-installer-bytes');
   const fake = makeHost(t, {

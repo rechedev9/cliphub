@@ -7,6 +7,7 @@ import { closeWorkers, findStrayWorkers, type StrayWorker } from './studio-jobs.
 import { readOrchestratorWork, runningWorkName, WORK_UNREADABLE, type OrchestratorTarget, type WorkReading } from './studio-work.ts';
 import { removeInstallMarker, takeInstallMarker, writeInstallMarker } from './update-install-marker.ts';
 import { PRODUCT_NAME } from './product-name.ts';
+import { isStorePackage } from './store-package.ts';
 
 const GITHUB_LATEST_RELEASE_URL =
   'https://api.github.com/repos/rechedev9/cliphub/releases/latest';
@@ -23,6 +24,7 @@ const CLOSE_WORKERS_ACTION = 'close-workers';
 
 export const APP_UPDATE_STATE = {
   unavailable: 'unavailable',
+  store: 'store',
   idle: 'idle',
   checking: 'checking',
   current: 'current',
@@ -35,6 +37,7 @@ export const APP_UPDATE_STATE = {
 
 export type AppUpdateStatus =
   | { state: typeof APP_UPDATE_STATE.unavailable }
+  | { state: typeof APP_UPDATE_STATE.store }
   | { state: typeof APP_UPDATE_STATE.idle }
   | { state: typeof APP_UPDATE_STATE.checking }
   | { state: typeof APP_UPDATE_STATE.current; version: string }
@@ -54,6 +57,7 @@ export type UpdateFailurePhase = 'check' | 'checksum' | 'download' | 'verify' | 
 export interface AppUpdateHost {
   currentVersion: string;
   isPackaged: boolean;
+  storePackaged?: boolean;
   platform: NodeJS.Platform;
   userAgent: string;
   updatesDirectory: string;
@@ -214,10 +218,8 @@ export class AppUpdateController {
 
   constructor(host: AppUpdateHost) {
     this.host = host;
-    this.statusValue = host.isPackaged && host.platform === 'win32'
-      ? { state: APP_UPDATE_STATE.idle }
-      : { state: APP_UPDATE_STATE.unavailable };
-    if (this.statusValue.state !== APP_UPDATE_STATE.unavailable) this.reportUnfinishedInstall();
+    this.statusValue = initialStatus(host);
+    if (this.statusValue.state === APP_UPDATE_STATE.idle) this.reportUnfinishedInstall();
   }
 
   private reportUnfinishedInstall(): void {
@@ -257,7 +259,7 @@ export class AppUpdateController {
   }
 
   async check({ quiet = false }: { quiet?: boolean } = {}): Promise<void> {
-    if (this.statusValue.state === APP_UPDATE_STATE.unavailable) return;
+    if (updatesOff(this.statusValue)) return;
     if (!quiet) await this.waitForQuietRun();
     if (this.isBusy()) return;
     if (this.statusValue.state === APP_UPDATE_STATE.error
@@ -272,7 +274,7 @@ export class AppUpdateController {
 
   /** The scheduled check: a newer version is fetched and verified unseen, so the button only offers Reiniciar. */
   async checkInBackground(): Promise<void> {
-    if (this.statusValue.state === APP_UPDATE_STATE.unavailable) return;
+    if (updatesOff(this.statusValue)) return;
     if (this.installFailedNotice) return;
     if (this.isBusy()) return;
     const pending = this.runBackground();
@@ -308,7 +310,7 @@ export class AppUpdateController {
   }
 
   async install(): Promise<void> {
-    if (this.statusValue.state === APP_UPDATE_STATE.unavailable) return;
+    if (updatesOff(this.statusValue)) return;
     if (this.background !== null && this.runState.quiet) {
       await this.promoteBackground(this.background);
       return;
@@ -603,6 +605,7 @@ export function createDefaultAppUpdateHost(input: {
   return {
     ...input,
     userAgent,
+    storePackaged: isStorePackage(),
     feedBase: updateFeedBase(process.env.CLIPHUB_UPDATE_FEED, input.log),
     runningWork: () => readOrchestratorWork(input.orchestrator(), unreadable),
     strayWorkers: () => findStrayWorkers({ roots: input.workerRoots, onError: unreadable }),
@@ -612,6 +615,16 @@ export function createDefaultAppUpdateHost(input: {
     fetchText: (url, options) => fetchText(url, options),
     downloadFile,
   };
+}
+
+function initialStatus(host: AppUpdateHost): AppUpdateStatus {
+  if (host.storePackaged === true) return { state: APP_UPDATE_STATE.store };
+  if (host.isPackaged && host.platform === 'win32') return { state: APP_UPDATE_STATE.idle };
+  return { state: APP_UPDATE_STATE.unavailable };
+}
+
+function updatesOff(status: AppUpdateStatus): boolean {
+  return status.state === APP_UPDATE_STATE.unavailable || status.state === APP_UPDATE_STATE.store;
 }
 
 async function fileDigest(file: string): Promise<string> {

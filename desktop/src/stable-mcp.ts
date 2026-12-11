@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { isStorePackage, storeMcpAliasPath } from './store-package.ts';
 
 export interface McpFileStamp {
   size: number;
@@ -12,6 +13,8 @@ export interface SyncStableMcpOptions {
   /** Where assistants launch it from, outside the install folder. */
   target: string;
   renameFile?: (from: string, to: string) => void;
+  windowsStore?: boolean;
+  localAppData?: string;
 }
 
 export interface StableMcp {
@@ -35,7 +38,14 @@ export function mcpCopyNeeded({ source, target }: { source: McpFileStamp; target
 }
 
 /** Brings the stable copy up to date. Never throws; a copy that cannot be replaced keeps its old content. */
-export function syncStableMcp({ source, target, renameFile = fs.renameSync }: SyncStableMcpOptions): StableMcp {
+export function syncStableMcp({
+  source,
+  target,
+  renameFile = fs.renameSync,
+  windowsStore = isStorePackage(),
+  localAppData = process.env.LOCALAPPDATA,
+}: SyncStableMcpOptions): StableMcp {
+  if (windowsStore) return { path: storeMcpAliasPath(localAppData), problem: null };
   const stagedCopy = `${target}.new`;
   try {
     removeOldCopies(target);

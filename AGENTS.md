@@ -33,7 +33,7 @@ it. [ClipMind and the VPS](.claude/rules/clipmind.md).
 | Path | What it is |
 |---|---|
 | `web/` | Next.js UI of both editions. `web/app/api/*` proxies to the orchestrator (Studio) or to `cmd/clipmind-server` (ClipMind). `web/lib/edition-routes.ts` decides which pages and APIs each edition has |
-| `desktop/` | Electron shell of Studio and the installer build |
+| `desktop/` | Electron shell of Studio, the installer build and the Microsoft Store package ([Release](.claude/rules/release.md)) |
 | `cmd/`, `internal/` | Go: the orchestrator, workers, parser, recorder, editor, store and the CLIs |
 | `mcp-apps/` | React views that `zv-mcp` serves as MCP Apps (built into `cmd/zv-mcp/apps/`) |
 | `content/` | Frozen: the `cliphub-content` MCP server, its CLI and its SQLite state, unused since ADR 0004 ([docs/content/README.md](docs/content/README.md)) |

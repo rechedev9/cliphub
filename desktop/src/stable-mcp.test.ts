@@ -4,6 +4,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { mcpCopyNeeded, syncStableMcp } from './stable-mcp.ts';
+import { STORE_MCP_ALIAS } from './store-package.ts';
 
 const temporaryDirectories: string[] = [];
 after(() => {
@@ -39,6 +40,17 @@ test('copies once, then leaves an identical copy alone', () => {
   const before = fs.statSync(target).ino;
   assert.equal(syncStableMcp({ source, target }).problem, null);
   assert.equal(fs.statSync(target).ino, before);
+});
+
+test('a Microsoft Store package hands assistants its execution alias and copies nothing', () => {
+  const { source, target } = layout();
+  const localAppData = path.join('C:', 'Users', 'someone', 'AppData', 'Local');
+  assert.deepEqual(syncStableMcp({ source, target, windowsStore: true, localAppData }), {
+    path: path.join(localAppData, 'Microsoft', 'WindowsApps', STORE_MCP_ALIAS),
+    problem: null,
+  });
+  assert.equal(fs.existsSync(target), false);
+  assert.equal(syncStableMcp({ source, target, windowsStore: true, localAppData: '' }).path, STORE_MCP_ALIAS);
 });
 
 test('replaces the copy when the bundled build changes', () => {

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import * as path from 'node:path';
+import { isStorePackage } from './store-package.ts';
 import { bringForward, isStudioPagePath, type OpenRequest, type RaisableWindow } from './studio-raise.ts';
 
 export const DEEP_LINK_SCHEME = 'socialpro' as const;
@@ -16,6 +17,7 @@ export interface RegisterProtocolOptions {
   readonly defaultApp?: boolean;
   readonly execPath?: string;
   readonly argv?: readonly string[];
+  readonly windowsStore?: boolean;
 }
 
 export interface DeepLinkApp extends ProtocolClientApp {
@@ -83,6 +85,7 @@ export function registerDeepLinkProtocol(
   protocolApp: ProtocolClientApp,
   options: RegisterProtocolOptions = {},
 ): boolean {
+  if (options.windowsStore ?? isStorePackage()) return true;
   try {
     if (options.defaultApp && options.execPath && options.argv && options.argv.length >= 2) {
       const entry = options.argv[1];

@@ -1,6 +1,7 @@
 node_modules/
 build-resources/
 dist-installer/
+dist-store/
 .dist-installer-backup/
 .dist-installer-stage-*/
 .dist-installer-publication.json

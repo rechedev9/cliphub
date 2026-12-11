@@ -13,6 +13,7 @@
     "assemble": "node scripts/assemble.mjs",
     "start": "pnpm run build && electron .",
     "dist": "node scripts/dist.mjs",
+    "dist:store": "node scripts/dist-store.mjs",
     "verify:dist-integrity": "node scripts/verify-dist-integrity.mjs"
   },
   "devDependencies": {
@@ -70,6 +71,21 @@
         "nsis"
       ],
       "icon": "build/icon.ico"
+    },
+    "appx": {
+      "identityName": "SocialPro.StudioLocal",
+      "publisher": "CN=SocialProLocal",
+      "applicationId": "Studio",
+      "displayName": "SocialPro Studio",
+      "publisherDisplayName": "SocialPro",
+      "backgroundColor": "#0b0b0c",
+      "languages": [
+        "es-ES"
+      ],
+      "minVersion": "10.0.19041.0",
+      "maxVersionTested": "10.0.26100.0",
+      "customManifestPath": "appxmanifest.xml",
+      "artifactName": "SocialPro.Studio.${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,

@@ -19,7 +19,7 @@ export function UpdateCheck(): ReactNode {
   const status = useAppUpdateStatus();
   const outcome = appUpdateCheckOutcome(status);
   const busy = outcome?.tone === 'progress';
-  const unavailable = status.state === APP_UPDATE_STATE.unavailable;
+  const unavailable = status.state === APP_UPDATE_STATE.unavailable || status.state === APP_UPDATE_STATE.store;
   const notice = appUpdateNotice(status);
 
   return (

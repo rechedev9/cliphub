@@ -1,5 +1,6 @@
 export const APP_UPDATE_STATE = {
   unavailable: 'unavailable',
+  store: 'store',
   idle: 'idle',
   checking: 'checking',
   current: 'current',
@@ -12,6 +13,7 @@ export const APP_UPDATE_STATE = {
 
 export type AppUpdateStatus =
   | { state: typeof APP_UPDATE_STATE.unavailable }
+  | { state: typeof APP_UPDATE_STATE.store }
   | { state: typeof APP_UPDATE_STATE.idle }
   | { state: typeof APP_UPDATE_STATE.checking }
   | { state: typeof APP_UPDATE_STATE.current; version: string }
@@ -34,6 +36,7 @@ export function parseAppUpdateStatus(value: unknown): AppUpdateStatus | null {
   if (!isRecord(value) || typeof value.state !== 'string') return null;
   switch (value.state) {
     case APP_UPDATE_STATE.unavailable:
+    case APP_UPDATE_STATE.store:
     case APP_UPDATE_STATE.idle:
     case APP_UPDATE_STATE.checking:
       return exactState(value, value.state);
@@ -146,6 +149,8 @@ export function appUpdateCheckOutcome(status: AppUpdateStatus): AppUpdateCheckOu
       return { tone: 'error', text: status.message };
     case APP_UPDATE_STATE.unavailable:
       return { tone: 'info', text: 'Las actualizaciones solo funcionan en Studio instalado.' };
+    case APP_UPDATE_STATE.store:
+      return { tone: 'info', text: 'Microsoft Store actualiza Studio por ti.' };
     default:
       return null;
   }
@@ -167,7 +172,7 @@ export function appUpdateAction(status: AppUpdateStatus): 'check' | 'install' | 
   return null;
 }
 
-function exactState<T extends typeof APP_UPDATE_STATE.unavailable | typeof APP_UPDATE_STATE.idle | typeof APP_UPDATE_STATE.checking>(
+function exactState<T extends typeof APP_UPDATE_STATE.unavailable | typeof APP_UPDATE_STATE.store | typeof APP_UPDATE_STATE.idle | typeof APP_UPDATE_STATE.checking>(
   value: Record<string, unknown>,
   state: T,
 ): { state: T } | null {
