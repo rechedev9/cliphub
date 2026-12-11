@@ -136,7 +136,7 @@ No aplica: ninguna ruta, API ni herramienta MCP cambia. Solo cambian textos del 
 | :--- | :--- | :--- | :--- |
 | Alguien cambia `productName`, `appId` o el `Name` del servidor MCP al "limpiar" ClipHub | Perfil vacío, auto-update roto, clientes MCP sin servidor | Test que fija los tres identificadores con su motivo | ADR-001; el test falla antes del commit |
 | "ClipHub Studio" vuelve a la UI visible | Marca mezclada | Test sobre la UI de desktop | Constante de nombre por paquete |
-| Accesos directos viejos tras actualizar (cambia `shortcutName`) | Dos accesos directos o uno con el nombre viejo | Paso 5 de release-check | Spike S1 |
+| Accesos directos viejos tras actualizar (cambia `shortcutName`) | Dos accesos directos o uno con el nombre viejo | Prueba opcional de actualización local | Spike S1 |
 | Página oculta alcanzada por enlace interno | El usuario queda fuera del sidebar | Revisión a mano | Aceptado en v1; inventario en la sección 7 |
 
 ### Pre-mortem (6 meses)
@@ -146,7 +146,7 @@ No aplica: ninguna ruta, API ni herramienta MCP cambia. Solo cambian textos del 
 
 ### Despliegue
 - Dos PR: primero el sidebar (independiente y reversible), luego la marca.
-- Sale en una release normal; el paso 5 de release-check (la N publicada se actualiza a la N+1) prueba que el perfil sobrevive.
+- Sale en una release normal. La [prueba opcional de actualización local](../../.claude/skills/verify-in-studio/SKILL.md#update-n-to-n1-through-a-local-feed) permite comprobar que se conserva el perfil.
 - Tag y GitHub Release: "SocialPro Studio X.Y.Z". `artifactName` (`ClipHub.Studio.Setup…`) se queda: lo leen el feed y `landing/lib/site.ts`.
 - Telemetría sin cambios. Vuelta atrás: revertir el commit; no hay datos que migrar.
 - La landing se despliega en el VPS: pide aprobación del dueño antes.
@@ -181,7 +181,7 @@ No aplica: ninguna ruta, API ni herramienta MCP cambia. Solo cambian textos del 
 
 | Spike | Impacto si falla | Plazo | Éxito |
 | :--- | :--- | :--- | :--- |
-| S1: actualizar con `nsis.shortcutName` nuevo | Acceso directo viejo o duplicado | 1 h, en el paso 5 de release-check (slice 2) | Tras actualizar desde N queda un único acceso directo "SocialPro Studio" que abre la app con el perfil intacto. Si no, borrar el viejo en `build/installer.nsh` |
+| S1: actualizar con `nsis.shortcutName` nuevo | Acceso directo viejo o duplicado | 1 h, prueba opcional de actualización local (slice 2) | Tras actualizar desde N queda un único acceso directo "SocialPro Studio" que abre la app con el perfil intacto. Si no, borrar el viejo en `build/installer.nsh` |
 
 ---
 

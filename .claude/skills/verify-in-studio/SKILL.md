@@ -39,7 +39,7 @@ A new profile shows the first-run guide and fetches HLAE on first boot.
 
 ## Update N to N+1 through a local feed
 
-This checks the updater of a packaged build before a release reaches GitHub. With `CLIPHUB_UPDATE_FEED` set to an `http://127.0.0.1:<port>` or `http://localhost:<port>` base URL, Studio reads `<feed>/releases/latest`, `<feed>/releases/download/v<version>/SHA256SUMS.txt` and the installer next to it instead of GitHub (`updateFeedBase` in `desktop/src/app-update.ts`). `studio.log` says `[update] local update feed active` at boot; any other host is ignored and logged.
+This optional check exercises the updater of a packaged build when you are testing changes to the updater. With `CLIPHUB_UPDATE_FEED` set to an `http://127.0.0.1:<port>` or `http://localhost:<port>` base URL, Studio reads `<feed>/releases/latest`, `<feed>/releases/download/v<version>/SHA256SUMS.txt` and the installer next to it instead of GitHub (`updateFeedBase` in `desktop/src/app-update.ts`). `studio.log` says `[update] local update feed active` at boot; any other host is ignored and logged.
 
 The installer is per user and shares its install folder and registry entry with the real Studio, and the relaunch after an update drops any profile switch. So run this in a second Windows account (or a VM) that has no real Studio: its `%APPDATA%\cliphub-studio` is the throwaway profile.
 
