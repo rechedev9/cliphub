@@ -346,6 +346,8 @@ export function InicioWorkbench(): ReactElement {
           onCancelPendingDemo={handleCancelPendingDemo}
         />
 
+        <RecentItemsBand />
+
         <SpatialFormatDock
           dragPayloadKind={dragPayloadKind}
           busy={busy}
@@ -356,7 +358,6 @@ export function InicioWorkbench(): ReactElement {
 
         <AutopilotMatchesBand />
 
-        <RecentItemsBand />
       </div>
     </HubLayout>
   );

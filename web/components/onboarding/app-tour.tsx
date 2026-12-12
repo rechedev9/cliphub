@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useSyncExternalStore, type ReactElement } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactElement } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Check } from 'lucide-react';
 import { TOUR_TITLE, tourChaptersFor, type TourChapter } from '@/lib/app-tour';
 import {
@@ -37,6 +37,7 @@ const LAST = CHAPTERS.length - 1;
  * itself once on a fresh install, and again from the command strip's "Guía".
  */
 export function AppTour(): ReactElement {
+  const [intro, setIntro] = useState(false);
   const state = useSyncExternalStore(subscribeToAppTour, appTourSnapshot, serverAppTourSnapshot);
   const index = Math.min(Math.max(state.chapter, 0), LAST);
   const chapter = CHAPTERS[index];
@@ -47,14 +48,36 @@ export function AppTour(): ReactElement {
       seen: tourWasSeen(browserStorage()),
       telemetryNotice: state.telemetryNotice,
     });
-    if (autoOpen) openAppTour(0);
+    if (autoOpen) {
+      setIntro(true);
+      openAppTour(0);
+    }
   }, [state.telemetryNotice]);
 
   const close = (): void => {
     // Any exit counts: a tour dismissed on chapter two is still a tour seen.
     markTourSeen(browserStorage(), Date.now());
+    setIntro(false);
     closeAppTour();
   };
+
+  if (intro && state.open) return (
+    <Dialog open onOpenChange={(open) => { if (!open) close(); }}>
+      <DialogContent>
+        <DialogTitle>Tu primer Short en SocialPro Studio</DialogTitle>
+        <DialogDescription>Tu demo y el vídeo se quedan en este equipo.</DialogDescription>
+        <ol className="grid gap-3 py-3 text-sm text-fg-1">
+          {['Importa una demo desde Inicio.', 'Elige al jugador que quieres seguir.', 'Selecciona sus jugadas y prepara el Short.', 'Revisa el resultado en Mis vídeos.'].map((step, i) => (
+            <li key={step} className="flex items-center gap-3"><span className="grid size-7 shrink-0 place-items-center rounded-full bg-surface-4">{i + 1}</span>{step}</li>
+          ))}
+        </ol>
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => setIntro(false)}>Guía completa</Button>
+          <Button onClick={close}>Empezar</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
 
   return (
     <Dialog open={state.open} onOpenChange={(open) => (open ? openAppTour(index) : close())}>

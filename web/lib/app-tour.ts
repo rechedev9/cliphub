@@ -2,7 +2,7 @@ import { FACEIT_PLAYERS_HREF, LONG_VIDEOS_HREF, RESULTS_HREF, SHORTS_HREF } from
 import type { Edition } from './edition-routes.ts';
 import { SIDEBAR_GROUPS, sidebarFooterEntriesFor, sidebarGroupsFor } from './nav-groups.ts';
 import { sectionForPath } from './nav.ts';
-import { BRAND_NAME, PRODUCT_NAME } from './product-name.ts';
+import { BRAND_NAME } from './product-name.ts';
 
 export const TOUR_TITLE = `Guía de ${BRAND_NAME}`;
 
@@ -22,23 +22,23 @@ export interface TourChapter {
 }
 
 const WELCOME_LEAD =
-  `${PRODUCT_NAME} convierte una demo de CS2 en un Short vertical o en una demo completa grabada desde la vista real de un jugador.`;
+  `${BRAND_NAME} convierte una demo de CS2 en un Short vertical o en una demo completa grabada desde la vista real de un jugador.`;
 
 function welcomeChapter(rail: string, extra: string): TourChapter {
   return {
     id: 'welcome',
-    kicker: 'ClipHub',
-    label: 'Qué es ClipHub',
+    kicker: BRAND_NAME,
+    label: `Qué es ${BRAND_NAME}`,
     title: 'De tus partidas de CS2 a vídeos listos para subir',
     lead: `${WELCOME_LEAD} ${extra}`,
     points: [
       {
         term: 'Todo en tu PC',
-        text: 'Las demos se analizan, graban y editan en este equipo. No necesitas cuenta de ClipHub y tus archivos no se suben a ningún sitio.',
+        text: `Las demos se analizan, graban y editan en este equipo. No necesitas cuenta de ${BRAND_NAME} y tus archivos no se suben a ningún sitio.`,
       },
       {
         term: 'Grabación real',
-        text: 'ClipHub abre CS2 y graba la partida con HLAE, como un vídeo capturado a mano, pero sin que tengas que hacerlo tú.',
+        text: `${BRAND_NAME} abre CS2 y graba la partida con HLAE, como un vídeo capturado a mano, pero sin que tengas que hacerlo tú.`,
       },
       {
         term: 'Esta guía',
@@ -86,7 +86,7 @@ export const TOUR_CHAPTERS: readonly TourChapter[] = [
       },
       {
         term: 'Elegir jugador',
-        text: 'ClipHub escanea la demo y te muestra los diez jugadores con su rating, ADR, KAST y HS %. Elige de quién será el vídeo.',
+        text: `${BRAND_NAME} escanea la demo y te muestra los diez jugadores con su rating, ADR, KAST y HS %. Elige de quién será el vídeo.`,
       },
       {
         term: 'Series',
@@ -131,7 +131,7 @@ export const TOUR_CHAPTERS: readonly TourChapter[] = [
     label: 'Crear un Short',
     title: 'Un Short vertical con las mejores jugadas',
     lead:
-      'ClipHub encuentra las jugadas del jugador elegido y te guía en cuatro pasos. Al crear, graba cada jugada en CS2 y la monta en un vídeo 9:16.',
+      `${BRAND_NAME} encuentra las jugadas del jugador elegido y te guía en cuatro pasos. Al crear, graba cada jugada en CS2 y la monta en un vídeo 9:16.`,
     points: [
       {
         term: 'Elige las jugadas',
@@ -162,7 +162,7 @@ export const TOUR_CHAPTERS: readonly TourChapter[] = [
     points: [
       {
         term: 'Elegir momentos',
-        text: 'Añade las jugadas que ClipHub encuentra o marca tus momentos a mano. En Revisar decides qué momentos van juntos en un Short.',
+        text: `Añade las jugadas que ${BRAND_NAME} encuentra o marca tus momentos a mano. En Revisar decides qué momentos van juntos en un Short.`,
       },
       {
         term: 'Ajustar aspecto',
@@ -193,7 +193,7 @@ export const TOUR_CHAPTERS: readonly TourChapter[] = [
       },
       {
         term: 'Asistente de YouTube',
-        text: '«Preparar publicación» te propone título, descripción, etiquetas y buenas horas para subirlo. Lo copias y lo subes tú desde YouTube Studio: ClipHub no publica por ti.',
+        text: `«Preparar publicación» te propone título, descripción, etiquetas y buenas horas para subirlo. Lo copias y lo subes tú desde YouTube Studio: ${BRAND_NAME} no publica por ti.`,
       },
       {
         term: 'Cambiar la música',
@@ -216,7 +216,7 @@ export const TOUR_CHAPTERS: readonly TourChapter[] = [
       },
       {
         term: 'Tendencias',
-        text: 'Cómo juega cada equipo. Con pocas rondas ClipHub te avisa de que aún no es una tendencia.',
+        text: `Cómo juega cada equipo. Con pocas rondas ${BRAND_NAME} te avisa de que aún no es una tendencia.`,
       },
       {
         term: 'Del análisis al vídeo',
@@ -470,7 +470,7 @@ export const TOUR_CHAPTERS: readonly TourChapter[] = [
     points: [
       {
         term: 'Grabación de demos',
-        text: 'Comprueba CS2, HLAE y el grabador de ClipHub, y ajusta rutas personalizadas si las tienes en otro sitio.',
+        text: `Comprueba CS2, HLAE y el grabador de ${BRAND_NAME}, y ajusta rutas personalizadas si las tienes en otro sitio.`,
       },
       {
         term: 'Steam',
@@ -487,9 +487,9 @@ export const TOUR_CHAPTERS: readonly TourChapter[] = [
     id: 'capture',
     kicker: 'Captura',
     label: 'Grabación y progreso',
-    title: 'Mientras ClipHub graba',
+    title: `Mientras ${BRAND_NAME} graba`,
     lead:
-      `Para grabar una demo necesitas CS2 instalado en este PC; ${PRODUCT_NAME} trae su propia copia de HLAE. Puedes cargar demos y preparar vídeos antes de tenerlo todo listo.`,
+      `Para grabar una demo necesitas CS2 instalado en este PC; ${BRAND_NAME} trae su propia copia de HLAE. Puedes cargar demos y preparar vídeos antes de tenerlo todo listo.`,
     points: [
       {
         term: 'Estado de grabación',
@@ -501,7 +501,7 @@ export const TOUR_CHAPTERS: readonly TourChapter[] = [
       },
       {
         term: 'No toques el juego',
-        text: 'Durante el REC, CS2 está grabando: deja el juego a ClipHub hasta que termine. Los siguientes vídeos esperan en cola.',
+        text: `Durante el REC, CS2 está grabando: deja el juego a ${BRAND_NAME} hasta que termine. Los siguientes vídeos esperan en cola.`,
       },
       {
         term: 'Actualizaciones',

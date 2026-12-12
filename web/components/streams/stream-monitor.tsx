@@ -62,6 +62,8 @@ export function StreamMonitor({
 }): ReactNode {
   const { hasFrame } = useStreamFrame();
   const sizeId = useId();
+  const [guides, setGuides] = useState(false);
+  const [large, setLarge] = useState(false);
   const [monitorHeight, setMonitorHeight] = useState<number | null>(null);
   const viewsRef = useRef<HTMLDivElement>(null);
   const [fittedHeight, setFittedHeight] = useState(DEFAULT_MONITOR_HEIGHT);
@@ -148,6 +150,16 @@ export function StreamMonitor({
     <StageMonitor
       aspect="auto"
       interactiveTilt={false}
+      headerActions={
+        <div className="flex flex-wrap gap-1">
+          <Button size="sm" variant={guides ? 'secondary' : 'ghost'} aria-pressed={guides} onClick={() => setGuides(!guides)} title="Tercios y zona segura orientativa para Shorts">
+            Guías
+          </Button>
+          <Button size="sm" variant={large ? 'secondary' : 'ghost'} aria-pressed={large} onClick={() => setLarge(!large)}>
+            {large ? 'Comparar' : 'Ampliar'}
+          </Button>
+        </div>
+      }
       title={cropEditor ? 'Encuadre y vista del Short' : 'Vista previa del Short'}
       footer={
         <div className="flex flex-col gap-2">
@@ -197,12 +209,12 @@ export function StreamMonitor({
         <div
           ref={viewsRef}
           data-slot="stream-monitor-views"
-          style={monitorStyle}
+          style={large ? { ...monitorStyle, gridTemplateColumns: '1fr', height: '62dvh' } : monitorStyle}
           className={cn(
             'relative grid items-center gap-4 max-sm:shrink-0 max-sm:grid-cols-1 sm:min-h-[280px] sm:h-[min(var(--monitor-height),55dvh)] sm:grid-cols-[minmax(0,1fr)_minmax(120px,0.6fr)]',
           )}
         >
-          <div className="flex min-h-0 min-w-0 flex-col self-stretch max-sm:h-[42dvh]">
+          <div className={cn('flex min-h-0 min-w-0 flex-col self-stretch max-sm:h-[42dvh]', large && 'hidden')}>
             <p className="mb-2 text-xs font-semibold text-(--sp-ink-2)">
               {cropEditor ? cropLabel : 'Vídeo original'}
             </p>
@@ -220,9 +232,18 @@ export function StreamMonitor({
             ) : null}
           </div>
           <div className="flex min-h-0 min-w-0 flex-col items-center self-stretch max-sm:h-[42dvh]">
-            <p className="mb-2 text-xs font-semibold text-(--sp-ink-2)">Vista del Short</p>
+            <p className="mb-2 text-xs font-semibold text-(--sp-ink-2)">{guides ? 'Zona segura orientativa' : 'Vista del Short'}</p>
             <div data-slot="stream-output-container" className="flex min-h-0 w-full flex-1 items-start justify-center [container-type:size]">
-              <StreamPreview {...preview} className="h-auto w-[min(100cqw,56.25cqh)] shrink-0" />
+              <div className="relative aspect-[9/16] w-[min(100cqw,56.25cqh)] shrink-0">
+                <StreamPreview {...preview} className="size-full" />
+                {guides ? (
+                  <svg aria-hidden className="pointer-events-none absolute inset-0 z-10 size-full" viewBox="0 0 90 160" fill="none" stroke="white" strokeWidth=".5">
+                    <path d="M30 0V160M60 0V160M0 53.33H90M0 106.67H90" opacity=".65" />
+                    <path d="M45 77V83M42 80H48" />
+                    <rect x="5" y="12" width="70" height="114" rx="1" strokeDasharray="2 1" />
+                  </svg>
+                ) : null}
+              </div>
             </div>
           </div>
           {!hasFrame ? (

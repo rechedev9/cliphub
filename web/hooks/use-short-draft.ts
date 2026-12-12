@@ -1,6 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { draftVersion } from '@/lib/studio-query/drafts';
+import { preRollOf, preRolledSelection } from '@/lib/produce/pre-roll';
+import { estimatedSelectionSeconds } from '@/lib/produce/short-selection';
 import type { Play } from '@/lib/api/types';
 import { clearShortDraft, defaultShortSettings, loadShortDraft, saveShortDraft, summaryDraftId, type ShortSettings } from '@/lib/produce/short-draft';
 
@@ -21,7 +25,10 @@ type ShortDraftOptions = {
 
 /** The producer is keyed by matchId. Polls must not reinitialize the user's choices. */
 export function useShortDraft({ matchId: jobId, plays, deathPlays = [], focusIds = [], targetSeconds, seed = null, summary = false }: ShortDraftOptions) {
-  const matchId = summary ? summaryDraftId(jobId) : jobId;
+  const version = draftVersion(jobId, useSearchParams().get('copia'));
+  const matchId = summary ? summaryDraftId(version) : version;
+  const [previous, setPrevious] = useState<Pick<ShortSettings, 'selectedIds' | 'manualOrder'> | null>(null);
+  const [saved, setSaved] = useState<boolean | null>(null);
   const [initial] = useState(() => {
     const validIds = new Set([...plays, ...deathPlays].map((play) => play.id));
     if (seed) return { settings: seed, validIds, focus: null, seeded: true };
@@ -30,6 +37,7 @@ export function useShortDraft({ matchId: jobId, plays, deathPlays = [], focusIds
     return { settings: focus ? { ...base, selectedIds: focus } : base, validIds, focus, seeded: false };
   });
   const [settings, setSettings] = useState(initial.settings);
+  const [sources] = useState(() => ({ plays, deathPlays }));
   const current = useRef(initial.settings);
   const initialized = useRef(false);
   const edited = useRef(false);
@@ -52,17 +60,28 @@ export function useShortDraft({ matchId: jobId, plays, deathPlays = [], focusIds
     if (!initialized.current) return;
     const patch = typeof change === 'function' ? change(current.current) : change;
     const next = { ...current.current, ...patch };
+    if (patch.selectedIds && userEdit) {
+      setPrevious(next.editConfig.deathReel === current.current.editConfig.deathReel ? { selectedIds: current.current.selectedIds, manualOrder: current.current.manualOrder } : null);
+    }
     current.current = next;
     if (userEdit) {
       edited.current = true;
       setUserEdited(true);
     }
     // Save in the event, not in a delayed effect that navigation could cancel.
-    if (edited.current) saveShortDraft(matchId, next);
+    if (edited.current) {
+      const selection = preRolledSelection(next.editConfig.deathReel || !sources.plays.length ? sources.deathPlays : sources.plays,
+        { selectedIds: new Set(next.selectedIds), preRollSeconds: preRollOf(next.editConfig) });
+      setSaved(saveShortDraft(matchId, { ...next, estimatedSeconds: estimatedSelectionSeconds(selection, {
+        victimReplay: next.editConfig.victimReplay === true, victimReplaySpeed: next.editConfig.victimReplaySpeed,
+      }) }));
+    }
     setSettings(next);
-  }, [matchId]);
+  }, [matchId, sources]);
 
   const discardDraft = useCallback(() => {
+    setPrevious(null);
+    setSaved(null);
     edited.current = false;
     setUserEdited(false);
     clearShortDraft(matchId);
@@ -75,5 +94,9 @@ export function useShortDraft({ matchId: jobId, plays, deathPlays = [], focusIds
     setSettings(next);
   }, [discardDraft]);
 
-  return { settings, updateSettings, resetSettings, discardDraft, loaded, restored, userEdited };
+  const undo = previous ? () => {
+    updateSettings(previous);
+    setPrevious(null);
+  } : undefined;
+  return { saved, undo, settings, updateSettings, resetSettings, discardDraft, loaded, restored, userEdited };
 }

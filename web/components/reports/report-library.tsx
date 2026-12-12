@@ -240,7 +240,7 @@ export function ReportLibrary(): ReactNode {
 
   // The dialog stays at one place in the tree, so loading the list never remounts it mid-animation.
   return (
-    <DocumentPage title="Informes" description="Estos son los informes que has generado. Se calculan en este PC a partir de las partidas que elijas." actions={newButton}>
+    <DocumentPage title="Informes" description="Estos son los informes que has generado. Se calculan en este PC a partir de las partidas que elijas." actions={reports?.length === 0 && pending.length === 0 && !loadError ? undefined : newButton}>
       {failure ? (
         <p role="alert" className="text-body-sm text-destructive">
           {failure}

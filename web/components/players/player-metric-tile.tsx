@@ -56,6 +56,8 @@ export function PlayerMetricTile({ label, value, format, mean, meanLabel, higher
   return (
     <EdgeTile
       label={label}
+      wrapLabel
+      className="[&>dt]:min-h-8"
       tone={called && result !== null ? TONE[result.tone] : 'neutral'}
       value={value === null ? <span className="text-body-sm font-normal text-fg-3">Sin dato</span> : format(value)}
       note={delta}

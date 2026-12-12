@@ -23,11 +23,7 @@ type Recorded = { play: Play; members: Play[]; start: number | undefined; end: n
  * The round-start clamp is left out: freeze time keeps every kill further than 8 s from it.
  */
 export function preRolledSelection(plays: readonly Play[], selection: { selectedIds: ReadonlySet<string>; preRollSeconds: PreRollSeconds }): Play[] {
-  const { selectedIds, preRollSeconds } = selection;
-  if (preRollSeconds === DEFAULT_PRE_ROLL_SECONDS) return plays.filter((play) => selectedIds.has(play.id));
-  return recordedGroups(plays, preRollSeconds)
-    .filter((group) => group.members.some((play) => selectedIds.has(play.id)))
-    .map((group) => withWindow(group.play, group));
+  return timelineSelection(plays, selection).recorded;
 }
 
 /** Every play with the window the video records when it is chosen; plays the pre-roll joins share one window. */
@@ -58,4 +54,39 @@ function withWindow(play: Play, { start, end }: Recorded): Play {
 function joins(last: Recorded, { play, start }: { play: Play; start: number | undefined }): boolean {
   return last.play.firstKillSeconds !== undefined && play.firstKillSeconds !== undefined && start !== undefined && last.end !== undefined
     && last.play.round === play.round && last.play.player?.steamId === play.player?.steamId && start <= last.end;
+}
+
+export function timelineSelection(plays: readonly Play[], selection: { selectedIds: ReadonlySet<string>; preRollSeconds: PreRollSeconds; manual?: boolean | undefined }) {
+  const { selectedIds, preRollSeconds: preRoll, manual = false } = selection;
+  const available = new Map(plays.map((play) => [play.id, play]));
+  const selectedPlays = manual
+    ? [...selectedIds].flatMap((id) => available.get(id) ?? [])
+    : plays.filter((play) => selectedIds.has(play.id));
+  const owner = new Map<string, Play>();
+  if (preRoll !== DEFAULT_PRE_ROLL_SECONDS) {
+    for (const group of recordedGroups(plays, preRoll)) {
+      const window = withWindow(group.play, group);
+      for (const play of group.members) owner.set(play.id, window);
+    }
+  }
+  const spans = new Map<string, { play: Play; members: Play[] }>();
+  for (const play of selectedPlays) {
+    const cut = owner.get(play.id) ?? play;
+    const span = spans.get(cut.id) ?? { play: cut, members: [] };
+    span.members.push(play);
+    spans.set(cut.id, span);
+  }
+  const ordered = [...spans.values()];
+  return {
+    selectedPlays: ordered.flatMap((span) => span.members),
+    recorded: ordered.map(({ play }) => play),
+    positions: new Map(ordered.flatMap(({ members }, index) => members.map((member) => [member.id, index + 1] as const))),
+    move(from: number, to: number) {
+      if (from < 0 || from >= ordered.length || to < 0 || to >= ordered.length || from === to) return null;
+      const next = [...ordered];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next.flatMap((span) => span.members.map((member) => member.id));
+    },
+  };
 }

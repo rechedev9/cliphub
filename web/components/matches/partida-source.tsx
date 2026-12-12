@@ -16,9 +16,9 @@ export function PartidaSource({ demo, onChange }: { demo: LibraryDemo; onChange:
       <SelectTrigger
         aria-label="Fuente de la partida"
         className={cn(
-          'h-6 w-auto gap-1 border-transparent bg-surface-3 px-2 text-meta font-semibold tracking-wide shadow-none',
+          'h-7 w-fit gap-1 border-border-strong bg-surface-3 px-2 text-meta font-semibold tracking-wide shadow-none',
           'group-hover/row:border-border-strong group-focus-within/row:border-border-strong pointer-coarse:border-border-strong',
-          '[&>svg]:opacity-0 group-hover/row:[&>svg]:opacity-100 group-focus-within/row:[&>svg]:opacity-100 pointer-coarse:[&>svg]:opacity-100',
+          '[&>svg]:opacity-100',
         )}
       >
         <SelectValue />

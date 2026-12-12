@@ -108,6 +108,7 @@ export function ShortPreview({ preset, edit, map, player, frameClassName, classN
         >
           <svg viewBox={`0 0 ${size.w} ${size.h}`} className="absolute inset-0 size-full">
             <Scene
+              map={map}
               preset={preset}
               edit={edit}
               frame={frame}
@@ -205,6 +206,7 @@ export function ShortPreview({ preset, edit, map, player, frameClassName, classN
 }
 
 function Scene({
+  map,
   preset,
   edit,
   frame,
@@ -215,6 +217,7 @@ function Scene({
   edit: EditConfig;
   frame: PreviewFrame;
   size: Size;
+  map: string;
   progress: number;
 }): ReactNode {
   const chromaId = useId();
@@ -242,7 +245,7 @@ function Scene({
         >
           <svg width={size.w} height={size.h} viewBox="0 0 90 160" preserveAspectRatio="xMidYMid slice">
             <g transform={frame.clip === 'b' ? 'translate(90 0) scale(-1 1)' : undefined}>
-              <PresetScene preset={preset} feed={false} />
+              <PresetScene preset={preset} map={map} feed={false} />
               <g fill="rgb(11 18 27)">
                 <circle cx="46.5" cy="84" r="2.3" />
                 <path d="M43.5 87H49.5L50.5 98H42.5Z" />

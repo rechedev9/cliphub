@@ -194,3 +194,14 @@ func TestResolveEditHookAndHookVariants(t *testing.T) {
 		t.Fatal("unknown hook_variants entry accepted")
 	}
 }
+
+func TestTrackFilters(t *testing.T) {
+	songs := []tuiclient.Song{{ID: "a", Artist: "Artist", Genre: "House"}, {ID: "b", Artist: "Artist", Genre: "Jazz"}, {ID: "c", Title: "After dark", Genre: "House"}}
+	in := shortOptionsIn{MusicQuery: " ART ", Genre: "house"}
+	if got := in.tracks(songs); len(got) != 1 || got[0].ID != "a" {
+		t.Fatalf("tracks: %v", got)
+	}
+	if got := (shortOptionsIn{}).tracks(songs); len(got) != len(songs) {
+		t.Fatalf("unfiltered: %v", got)
+	}
+}

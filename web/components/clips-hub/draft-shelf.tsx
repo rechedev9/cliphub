@@ -1,3 +1,4 @@
+import { DraftActions } from './draft-actions';
 import Link from 'next/link';
 import { ArrowRight, Clapperboard, Film } from 'lucide-react';
 import type { ReactElement } from 'react';
@@ -33,8 +34,8 @@ export function DraftShelf({ items, expanded }: { items: readonly DraftCard[]; e
         {(showAll ? items : items.slice(0, PREVIEW_COUNT)).map((item) => {
           const Icon = item.videoUrl ? Clapperboard : Film;
           return (
-            <Surface key={item.key} asChild level="z2" interactive>
-              <Link href={item.href} className={cn('group flex min-w-0 items-center gap-3 p-2.5', DS_FOCUS_RING)}>
+            <Surface key={item.key} level="z2" className="flex items-center pr-2" interactive>
+              <Link href={item.href} className={cn('group flex min-w-0 flex-1 items-center gap-3 p-2.5', DS_FOCUS_RING)}>
                 <span className="grid h-14 w-20 shrink-0 place-items-center overflow-hidden rounded-[var(--sp-radius-control)] bg-(--sp-canvas)">
                   <VideoPoster
                     posterUrl={item.posterUrl}
@@ -50,6 +51,7 @@ export function DraftShelf({ items, expanded }: { items: readonly DraftCard[]; e
                 <span className="sr-only">Retomar borrador</span>
                 <ArrowRight aria-hidden className="mr-1 size-4 shrink-0 text-(--sp-ink-3) group-hover:text-(--sp-ink-1)" />
               </Link>
+              <DraftActions item={item} />
             </Surface>
           );
         })}

@@ -217,7 +217,7 @@ function MapRow({ row, mark, context }: { row: PartidaRow; mark?: VetoMark; cont
             <DemoStatus row={row} className="relative @max-[40rem]/content:whitespace-normal" />
           </div>
         )}
-        <div className="relative flex flex-wrap items-center gap-2">
+        <div className="relative ml-auto flex flex-wrap items-center gap-2">
           {pov ? (
             <Badge variant="secondary" shape="square">
               <Video aria-hidden />
@@ -225,7 +225,6 @@ function MapRow({ row, mark, context }: { row: PartidaRow; mark?: VetoMark; cont
             </Badge>
           ) : null}
           {voice ? <PartidaVoice summary={voice} onResynced={context.onVoiceResynced} /> : null}
-          <PartidaSource demo={demo} onChange={context.onSourceChange} />
           <PartidaTags demo={demo} allTags={context.allTags} onChanged={context.onTagsChanged} quietTags={quietTags} />
         </div>
       </div>
@@ -236,6 +235,7 @@ function MapRow({ row, mark, context }: { row: PartidaRow; mark?: VetoMark; cont
           </TwoDCell>
         ) : null}
         <div className="flex shrink-0 items-center gap-1 px-2 @max-[40rem]/content:pb-2 @max-[40rem]/content:empty:hidden">
+          <PartidaSource demo={demo} onChange={context.onSourceChange} />
           <RowActions row={row} handlers={context.handlers} />
           <RowMenu row={row} name={name} handlers={context.handlers} onRename={() => setRenaming(true)} />
         </div>

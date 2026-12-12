@@ -87,7 +87,7 @@ func registerOpenInStudioTools(server *mcp.Server, s *studio) {
 			"a report or one of its round lists) or a full Studio address; only app pages, never API routes or files. The window routes there " +
 			"in the app when Studio is open and the assistant may use it, and opened says whether it did. When it does not answer (loading, " +
 			"an older Studio, the page failed), opened is false with the full http://127.0.0.1:<port> address for the user to open, " +
-			"since the orchestrator has no handle on the window itself. Use /mis-videos?borradores=1 for all local drafts."},
+			"since the orchestrator has no handle on the window itself. Use /mis-videos?borradores=1 for local drafts including batches, /partidas for match analysis or /replay for 2D replay."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in openInStudioIn) (*mcp.CallToolResult, openInStudioOut, error) {
 			origin, err := s.webOrigin()
 			if err != nil {

@@ -28,7 +28,7 @@ export const dsButtonVariants = cva(
           'border-(--sp-danger)/40 bg-(--sp-danger)/12 text-(--sp-danger) hover:border-(--sp-danger)/60 hover:bg-(--sp-danger)/20',
       },
       size: {
-        sm: 'h-7 gap-1.5 px-2.5 text-xs',
+        sm: 'min-h-7 gap-1.5 px-2.5 text-[13px]',
         md: 'h-8 px-3.5 text-[13px]',
         lg: 'h-9 px-4 text-sm',
         icon: 'size-8',

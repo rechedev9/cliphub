@@ -25,6 +25,7 @@ import {
   type LibraryCopyMatch,
 } from '@/lib/storage-files';
 import { studioQueryKeys } from '@/lib/studio-query/query-keys';
+import { useCapturePreflight } from '@/lib/studio-query/use-capture-preflight';
 import { useDeleteMatchMutation, useMatches } from '@/lib/studio-query/use-demos';
 import {
   useDeleteStorageFileMutation,
@@ -116,6 +117,8 @@ export function StorageFilesScreen({ children }: { children?: ReactNode }): Reac
   const demosTotal = totalBytes(files?.demos ?? []);
   const videosTotal = totalBytes(files?.videos ?? []);
   const studioDemosTotal = totalBytes(files?.studioDemos ?? []);
+  const disk = useCapturePreflight().data?.disk;
+  const recoverable = usageQuery.data?.jobs.reduce((sum, job) => sum + (job.freeable ? job.captureBytes : 0), 0);
   const capturesTotal = usageQuery.data?.totalBytes ?? 0;
 
   let body: ReactNode;
@@ -154,6 +157,10 @@ export function StorageFilesScreen({ children }: { children?: ReactNode }): Reac
           scanning={scanning}
         />
 
+        <div className="flex flex-wrap gap-x-6 gap-y-1 text-[13px] text-(--sp-ink-2)">
+          {disk?.known && disk.free_bytes !== undefined && <span>Disco de Studio · {formatBytes(disk.free_bytes)} libres</span>}
+          {recoverable !== undefined && <span>Capturas que puedes liberar · {formatBytes(recoverable)}</span>}
+        </div>
         <ReadyBody
           scope={scope}
           files={files}
@@ -371,8 +378,11 @@ function ReadyBody({
     deleteLoteShort: (input) => deleteLoteShortMutation.mutateAsync(input),
   };
 
-  const demoGroups = useMemo(() => groupByFolder(files.demos), [files.demos]);
-  const videoGroups = useMemo(() => groupByKind(files.videos), [files.videos]);
+  const [largest, setLargest] = useState(false);
+  const order = useMemo(() => (items: readonly StorageFile[]) => largest
+    ? [...items].sort((a, b) => b.sizeBytes - a.sizeBytes) : items, [largest]);
+  const demoGroups = useMemo(() => groupByFolder(order(files.demos)), [files.demos, order]);
+  const videoGroups = useMemo(() => groupByKind(order(files.videos)), [files.videos, order]);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkResult, setBulkResult] = useState<{ text: string; failed: boolean } | null>(null);
@@ -435,10 +445,14 @@ function ReadyBody({
 
   return (
     <div className="flex flex-col gap-6">
+      <label className="flex items-center gap-2 text-[13px] text-(--sp-ink-2)">
+        <input type="checkbox" checked={largest} onChange={(event) => setLargest(event.target.checked)} />
+        Archivos más grandes primero en cada grupo
+      </label>
       {showDemos ? (
         <Surface level="z2" radius="card" className="flex flex-col gap-4 p-5">
           <SectionHeader
-            title="Demos en tu PC"
+            title="Demos originales fuera de Studio"
             count={files.demos.length}
             description="Archivos .dem encontrados en tus discos, agrupados por carpeta."
           />
@@ -516,7 +530,7 @@ function ReadyBody({
           ) : (
             <Surface level="z1" radius="card" className="overflow-hidden">
               <ul className="divide-y divide-(--sp-hairline)">
-                {files.studioDemos.map((file) => (
+                {order(files.studioDemos).map((file) => (
                   <StudioDemoRow
                     key={file.path}
                     file={file}
@@ -567,7 +581,11 @@ function ReadyBody({
             </Button>
             <ConfirmDialog
               title={`Borrar ${chosen.length} ${chosen.length === 1 ? ARCHIVO.one : ARCHIVO.many}`}
-              description={`${bulkDeleteWarning(chosen)} No se puede deshacer.`}
+              description={<>{bulkDeleteWarning(chosen)} No se puede deshacer.
+                <span className="mt-2 block font-semibold">Selección · {formatBytes(totalBytes(chosen))}</span>
+                <span className="mt-1 block max-h-[30vh] overflow-y-auto">
+                  {chosen.map((file) => <span className="block break-all py-1" key={file.path}>{file.path}</span>)}
+                </span></>}
               confirmLabel="Borrar seleccionados"
               pendingLabel="Borrando…"
               tone="destructive"

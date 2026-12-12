@@ -134,9 +134,9 @@ export function PlanTable({
           description="Cada columna es un tipo de ronda. Añade jugadas con el botón + de cada columna o guarda rondas desde el Replay."
         />
       ) : null}
-      <div className="grid auto-cols-[minmax(11rem,1fr)] grid-flow-col gap-2 overflow-x-auto pb-1">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(11rem,100%),1fr))] gap-2 pb-1">
         {columns.map((column) => (
-          <section key={column.kind} aria-label={playKindLabel(column.kind)} className="studio-panel flex min-h-40 flex-col gap-2 p-2">
+          <section key={column.kind} aria-label={playKindLabel(column.kind)} className="studio-panel flex min-h-28 min-w-0 flex-col gap-2 p-2">
             <header className="flex items-center justify-between gap-2">
               <h3 className="text-body-sm font-semibold text-fg-1">
                 {playKindLabel(column.kind)} <span className="font-normal text-fg-3 tabular-nums">{column.plays.length}</span>

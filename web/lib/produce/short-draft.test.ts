@@ -130,3 +130,9 @@ test('a summary draft keeps its pre-roll and capture style, apart from the Short
   assert.equal(odd?.editConfig.preRollSeconds, undefined);
   assert.equal(odd?.editConfig.captureHud, undefined);
 });
+
+test('restoring manual order keeps later plays first even after pruning missing segments', () => {
+  const reopened = parseShortDraft({ ...draft, selectedIds: ['r3', 'r2', 'r1'], manualOrder: true }, new Set(['r1', 'r3']));
+  assert.equal(reopened?.manualOrder, true);
+  assert.deepEqual(reopened?.selectedIds, ['r3', 'r1']);
+});

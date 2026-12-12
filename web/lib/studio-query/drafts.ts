@@ -8,6 +8,9 @@ export type DraftKind = 'short' | 'summary' | 'full-demo' | 'stream';
 export type StudioDraftEntry = {
   readonly kind: DraftKind;
   readonly id: string;
+  readonly name?: string;
+  readonly seconds?: number;
+  readonly batchSize?: number;
   readonly storageKey: string;
   readonly savedAt: number | null;
   readonly href: string;
@@ -50,6 +53,58 @@ function safeGetStorage<T>(read: () => T): T | null {
   }
 }
 
+function batchSize(raw: string | null): number | undefined {
+  try {
+    const data: unknown = JSON.parse(raw ?? 'null');
+    if (!data || typeof data !== 'object' || !('editConfig' in data) || !('selectedIds' in data)) return;
+    const config = data.editConfig;
+    if (config && typeof config === 'object' && 'separateShorts' in config && config.separateShorts === true && Array.isArray(data.selectedIds)) {
+      return new Set(data.selectedIds.filter((id) => typeof id === 'string' && id !== '')).size;
+    }
+  } catch {
+    return;
+  }
+}
+
+const COPY_SUFFIX = /~([a-f0-9-]{36})$/;
+
+export function draftVersion(id: string, version: string | null): string {
+  return version && /^[a-f0-9-]{36}$/.test(version) ? id + '~' + version : id;
+}
+
+function draftMeta(raw: string | null) {
+  try {
+    const data: unknown = JSON.parse(raw ?? 'null');
+    if (!data || typeof data !== 'object') return {};
+    return {
+      ...('draftName' in data && typeof data.draftName === 'string' ? { name: data.draftName } : {}),
+      ...('estimatedSeconds' in data && typeof data.estimatedSeconds === 'number' && data.estimatedSeconds > 0
+        ? { seconds: Math.round(data.estimatedSeconds) } : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
+export function changeDraft(storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>,
+  { key, action, name = '' }: { key: string; action: 'rename' | 'copy' | 'discard'; name?: string }): void {
+  if (action === 'discard') {
+    storage.removeItem(key);
+    return;
+  }
+  const data: unknown = JSON.parse(storage.getItem(key) ?? 'null');
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Borrador no disponible');
+  const summary = key.endsWith(SHORT_SUMMARY_SUFFIX);
+  const base = (summary ? key.slice(0, -SHORT_SUMMARY_SUFFIX.length) : key).replace(COPY_SUFFIX, '');
+  const target = action === 'rename' ? key : draftVersion(base, crypto.randomUUID()) + (summary ? SHORT_SUMMARY_SUFFIX : '');
+  storage.setItem(target, JSON.stringify({ ...data, draftName: name.trim(), savedAt: key.startsWith(STREAM_DRAFT_PREFIX) ? new Date().toISOString() : Date.now() }));
+}
+
+export function writeDraft(storage: Pick<Storage, 'getItem' | 'setItem'>, { key, data }: { key: string; data: object }): void {
+  const { name } = draftMeta(storage.getItem(key));
+  storage.setItem(key, JSON.stringify({ ...data, draftName: name, savedAt: Date.now() }));
+}
+
 function parseSavedAt(raw: string | null): number | null {
   if (raw === null) return null;
   try {
@@ -89,7 +144,9 @@ export function listStudioDrafts(storages: DraftStoragePair = defaultStorages())
     const rawId = key.slice(SHORT_DRAFT_PREFIX.length);
     if (rawId === '') continue;
     const isSummary = rawId.endsWith(SHORT_SUMMARY_SUFFIX);
-    const id = isSummary ? rawId.slice(0, -SHORT_SUMMARY_SUFFIX.length) : rawId;
+    const versioned = isSummary ? rawId.slice(0, -SHORT_SUMMARY_SUFFIX.length) : rawId;
+    const version = versioned.match(COPY_SUFFIX)?.[1];
+    const id = versioned.replace(COPY_SUFFIX, '');
     if (id === '') continue;
     let raw: string | null = null;
     try {
@@ -97,20 +154,25 @@ export function listStudioDrafts(storages: DraftStoragePair = defaultStorages())
     } catch {
       raw = null;
     }
+    const count = isSummary ? undefined : batchSize(raw);
     entries.push({
+      ...(count === undefined ? {} : { batchSize: count }),
       kind: isSummary ? 'summary' : 'short',
       id,
       storageKey: key,
+      ...draftMeta(raw),
       savedAt: parseSavedAt(raw),
       href: isSummary
-        ? `/videos-largos/${encodeURIComponent(id)}?video=resumen`
-        : `/shorts/${encodeURIComponent(id)}`,
+        ? `/videos-largos/${encodeURIComponent(id)}?video=resumen` + (version ? '&copia=' + version : '')
+        : `/shorts/${encodeURIComponent(id)}` + (version ? '?copia=' + version : ''),
     });
   }
 
   for (const key of storageKeys(storages.local)) {
     if (key.startsWith(FULL_DEMO_DRAFT_PREFIX)) {
-      const id = key.slice(FULL_DEMO_DRAFT_PREFIX.length);
+      const versioned = key.slice(FULL_DEMO_DRAFT_PREFIX.length);
+      const version = versioned.match(COPY_SUFFIX)?.[1];
+      const id = versioned.replace(COPY_SUFFIX, '');
       if (id === '') continue;
       let raw: string | null = null;
       try {
@@ -122,8 +184,9 @@ export function listStudioDrafts(storages: DraftStoragePair = defaultStorages())
         kind: 'full-demo',
         id,
         storageKey: key,
+        ...draftMeta(raw),
         savedAt: parseSavedAt(raw),
-        href: `/videos-largos/${encodeURIComponent(id)}`,
+        href: `/videos-largos/${encodeURIComponent(id)}` + (version ? '?copia=' + version : ''),
       });
       continue;
     }
@@ -140,6 +203,7 @@ export function listStudioDrafts(storages: DraftStoragePair = defaultStorages())
         kind: 'stream',
         id,
         storageKey: key,
+        ...draftMeta(raw),
         savedAt: parseSavedAt(raw),
         href: `/streams/${encodeURIComponent(id)}`,
       });

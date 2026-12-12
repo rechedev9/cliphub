@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { desktopPaletteEntityRows, desktopPaletteLocalRows } from '../search/desktop-palette.ts';
 import { draftCards } from './draft-cards.ts';
-import { listStudioDrafts, pruneOrphanDrafts } from './drafts.ts';
+import { changeDraft, writeDraft, listStudioDrafts, pruneOrphanDrafts } from './drafts.ts';
 
 function memoryStorage(initial: Record<string, string>) {
   const map = new Map(Object.entries(initial));
@@ -14,6 +15,9 @@ function memoryStorage(initial: Record<string, string>) {
     },
     getItem(key: string) {
       return map.get(key) ?? null;
+    },
+    setItem(key: string, value: string) {
+      map.set(key, value);
     },
     removeItem(key: string) {
       map.delete(key);
@@ -108,4 +112,33 @@ test('draft cards preserve different formats of one POV and link back to each ed
   assert.equal(draftCards({ drafts, matches: [], streams: undefined }).length, 1);
   assert.equal(draftCards({ drafts, matches: undefined, streams: [] }).length, 3);
   assert.deepEqual(draftCards({ drafts, matches: [], streams: [] }), []);
+});
+
+test('batch drafts show their output count and surface in local search', () => {
+  const drafts = listStudioDrafts({ session: memoryStorage({
+    'cliphub.short-draft.v1.match': JSON.stringify({ editConfig: { separateShorts: true }, selectedIds: ['a', 'b', 'b', null] }),
+    'cliphub.short-draft.v1.other': 'broken',
+  }) });
+  const cards = draftCards({ drafts, matches: [{ id: 'match', map: 'de_ancient', player: 'donk' }], streams: [] });
+  assert.equal(cards[0]?.kindLabel, 'Lote · 2 Shorts');
+  const results = desktopPaletteEntityRows('lote donk', { drafts: cards, matches: [], streams: [], faceitPlayers: [], videos: [] });
+  assert.equal(results[0]?.href, '/shorts/match');
+  assert.equal(desktopPaletteLocalRows('borrador')[0]?.href, '/mis-videos?borradores=1');
+  assert.equal(desktopPaletteLocalRows('replay')[0]?.href, '/replay');
+});
+
+test('summary copies keep their own selection and name, pointing to the same demo', () => {
+  const key = 'cliphub.short-draft.v1.match.resumen';
+  const session = memoryStorage({ [key]: '{"selectedIds":["a"]}' });
+  changeDraft(session, { key, action: 'copy', name: 'Segunda versión' });
+  const copy = listStudioDrafts({ session }).find((entry) => entry.name === 'Segunda versión');
+  assert.ok(copy);
+  assert.equal(copy.id, 'match');
+  assert.match(copy.href, /^\/videos-largos\/match\?video=resumen&copia=/);
+  changeDraft(session, { key: copy.storageKey, action: 'rename', name: 'Otra' });
+  writeDraft(session, { key: copy.storageKey, data: { selectedIds: ['b'], estimatedSeconds: 30 } });
+  assert.equal(listStudioDrafts({ session }).find((entry) => entry.name === 'Otra')?.seconds, 30);
+  changeDraft(session, { key: copy.storageKey, action: 'discard' });
+  assert.equal(session.length, 1);
+  assert.equal(session.getItem(key), '{"selectedIds":["a"]}');
 });

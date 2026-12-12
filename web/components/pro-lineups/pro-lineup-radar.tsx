@@ -1,5 +1,6 @@
 'use client';
 
+import { Popover } from 'radix-ui';
 import { useCallback, useMemo, type CSSProperties, type ReactNode } from 'react';
 import type { ProLineupKind } from '@/lib/api/pro-lineups';
 import type { RadarLevel, TacticalGeometry, TacticalSide } from '@/lib/api/tactical';
@@ -110,8 +111,23 @@ export function ProLineupRadar({ geometry, level, spots = [], throws = [], onSpo
           {[...throws].reverse().map((shot) => (
             <ThrowPoint key={shot.id} shot={shot} at={place(geometry, projection, shot.from)} onThrow={onThrow} onHover={onHoverThrow} />
           ))}
-          {spots.map((spot) => (
-            <SpotMarker key={spot.id} spot={spot} at={place(geometry, projection, spot.at)} onSpot={onSpot} />
+          {markerGroups({ geometry, projection, spots }).map(({ at, items }) => items.length === 1 ? (
+            <SpotMarker key={items[0].id} spot={items[0]} at={at} onSpot={onSpot} />
+          ) : (
+            <Popover.Root key={items[0].id}>
+              <Popover.Trigger style={at} aria-label={'Ver ' + items.length + ' puntos cercanos'}
+                className={cn('absolute grid size-9 -translate-1/2 place-items-center rounded-full border-2 border-fg-2 bg-surface-1 text-body-sm font-bold text-fg-1 shadow-lg hover:z-20',
+                  items.some((item) => item.state === 'active') && 'ring-2 ring-fg-1')}>{items.length}</Popover.Trigger>
+              <Popover.Portal>
+                <Popover.Content sideOffset={6} collisionPadding={8} className="z-50 grid max-h-60 max-w-64 overflow-auto rounded-lg border border-border bg-surface-1 p-1 text-body-sm text-fg-1 shadow-lg">
+                  {items.map((item) => (
+                    <Popover.Close key={item.id} className="flex items-center justify-between gap-2 rounded-md p-2 text-left hover:bg-surface-4" onClick={() => onSpot?.(item.id)}>
+                      <span>{item.label}</span><span className="tabular-nums text-fg-2">{item.lineups}</span>
+                    </Popover.Close>
+                  ))}
+                </Popover.Content>
+              </Popover.Portal>
+            </Popover.Root>
           ))}
         </>
       )}
@@ -122,6 +138,17 @@ export function ProLineupRadar({ geometry, level, spots = [], throws = [], onSpo
 function place(geometry: TacticalGeometry, projection: RadarProjection, world: readonly [number, number]): CSSProperties {
   const at = worldToRendered(geometry.calibration, world[0], world[1], projection.size);
   return { left: projection.offsetX + at.x, top: projection.offsetY + at.y };
+}
+
+function markerGroups({ geometry, projection, spots }: { geometry: TacticalGeometry; projection: RadarProjection; spots: readonly RadarSpot[] }) {
+  const groups: { at: CSSProperties; items: RadarSpot[] }[] = [];
+  for (const spot of spots) {
+    const at = place(geometry, projection, spot.at);
+    const nearby = groups.find((group) => Math.hypot(Number(group.at.left) - Number(at.left), Number(group.at.top) - Number(at.top)) < 46);
+    if (nearby) nearby.items.push(spot);
+    else groups.push({ at, items: [spot] });
+  }
+  return groups;
 }
 
 function SpotMarker({ spot, at, onSpot }: { spot: RadarSpot; at: CSSProperties; onSpot?: (id: string) => void }): ReactNode {

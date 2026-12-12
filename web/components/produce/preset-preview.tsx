@@ -1,3 +1,4 @@
+import { mapCoverUrl } from '@/lib/api/game-assets';
 import type { ReactNode } from 'react';
 import type { Preset } from '@/lib/api/types';
 import { cn } from '@/lib/utils';
@@ -13,7 +14,7 @@ export function presetHudMode(preset: Preset): string | undefined {
 }
 
 /** The style's example scene on a 90x160 board; `feed` false leaves the kill feed to the caller. */
-export function PresetScene({ preset, feed = true }: { preset: Preset; feed?: boolean }): ReactNode {
+export function PresetScene({ preset, feed = true, map = 'de_ancient', centered = false }: { preset: Preset; feed?: boolean; map?: string; centered?: boolean }): ReactNode {
   const aggressive = preset.name === 'viral-aggressive-60';
   const hud = presetHudMode(preset);
   return (
@@ -24,6 +25,8 @@ export function PresetScene({ preset, feed = true }: { preset: Preset; feed?: bo
       <path d="M90 33L66 48V112L90 143Z" fill={aggressive ? '#8f5289' : '#768591'} />
       <path d="M35 73H58V105H35Z" fill="#182433" />
       <path d="M46 160L55 117L67 109L77 127L79 160Z" fill="#142331" />
+      <image href={mapCoverUrl(map) ?? mapCoverUrl('de_ancient')} width="90" height="160" preserveAspectRatio="xMidYMid slice"
+        style={{ filter: aggressive ? 'contrast(1.12) saturate(1.65)' : 'none' }} />
       <path d="M41 82H49M45 78V86" stroke="#a5ee80" strokeWidth="1" />
       {hud === 'gameplay' ? <>
         <rect x="4" y="5" width="21" height="21" rx="2" fill="#101c2c" />
@@ -32,6 +35,12 @@ export function PresetScene({ preset, feed = true }: { preset: Preset; feed?: bo
         <rect x="66" y="149" width="19" height="4" fill="#cfe8f2" />
       </> : null}
       {/* The game's kill feed, two lines large enough to tell Kill Feed from Clean POV at thumbnail size. */}
+      {centered ? (
+        <g transform="translate(22 28)">
+          <rect width="46" height="7" rx="1" fill="black" opacity=".85" />
+          <text x="23" y="5" textAnchor="middle" fill="white" fontSize="4">Jugador · Rival</text>
+        </g>
+      ) : null}
       {feed && (hud === 'gameplay' || hud === 'deathnotices') ? [8, 18].map((y) => (
         <g key={y}>
           <rect x="40" y={y} width="46" height="8" rx="1.5" fill="#0d1722" stroke="#e5484d" strokeWidth=".8" />
@@ -46,11 +55,11 @@ export function PresetScene({ preset, feed = true }: { preset: Preset; feed?: bo
 }
 
 /** An explicitly illustrative comparison of the registry's HUD and colour choices. */
-export function PresetPreview({ preset, className }: { preset: Preset; className?: string }): ReactNode {
+export function PresetPreview({ preset, className, map, centered }: { preset: Preset; map?: string; centered?: boolean; className?: string }): ReactNode {
   return (
     <div aria-hidden className={cn('relative aspect-[9/16] shrink-0 overflow-hidden rounded border border-border-strong bg-surface-0', className)}>
       <svg viewBox="0 0 90 160" className="size-full" preserveAspectRatio="xMidYMid slice">
-        <PresetScene preset={preset} />
+        <PresetScene preset={preset} map={map} centered={centered} />
       </svg>
     </div>
   );

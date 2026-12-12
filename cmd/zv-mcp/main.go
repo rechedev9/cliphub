@@ -48,7 +48,8 @@ func main() {
 
 const serverInstructions = productName + ` turns CS2 demos and streams into edited videos. Use studio_language to read or change the desktop interface language (es, en, ru, pt) for the next launch. The usual Short flow:
 import_demo, wait_for_demo until ready, get_match to read the players, create_job for one player,
-wait_for_job until "parsed", list_moments, ask the user for the look with list_short_options (or
+wait_for_job until "parsed", list_moments, pass segment_ids in playback order for a single Short. Filter music by music_query and genre.
+Ask the user for the look with list_short_options (or
 choose_short_options for a picker), then generate_short with the chosen segment ids and options.
 rate_play records a thumbs up (1), thumbs down (-1) or clears (0) on a play on this PC; ratings and rendered plays nudge personal_score on list_moments, auto_pov_summary and generate_shorts_batch within +/-0.15 without changing the base score.
 A death reel (the seconds before each death of the player): list_moments with deaths, then
@@ -226,7 +227,8 @@ Libreta play or every round of a detected play (play_rounds counts them); it rea
 and more_matches says when older ones were left out.
 open_in_studio brings the Studio window to the front on a studio_path (app pages only, routed in the app); opened says whether
 the window did it, and when it did not it returns the full http://127.0.0.1:<port> address for the user to open.
-Use /mis-videos?borradores=1 to show all local drafts in Studio. The browser keeps them private.
+Use /mis-videos?borradores=1 to review and resume local drafts by format and batch size. The browser keeps them private.
+Use /partidas or /replay to open analysis directly, or /inicio for recent work.
 studio_path /mis-videos?visor= opens the Visor: the finished 9:16 Shorts of Mis vídeos, from demos and streams, played full
 window one after another as a phone shows them, in the order of the list. visor=<id> (an id the Visor's own address showed) starts on
 that Short; an empty id starts on the first one, and an id that is gone, unfinished or 16:9 starts on the first with a short

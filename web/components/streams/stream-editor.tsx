@@ -620,6 +620,7 @@ export function StreamEditor({
         />
       ) : (
         <WorkspaceSplitLayout
+          stepKey={activeStep}
           stepper={stepsRail}
           stage={
             <div className="flex min-w-0 flex-col gap-3">

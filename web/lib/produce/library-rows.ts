@@ -60,7 +60,7 @@ type DemoSearchInput = { map: string; player?: string | undefined; title?: strin
 export function demoSearchText({ map, player, title, library }: DemoSearchInput): string {
   const parts = [title ?? '', map, prettyMapName(map), player ?? ''];
   if (library !== undefined) {
-    parts.push(libraryRowTeams(library).title);
+    parts.push(libraryRowTeams(library).title, library.played_at, library.source, library.source === 'hltv' ? 'torneo' : '');
     for (const p of library.players ?? []) parts.push(p.name);
   }
   return foldSearch(parts.join(' '));

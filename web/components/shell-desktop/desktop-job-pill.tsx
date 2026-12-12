@@ -78,6 +78,25 @@ function StageIndicator({ stage }: { stage: ShellJobStage }): ReactElement {
   return <Loader2 aria-hidden className="size-3.5 shrink-0 animate-spin text-(--sp-ink-2)" />;
 }
 
+function StageEstimate({ job }: { job: ShellJob }): ReactElement | null {
+  const percent = job.progress ? captureProgressPercent(job.progress) : 0;
+  const [sample, setSample] = useState(() => ({ start: Date.now(), initial: percent, last: percent, updated: Date.now() }));
+  useEffect(() => {
+    setSample((prev) => {
+      if (prev.last === percent) return prev;
+      const updated = Date.now();
+      if (percent < prev.last) return { start: updated, initial: percent, last: percent, updated };
+      return { ...prev, last: percent, updated };
+    });
+  }, [percent]);
+  const now = useNow(true);
+  const elapsed = sample.updated - sample.start;
+  const change = sample.last - sample.initial;
+  if (change < 5 || elapsed < 15000 || now - sample.updated > 60000 || percent >= 100) return null;
+  const minutes = Math.ceil((100 - percent) * elapsed / change / 60000);
+  return <span className="hidden shrink-0 text-(--sp-ink-2) xl:inline" title="Tiempo estimado para este paso">≈ {minutes} min</span>;
+}
+
 export function DesktopJobPill(): ReactElement {
   const activity = useStudioActivity();
   const [open, setOpen] = useState(false);
@@ -114,6 +133,7 @@ export function DesktopJobPill(): ReactElement {
             <>
               <StageIndicator stage={top.stage} />
               <span className={cn('font-mono tabular-nums', STAGE_META[top.stage].tone)}>{pillTag(top)}</span>
+              {top.progress && <StageEstimate key={[top.id, top.stage, top.progress.stage].join('/')} job={top} />}
               {extraCount > 0 ? (
                 <>
                   <span aria-hidden className="h-3 w-px shrink-0 bg-(--sp-hairline-strong)" />

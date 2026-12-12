@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import type { CreativeBriefItem } from '@/lib/reel-brief';
 import type { FullDemoEstimate } from '@/lib/full-demo-plan';
 import { approximateMinutes, formatVideoDuration } from '@/lib/produce/full-demo-order';
@@ -8,6 +8,7 @@ import { formatBytes } from '@/lib/storage';
 import { fullDemoBlockerText, fullDemoWarningText, type FullDemoNotice } from '@/lib/produce/full-demo-notices';
 import { ProduceBackButton } from '@/components/produce/produce-back-button';
 import type { ProduceBack } from '@/components/produce/use-produce-back';
+import { Button } from '@/components/ds/button';
 import { Surface } from '@/components/ds/surface';
 
 type ActionProps = {
@@ -42,6 +43,8 @@ export function FullDemoSummary({
   assetBusy,
 }: FullDemoSummaryProps): ReactNode {
   const headingId = useId();
+  const [expanded, setExpanded] = useState(false);
+  const active = briefItems.filter((item) => item.value !== 'No' && item.value !== 'Ninguno' && item.value !== 'Desactivados');
   const shownWarnings = [...new Set(warnings.map(fullDemoWarningText).filter((text) => text !== ''))];
   const durationLabel = estimatedFromRounds ? approximateMinutes : formatVideoDuration;
 
@@ -67,14 +70,15 @@ export function FullDemoSummary({
           ) : null}
         </dl>
         {estimate ? (
-          <div className="space-y-1 leading-relaxed">
+          <details className="space-y-1 leading-relaxed">
+            <summary className="cursor-pointer">Cómo se calcula</summary>
             {estimate.camera_seconds > 0 ? <p>Incluye unos {estimate.camera_seconds} s de grabación adicional para la segunda cámara.</p> : null}
             <p>
               {estimate.capture_seconds ? 'Se presupone grabación y montaje en tiempo real.' : 'Solo montaje en tiempo real. Se reutilizan las capturas.'}
               {' '}El tiempo puede variar según el PC y la cola.
             </p>
             {estimatedCapture ? <p>Se estima una grabación nueva.{estimatedFromRounds ? ' La duración por rondas no incluye los clips añadidos.' : ''}</p> : null}
-          </div>
+          </details>
         ) : null}
       </Surface>
 
@@ -83,13 +87,18 @@ export function FullDemoSummary({
           Lo que se va a grabar
         </h2>
         <dl className="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-xs">
-          {briefItems.map((item) => (
+          {(expanded ? briefItems : active).map((item) => (
             <div key={item.label} className="contents">
               <dt className="text-(--sp-ink-3)">{item.label}</dt>
               <dd className="min-w-0 font-medium break-words text-(--sp-ink-1)">{item.value}</dd>
             </div>
           ))}
         </dl>
+        {active.length < briefItems.length ? (
+          <Button size="sm" variant="ghost" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            {expanded ? 'Solo opciones activas' : 'Ver configuración completa'}
+          </Button>
+        ) : null}
       </div>
 
       {blockers.map((item, index) => (

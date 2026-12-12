@@ -5,7 +5,9 @@ import { Activity, BarChart2, Bot, ChevronDown, Info, Languages, Mic, Radar, Ref
 import type { CaptureStatus } from '@/lib/api/types';
 import { VOICE_SETTINGS_ANCHOR } from '@/lib/nav-groups';
 import { BRAND_NAME, PRODUCT_NAME } from '@/lib/product-name';
-import { useCaptureReadiness } from '@/lib/studio-query/use-settings';
+import { useYouTubeStatus } from '@/lib/studio-query/use-publications';
+import { useAutopilotSettings } from '@/lib/studio-query/use-autopilot';
+import { useCaptureReadiness, useVoicePlugin, useSteamAccount, useDesktopAssistantAccess } from '@/lib/studio-query/use-settings';
 import { useStudioActivity } from '@/components/providers/studio-activity-provider';
 import { Badge } from '@/components/ds/badge';
 import { Button } from '@/components/ds/button';
@@ -121,6 +123,16 @@ export function DesktopSettings(): ReactNode {
     readinessTone = 'danger';
   }
 
+  const steam = useSteamAccount().data;
+  const youtube = useYouTubeStatus().data;
+  const autopilot = useAutopilotSettings().data;
+  const voice = useVoicePlugin().data;
+  const assistant = useDesktopAssistantAccess().data;
+  const status = (active: boolean | undefined, { yes, no }: { yes: string; no: string }) => {
+    const label = active ? yes : no;
+    if (active === undefined) return null;
+    return <span role="img" aria-label={label} title={label} className={`size-2 shrink-0 rounded-full ${dotClass(active ? 'success' : 'neutral')}`} />;
+  };
   const nav: readonly SettingsNavItem[] = [
     {
       id: 'capture',
@@ -129,11 +141,11 @@ export function DesktopSettings(): ReactNode {
       badge: <span aria-hidden className={`size-2 shrink-0 rounded-full ${dotClass(readinessTone)}`} />,
     },
     { id: 'language', label: 'Idioma', icon: <Languages aria-hidden /> },
-    { id: 'autopilot', label: 'Piloto automático', icon: <Radar aria-hidden /> },
-    { id: 'steam', label: 'Cuenta Steam', icon: <ShieldCheck aria-hidden /> },
-    { id: 'youtube', label: 'YouTube', icon: <BarChart2 aria-hidden /> },
-    { id: VOICE_SETTINGS_ANCHOR, label: 'TeamSpeak y voz', icon: <Mic aria-hidden /> },
-    { id: 'assistants', label: 'Asistente IA', icon: <Bot aria-hidden /> },
+    { id: 'autopilot', label: 'Piloto automático', icon: <Radar aria-hidden />, badge: status(autopilot?.enabled, { yes: 'Activo', no: 'Pausado' }) },
+    { id: 'steam', label: 'Cuenta Steam', icon: <ShieldCheck aria-hidden />, badge: status(steam?.kind === 'ok' ? steam.account.historyConfigured : undefined, { yes: 'Conectada', no: 'Sin conectar' }) },
+    { id: 'youtube', label: 'YouTube', icon: <BarChart2 aria-hidden />, badge: status(youtube?.connected, { yes: 'Conectado', no: 'Sin conectar' }) },
+    { id: VOICE_SETTINGS_ANCHOR, label: 'TeamSpeak y voz', icon: <Mic aria-hidden />, badge: status(voice && voice.game_state === 'installed', { yes: 'Listo', no: 'Sin configurar' }) },
+    { id: 'assistants', label: 'Asistente IA', icon: <Bot aria-hidden />, badge: status(assistant?.enabled, { yes: 'Activo', no: 'Desactivado' }) },
     { id: 'telemetry-settings', label: 'Telemetría', icon: <Activity aria-hidden /> },
     { id: 'studio', label: 'Actualizaciones e info', icon: <Info aria-hidden /> },
   ];
