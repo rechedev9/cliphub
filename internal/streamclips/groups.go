@@ -23,11 +23,14 @@ type PlanOutput struct {
 
 // DurationSeconds is the output length: the members play back to back.
 func (o PlanOutput) DurationSeconds() float64 {
-	total := 0.0
-	for _, clip := range o.Clips {
-		total += clip.OutputDurationSeconds()
+	if len(o.Clips) == 1 {
+		return o.Clips[0].OutputDurationSeconds()
 	}
-	return total
+	var frames int64
+	for _, clip := range o.Clips {
+		frames += joinedClipFrames(clip)
+	}
+	return float64(frames) / outputFPS
 }
 
 // Outputs lists the videos the plan renders. A group takes the place of its

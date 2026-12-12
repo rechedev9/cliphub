@@ -202,7 +202,7 @@ func BuildFFmpegArgs(in FFmpegInputs, plan EditPlan, clip ClipRange) ([]string, 
 	videoMap := "[v]"
 	if in.JoinedPart {
 		frames := joinedClipFrames(clip)
-		filter += fmt.Sprintf(";[v]tpad=stop_mode=clone:stop=1,trim=end_frame=%d,setpts=PTS-STARTPTS[partv]", frames)
+		filter += fmt.Sprintf(";[v]tpad=stop_mode=clone:stop=%d,trim=end_frame=%d,setpts=PTS-STARTPTS[partv]", frames, frames)
 		videoMap = "[partv]"
 		if audioMap != "" {
 			if audioMap == "0:a?" {
@@ -220,7 +220,7 @@ func BuildFFmpegArgs(in FFmpegInputs, plan EditPlan, clip ClipRange) ([]string, 
 	}
 	args = videoencode.AppendH264(args, in.VideoEncoder, defaultPreset, defaultVideoCRF)
 	if in.JoinedPart {
-		args = append(args, "-movie_timescale", "48000")
+		args = append(args, "-abort_on", "empty_output_stream", "-movie_timescale", "48000")
 		if audioMap != "" {
 			args = append(args, "-c:a", "alac", "-sample_fmt", "s32p", "-ar", "48000", "-ac", "2")
 		}

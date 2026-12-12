@@ -135,6 +135,10 @@ func TestDecodeShortDeliveryRejectsTruncation(t *testing.T) {
 	if _, err := decodeShortDelivery(ctx, short, &warnings); err != nil {
 		t.Fatal(err)
 	}
+	unprobed := ShortEdit{Output: file, FFmpegCommand: []string{ffmpeg}}
+	if _, err := decodeShortDelivery(ctx, unprobed, &warnings); err != nil {
+		t.Fatalf("valid video without metadata or diagnostic filters: %v", err)
+	}
 	short.QualityCommand = shortDeliveryCommand(ffmpeg, file, []string{"missing_quality_filter"})
 	if _, err := decodeShortDelivery(ctx, short, &warnings); err != nil || len(warnings) != 1 {
 		t.Fatalf("optional filters must fall back to strict decode: err=%v warnings=%v", err, warnings)

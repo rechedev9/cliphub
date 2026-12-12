@@ -40,6 +40,20 @@ func TestStreamEncodeUsesSelectedHardwareAndLosslessJoinedAudio(t *testing.T) {
 	}
 }
 
+func TestGroupDurationUsesEncodedFrames(t *testing.T) {
+	clip := ClipRange{EndSeconds: .508}
+	output := PlanOutput{Clips: []ClipRange{clip}}
+	if got := output.DurationSeconds(); got != .508 {
+		t.Fatalf("standalone clip duration = %v", got)
+	}
+	for range 19 {
+		output.Clips = append(output.Clips, clip)
+	}
+	if got := NewVideoEntry(output, "joined.mp4").DurationSeconds; got != 10 {
+		t.Fatalf("20 clips of 30 frames should be 10 seconds, got %v", got)
+	}
+}
+
 func TestStreamGroupMusicUsesSameFrameClockAsAudioTrim(t *testing.T) {
 	plan := DefaultEditPlan()
 	plan.Clips = []ClipRange{{ID: "a", EndSeconds: 1.021}, {ID: "b", StartSeconds: 3, EndSeconds: 4}}

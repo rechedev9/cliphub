@@ -14,6 +14,12 @@ import (
 )
 
 func TestStreamJoinKeepsLosslessPartsOnTheVideoClock(t *testing.T) {
+	for _, duration := range []string{"1", "0.8"} {
+		t.Run(duration, func(t *testing.T) { checkStreamJoin(t, duration) })
+	}
+}
+
+func checkStreamJoin(t *testing.T, videoDuration string) {
 	if testing.Short() {
 		t.Skip("renders synthetic parts")
 	}
@@ -37,7 +43,7 @@ func TestStreamJoinKeepsLosslessPartsOnTheVideoClock(t *testing.T) {
 	}
 	dir := t.TempDir()
 	source := filepath.Join(dir, "source.mp4")
-	run(ffmpeg, "-v", "error", "-f", "lavfi", "-i", "color=size=320x180:rate=60:duration=1", "-f", "lavfi", "-i", "sine=frequency=330:sample_rate=44100:duration=1", "-c:v", "libx264", "-c:a", "aac", source)
+	run(ffmpeg, "-v", "error", "-f", "lavfi", "-i", "color=size=320x180:rate=60:duration="+videoDuration, "-f", "lavfi", "-i", "sine=frequency=330:sample_rate=44100:duration=1", "-c:v", "libx264", "-c:a", "aac", source)
 	plan := streamclips.DefaultEditPlan()
 	plan.Variant = streamclips.VariantStreamerLandscape16x9
 	plan.GameplayCrop = streamclips.CropRect{Width: 1, Height: 1}
@@ -52,7 +58,7 @@ func TestStreamJoinKeepsLosslessPartsOnTheVideoClock(t *testing.T) {
 	}
 	t.Logf("encoder %q", input.VideoEncoder)
 	for i, clip := range plan.Clips {
-		if i == 1 {
+		if i == 1 && videoDuration == "1" {
 			input.SourceHasAudio = false
 			input.MusicPath = source
 		}

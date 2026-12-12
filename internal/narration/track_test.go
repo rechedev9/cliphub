@@ -7,6 +7,18 @@ import (
 	"testing"
 )
 
+func TestCaptionPauseStartsNewCue(t *testing.T) {
+	words := []TimedWord{{Text: "wait", Start: 0, End: .3}, {Text: "now", Start: 5, End: 5.3}}
+	cues := captionCues(words)
+	if len(cues) != 2 || cues[0].text != "WAIT" || cues[0].end != .3+captionHold || cues[1].start != 5 || cues[1].text != "NOW" {
+		t.Fatalf("unexpected cues across pause: %+v", cues)
+	}
+	words[1].Start, words[1].End = .4, .7
+	if cues := captionCues(words); len(cues) != 1 || cues[0].text != "WAIT NOW" {
+		t.Fatalf("adjacent words split: %+v", cues)
+	}
+}
+
 func TestLoadTrackKeepsAudioBesideTimedWords(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "narration.json")

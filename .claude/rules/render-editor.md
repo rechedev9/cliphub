@@ -80,6 +80,6 @@ Which captures an edit reuses and which ones `captureretention` frees: `docs/inc
 
 ## FFmpeg delivery and reuse
 
-- A Short with a readable probe must match its planned video and audio before publication. Keep diagnostic filter failures separate from strict decode failures. See `TestValidateShortDelivery` and `TestDecodeShortDeliveryRejectsTruncation`.
-- Grouped VOD clips use a common video encoder and lossless intermediate audio. A hardware fallback restarts the group on one encoder. Keep joins on the output frame clock (`TestStreamJoinKeepsLosslessPartsOnTheVideoClock`).
+- Every Short must decode completely before publication, including reused videos without FFprobe. When a probe is available, check the planned video and audio as well. Keep diagnostic filter failures separate from strict decode failures. See `TestRunRejectsCorruptReuseWithoutFFprobe`, `TestValidateShortDelivery` and `TestDecodeShortDeliveryRejectsTruncation`.
+- Grouped VOD clips use a common video encoder and lossless intermediate audio. A hardware fallback restarts the group on one encoder. Keep picture padding, audio and reported group duration on the same output frame clock (`TestStreamJoinKeepsLosslessPartsOnTheVideoClock`).
 - A Full Demo re-edit can reuse a previous delivery's video only when its visual inputs and delivered bytes match. It must still master and certify the new delivery. The optional `ZV_CUDA_SCALE=1` path for stretched NVENC rounds bypasses video reuse. See `TestFullDemoVideoReuseRequiresMatchingVisualInputsAndBytes` and `TestFullDemoCUDARetryOnlyForDeviceFailure`.

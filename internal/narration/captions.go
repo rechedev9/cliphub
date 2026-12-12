@@ -67,7 +67,7 @@ func captionCues(words []TimedWord) []captionCue {
 	}
 	for _, w := range words {
 		n := utf8.RuneCountInString(w.Text)
-		if len(group) == captionWords || (len(group) > 0 && letters+n > captionRunes) {
+		if len(group) > 0 && (len(group) == captionWords || letters+n > captionRunes || w.Start-group[len(group)-1].End >= captionJoin) {
 			flush()
 		}
 		group = append(group, w)

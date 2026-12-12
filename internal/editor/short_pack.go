@@ -52,7 +52,7 @@ type shortPackRenderer struct {
 	// timing records the per-short, per-stage intervals the render already
 	// measures. It is evidence only: nothing about scheduling, the pool size or
 	// when a render job slot is released depends on it.
-	timing *shortPackTimingCollector
+	timing  *shortPackTimingCollector
 	shortMu []sync.Mutex
 }
 
@@ -346,11 +346,11 @@ func (p *shortPackRenderer) derivedArtifact(base recording.RecordingArtifact, ro
 }
 
 func (p *shortPackRenderer) runQualityCheck(ctx context.Context, i int, short *ShortEdit, warn *[]string) error {
-	if len(short.QualityCommand) == 0 {
+	if len(short.QualityCommand) == 0 && !p.opts.ValidateVideos {
 		return nil
 	}
 	started := time.Now()
-	strict := p.opts.ValidateVideos && short.OutputArtifact.VideoStreams > 0
+	strict := p.opts.ValidateVideos
 	var output string
 	var err error
 	if strict {

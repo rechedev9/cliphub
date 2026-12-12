@@ -195,12 +195,19 @@ func shortDeliveryFrames(short ShortEdit, fps int) float64 {
 }
 
 func decodeShortDelivery(ctx context.Context, short ShortEdit, warn *[]string) (string, error) {
+	command := short.QualityCommand
+	if len(command) == 0 {
+		if len(short.FFmpegCommand) == 0 {
+			return "", fmt.Errorf("missing delivery decode command")
+		}
+		command = shortDeliveryCommand(short.FFmpegCommand[0], short.Output, nil)
+	}
 	var decoded bytes.Buffer
 	run := func(command []string) (string, error) {
 		return runFFmpegOutputProgressTo(ctx, command, "short delivery", short.OutputArtifact.DurationSeconds, nil, &decoded)
 	}
-	output, err := run(short.QualityCommand)
-	if err != nil && ctx.Err() == nil && fullDemoDeliveryDiagnosticSetupError(err) {
+	output, err := run(command)
+	if err != nil && ctx.Err() == nil && len(short.QualityCommand) > 0 && fullDemoDeliveryDiagnosticSetupError(err) {
 		*warn = append(*warn, fmt.Sprintf("quality check %s: %v", short.SegmentID, err))
 		decoded.Reset()
 		retry, retryErr := run(shortDeliveryCommand(short.QualityCommand[0], short.Output, nil))
@@ -213,7 +220,7 @@ func decodeShortDelivery(ctx context.Context, short ShortEdit, warn *[]string) (
 	if err != nil {
 		return output, err
 	}
-	if got != short.OutputArtifact.FrameCount {
+	if short.OutputArtifact.FrameCount > 0 && got != short.OutputArtifact.FrameCount {
 		return output, fmt.Errorf("decoded %d of %d frames", got, short.OutputArtifact.FrameCount)
 	}
 	return output, nil
