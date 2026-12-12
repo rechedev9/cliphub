@@ -175,7 +175,7 @@ func (h *Handlers) planFullDemo(ctx context.Context, j job.Job, options recappla
 }
 
 func (h *Handlers) GetFullDemoPlan(w http.ResponseWriter, r *http.Request) {
-	j, ok := h.loadJobMeta(w, r)
+	j, ok := h.loadJob(w, r)
 	if !ok {
 		return
 	}
@@ -200,6 +200,9 @@ func (h *Handlers) GetFullDemoPlan(w http.ResponseWriter, r *http.Request) {
 	teamNames, libraryMatchID := h.fullDemoLibraryContext(r.Context(), j.ID)
 	defaults.Overlays.TeamNames = teamNames
 	response := map[string]any{"document": d, "defaults": defaults, "pro_players": fullDemoProPlayers, "compatibility": "editorial-v1"}
+	if j.KillPlan != nil {
+		_, response["radar_available"] = radarmap.Lookup(j.KillPlan.Demo.Map)
+	}
 	if libraryMatchID != uuid.Nil {
 		response["library_match_id"] = libraryMatchID.String()
 	}

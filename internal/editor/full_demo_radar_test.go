@@ -74,6 +74,52 @@ func newFullDemoRadarFixture(t *testing.T, dir string) fullDemoRadarFixture {
 	}}
 }
 
+func TestTournamentRadarMatchesCardsThroughDeathsAndSideSwitches(t *testing.T) {
+	dir := t.TempDir()
+	fixture := newFullDemoRadarFixture(t, dir)
+	radar, err := loadFullDemoRadar(fixture.local, fixture.document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	segment := &radar.rounds["a"].Segments[0]
+	segment.SteamIDs = map[int]string{0: "9"}
+	segment.Frames[1].Players[0].Side = "CT"
+	hud := customhud.Timeline{EndTick: 60, Snapshots: []customhud.Snapshot{
+		{Tick: 0, Players: []customhud.Player{
+			{SteamID: "9", Side: "T", Alive: true}, {SteamID: "1", Side: "T", Inactive: true},
+			{SteamID: "2", Side: "T"}, {SteamID: "3", Side: "T"}, {SteamID: "4", Side: "T"}, {SteamID: "5", Side: "T"},
+		}},
+		{Tick: 30, Players: []customhud.Player{{SteamID: "9", Side: "CT", Alive: true}, {SteamID: "3", Side: "CT"}}},
+	}}
+	fixture.document.Options.Overlays.HUDTheme = "tournament"
+	short := ShortEdit{FullDemo: &FullDemoRenderEvidence{Effective: fixture.document}, fullDemo: &fullDemoRenderContext{hud: &hud, radar: radar}}
+	box, err := fullDemoRadarBox(short)
+	if err != nil || box.W != 344 {
+		t.Fatalf("box %+v: %v", box, err)
+	}
+	item := fixture.document.Timeline[0]
+	item.EndFrame = 60
+	output := filepath.Join(dir, "game")
+	_, _, err = fullDemoRadarOverlay(fullDemoRadarStep{short: short, item: item, output: output})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(output + ".radar.ass")
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := string(b)
+	if strings.Count(script, `\an5`) != 2 || !strings.Contains(script, "}0\n") || !strings.Contains(script, "}2\n") || !strings.Contains(script, `\1c&H1A7AFF&`) {
+		t.Fatalf("radar numbers or colors differ from the cards: %s", script)
+	}
+	if _, ok := hud.TournamentNumber(0, "1"); ok {
+		t.Error("inactive player received a number")
+	}
+	if _, ok := hud.TournamentNumber(0, ""); ok {
+		t.Error("unknown player received a number")
+	}
+}
+
 func TestFullDemoClipHubRadarDrawsTheMapTopLeftOnEveryFrame(t *testing.T) {
 	mediaTest(t)
 	ffmpeg := fullDemoTestFFmpeg(t)

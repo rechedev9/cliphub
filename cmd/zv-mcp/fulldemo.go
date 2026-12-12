@@ -73,7 +73,7 @@ type planFullDemoIn struct {
 	GameLevel           *int   `json:"game_level,omitempty" jsonschema:"game sound level in percent, 0 to 200; default 100"`
 	BetweenRoundEffects *bool  `json:"between_round_effects,omitempty" jsonschema:"dynamic transition effects between rounds; default on"`
 	TrueView            *bool  `json:"true_view,omitempty" jsonschema:"original 1:1 POV (CS2 TrueView) instead of the standard view; default off"`
-	ClipHubRadar        *bool  `json:"cliphub_radar,omitempty" jsonschema:"SocialPro Studio's own radar in the top left corner in place of CS2's: the 2D Replay map art, every living player with where it looks, smokes, fires, flashes, deaths and the bomb, with no zone names; custom HUD only, changes the capture; default off"`
+	ClipHubRadar        *bool  `json:"cliphub_radar,omitempty" jsonschema:"SocialPro Studio's own radar in the top left corner in place of CS2's: the 2D Replay map art, every living player with where it looks, grenades in flight, smoke, fire, flash and HE effects, deaths and the bomb, with no zone names; Tournament numbers match the side cards; custom HUD only, changes the capture; enabled by default on calibrated maps when selecting Tournament, Huasopeek or MartinezSa"`
 	Rounds              []int                  `json:"rounds,omitempty" jsonschema:"only these round numbers; empty means every round; one round ends without the final scoreboard"`
 	RoundTitles         []recapplan.RoundTitle `json:"round_titles,omitempty" jsonschema:"optional title or note card shown briefly at the start of each listed round (round number + title text, e.g. from a playlist comment or report finding)"`
 	fullDemoExtrasIn
@@ -133,6 +133,7 @@ type renderFullDemoIn struct {
 // fullDemoState is what GET /full-demo/plan returns: the saved plan, if any,
 // the defaults a new plan starts from and what the saved plan must capture.
 type fullDemoState struct {
+	RadarAvailable         bool
 	Document               *recapplan.Document
 	Defaults               recapplan.Options
 	Capture                *fullDemoCapture
@@ -212,6 +213,9 @@ func registerFullDemoTools(server *mcp.Server, s *studio) {
 			state, err := loadFullDemoState(ctx, c, in.JobID)
 			if err != nil {
 				return nil, fullDemoPlanOut{}, toolError(err)
+			}
+			if !state.RadarAvailable && in.ClipHubRadar == nil {
+				in.ClipHubRadar = &state.RadarAvailable
 			}
 			if err := checkFullDemoExtras(in, state.Defaults); err != nil {
 				return nil, fullDemoPlanOut{}, err
@@ -359,6 +363,7 @@ func loadFullDemoState(ctx context.Context, c *tuiclient.Client, jobID string) (
 func decodeFullDemoState(raw json.RawMessage) (fullDemoState, error) {
 	var wire struct {
 		Document               json.RawMessage             `json:"document"`
+		RadarAvailable         bool                        `json:"radar_available"`
 		Defaults               json.RawMessage             `json:"defaults"`
 		Capture                *fullDemoCapture            `json:"capture"`
 		SecondCameraCandidates *recapplan.CameraCandidates `json:"second_camera_candidates"`
@@ -366,7 +371,7 @@ func decodeFullDemoState(raw json.RawMessage) (fullDemoState, error) {
 	if err := json.Unmarshal(raw, &wire); err != nil {
 		return fullDemoState{}, fmt.Errorf("Studio returned an unreadable Full Demo state: %w", err)
 	}
-	state := fullDemoState{Capture: wire.Capture, SecondCameraCandidates: wire.SecondCameraCandidates}
+	state := fullDemoState{RadarAvailable: wire.RadarAvailable, Capture: wire.Capture, SecondCameraCandidates: wire.SecondCameraCandidates}
 	if err := json.Unmarshal(wire.Defaults, &state.Defaults); err != nil {
 		return fullDemoState{}, fmt.Errorf("%w (%v)", errOutdatedMCP, err)
 	}

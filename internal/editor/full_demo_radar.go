@@ -122,9 +122,17 @@ func fullDemoRadarOverlay(s fullDemoRadarStep) ([]string, string, error) {
 		Segment: segment, StartTick: s.item.SourceStartTick, Offset: -float64(s.item.SourceOffsetFrames) / recapplan.OutputFPS,
 		Until: float64(s.item.EndFrame-s.item.StartFrame) / recapplan.OutputFPS, Level: level,
 	}
-	script, err := radaroverlay.Script(radaroverlay.Layout{
+	layout := radaroverlay.Layout{
 		Width: customhud.Width, Height: customhud.Height, TickRate: track.TickRate, Calibration: track.Calibration, Box: box, Opacity: opacity,
-	}, []radaroverlay.Span{span})
+		FullDemo: true,
+	}
+	if theme, ok := tournamentRadar(s.short); ok {
+		layout.CT, layout.T = theme.CT, theme.T
+		if s.short.fullDemo.hud != nil {
+			layout.Number = s.short.fullDemo.hud.TournamentNumber
+		}
+	}
+	script, err := radaroverlay.Script(layout, []radaroverlay.Span{span})
 	if err != nil {
 		return nil, "", err
 	}
@@ -133,7 +141,7 @@ func fullDemoRadarOverlay(s fullDemoRadarStep) ([]string, string, error) {
 		art = radar.lower
 	}
 	plate := s.output + ".radar.png"
-	if err := radaroverlay.WritePlate(plate, art, box.W, opacity); err != nil {
+	if err := layout.WritePlate(plate, art); err != nil {
 		return nil, "", fmt.Errorf("radar plate: %w", err)
 	}
 	index := fullDemoInputCount(s.command)
@@ -153,8 +161,20 @@ func fullDemoRadarOverlay(s fullDemoRadarStep) ([]string, string, error) {
 	return command, video + "," + customhud.ASSFilter(path, fonts, false), nil
 }
 
+func tournamentRadar(short ShortEdit) (customhud.Theme, bool) {
+	overlays := short.FullDemo.Effective.Options.Overlays
+	theme, _ := customhud.Lookup(overlays.HUDTheme)
+	if overlays.HUDCustom != nil {
+		theme = theme.WithStyle(*overlays.HUDCustom)
+	}
+	return theme, theme.Layout == "tournament"
+}
+
 func fullDemoRadarBox(short ShortEdit) (radaroverlay.Rect, error) {
 	place := radaroverlay.Placement{Position: radaroverlay.PositionTopLeft, Size: radaroverlay.SizeSmall, Width: customhud.Width, Height: customhud.Height}
+	if _, ok := tournamentRadar(short); ok {
+		place.Size = radaroverlay.SizeMedium
+	}
 	if wm := short.FullDemo.Effective.Options.Overlays.Brand.Watermark; wm != nil {
 		path, err := short.fullDemo.execution.assetPath(recapplan.AssetRef{ID: wm.Image.ID, SHA256: wm.Image.SHA256})
 		if err != nil {

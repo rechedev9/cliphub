@@ -513,7 +513,7 @@ const captureShape = object({
   needed: boolean, missing_rounds: array(integer, 1000), missing_cameras: array(string, 100), omitted_cameras: array(string, 100),
   space: object({ free_bytes: integer, needed_bytes: integer, short: boolean }), estimate: isFullDemoEstimate,
 }, ['missing_cameras', 'omitted_cameras', 'space', 'estimate']);
-const envelopeShape = object({ document: nullable(documentShape), defaults: isFullDemoOptions, pro_players: array(proPlayer, 500), compatibility: oneOf('legacy-until-planned-and-approved', 'editorial-v1'), capture: captureShape, second_camera_candidates: cameraCandidatesShape, library_match_id: uuid }, ['pro_players', 'capture', 'second_camera_candidates', 'library_match_id']);
+const envelopeShape = object({ radar_available: boolean, document: nullable(documentShape), defaults: isFullDemoOptions, pro_players: array(proPlayer, 500), compatibility: oneOf('legacy-until-planned-and-approved', 'editorial-v1'), capture: captureShape, second_camera_candidates: cameraCandidatesShape, library_match_id: uuid }, ['radar_available', 'pro_players', 'capture', 'second_camera_candidates', 'library_match_id']);
 export type FullDemoPlanEnvelope = Guarded<typeof envelopeShape>;
 export async function loadFullDemoPlan(jobId: string, signal?: AbortSignal): Promise<FullDemoPlanEnvelope> {
   return envelopeFrom(await apiFetch(planURL(jobId), { cache: 'no-store', signal }));

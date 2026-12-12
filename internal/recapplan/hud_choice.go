@@ -13,9 +13,14 @@ func (o *Options) ChooseHUD(themeID string) error {
 	if err := customhud.ValidateTheme(themeID); err != nil {
 		return err
 	}
+	theme, _ := customhud.Lookup(themeID)
+	previous, _ := customhud.Lookup(o.Overlays.HUDTheme)
+	if theme.Layout == "tournament" && previous.Layout != theme.Layout {
+		o.Capture.ClipHubRadar = true
+	}
 	o.Capture.HUDProfile = customhud.CaptureProfile
 	o.Overlays.HUDTheme = themeID
-	if !customhud.SupportsPortrait(themeID) {
+	if !theme.Portrait {
 		o.Overlays.HUDPortrait = nil
 	}
 	return nil

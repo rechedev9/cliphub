@@ -133,6 +133,7 @@ export function FullPovProducer({
   const doneHref = seriesId ? seriesHref(seriesId, PRODUCE_FORMAT.full) : RESULTS_HREF;
   const [document, setDocument] = useState<FullDemoDocument | null>(null);
   const [options, setOptions] = useState<FullDemoOptions | null>(null);
+  const [radarAvailable, setRadarAvailable] = useState(false);
   const [proPlayers, setProPlayers] = useState<readonly FullDemoProPlayer[]>([]);
   const [baseline, setBaseline] = useState<FullDemoOptions | null>(null);
   const [restored, setRestored] = useState(false);
@@ -233,6 +234,7 @@ export function FullPovProducer({
         setDocument(loaded.document);
         setBaseline(base);
         setOptions(initial);
+        setRadarAvailable(loaded.radar_available === true);
         setProPlayers(loaded.pro_players ?? []);
         setBusy(null);
       })
@@ -592,7 +594,7 @@ export function FullPovProducer({
               />
               <FullDemoHudPreview options={options} map={match.map} />
               <FullDemoFold title="HUD y vista del jugador" value={briefValue('HUD')}>
-                <FullDemoHud map={match.map} options={options} onChange={change} onAssetBusy={assetBusy} />
+                <FullDemoHud map={match.map} radarAvailable={radarAvailable} options={options} onChange={change} onAssetBusy={assetBusy} />
               </FullDemoFold>
               <FullDemoFold title="Sonido y subtítulos" value={briefValue('Voces del equipo')}>
                 <FullDemoAudio options={options} voiceAvailability={voiceAvailability} onChange={change} />

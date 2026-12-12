@@ -227,6 +227,9 @@ func fullDemoRenderFingerprint(result recording.RecordingResult, variant string,
 	if snapshot.Document.Options.Overlays.HUDTheme != "" {
 		policy += "/" + customhud.Version
 	}
+	if effective.Options.Capture.ClipHubRadar {
+		policy += "/radar-utility-v3"
+	}
 	if effective.Options.Overlays.Halftime || effective.Options.Overlays.Subscribe {
 		policy += "/" + fullDemoStoryOverlayPolicy
 	}

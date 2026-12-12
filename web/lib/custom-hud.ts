@@ -25,6 +25,13 @@ export function verticalHudTheme(id: string | undefined): CustomHudTheme {
   return customHudTheme(id) ?? catalog[0];
 }
 
+export function radarForHudSelection({
+  current, next, enabled, restored, available,
+}: { current?: string; next: string; enabled?: boolean; restored?: boolean; available: boolean }): boolean {
+  const enteringTournament = customHudTheme(next)?.layout === 'tournament' && customHudTheme(current)?.layout !== 'tournament';
+  return restored ?? (enabled === true || (available && enteringTournament));
+}
+
 export function hudPortraitBox(theme: CustomHudTheme | undefined): { x: number; y: number; width: number; height: number } | null {
   if (!theme || !('portrait' in theme) || !theme.portrait) return null;
   if (theme.layout !== 'tournament') return { x: 654, y: 898, width: 116, height: 116 };

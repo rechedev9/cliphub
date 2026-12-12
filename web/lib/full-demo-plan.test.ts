@@ -9,7 +9,7 @@ import { buildEditRequest, editConfigsEqual } from './api/edit-request.ts';
 import { coerceEditConfig, coerceIntents } from './api/reel-store.ts';
 import { parseEffectiveEditConfig } from './api/render-hydration.ts';
 import { fullDemoIntentConflict, shouldReuseReelIntent } from './api/reel-identity.ts';
-import { CUSTOM_HUD_THEMES, CUSTOM_HUD_CAPTURE_PROFILE, NATIVE_HUD_CAPTURE_PROFILE } from './custom-hud.ts';
+import { CUSTOM_HUD_THEMES, CUSTOM_HUD_CAPTURE_PROFILE, NATIVE_HUD_CAPTURE_PROFILE, radarForHudSelection } from './custom-hud.ts';
 import { fullDemoTransitionPreset } from './full-demo-transitions.ts';
 
 // Serialized by the real Go planner in the synthetic FFmpeg canary. This is
@@ -20,6 +20,17 @@ function fixture(): FullDemoSnapshot {
   value.document.options = currentFullDemoOptions(value.document.options);
   return value;
 }
+
+test('Tournament layouts enable radar on selection and respect a restored opt-out', () => {
+  for (const next of ['tournament', 'huasopeek', 'martinezsa']) {
+    assert.equal(radarForHudSelection({ available: true, current: 'focus', next }), true);
+    assert.equal(radarForHudSelection({ available: true, current: 'tournament', next }), false);
+    assert.equal(radarForHudSelection({ available: false, next }), false);
+    assert.equal(radarForHudSelection({ available: true, next, restored: false }), false);
+  }
+  assert.equal(radarForHudSelection({ available: true, next: 'focus' }), false);
+  assert.equal(radarForHudSelection({ available: true, next: 'focus', enabled: true }), true);
+});
 
 test('a second camera keeps the planned duration but a new round selection invalidates it', () => {
   const options = fixture().document.options;

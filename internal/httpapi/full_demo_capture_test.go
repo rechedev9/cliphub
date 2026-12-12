@@ -18,6 +18,30 @@ import (
 	"github.com/rechedev9/cliphub/internal/recording"
 )
 
+func TestFullDemoRadarAvailabilityMatchesPlanning(t *testing.T) {
+	h, j, _, _, options := fullDemoAPIFixture(t)
+	if err := options.ChooseHUD("tournament"); err != nil {
+		t.Fatal(err)
+	}
+	router := chi.NewRouter()
+	router.Get("/api/jobs/{id}/full-demo/plan", h.GetFullDemoPlan)
+	for name, want := range map[string]bool{"de_dust2": true, "de_workshop_unknown": false} {
+		j.KillPlan.Demo.Map = name
+		rw := httptest.NewRecorder()
+		router.ServeHTTP(rw, httptest.NewRequest(http.MethodGet, "/api/jobs/"+j.ID.String()+"/full-demo/plan", nil))
+		var state struct {
+			Radar *bool `json:"radar_available"`
+		}
+		if err := json.Unmarshal(rw.Body.Bytes(), &state); err != nil || state.Radar == nil || *state.Radar != want {
+			t.Fatalf("%s availability: %s", name, rw.Body.String())
+		}
+		response := fullDemoAPIRequest(t, h, j, "/full-demo/plan", map[string]any{"options": options})
+		if (response.Code == http.StatusCreated) != want {
+			t.Fatalf("%s radar plan: %d %s", name, response.Code, response.Body.String())
+		}
+	}
+}
+
 func TestFullDemoCaptureCheckSaysWhichRoundsAnEditMustRecord(t *testing.T) {
 	h, j, store, _, o := fullDemoAPIFixture(t)
 	first := o
