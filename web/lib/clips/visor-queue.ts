@@ -139,7 +139,7 @@ export function findVisorEntry(entries: readonly VisorEntry[], requestedId: stri
 export function buildVisorQueue({ clips, streams, filter, requestedId: asked, shown = [], lotes = NO_LOTES }: VisorQueueInput): VisorQueue {
   const requestedId = asked === '' ? null : asked;
   const { format, stage } = filter ?? EVERY_SHORT;
-  if (stage === LIBRARY_STAGE.working) return { entries: [], start: null, fellBack: false, pending: false };
+  if (stage === LIBRARY_STAGE.working || stage === LIBRARY_STAGE.failed) return { entries: [], start: null, fellBack: false, pending: false };
   const demo = matchesFormat(OUTPUT_TYPE.short, format) ? clips.map((clip) => demoEntriesOf(clip, { shown, lotes })) : [];
   const pending = demo.some((part) => part.pending);
   const stream = matchesFormat(LIBRARY_FILTER.stream, format) ? streamEntries(streams) : [];

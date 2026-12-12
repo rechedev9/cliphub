@@ -27,7 +27,6 @@ const BOOKEND_TEXT_MAX_LENGTH = 80;
 export type ReelIntent = {
   videoId: string; // `${jobId}__${segmentIds.join('_')}`
   jobId: string;
-  /** Segment ids in plan order; 2+ ids render as one concatenated reel. */
   segmentIds: string[];
   mode: RenderMode;
   /** Render variant / preset name (Kill Feed / Clean POV / Full HUD). */

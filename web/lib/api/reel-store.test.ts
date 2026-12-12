@@ -108,8 +108,8 @@ test('ignores the legacy fake published flag instead of treating it as a real up
   assert.deepEqual(coerceIntents([{ ...valid, published: true }]), [valid]);
 });
 
-test('keeps multiple segment ids in plan order', () => {
-  const multi = { ...valid, videoId: 'job__seg-001_seg-006', segmentIds: ['seg-001', 'seg-006', 'seg-009'] };
+test('keeps the chosen editorial order when it differs from capture order', () => {
+  const multi = { ...valid, videoId: 'job__seg-009_seg-001_seg-006', segmentIds: ['seg-009', 'seg-001', 'seg-006'] };
   assert.deepEqual(coerceIntents([multi]), [multi]);
 });
 

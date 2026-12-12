@@ -12,6 +12,7 @@ export type PlayListProps = {
   /** Highlights in plan order; rows render in this order top to bottom. */
   plays: Play[];
   selectedIds: ReadonlySet<string>;
+  positions?: ReadonlyMap<string, number>;
   /** Panel header eyebrow. */
   title?: string;
   /** Right side of the header; defaults to the selected count. */
@@ -43,6 +44,7 @@ export type PlayListProps = {
 export function PlayList({
   plays,
   selectedIds,
+  positions: outputPositions,
   title = 'Highlights',
   counter,
   toolbar,
@@ -60,13 +62,8 @@ export function PlayList({
   const [previewPlay, setPreviewPlay] = useState<Play | null>(null);
   const rows = visibleIds ? plays.filter((play) => visibleIds.has(play.id)) : plays;
   const allSelected = rows.length > 0 && rows.every((play) => selectedIds.has(play.id));
-  // Short order is plan order filtered by membership — the same rule the page
-  // uses to build the render payload — so the badge always matches the output.
   const ordinals = roundOrdinals(plays);
-  const positions = new Map<string, number>();
-  for (const play of plays) {
-    if (selectedIds.has(play.id)) positions.set(play.id, positions.size + 1);
-  }
+  const positions = outputPositions ?? new Map(plays.filter((play) => selectedIds.has(play.id)).map((play, index) => [play.id, index + 1]));
 
   return (
     <section aria-label={title} className="@container/reel flex min-w-0 flex-col gap-2.5">

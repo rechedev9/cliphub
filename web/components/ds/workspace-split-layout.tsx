@@ -5,6 +5,8 @@ import { cn } from '@/lib/utils';
 import { Surface } from './surface';
 
 export type WorkspaceSplitLayoutProps = {
+  saveStatus?: ReactNode;
+  stepKey?: string;
   stepper?: ReactNode;
   stage: ReactNode;
   inspector: ReactNode;
@@ -13,6 +15,8 @@ export type WorkspaceSplitLayoutProps = {
 };
 
 export function WorkspaceSplitLayout({
+  saveStatus,
+  stepKey,
   stepper,
   stage,
   inspector,
@@ -20,6 +24,10 @@ export function WorkspaceSplitLayout({
   className,
 }: WorkspaceSplitLayoutProps): ReactElement {
   const hasSteps = Boolean(stepper);
+  const panel = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (stepKey !== undefined) panel.current?.scrollTo({ top: 0 });
+  }, [stepKey]);
   const steps = useRef<HTMLDivElement>(null);
   const layout = useRef<HTMLDivElement>(null);
 
@@ -65,9 +73,10 @@ export function WorkspaceSplitLayout({
           data-slot="ds-workspace-inspector"
           className="contents lg:sticky lg:top-14 lg:flex lg:max-h-[calc(100dvh-5.5rem-var(--steps-height,0px))] lg:min-h-0 lg:min-w-0 lg:flex-col lg:overflow-hidden"
         >
-          <div className="min-h-0 min-w-0 flex-1 p-4 max-lg:rounded-[var(--sp-radius-card)] max-lg:border max-lg:border-(--sp-hairline) max-lg:bg-(--sp-surface-card) lg:overflow-y-auto">{inspector}</div>
+          <div ref={panel} className="min-h-0 min-w-0 flex-1 p-4 lg:[scrollbar-gutter:stable] max-lg:rounded-[var(--sp-radius-card)] max-lg:border max-lg:border-(--sp-hairline) max-lg:bg-(--sp-surface-card) lg:overflow-y-auto">{inspector}</div>
           {inspectorFooter ? (
             <div className="shrink-0 border-t border-(--sp-hairline) bg-(--sp-surface-card) px-4 py-3 max-lg:sticky max-lg:bottom-0 max-lg:z-20">
+              {saveStatus ? <div role="status" className="mb-1.5 text-[13px] text-(--sp-ink-2)">{saveStatus}</div> : null}
               {inspectorFooter}
             </div>
           ) : null}

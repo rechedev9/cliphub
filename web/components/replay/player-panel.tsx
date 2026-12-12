@@ -1,6 +1,6 @@
 'use client';
 
-import type { MouseEvent, ReactNode } from 'react';
+import { useState, type MouseEvent, type ReactNode } from 'react';
 import { Crosshair } from 'lucide-react';
 import { TACTICAL_SIDES } from '@/lib/api/tactical';
 import type { TacticalSide } from '@/lib/api/tactical';
@@ -110,7 +110,7 @@ function PlayerRow({
       <span className="pointer-events-none relative block h-[3px] overflow-hidden rounded-full bg-surface-0" aria-hidden>
         <span className={cn('block h-full rounded-full', HEALTH_FILL[card.side])} style={{ width: `${health}%` }} />
       </span>
-      <span className="pointer-events-none relative flex min-w-0 items-center gap-2">
+      <span className="player-extra pointer-events-none relative flex min-w-0 items-center gap-2">
         <span className="w-6 text-meta font-semibold tabular-nums text-fg-1" aria-label={card.alive ? `${health} de vida` : 'Muerto'}>
           {card.alive ? (card.health ?? '·') : '0'}
         </span>
@@ -148,12 +148,17 @@ export function PlayerPanel({
   /** The row under the pointer or the keyboard, null when it leaves. */
   onHover: (slot: number, element: HTMLElement | null) => void;
 }): ReactNode {
+  const [compact, setCompact] = useState<boolean | null>(null);
   const groups = [
     { side: TACTICAL_SIDES.ct, cards: sides.ct },
     { side: TACTICAL_SIDES.t, cards: sides.t },
   ];
   return (
-    <div className="flex min-w-0 flex-col gap-2">
+    <div className={cn('flex min-w-0 flex-col gap-1', compact === null && '[@media(max-height:820px)]:[&_.player-extra]:hidden', compact && '[&_.player-extra]:hidden')}>
+      <button type="button" className="self-end text-xs text-fg-2 hover:underline" onClick={() => setCompact((value) => !(value ?? window.innerHeight <= 820))}>
+        {compact === null ? <><span className="[@media(max-height:820px)]:hidden">Compactar</span><span className="hidden [@media(max-height:820px)]:inline">Ver detalles</span></> : null}
+        {compact === true && 'Ver detalles'}{compact === false && 'Compactar'}
+      </button>
       {groups.map(({ side, cards }) => {
         const alive = cards.filter((card) => card.alive).length;
         return (

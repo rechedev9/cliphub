@@ -102,7 +102,7 @@ export function PlayRow({ play, selected, reelPosition, ordinal, clashWith, note
           blocked && 'cursor-not-allowed',
         )}
       >
-        <SelectionMark selected={selected} className={cn('size-5 rounded-md', selected && cn(toneClasses.bg, 'border-transparent', TICK_TEXT[tone]))} />
+        <SelectionMark selected={selected} className={cn('size-5 rounded-md', selected && (isDesktop ? 'border-transparent bg-(--sp-cta-bg) text-(--sp-cta-fg)' : cn(toneClasses.bg, 'border-transparent', TICK_TEXT[tone])))} />
         {play.side ? (
           <span className={cn('w-5 shrink-0 font-mono text-meta font-semibold', SIDE_LABEL[play.side])}>{play.side}</span>
         ) : null}
@@ -113,14 +113,14 @@ export function PlayRow({ play, selected, reelPosition, ordinal, clashWith, note
           <span className={cn('truncate font-display text-body-sm font-semibold', selected ? 'text-fg-1' : 'text-fg-2')}>
             {playTitle(play, ordinal)}
           </span>
-          <span className="text-meta text-fg-3">{playDescription(play)}</span>
+          <span title={playDescription(play)} className="line-clamp-2 text-meta text-fg-2">{playDescription(play)}</span>
           {blocked ? (
             <span className="text-meta text-fg-3">A la vez que la jugada elegida de {clashWith}</span>
           ) : null}
           {note && selected ? <span className="text-meta text-fg-2">{note}</span> : null}
           {playSourceRange(play) ? (
             <span title="Minuto y segundo de la demo en que empieza y acaba la jugada" className="text-meta text-fg-3">
-              En la demo, de <span className="font-mono">{playSourceRange(play)}</span>
+              <span className="font-mono">{playSourceRange(play)}</span>
             </span>
           ) : null}
         </span>
@@ -139,7 +139,7 @@ export function PlayRow({ play, selected, reelPosition, ordinal, clashWith, note
         </span>
       </button>
       {hasFooterActions ? (
-        <div className="flex shrink-0 items-center justify-end gap-1.5 border-t border-border-subtle/60 px-3 py-1.5 @[42rem]/reel:border-t-0 @[42rem]/reel:p-0">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-1 border-t @[42rem]/reel:justify-end border-border-subtle/60 px-3 py-1.5 @[42rem]/reel:border-t-0 @[42rem]/reel:p-0">
           {play.score !== undefined ? <PlayScorePopover play={play} /> : null}
           {canRate ? (
             <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Valorar jugada">

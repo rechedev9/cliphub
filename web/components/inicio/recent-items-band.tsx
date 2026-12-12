@@ -105,7 +105,7 @@ export function RecentItemsBand(): ReactElement | null {
       .map(buildVideoCard);
     const drafts = draftCards({ drafts: draftsQuery.data ?? [], matches: matchesQuery.data, streams: streamsQuery.data });
 
-    return [...readyVideos, ...drafts].sort((a, b) => b.sortAt - a.sortAt).slice(0, 8);
+    return [...drafts, ...readyVideos].slice(0, 4);
   }, [draftsQuery.data, matchesQuery.data, streamsQuery.data, videosQuery.data]);
 
   const loadingInitial = videosQuery.isLoading && draftsQuery.isLoading;
@@ -121,7 +121,7 @@ export function RecentItemsBand(): ReactElement | null {
   if (items.length === 0) {
     if (activity.jobs.length > 0) return null;
     return (
-      <section aria-labelledby="inicio-onboarding-heading" className="flex flex-col gap-3">
+      <section aria-labelledby="inicio-onboarding-heading" className="order-last flex flex-col gap-3">
         <div id="inicio-onboarding-heading">
           <EmptyState
             icon={<Sparkles />}
@@ -159,11 +159,10 @@ export function RecentItemsBand(): ReactElement | null {
   }
 
   return (
-    <section aria-labelledby="inicio-recent-heading" className="flex flex-col gap-3">
+    <section data-resume aria-labelledby="inicio-recent-heading" className="flex flex-col gap-3">
       <div id="inicio-recent-heading">
         <SectionHeader
-          title="Recientes"
-          count={items.length}
+          title={items.some((item) => item.isDraft) ? 'Continúa donde lo dejaste' : 'Recientes'}
           description="Últimos vídeos terminados y borradores listos para retomar."
           actions={
             <Button asChild variant="ghost" size="sm">
@@ -189,7 +188,7 @@ export function RecentItemsBand(): ReactElement | null {
             href={item.href}
             status={
               item.isDraft ? (
-                <Badge tone="warning" dot>
+                <Badge tone="warning" dot className="bg-black/85 text-amber-200">
                   Borrador
                 </Badge>
               ) : (

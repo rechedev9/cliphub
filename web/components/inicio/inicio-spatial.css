@@ -25,6 +25,10 @@ html[data-edition="desktop"] .sp-dock-card[data-portal-state="receded"] {
   opacity: 0.42;
 }
 
+html[data-edition="desktop"] [data-resume] ~ section .sp-dock-stage {
+  display: none;
+}
+
 html[data-edition="desktop"] .sp-dock-stage {
   position: relative;
   height: 11.25rem;

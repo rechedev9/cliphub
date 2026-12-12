@@ -98,6 +98,7 @@ export function shortSettingsFromVersion(version: ShortVersionSeed): ShortSettin
   const withMusic = music?.mode === 'music' ? music : null;
   return {
     selectedIds: [...version.segmentIds],
+    manualOrder: true,
     variant: version.variant,
     songId: withMusic?.songId ?? null,
     songTitle: null,

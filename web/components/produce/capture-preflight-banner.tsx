@@ -53,6 +53,22 @@ export function CapturePreflightBanner({
   if (!report || report.findings.length === 0) return null;
 
   const hasBlocker = !report.can_launch_capture;
+  const [warning] = report.findings;
+  if (!hasBlocker && report.findings.length === 1 && warning?.code === 'cs2_build_mismatch' && warning.severity !== 'blocker') {
+    return (
+      <details className={cn('rounded-lg border border-(--sp-warning)/30 bg-(--sp-warning)/5 text-[13px]', className)}>
+        <summary className={cn('cursor-pointer px-3 py-2 font-medium text-(--sp-warning)', DS_FOCUS_RING)}>
+          Versión de CS2 distinta · Puedes grabar, pero la captura podría fallar
+        </summary>
+        <div className="space-y-2 px-3 pb-3 text-(--sp-ink-2)">
+          <p>{warning.message}</p>
+          <Button size="sm" variant="secondary" loading={preflightQuery.isFetching} onClick={() => void preflightQuery.refetch()}>
+            <RefreshCw aria-hidden /> Volver a comprobar
+          </Button>
+        </div>
+      </details>
+    );
+  }
 
   return (
     <Surface

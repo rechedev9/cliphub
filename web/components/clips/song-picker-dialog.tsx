@@ -1,7 +1,8 @@
 'use client';
 
+import { SongWaveform } from './song-waveform';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Check, Pause, Play } from 'lucide-react';
+import { Check, Pause, Play, Star } from 'lucide-react';
 import type { Song } from '@/lib/api/types';
 import { api } from '@/lib/api';
 import {
@@ -23,12 +24,14 @@ export type SongPickerDialogProps = {
   onChoose: (songId: string, songTitle: string) => void;
   /** Currently selected song id (its row is marked as chosen). */
   selectedSongId?: string | null;
+  duration?: number;
 };
 
 export type SongCatalogProps = {
   /** When false, playback stops and the catalog does not fetch. */
   active: boolean;
   selectedSongId?: string | null;
+  duration?: number;
   onChoose: (song: Song) => void;
 };
 
@@ -43,17 +46,48 @@ function mmss(totalSec: number): string {
  * The curated soundtrack list plus one shared preview player. Used by the
  * pre-capture picker and by the Library music rerender dialog.
  */
-export function SongCatalog({ active, selectedSongId, onChoose }: SongCatalogProps): ReactNode {
+export function SongCatalog({ active, selectedSongId, onChoose, duration }: SongCatalogProps): ReactNode {
   const [songs, setSongs] = useState<Song[] | null>(null);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const playRequestRef = useRef(0);
+  const [query, setQuery] = useState('');
+  const [genre, setGenre] = useState('');
+  const [onlyStars, setOnlyStars] = useState(false);
+  const [favorites, setFavorites] = useState<string[]>([]);
+  const [previewId, setPreviewId] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const favoriteKey = 'studio.music.favorites';
+  useEffect(() => {
+    try {
+      const volume = localStorage.getItem('studio.music.previewVolume');
+      if (audioRef.current && volume !== null && Number(volume) >= 0 && Number(volume) <= 1) audioRef.current.volume = Number(volume);
+      const ids: unknown = JSON.parse(localStorage.getItem(favoriteKey) ?? '[]');
+      if (Array.isArray(ids)) setFavorites(ids.filter((id) => typeof id === 'string'));
+    } catch {
+      setFavorites([]);
+    }
+  }, []);
+  const star = (id: string) => {
+    const next = favorites.includes(id) ? favorites.filter((key) => key !== id) : [...favorites, id];
+    setFavorites(next);
+    try {
+      localStorage.setItem(favoriteKey, JSON.stringify(next));
+    } catch {
+      setError('Los favoritos solo se conservarán mientras este panel esté abierto.');
+    }
+  };
+  const preview = songs?.find((song) => song.id === previewId);
+  const genres = [...new Set(songs?.map((song) => song.genre).filter(Boolean))].sort();
+  const shown = songs?.filter((song) => (!genre || song.genre === genre)
+    && (!onlyStars || favorites.includes(song.id))
+    && [song.title, song.genre, song.artist].join(' ').toLowerCase().includes(query.trim().toLowerCase())) ?? [];
 
   useEffect(() => {
     if (!active) return;
     let mounted = true;
     (async () => {
-      const next = await api.listSongs();
+      const next = await api.listSongs().catch(() => []);
       if (mounted) setSongs(next);
     })();
     return () => {
@@ -63,6 +97,7 @@ export function SongCatalog({ active, selectedSongId, onChoose }: SongCatalogPro
 
   useEffect(() => {
     if (active) return;
+    playRequestRef.current++;
     audioRef.current?.pause();
     setPlayingId(null);
   }, [active]);
@@ -83,13 +118,20 @@ export function SongCatalog({ active, selectedSongId, onChoose }: SongCatalogPro
       });
       if (request !== playRequestRef.current) return;
     }
-    audio.src = song.previewUrl;
-    audio.currentTime = 0;
+    setError('');
+    if (previewId !== song.id) {
+      setPreviewId(song.id);
+      audio.src = song.previewUrl;
+      audio.currentTime = 0;
+    }
     try {
       await audio.play();
       if (request === playRequestRef.current) setPlayingId(song.id);
     } catch {
-      if (request === playRequestRef.current) setPlayingId(null);
+      if (request === playRequestRef.current) {
+        setPlayingId(null);
+        setError('No se pudo reproducir este tema. Prueba otro o vuelve a intentarlo.');
+      }
     }
   }
 
@@ -105,10 +147,14 @@ export function SongCatalog({ active, selectedSongId, onChoose }: SongCatalogPro
   } else {
     list = (
       <ul className="flex flex-col gap-1.5">
-        {songs.map((song) => (
+        {shown.length === 0 && <li className="p-3 text-sm text-fg-2">Sin temas con estos filtros.</li>}
+        {shown.map((song) => (
           <SongRow
             key={song.id}
             song={song}
+            favorite={favorites.includes(song.id)}
+            onStar={() => star(song.id)}
+            repeats={song.durationSec > 0 && (duration ?? 0) > song.durationSec}
             playing={playingId === song.id}
             selected={selectedSongId === song.id}
             onTogglePlay={() => void togglePlay(song)}
@@ -121,14 +167,35 @@ export function SongCatalog({ active, selectedSongId, onChoose }: SongCatalogPro
 
   return (
     <>
+      <div className="flex flex-wrap items-center gap-2 text-[13px]">
+        <input type="search" aria-label="Buscar música" placeholder="Buscar tema o artista" value={query} onChange={(event) => setQuery(event.target.value)}
+          className="h-8 min-w-32 flex-1 rounded-md border border-border bg-background px-2" />
+        <select aria-label="Género musical" value={genre} onChange={(event) => setGenre(event.target.value)}
+          className="h-8 rounded-md border border-border bg-background px-2">
+          <option value="">Todos los géneros</option>
+          {genres.map((value) => <option key={value} value={value}>{value}</option>)}
+        </select>
+        <Button type="button" size="sm" variant={onlyStars ? 'default' : 'outline'} aria-pressed={onlyStars} onClick={() => setOnlyStars(!onlyStars)}>Favoritos</Button>
+      </div>
+      {error && <p role="status" className="text-sm text-fg-2">{error}</p>}
+      {previewId && <p className="text-[13px] text-fg-2">Vista previa · {preview?.title}</p>}
+      {active && preview?.previewUrl && <SongWaveform key={preview.id} url={preview.previewUrl} />}
       <audio
+        controls
+        aria-label="Escucha y volumen de la vista previa"
+        onVolumeChange={(event) => {
+          try {
+            localStorage.setItem('studio.music.previewVolume', String(event.currentTarget.volume));
+          } catch {}
+        }}
+        onPlay={() => setPlayingId(previewId)}
         ref={audioRef}
         preload="none"
         onPause={() => setPlayingId(null)}
         onEnded={() => setPlayingId(null)}
-        className="hidden"
+        className={previewId ? 'h-9 w-full' : 'hidden'}
       />
-      <div className="-mx-2 max-h-[22rem] overflow-y-auto px-2">{list}</div>
+      <div className="-mx-2 max-h-[min(42dvh,22rem)] overflow-y-auto px-2">{list}</div>
     </>
   );
 }
@@ -139,17 +206,18 @@ export function SongCatalog({ active, selectedSongId, onChoose }: SongCatalogPro
  * and commits the chosen track to the reel. Music is optional; the reel is
  * created from the page's main CTA.
  */
-export function SongPickerDialog({ open, onOpenChange, onChoose, selectedSongId }: SongPickerDialogProps) {
+export function SongPickerDialog({ open, onOpenChange, onChoose, selectedSongId, duration }: SongPickerDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle className="font-[family-name:var(--font-display)] tracking-tight">Elige un tema</DialogTitle>
           <DialogDescription>
-            Cortamos la acción al ritmo del beat. Pulsa play para escucharlo. Si el Short dura más que el tema, el tema vuelve a empezar desde el principio hasta que acaba el vídeo.
+            Escucha un tema antes de elegirlo. El volumen de la vista previa no cambia la mezcla del vídeo.
           </DialogDescription>
         </DialogHeader>
         <SongCatalog
+          duration={duration}
           active={open}
           selectedSongId={selectedSongId}
           onChoose={(song) => onChoose(song.id, song.title)}
@@ -161,14 +229,17 @@ export function SongPickerDialog({ open, onOpenChange, onChoose, selectedSongId 
 
 type SongRowProps = {
   song: Song;
+  favorite: boolean;
+  onStar: () => void;
+  repeats: boolean;
   playing: boolean;
   selected: boolean;
   onTogglePlay: () => void;
   onUse: () => void;
 };
 
-function SongRow({ song, playing, selected, onTogglePlay, onUse }: SongRowProps) {
-  const meta = [song.genre, mmss(song.durationSec)].filter(Boolean).join(' · ');
+function SongRow({ song, playing, selected, onTogglePlay, onUse, onStar, favorite, repeats }: SongRowProps) {
+  const meta = [song.genre, mmss(song.durationSec), repeats && 'En bucle'].filter(Boolean).join(' · ');
   return (
     <li
       className={cn(
@@ -197,10 +268,13 @@ function SongRow({ song, playing, selected, onTogglePlay, onUse }: SongRowProps)
       </div>
 
       {playing ? <Equalizer /> : null}
+      <Button type="button" variant="ghost" size="icon-sm" aria-label={'Favorito · ' + song.title} aria-pressed={favorite} onClick={onStar}>
+        <Star aria-hidden className={favorite ? 'fill-current' : 'text-fg-3'} />
+      </Button>
 
       <Button type="button" size="sm" variant={selected ? 'default' : 'outline'} onClick={onUse} className="shrink-0">
         {selected ? <Check /> : null}
-        {selected ? 'Elegido' : 'Usar este tema'}
+        {selected ? 'Elegido' : 'Elegir'}
       </Button>
     </li>
   );

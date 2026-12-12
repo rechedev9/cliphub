@@ -43,6 +43,7 @@ const STAGE_LABEL: Record<LibraryStage, string> = {
   all: 'Todos',
   ready: 'Listos',
   working: 'En marcha',
+  failed: 'Con errores',
 };
 
 const GRID_CLASS: Record<ClipSize, string> = {
@@ -103,13 +104,15 @@ export function ClipsLens({
 
   const inFormat = clips.filter((clip) => matchesFormat(videoKind(clip.video), format));
   const byState = (state: HubClip['state']): HubClip[] => inFormat.filter((clip) => clip.state === state);
-  const running = inFormat.filter((clip) => clip.state === OUTPUT_STATE.rec || clip.state === OUTPUT_STATE.render);
+  const onlyErrors = stage === LIBRARY_STAGE.failed;
+  const running = onlyErrors ? [] : inFormat.filter((clip) => clip.state === OUTPUT_STATE.rec || clip.state === OUTPUT_STATE.render);
   running.sort((a, b) => Number(b.state === OUTPUT_STATE.rec) - Number(a.state === OUTPUT_STATE.rec));
-  const queued = byState(OUTPUT_STATE.queue);
-  const streamsAtWork = matchesFormat('stream', format) ? activity : [];
+  const queued = onlyErrors ? [] : byState(OUTPUT_STATE.queue);
+  const streamsAtWork = !onlyErrors && matchesFormat('stream', format) ? activity : [];
   const showNow = stage !== LIBRARY_STAGE.ready;
-  const showReady = stage !== LIBRARY_STAGE.working;
-  const failed = stage === LIBRARY_STAGE.all ? byState(OUTPUT_STATE.failed) : [];
+  const showReady = !onlyErrors && stage !== LIBRARY_STAGE.working;
+  const failed = onlyErrors || stage === LIBRARY_STAGE.all ? byState(OUTPUT_STATE.failed) : [];
+  const idleMessage = format === LIBRARY_FILTER.all ? 'Nada en marcha ahora mismo.' : 'Nada en marcha con ese filtro.';
   const nothingNow = running.length + queued.length + streamsAtWork.length + failed.length === 0;
 
   const visible = showReady ? byState(OUTPUT_STATE.ready) : [];
@@ -240,7 +243,7 @@ export function ClipsLens({
 
       {showNow && !showReady && nothingNow ? (
         <Surface level="z2" className="p-8 text-center text-[13px] text-(--sp-ink-2)">
-          {format === LIBRARY_FILTER.all ? 'Nada en marcha ahora mismo.' : 'Nada en marcha con ese filtro.'}
+          {onlyErrors ? 'No hay vídeos con errores en esta selección.' : idleMessage}
         </Surface>
       ) : null}
 

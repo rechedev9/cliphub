@@ -95,7 +95,8 @@ export function PlayerIntro({
   };
   const reliabilities = BASELINE_METRICS.map((metric) => metricReliability(evidence[metric], baseline?.metrics[metric], metric));
   // When every figure is thin, the note under the cards says it once instead of each card.
-  const allWeak = reliabilities.length > 0 && reliabilities.every((r) => r?.weak === true);
+  const measured = reliabilities.filter((value) => value !== null && value !== undefined);
+  const allWeak = measured.length > 0 && measured.every((value) => value.weak);
   const chartPoints = trendPoints(player.match_lines, trend, damage);
   const chartBaseline = TREND_BASELINE[trend];
   const chartReference = chartBaseline === null ? null : baselineValue(baseline, chartBaseline);
@@ -109,6 +110,7 @@ export function PlayerIntro({
             No se pudo leer la media de la biblioteca. Las cifras salen sin comparar.
           </p>
         ) : null}
+        {allWeak ? <p className="text-body-sm text-fg-2">Poca muestra. La media tiene más peso en las cifras comparadas.</p> : null}
         <EdgeTileGrid label="Cifras principales" className="grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))]">
           {BASELINE_METRICS.map((metric, index) => {
             const info = METRIC_INFO[metric];
@@ -130,7 +132,7 @@ export function PlayerIntro({
           })}
         </EdgeTileGrid>
         <p className="measure-read text-meta text-fg-3">
-          {player.rounds} rondas en {report.matches} {report.matches === 1 ? 'partida' : 'partidas'}.{allWeak ? ' Poca muestra en todas las cifras: pesa más la media que sus rondas.' : ''} ▲▼ solo cuando la diferencia es fiable.
+          {player.rounds} rondas en {report.matches} {report.matches === 1 ? 'partida' : 'partidas'}. ▲▼ solo cuando la diferencia es fiable.
           {baseline ? ` ${sourceText(baseline, map)}` : ''}
           {ready && scope === 'library' ? minRoundsNote(ready.minRounds) : ''}
           {references === null ? ' Leyendo la media.' : ''}

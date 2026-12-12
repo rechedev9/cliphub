@@ -24,7 +24,7 @@ import {
 import { addWithoutClashes, BEST_MOMENTS_TARGET_SECONDS, bestMomentsEdit, clashingPlay } from '@/lib/produce/multi-pov';
 import { autoPovNotes, autoPovSummary, fetchAutoPov } from '@/lib/produce/auto-pov';
 import { defaultShortSettings } from '@/lib/produce/short-draft';
-import { preRollOf, preRolledPlays, preRolledSelection, withPreRoll } from '@/lib/produce/pre-roll';
+import { preRollOf, preRolledPlays, preRolledSelection, timelineSelection, withPreRoll } from '@/lib/produce/pre-roll';
 import { summaryStyle, withoutOnePlayerOptions, withSummaryStyle } from '@/lib/produce/summary-style';
 import {
   editCtaLabel,
@@ -163,7 +163,7 @@ export function ShortProducer({
     [presetsQuery.data, presetsQuery.isError],
   );
   const focusIds = focusRounds ? playsInRounds(killPlays, focusRounds) : [];
-  const { settings, updateSettings, resetSettings, discardDraft, loaded, restored, userEdited } = useShortDraft({
+  const { saved, undo, settings, updateSettings, resetSettings, discardDraft, loaded, restored, userEdited } = useShortDraft({
     matchId,
     plays: killPlays,
     deathPlays,
@@ -208,10 +208,9 @@ export function ShortProducer({
     }
   }, [presets, format, updateSettings]);
 
-  const selectedPlays = plays.filter((play) => selectedIds.has(play.id));
   const replay = { victimReplay: editConfig.victimReplay === true, victimReplaySpeed: editConfig.victimReplaySpeed };
   const preRoll = preRollOf(editConfig);
-  const recorded = preRolledSelection(plays, { selectedIds, preRollSeconds: preRoll });
+  const { selectedPlays, recorded, positions, move } = timelineSelection(plays, { selectedIds, preRollSeconds: preRoll, manual: settings.manualOrder });
   const rowPlays = preRolledPlays(plays, preRoll);
   const cues = selectionTimeline(recorded, { selectedIds: new Set(recorded.map((play) => play.id)), ...replay });
   const estimatedSeconds = estimatedSelectionSeconds(recorded, replay);
@@ -339,7 +338,7 @@ export function ShortProducer({
         return;
       }
       setPlayFilter(NO_PLAY_FILTER);
-      updateSettings({ selectedIds: ids });
+      updateSettings({ selectedIds: ids, manualOrder: false });
       setAutoPov({ ids, summary: autoPovSummary(direction), notes: autoPovNotes(direction) });
     } catch {
       toast.error('No se pudo elegir automáticamente', {
@@ -365,7 +364,7 @@ export function ShortProducer({
     const switched = switchReelSelection(reelSelections, { current: settings.selectedIds, toDeaths: next, fallback });
     setReelSelections(switched.saved);
     setPlayFilter(NO_PLAY_FILTER);
-    updateSettings((cur) => ({ editConfig: shape(cur.editConfig, next), selectedIds: switched.selectedIds }));
+    updateSettings((cur) => ({ editConfig: shape(cur.editConfig, next), selectedIds: switched.selectedIds, manualOrder: false }));
   }
 
   function chooseVariant(nextVariant: string): void {
@@ -561,6 +560,7 @@ export function ShortProducer({
     <Dialog open={stylesOpen} onOpenChange={setStylesOpen}>
       <WorkspaceSplitLayout
         stepper={stepper}
+        saveStatus={saved !== null && (saved ? 'Guardado en esta sesión' : <span className="text-(--sp-warning)">Sin guardar</span>)}
         stage={
           <div data-short-workspace="" className="flex min-w-0 flex-col gap-5">
             {!landscape && !deathReel ? (
@@ -582,7 +582,7 @@ export function ShortProducer({
                   filtered={isFilterActive(playFilter) ? visiblePlays : null}
                   disabled={busy}
                   onApply={(ids) => {
-                    updateSettings({ selectedIds: ids, editConfig: shape({ ...editConfig, separateShorts: true }, false) });
+                    updateSettings({ selectedIds: ids, manualOrder: false, editConfig: shape({ ...editConfig, separateShorts: true }, false) });
                     setPlayFilter(NO_PLAY_FILTER);
                   }}
                 />
@@ -590,6 +590,11 @@ export function ShortProducer({
             ) : null}
             {topBanner}
             <ShortHero
+              onMove={busy || batch || multiPov ? undefined : (from, to) => {
+                const ids = move(from, to);
+                if (ids) updateSettings({ selectedIds: ids, manualOrder: true });
+              }}
+              undo={busy ? undefined : undo}
               tone={tone}
               title={heroTitle}
               meta={batch ? `${match.map} · Duración total del lote` : match.map}
@@ -600,13 +605,14 @@ export function ShortProducer({
               notices={noticesNode}
             />
 
-            <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(240px,280px)]">
+            <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_210px] 2xl:grid-cols-[minmax(0,1fr)_280px]">
               <div className="flex min-w-0 flex-col gap-3">
                 {deathPlays.length > 0 && killPlays.length > 0 ? (
                   <ReelSourceSwitch deathReel={deathReel} disabled={busy} onChange={chooseDeathReel} />
                 ) : null}
                 <PlayList
                   plays={rowPlays}
+                  positions={positions}
                   selectedIds={selectedIds}
                   title={deathReel ? 'Muertes' : 'Jugadas'}
                   tone={tone}
@@ -624,7 +630,7 @@ export function ShortProducer({
                               : `Cambia la selección por las mejores jugadas que caben en ${targetMinutes} min, contando la repetición si está activa.`
                           }
                           onClick={() =>
-                            updateSettings({
+                            updateSettings({ manualOrder: false,
                               selectedIds: [
                                 ...autoPickBestPlays(
                                   preRolledSelection(visiblePlays, { selectedIds: visibleIds, preRollSeconds: preRoll }),
@@ -707,7 +713,7 @@ export function ShortProducer({
                         edit={withPresetLimits(editConfig, selectedPreset)}
                         map={match.map}
                         player={match.player ?? 'Jugador'}
-                        className={landscape ? 'w-full' : 'w-56'}
+                        className={landscape ? 'w-full' : 'w-full max-w-56'}
                       />
                     ) : (
                       <div
@@ -928,8 +934,9 @@ export function ShortProducer({
         }
       />
 
-      <SongPickerDialog open={songOpen} onOpenChange={setSongOpen} onChoose={onChooseSong} selectedSongId={songId} />
-      <ShortStyleComparison presets={visiblePresets ?? []} selected={variant} busy={busy} onSelect={(name) => {
+      <SongPickerDialog duration={batch ? Math.max(0, ...cues.map((cue) => cue.seconds)) : estimatedSeconds} open={songOpen} onOpenChange={setSongOpen} onChoose={onChooseSong} selectedSongId={songId} />
+      <ShortStyleComparison map={match.map} centered={!landscape && !deathReel && (editConfig.centeredKillfeed === true || editConfig.verticalHud === true)}
+        presets={visiblePresets ?? []} selected={variant} busy={busy} onSelect={(name) => {
         chooseVariant(name);
         setStylesOpen(false);
       }} />

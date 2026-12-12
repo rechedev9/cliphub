@@ -1,5 +1,7 @@
 'use client';
 
+import { draftVersion, writeDraft } from '@/lib/studio-query/drafts';
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -155,7 +157,16 @@ export function FullPovProducer({
   const [libraryVoices, setLibraryVoices] = useState<string | null>(null);
   const editVariant = edit?.variant ?? null;
   const editRevision = edit?.revision ?? null;
-  const draftKey = `cliphub.full-demo.draft.v1:${matchId}`;
+  const draftKey = 'cliphub.full-demo.draft.v1:' + draftVersion(matchId, useSearchParams().get('copia'));
+  const [draftSaved, setDraftSaved] = useState<boolean | null>(null);
+  function persist(options: FullDemoOptions): void {
+    try {
+      writeDraft(localStorage, { key: draftKey, data: { fullOptions: options } });
+      setDraftSaved(true);
+    } catch {
+      setDraftSaved(false);
+    }
+  }
   const roundsKey = selectedRounds?.join(',') ?? '';
   const channelStyle = useFullDemoChannelStyle({ options, radarAvailable, onChange: change });
 
@@ -222,6 +233,13 @@ export function FullPovProducer({
           try {
             const raw = localStorage.getItem(draftKey);
             draft = raw ? JSON.parse(raw) : null;
+            if (draft && typeof draft === 'object') {
+              if ('fullOptions' in draft) draft = draft.fullOptions;
+              else {
+                Reflect.deleteProperty(draft, 'draftName');
+                Reflect.deleteProperty(draft, 'savedAt');
+              }
+            }
           } catch {}
         }
         const drafted = isFullDemoOptions(draft) ? currentFullDemoOptions(draft) : base;
@@ -364,15 +382,14 @@ export function FullPovProducer({
       rememberFullDemoBumpers(next.bumpers);
     }
     setOptions(next);
-    try {
-      localStorage.setItem(draftKey, JSON.stringify(next));
-    } catch {}
+    persist(next);
   }
 
   function startOver(): void {
     if (!baseline || busy) return;
     try {
       localStorage.removeItem(draftKey);
+      setDraftSaved(null);
     } catch {}
     setOptions(baseline);
     setRestored(false);
@@ -390,9 +407,7 @@ export function FullPovProducer({
     if (signal?.aborted) throw new DOMException('La preparación se canceló.', 'AbortError');
     setDocument(planned);
     setOptions(planned.options);
-    try {
-      localStorage.setItem(draftKey, JSON.stringify(planned.options));
-    } catch {}
+    persist(planned.options);
     return planned;
   }
 
@@ -526,6 +541,7 @@ export function FullPovProducer({
   return (
     <WorkspaceSplitLayout
       stepper={stepper}
+      saveStatus={draftSaved !== null && (draftSaved ? 'Borrador guardado en este equipo' : <span className="text-(--sp-warning)">No se pudo guardar el borrador</span>)}
       stage={
         <div className="flex min-w-0 flex-col gap-5">
           {topBanner}

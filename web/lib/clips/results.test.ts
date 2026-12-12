@@ -66,10 +66,10 @@ test('each chip group counts what the other group lets through', () => {
   ];
   const all = libraryChipCounts(items, { format: 'all', stage: 'all' });
   assert.deepEqual(all.format, { all: 5, short: 3, full: 1, summary: 0, stream: 1 });
-  assert.deepEqual(all.stage, { all: 5, ready: 1, working: 3 });
+  assert.deepEqual(all.stage, { all: 5, ready: 1, working: 3, failed: 1 });
   const narrowed = libraryChipCounts(items, { format: 'short', stage: 'working' });
   assert.deepEqual(narrowed.format, { all: 3, short: 1, full: 1, summary: 0, stream: 1 });
-  assert.deepEqual(narrowed.stage, { all: 3, ready: 1, working: 1 });
+  assert.deepEqual(narrowed.stage, { all: 3, ready: 1, working: 1, failed: 1 });
 });
 
 test('stream activity lists downloads and exports with their progress', () => {

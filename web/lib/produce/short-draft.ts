@@ -1,3 +1,4 @@
+import { writeDraft } from '../studio-query/drafts.ts';
 import type { EditConfig, Play } from '../api/types.ts';
 import { coerceEditConfig, DEFAULT_EDIT_CONFIG } from '../api/reel-store.ts';
 import { GAME_VOLUME_DEFAULT_PERCENT, MUSIC_VOLUME_DEFAULT_PERCENT, MUSIC_VOLUME_MIN_PERCENT } from '../api/reel-music.ts';
@@ -8,6 +9,7 @@ import { autoPickBestPlays } from './short-selection.ts';
 export const SHORT_DRAFT_VERSION = 1;
 export type ShortSettings = {
   selectedIds: string[];
+  manualOrder?: boolean;
   variant: string | null;
   songId: string | null;
   songTitle: string | null;
@@ -71,6 +73,7 @@ export function parseShortDraft(raw: unknown, validPlayIds: ReadonlySet<string>)
   delete rawEdit.fullDemo;
   const editConfig = constrainEditConfig(coerceEditConfig({ ...rawEdit, format: 'short-9x16' }));
   return {
+    ...(draft.manualOrder === true ? { manualOrder: true } : {}),
     selectedIds, variant: nonemptyString(draft.variant),
     songId: musicDecided && completeSong ? songId : null,
     songTitle: musicDecided && completeSong ? songTitle : null,
@@ -90,12 +93,14 @@ export function loadShortDraft(matchId: string, validPlayIds: ReadonlySet<string
   }
 }
 
-export function saveShortDraft(matchId: string, settings: ShortSettings): void {
+export function saveShortDraft(matchId: string, settings: ShortSettings & { estimatedSeconds?: number }): boolean {
   try {
     const draft: ShortDraft = { ...settings, version: SHORT_DRAFT_VERSION, savedAt: Date.now() };
-    window.sessionStorage.setItem(shortDraftKey(matchId), JSON.stringify(draft));
+    writeDraft(window.sessionStorage, { key: shortDraftKey(matchId), data: draft });
+    return true;
   } catch {
     // Editing remains available when storage is full or disabled.
+    return false;
   }
 }
 

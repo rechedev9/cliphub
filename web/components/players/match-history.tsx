@@ -59,7 +59,7 @@ function DesktopMatchHistory({ matches, refreshing, onRefresh }: {
   const visible = filtered.slice(start, start + PAGE_SIZE);
 
   return (
-    <section aria-labelledby="match-history-heading" aria-busy={refreshing} className="min-w-0">
+    <section aria-labelledby="match-history-heading" aria-busy={refreshing} className="@container/history min-w-0">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-baseline gap-2.5">
           <h3 id="match-history-heading" className="text-[15px] font-semibold text-(--sp-ink-1)">
@@ -68,7 +68,7 @@ function DesktopMatchHistory({ matches, refreshing, onRefresh }: {
           <span className="font-mono text-xs text-(--sp-ink-3) tabular-nums">{matches.length} partidas</span>
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <div className="w-40">
+          <div className="w-44">
             <DsSelect
               aria-label="Filtrar por mapa"
               value={map}
@@ -83,7 +83,7 @@ function DesktopMatchHistory({ matches, refreshing, onRefresh }: {
               ))}
             </DsSelect>
           </div>
-          <div className="w-40">
+          <div className="w-44">
             <DsSelect
               aria-label="Filtrar por resultado"
               value={result}
@@ -111,7 +111,7 @@ function DesktopMatchHistory({ matches, refreshing, onRefresh }: {
         </div>
       </div>
 
-      <Surface level="z1" radius="card" className="hidden overflow-hidden md:block">
+      <Surface level="z1" radius="card" className="hidden overflow-hidden @[670px]/history:block">
         <div className="overflow-x-auto" role="region" aria-label="Tabla de partidas" tabIndex={0}>
           <table className="w-full border-collapse">
             <caption className="sr-only">Partidas recientes de FACEIT. Abre una sala para descargar su demo.</caption>
@@ -153,7 +153,7 @@ function DesktopMatchHistory({ matches, refreshing, onRefresh }: {
         </div>
       </Surface>
 
-      <ul aria-label="Partidas recientes" className="space-y-2.5 md:hidden">
+      <ul aria-label="Partidas recientes" className="grid gap-2.5 @[670px]/history:hidden">
         {visible.map((match) => (
           <DesktopMobileMatch key={match.id} match={match} />
         ))}
@@ -346,7 +346,7 @@ function WebMatchHistory({ matches, refreshing, onRefresh }: {
   const visible = filtered.slice(start, start + PAGE_SIZE);
 
   return (
-    <section aria-labelledby="match-history-heading" aria-busy={refreshing} className="min-w-0">
+    <section aria-labelledby="match-history-heading" aria-busy={refreshing} className="@container/history min-w-0">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-baseline gap-3">
           <h3 id="match-history-heading" className="text-body font-semibold text-fg-1">Historial de partidas</h3>

@@ -9,7 +9,7 @@ import { Button, DS_FOCUS_RING } from '@/components/ds/button';
 
 export type WorkspaceStepTarget =
   | { readonly href: string }
-  | { readonly onSelect: () => void; readonly busy?: boolean };
+  | { readonly onSelect: () => void; readonly busy?: boolean; readonly disabled?: boolean; readonly detail?: string };
 
 export type WorkspaceStepperProps = {
   flow: CreateFlow;
@@ -52,30 +52,40 @@ export function WorkspaceStepper({
           </Button>
         ) : null}
 
-        <nav aria-label="Pasos del flujo" className="min-w-0">
-          <ol className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            {steps.map((entry, index) => (
-              <li
-                key={entry.label}
-                aria-current={entry.state === 'current' ? 'step' : undefined}
-                className="flex items-center gap-1.5"
-              >
-                {index > 0 ? (
-                  <span aria-hidden className="h-px w-3 bg-(--sp-hairline-strong)" />
-                ) : null}
-                <StepPill
-                  entry={entry}
-                  index={index}
-                  target={entry.state === 'done' ? (targets?.[index] ?? null) : null}
-                />
-              </li>
-            ))}
-          </ol>
-        </nav>
+        <StepList steps={steps} targets={targets} />
       </div>
 
       {rightSlot ? <div className="flex shrink-0 flex-wrap items-center gap-2">{rightSlot}</div> : null}
     </div>
+  );
+}
+
+export function StepList({ steps, targets, interactive }: {
+  steps: readonly CreateStep[];
+  targets?: WorkspaceStepperProps['targets'];
+  interactive?: boolean;
+}) {
+  return (
+    <nav aria-label="Pasos del flujo" className="min-w-0">
+      <ol className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        {steps.map((entry, index) => (
+          <li
+            key={entry.label}
+            aria-current={entry.state === 'current' ? 'step' : undefined}
+            className="flex items-center gap-1.5"
+          >
+            {index > 0 ? (
+              <span aria-hidden className="h-px w-3 bg-(--sp-hairline-strong)" />
+            ) : null}
+            <StepPill
+              entry={entry}
+              index={index}
+              target={interactive || entry.state === 'done' ? (targets?.[index] ?? null) : null}
+            />
+          </li>
+        ))}
+      </ol>
+    </nav>
   );
 }
 
@@ -106,7 +116,7 @@ function StepPill({
       </span>
       <span
         className={cn(
-          'text-xs whitespace-nowrap',
+          'text-[13px] whitespace-nowrap',
           isCurrent && 'font-semibold text-(--sp-ink-1)',
           isDone && 'font-medium text-(--sp-ink-2)',
           !isCurrent && !isDone && 'font-normal text-(--sp-ink-3)',
@@ -139,8 +149,9 @@ function StepPill({
   return (
     <button
       type="button"
-      title={title}
-      disabled={target.busy === true}
+      title={target.detail ?? title}
+      disabled={target.busy === true || target.disabled}
+      aria-current={isCurrent ? 'step' : undefined}
       aria-busy={target.busy === true}
       onClick={target.onSelect}
       className={cn(baseClass, 'disabled:pointer-events-none disabled:opacity-50')}

@@ -165,7 +165,7 @@ type presetsOut struct {
 
 type generateIn struct {
 	JobID          string   `json:"job_id"`
-	SegmentIDs     []string `json:"segment_ids" jsonschema:"segment ids from list_moments"`
+	SegmentIDs     []string `json:"segment_ids" jsonschema:"segment ids from list_moments in the desired playback order"`
 	SeparateShorts bool     `json:"separate_shorts,omitempty" jsonschema:"one vertical Short per chosen kill segment instead of a compilation; 1 to 10 plays, no deaths or hook_variants"`
 	Preset         string   `json:"preset,omitempty" jsonschema:"preset name from list_presets; empty uses the default"`
 	Approve        string   `json:"approve,omitempty" jsonschema:"only when asked: the approval code from a previous call, after the user agreed"`

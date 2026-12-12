@@ -22,8 +22,8 @@ Canonical design system contract for **SocialPro Studio** (desktop) and **Social
 | `--sp-hairline` | `rgba(255, 255, 255, 0.08)` | 1px structural borders without heavy drop shadows |
 | `--sp-hairline-strong` | `rgba(255, 255, 255, 0.16)` | Interactive control borders and active dividers |
 | `--sp-ink-1` | `#f4f4f6` | Primary readable text and headings |
-| `--sp-ink-2` | `#a1a1aa` | Secondary labels, descriptions, inactive nav items |
-| `--sp-ink-3` | `#71717a` | Metadata, timestamps, keyboard hint keys |
+| `--sp-ink-2` | `#b7b7c1` | Secondary labels, descriptions, inactive nav items |
+| `--sp-ink-3` | `#9696a2` | Metadata, timestamps, keyboard hint keys |
 | `--sp-cta-bg` / `--sp-cta-fg` | `#ffffff` / `#07080a` | Solid white primary CTA for unambiguous hierarchy |
 | `--sp-brand-pulse` | `#ff5a1f` | SocialPro orange reserved strictly for brand mark, `REC/Grabando`, active render progress, and spatial focus |
 | `--sp-success` | `#34d399` | Ready capture state, completed renders |

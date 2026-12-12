@@ -151,7 +151,9 @@ export function YouTubeAccount(): ReactNode {
 
           {needsClientId ? (
             <Surface level="z1" radius="card" className="flex flex-col gap-3 px-4 py-3.5">
-              <p className="text-[13px] font-medium text-(--sp-ink-1)">Configura tu Client ID de Google OAuth</p>
+              <p className="text-[13px] font-medium text-(--sp-ink-1)">1. Crea un cliente de escritorio en Google Cloud</p>
+              <details>
+              <summary className="cursor-pointer text-[13px] text-(--sp-ink-2)">Instrucciones y configuración avanzada</summary>
               <p className="text-xs leading-relaxed text-(--sp-ink-2)">
                 Para conectar tu cuenta sin servidor intermedio, crea un ID de cliente OAuth de tipo «Aplicación de escritorio» en{' '}
                 <a
@@ -168,9 +170,10 @@ export function YouTubeAccount(): ReactNode {
                 (con YouTube Data API v3 y YouTube Analytics API activadas), o define la variable{' '}
                 <span className="font-mono text-(--sp-ink-1)">ZV_YOUTUBE_CLIENT_ID</span>.
               </p>
+              </details>
               <div className="flex flex-col gap-2">
                 <label htmlFor="yt-client-id" className="text-xs font-medium text-(--sp-ink-2)">
-                  Client ID de Google OAuth
+                  2. Pega el Client ID de Google OAuth
                 </label>
                 <Input
                   id="yt-client-id"
@@ -184,7 +187,7 @@ export function YouTubeAccount(): ReactNode {
               </div>
               <div className="flex flex-col gap-2">
                 <label htmlFor="yt-client-secret" className="text-xs font-medium text-(--sp-ink-2)">
-                  Client Secret (opcional si Google lo exige)
+                  Client Secret (solo si Google lo exige)
                 </label>
                 <Input
                   id="yt-client-secret"
@@ -242,7 +245,7 @@ export function YouTubeAccount(): ReactNode {
               loadingText="Abriendo navegador…"
               disabled={needsClientId && clientId.trim() === ''}
             >
-              Conectar con YouTube
+              {needsClientId ? '3. Autorizar en YouTube' : 'Conectar con YouTube'}
             </Button>
           </div>
         </form>

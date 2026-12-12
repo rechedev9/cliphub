@@ -27,13 +27,17 @@ export function draftCards({ drafts, matches, streams }: {
     const map = match?.map && match.map !== 'Unknown' ? match.map : undefined;
     const vodTitle = stream ? streamTitle(stream) : 'Borrador de stream';
     const demoTitle = [map ? prettyMapName(map) : 'Demo', match?.player?.trim()].filter(Boolean).join(' · ');
+    const batch = draft.batchSize === 0 ? 'Lote · Sin selección' : 'Lote · ' + draft.batchSize + (draft.batchSize === 1 ? ' Short' : ' Shorts');
     return [{
       key: `draft:${draft.storageKey}`,
       sortAt: draft.savedAt ?? 0,
-      title: isStream ? vodTitle : demoTitle,
-      subtitle: draft.savedAt !== null ? `Borrador guardado ${timeAgo(draft.savedAt)}` : 'Borrador listo para retomar',
+      title: draft.name || (isStream ? vodTitle : demoTitle),
+      sourceTitle: isStream ? vodTitle : demoTitle,
+      subtitle: [draft.seconds ? '≈ ' + draft.seconds + ' s' : null, draft.savedAt !== null ? timeAgo(draft.savedAt) : 'Listo para retomar'].filter(Boolean).join(' · '),
       href: draft.href,
-      kindLabel: DRAFT_KIND_LABEL[draft.kind],
+      kindLabel: draft.batchSize === undefined ? DRAFT_KIND_LABEL[draft.kind] : batch,
+      storageKey: draft.storageKey,
+      kind: draft.kind,
       isDraft: true,
       ...(map ? { map } : {}),
       ...(match?.thumbnailUrl ? { posterUrl: match.thumbnailUrl } : {}),

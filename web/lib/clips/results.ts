@@ -18,7 +18,7 @@ export type LibraryFilter = (typeof LIBRARY_FILTER)[keyof typeof LIBRARY_FILTER]
 export type VideoKind = Exclude<LibraryFilter, 'all'>;
 
 /** The state chips: every video, only the ready grid or only the work in progress. */
-export const LIBRARY_STAGE = { all: 'all', ready: 'ready', working: 'working' } as const;
+export const LIBRARY_STAGE = { all: 'all', ready: 'ready', working: 'working', failed: 'failed' } as const;
 export type LibraryStage = (typeof LIBRARY_STAGE)[keyof typeof LIBRARY_STAGE];
 
 /** Where a video sits on the page. A failed one is done, not "En marcha". */
@@ -79,6 +79,7 @@ export function libraryChipCounts(
   const stage: Record<LibraryStage, number> = {
     all: inFormat.length,
     ready: inFormat.filter((item) => item.stage === 'ready').length,
+    failed: inFormat.filter((item) => item.stage === 'failed').length,
     working: inFormat.filter((item) => item.stage === 'working').length,
   };
   return { format, stage };

@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowDown, ArrowUp, Info, Pin, PinOff, Play, TriangleAlert } from 'lucide-react';
 import type { LeaderboardMetric, LeaderboardRow } from '@/lib/api/baseline';
@@ -44,7 +44,7 @@ function SortHeader({ column, state, onSort }: { column: (typeof RANKING_COLUMNS
   const dir = state.dir ?? naturalDir(column.sort);
   const Arrow = dir === 'asc' ? ArrowUp : ArrowDown;
   return (
-    <th scope="col" aria-sort={ariaSort(active, dir)} className={cn('px-2 py-2.5 text-center whitespace-nowrap', CAPS, active && cn(BAND, 'text-fg-1'))}>
+    <th scope="col" aria-sort={ariaSort(active, dir)} className={cn('px-1 py-2.5 text-center whitespace-nowrap 2xl:px-2', CAPS, active && cn(BAND, 'text-fg-1'))}>
       <button
         type="button"
         title={column.title}
@@ -101,11 +101,13 @@ function PinButton({ pin, pinned, onToggle }: { pin: PinnedPlayer; pinned: boole
 }
 
 function PlayerRow({
+  columns,
   entry,
   state,
   boardMetric,
   onPin,
 }: {
+  columns: typeof RANKING_COLUMNS;
   entry: RankingEntry;
   state: RankingState;
   boardMetric: LeaderboardMetric;
@@ -121,7 +123,7 @@ function PlayerRow({
   return (
     <tr className={cn('h-[45px] border-t border-border-subtle', entry.pinned && 'bg-surface-3/30')}>
       <td className="w-12 px-2 py-1 text-center font-semibold text-fg-2 tabular-nums">{entry.place ?? ''}</td>
-      <td className="max-w-80 px-2 py-1">
+      <td className="sticky left-0 z-10 max-w-56 bg-surface-2 px-2 py-1">
         <div className="flex items-center gap-1">
           <PinButton pin={{ steamid64: steamId, name }} pinned={entry.pinned !== null} onToggle={onPin} />
           <PlayerAvatar nickname={name} playerID={steamId} size={28} />
@@ -153,10 +155,10 @@ function PlayerRow({
           </div>
         </div>
       </td>
-      {RANKING_COLUMNS.map((column) => {
+      {columns.map((column) => {
         const value = row === null ? null : cellValue({ row, sort: column.sort, boardMetric });
         return (
-          <td key={column.sort} className={cn('px-2 py-1 text-center font-bold whitespace-nowrap text-fg-1 tabular-nums', state.sort === column.sort && BAND)}>
+          <td key={column.sort} className={cn('px-1 py-1 text-center font-bold whitespace-nowrap 2xl:px-2 text-fg-1 tabular-nums', state.sort === column.sort && BAND)}>
             {value === null ? <span className="text-fg-4">-</span> : column.format(value)}
             {column.sort === 'rounds' && row !== null && lowSample(row) ? (
               <TriangleAlert
@@ -196,18 +198,34 @@ export function RankingTable({
   onSort: (sort: RankingSort) => void;
   onPin: (pin: PinnedPlayer) => void;
 }): ReactNode {
+  const [hidden, setHidden] = useState<RankingSort[]>([]);
+  const columns = RANKING_COLUMNS.filter(({ sort }) => sort === state.sort || !hidden.includes(sort));
   return (
-    <div className="studio-panel overflow-x-auto">
-      <table aria-label="Ranking de jugadores" className="w-full min-w-[56rem] text-body-sm">
+    <>
+    <details className="text-[13px] text-fg-2">
+      <summary className="w-fit cursor-pointer py-1.5">Columnas · {columns.length} de {RANKING_COLUMNS.length}</summary>
+      <div className="flex flex-wrap gap-x-4 gap-y-2 py-2">
+        {RANKING_COLUMNS.map(({ sort, header, title }) => (
+          <label key={sort} title={title} className="flex items-center gap-1">
+            <input type="checkbox" checked={sort === state.sort || !hidden.includes(sort)} disabled={sort === state.sort}
+              onChange={() => setHidden((prev) => prev.includes(sort) ? prev.filter((key) => key !== sort) : [...prev, sort])} />
+            {header}
+          </label>
+        ))}
+        <button type="button" className="underline" onClick={() => setHidden([])}>Ver todas</button>
+      </div>
+    </details>
+    <div className="studio-panel overflow-x-auto" role="region" aria-label="Ranking, desplázate para ver más estadísticas" tabIndex={0}>
+      <table aria-label="Ranking de jugadores" className="w-full text-body-sm">
         <thead>
           <tr>
             <th scope="col" className={cn('w-12 px-2 py-2.5 text-center', CAPS)}>
               Rank
             </th>
-            <th scope="col" className={cn('px-2 py-2.5 text-left', CAPS)}>
+            <th scope="col" className={cn('sticky left-0 z-10 bg-surface-2 px-2 py-2.5 text-left', CAPS)}>
               Jugador
             </th>
-            {RANKING_COLUMNS.map((column) => (
+            {columns.map((column) => (
               <SortHeader key={column.sort} column={column} state={state} onSort={onSort} />
             ))}
             <th scope="col" className="px-2 py-1.5">
@@ -220,6 +238,7 @@ export function RankingTable({
             <PlayerRow
               key={entry.row?.steamid64 ?? entry.pinned?.steamid64}
               entry={entry}
+              columns={columns}
               state={state}
               boardMetric={boardMetric}
               onPin={onPin}
@@ -228,5 +247,6 @@ export function RankingTable({
         </tbody>
       </table>
     </div>
+    </>
   );
 }

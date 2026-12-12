@@ -45,7 +45,7 @@ func (h *Handlers) writeProLeaderboard(w http.ResponseWriter, b proBoard) {
 	out.Matches, out.Rounds, out.Players = board.Maps, board.Rounds, board.Players
 	out.Events, out.MapRoles = board.Events, board.MapRoles
 	if board.Maps > 0 {
-		out.Description = fmt.Sprintf("%d mapas profesionales del servidor de ClipHub.", board.Maps)
+		out.Description = fmt.Sprintf("%d mapas profesionales de la comunidad.", board.Maps)
 	}
 	h.attachLibraryRounds(ctx, out.Players, leaderboardRead{query: baselineQuery{scope: baselineScopeLibrary, mapName: out.Map}, filters: f})
 	writeJSON(w, http.StatusOK, out)

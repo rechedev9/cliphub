@@ -1,5 +1,7 @@
 'use client';
 
+import { useRecentDrafts } from '@/lib/studio-query/use-drafts';
+import { draftCards } from '@/lib/studio-query/draft-cards';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
@@ -133,11 +135,12 @@ function PaletteDialog({ onClose }: { onClose: () => void }): ReactElement {
     };
   }, [queryClient]);
 
+  const drafts = useRecentDrafts('all').data;
   const rows = useMemo<DesktopPaletteRow[]>(() => {
     const local = desktopPaletteLocalRows(query);
-    const entities = desktopPaletteEntityRows(query, sources);
+    const entities = desktopPaletteEntityRows(query, { ...sources, drafts: draftCards({ drafts: drafts ?? [], matches: sources.matches, streams: sources.streams }) });
     return [...local, ...entities];
-  }, [query, sources]);
+  }, [query, sources, drafts]);
 
   const current = Math.min(active, Math.max(rows.length - 1, 0));
 
@@ -180,7 +183,7 @@ function PaletteDialog({ onClose }: { onClose: () => void }): ReactElement {
               setActive(0);
             }}
             onKeyDown={onKeyDown}
-            placeholder="Buscar acciones, secciones, vídeos, demos o streams…"
+            placeholder="Buscar acciones, borradores, demos, análisis…"
             aria-label="Buscar en Studio"
             className="h-7 w-full min-w-0 bg-transparent text-[13px] text-(--sp-ink-1) placeholder:text-(--sp-ink-3) focus:outline-none"
           />

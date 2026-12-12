@@ -160,7 +160,7 @@ export function DemoCard({ row, format, library, draft, onChange, onTitleSaved, 
                 size="icon-sm"
                 aria-label={`Borrar ${deleteLabel}`}
                 title={`Borrar ${deleteLabel}`}
-                className="text-(--sp-ink-3) hover:bg-(--sp-danger)/12 hover:text-(--sp-danger)"
+                className="absolute top-11 right-3 z-10 bg-black/70 text-white hover:bg-(--sp-danger) hover:text-black"
               >
                 <Trash2 aria-hidden />
               </Button>
@@ -190,7 +190,7 @@ export function DemoCardFrame({ children, fileName }: { children: ReactNode; fil
       radius="card"
       interactive
       title={fileName}
-      className="flex flex-col overflow-hidden"
+      className="relative flex flex-col overflow-hidden"
     >
       {children}
     </Surface>
@@ -225,7 +225,7 @@ export function DemoCover({ map, thumbnailUrl, striped = false, badge, dateLabel
       ) : null}
       <div className="relative flex items-center justify-between gap-2">
         {badge}
-        <span className="ml-auto truncate text-xs text-(--sp-ink-2)">{dateLabel}</span>
+        <span className="ml-auto truncate rounded bg-black/65 px-2 py-0.5 text-xs text-white">{dateLabel}</span>
       </div>
       <div className="relative flex items-baseline justify-between gap-2">
         <h3 className="min-w-0 truncate text-[18px] font-semibold leading-none tracking-[-0.02em] text-(--sp-ink-1)">

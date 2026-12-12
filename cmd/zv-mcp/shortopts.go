@@ -210,15 +210,29 @@ type shortChoices struct {
 	subtitleChoices
 }
 
+type shortOptionsIn struct {
+	MusicQuery string `json:"music_query,omitempty" jsonschema:"optional part of a track title or artist name"`
+	Genre      string `json:"genre,omitempty" jsonschema:"optional music genre, case insensitive"`
+}
+
+func (in shortOptionsIn) tracks(songs []tuiclient.Song) []musicOption {
+	query := strings.ToLower(strings.TrimSpace(in.MusicQuery))
+	genre := strings.TrimSpace(in.Genre)
+	return slices.DeleteFunc(musicOptions(songs), func(song musicOption) bool {
+		return (genre != "" && !strings.EqualFold(song.Genre, genre)) ||
+			!strings.Contains(strings.ToLower(song.Title+" "+song.Artist), query)
+	})
+}
+
 type songIn struct {
 	SongID string `json:"song_id" jsonschema:"track id from list_short_options"`
 }
 
 func registerShortOptions(server *mcp.Server, s *studio) {
 	mcp.AddTool(server, &mcp.Tool{Name: "list_short_options", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-		Description: "List the choices generate_short accepts besides the plays: format, kill effect, transition, music tracks and on/off extras, with the Studio defaults. " +
+		Description: "List the choices generate_short accepts besides the plays: format, kill effect, transition, music tracks and on/off extras, with the Studio defaults. Filter music with music_query and genre. " +
 			"Labels and descriptions are in Spanish; ask the user which they want instead of picking for them."},
-		func(ctx context.Context, _ *mcp.CallToolRequest, _ empty) (*mcp.CallToolResult, shortOptionsOut, error) {
+		func(ctx context.Context, _ *mcp.CallToolRequest, in shortOptionsIn) (*mcp.CallToolResult, shortOptionsOut, error) {
 			c, err := s.client(ctx)
 			if err != nil {
 				return nil, shortOptionsOut{}, toolError(err)
@@ -228,7 +242,7 @@ func registerShortOptions(server *mcp.Server, s *studio) {
 				return nil, shortOptionsOut{}, toolError(err)
 			}
 			return nil, shortOptionsOut{Format: formatOptions, KillEffect: killEffectOptions, Transition: transitionOptions, Hook: hookOptions,
-				Music: musicOptions(songs), Toggles: toggleOptions, ReplaySpeed: replaySpeedOptions, Banners: bannerFamilies, VerticalHUDThemes: verticalHUDThemes(),
+				Music: in.tracks(songs), Toggles: toggleOptions, ReplaySpeed: replaySpeedOptions, Banners: bannerFamilies, VerticalHUDThemes: verticalHUDThemes(),
 				RadarPositions: radarPositionOptions, RadarSizes: radarSizeOptions, PreRoll: preRollOptions, CaptureHUD: captureHUDOptions, PlayerCards: playerCardOptions(),
 				OverlayLanguage: overlayLanguageOptions}, nil
 		})

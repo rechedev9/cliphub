@@ -170,7 +170,7 @@ export function ScopeFilter(props: ScopeFilterProps): ReactNode {
     </LabelledRow>
   ) : null;
   const sideRow = present('side') ? (
-    <LabelledRow label="Jugando">
+    <LabelledRow label="Lado">
       <SideToggle value={scope.side} onChange={(side) => onChange({ side })} />
     </LabelledRow>
   ) : null;

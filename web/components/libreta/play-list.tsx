@@ -245,7 +245,7 @@ export function PlayList({
         <EmptyState
           icon={BookMarked}
           title="Todavía no hay jugadas"
-          description="Guarda una ronda desde el Replay de una partida, deja que Studio encuentre las jugadas que un equipo repite, escribe una a mano o importa un fichero."
+          description="Abre una partida en Replay y guarda una ronda como tu primera jugada."
           preview={[
             'Mapa, lado y tipo de jugada, con sus granadas y posiciones.',
             'Estado (en uso, para practicar, en revisión) y etiquetas.',
@@ -253,16 +253,16 @@ export function PlayList({
           ]}
           actions={
             <>
-              {fileActions}
+              <Button asChild size="sm"><Link href={MATCHES_HREF}><Swords aria-hidden />Elegir partida</Link></Button>
+              <details>
+                <summary className="cursor-pointer py-2 text-body-sm text-fg-2">Otras formas de empezar</summary>
+                <div className="flex flex-wrap gap-2">
+                {fileActions}
               <Button type="button" variant="outline" size="sm" onClick={onDetect}>
                 Detectar jugadas repetidas
               </Button>
-              <Button asChild variant="ghost" size="sm">
-                <Link href={MATCHES_HREF}>
-                  <Swords aria-hidden />
-                  Ver partidas
-                </Link>
-              </Button>
+                </div>
+              </details>
             </>
           }
         />

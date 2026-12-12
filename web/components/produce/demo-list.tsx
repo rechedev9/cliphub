@@ -33,7 +33,7 @@ const LIST_HINT = {
   full: 'Ya están analizadas en este PC: prepara otro vídeo sin volver a cargarlas.',
 } as const satisfies Record<ProduceFormat, string>;
 
-const FILTER_MIN_DEMOS = 6;
+const FILTER_MIN_DEMOS = 1;
 
 const LIBRARY_QUERY_KEY = ['produce', 'library-demos'] as const;
 
@@ -215,6 +215,7 @@ export function DemoList({ format, onCount, addTile }: DemoListProps): ReactNode
               const label = row ? [prettyMapName(row.match.map), row.match.player].filter(Boolean).join(' · ') : 'Continuar';
               let draftLabel = 'Demo';
               if (draft.kind === 'summary') draftLabel = 'Resumen';
+              else if (draft.batchSize !== undefined) draftLabel = draft.batchSize ? 'Lote · ' + draft.batchSize : 'Lote';
               else if (format === 'short') draftLabel = 'Short';
               return (
                 <Button key={draft.storageKey} asChild variant="secondary" size="sm">
@@ -222,7 +223,7 @@ export function DemoList({ format, onCount, addTile }: DemoListProps): ReactNode
                     <Badge tone="brand" dot size="sm">
                       {draftLabel}
                     </Badge>
-                    <span>{label}</span>
+                    <span className="max-w-40 truncate" title={draft.name || label}>{draft.name || label}</span>
                   </Link>
                 </Button>
               );
@@ -241,10 +242,10 @@ export function DemoList({ format, onCount, addTile }: DemoListProps): ReactNode
           <Input
             type="search"
             aria-label="Filtrar demos"
-            placeholder="Filtrar por título, mapa, equipo o jugador"
+            placeholder="Mapa, jugador, equipo, fecha u origen"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            className="max-w-80"
+            className="max-w-sm"
           />
           {filtering ? (
             <span role="status" className="text-xs text-(--sp-ink-3)">

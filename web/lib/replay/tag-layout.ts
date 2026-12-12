@@ -20,7 +20,7 @@ function clampInto(rect: TagRect, bounds: TagRect): TagRect {
 }
 
 const RING_SPOTS = 8;
-const RINGS = 4;
+const RINGS = 6;
 
 function candidate(tag: TagRequest, gap: number, index: number): TagRect {
   const { width, height } = tag;
@@ -76,6 +76,19 @@ export function layoutTags(options: {
       if (free(spot)) {
         chosen = { rect: spot, index };
         break;
+      }
+    }
+    if (!chosen) {
+      let distance = Infinity;
+      for (let y = bounds.y; y + tag.height <= bounds.y + bounds.height; y += tag.height + 2) {
+        for (let x = bounds.x; x + tag.width <= bounds.x + bounds.width; x += tag.width + 2) {
+          const rect = { x, y, width: tag.width, height: tag.height };
+          const d = Math.hypot(x + tag.width / 2 - tag.x, y + tag.height / 2 - tag.y);
+          if (d < distance && free(rect)) {
+            chosen = { rect, index: RING_SPOTS * RINGS };
+            distance = d;
+          }
+        }
       }
     }
     const rect = chosen?.rect ?? clampInto(candidate(tag, gap, 0), bounds);

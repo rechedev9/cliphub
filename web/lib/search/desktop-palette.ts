@@ -1,3 +1,6 @@
+import { NAV_SECTIONS } from '../nav.ts';
+import { DRAFTS_HREF } from '../clips/routes.ts';
+import type { DraftCard } from '../studio-query/draft-cards.ts';
 import type { FaceitFollowedPlayer } from '../api/faceit.ts';
 import type { StreamJob } from '../api/streams.ts';
 import type { Match, Video } from '../api/types.ts';
@@ -17,9 +20,10 @@ import {
 import { prettyMapName } from '../format.ts';
 import { foldSearch } from './results.ts';
 
-export type DesktopPaletteGroup = 'action' | 'section' | 'video' | 'demo' | 'stream' | 'faceit';
+export type DesktopPaletteGroup = 'draft' | 'action' | 'section' | 'video' | 'demo' | 'stream' | 'faceit';
 
 export const DESKTOP_PALETTE_GROUP_LABEL: Record<DesktopPaletteGroup, string> = {
+  draft: 'Borradores',
   action: 'Acciones rápidas',
   section: 'Secciones',
   video: 'Vídeos',
@@ -89,6 +93,9 @@ const DESKTOP_ACTIONS: readonly DesktopPaletteAction[] = [
 ];
 
 const DESKTOP_SECTIONS: readonly { title: string; keywords: string; href: string }[] = [
+  { title: 'Borradores', keywords: 'retomar continuar pendientes guardados', href: DRAFTS_HREF },
+  ...NAV_SECTIONS.filter((item) => item.area === 'analyze' && item.href !== FACEIT_PLAYERS_HREF)
+    .map(({ label, href }) => ({ title: label, href, keywords: 'analizar análisis ' + href.slice(1) })),
   { title: 'Inicio', keywords: 'home centro mando importar soltar', href: '/inicio' },
   { title: 'Mis vídeos', keywords: 'visor biblioteca renders', href: RESULTS_HREF },
   { title: 'Demo completa', keywords: 'largo 16:9 pov', href: LONG_VIDEOS_HREF },
@@ -135,6 +142,7 @@ export function desktopPaletteLocalRows(query: string): DesktopPaletteRow[] {
 }
 
 export type DesktopPaletteSources = {
+  drafts?: readonly DraftCard[];
   videos: readonly Video[];
   matches: readonly Match[];
   streams: readonly StreamJob[];
@@ -222,5 +230,11 @@ export function desktopPaletteEntityRows(query: string, sources: DesktopPaletteS
     if (faceitRows.length >= MAX_ITEMS_PER_GROUP) break;
   }
 
-  return [...videoRows, ...demoRows, ...streamRows, ...faceitRows];
+  const draftRows = (sources.drafts ?? [])
+    .filter((draft) => matchesWords('borrador retomar ' + draft.title + ' ' + draft.sourceTitle + ' ' + draft.kindLabel, query))
+    .slice(0, MAX_ITEMS_PER_GROUP)
+    .map((draft): DesktopPaletteRow => ({
+      key: draft.key, group: 'draft', title: draft.title, subtitle: draft.kindLabel + ' · ' + draft.subtitle, href: draft.href,
+    }));
+  return [...draftRows, ...videoRows, ...demoRows, ...streamRows, ...faceitRows];
 }

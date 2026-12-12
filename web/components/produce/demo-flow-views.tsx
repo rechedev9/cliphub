@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { AlertTriangle, CheckCircle2, ChevronDown, FileVideo, Loader2, X } from 'lucide-react';
 import type { DemoPlayer, RosterMatch } from '@/lib/api/types';
 import type { LibraryMatch } from '@/lib/api/library';
@@ -68,6 +68,15 @@ export function IdleWorkspace({
   const steamOpen = source === SOURCE_KIND.steam;
   const urlOpen = source === SOURCE_KIND.url;
   const isShort = format === PRODUCE_FORMAT.short;
+
+  useLayoutEffect(() => {
+    if (source === SOURCE_KIND.file) return;
+    const field = document.querySelector<HTMLInputElement>(
+      source === SOURCE_KIND.steam ? '#steam-import input[name="sharecode"]' : '#url-import input[type="url"]',
+    );
+    field?.focus({ preventScroll: true });
+    field?.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }, [source]);
 
   const sourceToggles = (
     <>

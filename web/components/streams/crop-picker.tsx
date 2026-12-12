@@ -176,7 +176,7 @@ export function CropPicker({
             top: `${(safeRect.y + safeRect.height) * 100}%`,
           }}
         >
-          <span className="pointer-events-none size-4 rounded-sm border-2 border-background bg-primary" aria-hidden />
+          <span className="pointer-events-none size-5 rounded-full border-2 border-background bg-primary shadow-md" aria-hidden />
         </button> : null}
       </div>
     </div>

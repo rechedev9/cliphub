@@ -37,7 +37,7 @@ type ButtonProps = ComponentProps<typeof Button>;
 /** A failed hand-off as a toast with its cause, so the cards around the button keep their place. */
 export function toastCrearHandoffError(err: unknown, demo: LibraryDemo): void {
   const { title, description } = crearHandoffError(err, demo.source);
-  toast.error(title, { description });
+  toast.error(title, { description, action: { label: 'Ver partidas', onClick: () => window.location.assign('/partidas') } });
 }
 
 /** Hands a library demo to a Crear flow: the flow resumes its job at the right step. */

@@ -132,7 +132,7 @@ export function RankingFilters({
   const eventLabel = state.event === '' ? 'Todos los eventos' : state.event;
   return (
     <div className="studio-panel flex flex-col gap-2.5 p-3.5">
-      <div className="flex items-center justify-end gap-3">
+      <div className="flex flex-wrap items-center justify-end gap-3">
         <Button
           type="button"
           variant="outline"
@@ -140,9 +140,9 @@ export function RankingFilters({
           aria-expanded={open}
           aria-controls={bodyId}
           onClick={() => setOpen((value) => !value)}
-          className="mr-auto sm:hidden"
+          className="mr-auto"
         >
-          Filtros
+          {open ? 'Ocultar filtros' : 'Filtros'}
           <ChevronDown aria-hidden className={cn('transition-transform duration-(--dur-fast)', open && 'rotate-180')} />
         </Button>
         <p aria-live="polite" className="text-meta font-semibold tracking-widest whitespace-nowrap text-fg-3 uppercase tabular-nums">
@@ -155,7 +155,13 @@ export function RankingFilters({
           </Button>
         )}
       </div>
-      <div id={bodyId} className={cn('flex-col gap-2.5 sm:flex', open ? 'flex' : 'hidden')}>
+      {!open ? (
+        <p className="text-[13px] text-fg-2">
+          {pro ? 'Profesionales' : 'Tu biblioteca'} · {state.scope.map || 'Todos los mapas'} · {state.scope.side || 'Ambos lados'}
+          {onClear !== null && ' · Filtros activos'}
+        </p>
+      ) : null}
+      <div id={bodyId} className={cn('flex-col gap-2.5', open ? 'flex' : 'hidden')}>
         <FilterRow label="Mapas">
           <FilterChip pressed={state.scope.map === ''} onPick={() => onScope({ map: '' })}>
             Todos
