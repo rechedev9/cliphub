@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/rechedev9/cliphub/internal/mediafont"
+	"github.com/rechedev9/cliphub/internal/overlaylang"
 )
 
 func isolatedSceneASS(t *testing.T, nodes []Node) string {
@@ -34,6 +35,49 @@ func isolatedSceneASS(t *testing.T, nodes []Node) string {
 		header += fmt.Sprintf("Dialogue: %d,0:00:00.00,0:00:01.00,HUD,,0,0,0,,%s\n", node.Layer, assNode(node))
 	}
 	return header
+}
+
+func TestPulseOutlineTeamPlates(t *testing.T) {
+	r, err := NewRenderer("pulse-outline")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, svg := range []string{r.SVG(Example(), ExampleTarget), r.VerticalSVG(VerticalExample(), overlaylang.Spanish)} {
+		for _, color := range []string{"57D5F8", "FF922E"} {
+			if !strings.Contains(svg, `fill="#`+color+`" opacity="1" style="stroke:#000000;stroke-width:4`) {
+				t.Fatalf("no outlined %s plate in the preview", color)
+			}
+		}
+	}
+	ffmpeg, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Skip("FFmpeg unavailable")
+	}
+	nodes := append(r.Scene(Example(), ExampleTarget), r.verticalScene(VerticalExample(), overlaylang.Spanish)...)
+	frame, err := RasterizePreview(t.Context(), ffmpeg, isolatedSceneASS(t, nodes))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if edge, fill := frame.NRGBAAt(480, 26), frame.NRGBAAt(480, 29); edge.A < 238 || edge.A > 242 || max(edge.A, fill.A)-min(edge.A, fill.A) > 2 {
+		t.Fatalf("translucent roster plate has different outline and fill opacity: %v vs %v", edge, fill)
+	}
+	offset := verticalClockW/2 + verticalGap + verticalSideW/2
+	for _, row := range []struct{ ct, tr, y int }{
+		{ctPlateX + plateWidth/2, tPlateX + plateWidth/2, 28},
+		{VerticalWidth/2 - offset, VerticalWidth/2 + offset, verticalTop},
+	} {
+		for _, x := range []int{row.ct, row.tr} {
+			for y := row.y - 2; y < row.y; y++ {
+				if p := frame.NRGBAAt(x, y); p.A < 250 || max(p.R, p.G, p.B) > 5 {
+					t.Fatalf("expected black border at %d,%d, got %v", x, y, p)
+				}
+			}
+		}
+		ct, tr := frame.NRGBAAt(row.ct, row.y+3), frame.NRGBAAt(row.tr, row.y+3)
+		if ct.B <= ct.G || ct.G <= ct.R || tr.R <= tr.G || tr.G <= tr.B {
+			t.Fatalf("expected sky blue CT and orange T, got %v and %v", ct, tr)
+		}
+	}
 }
 
 func TestPreviewPreservesOpacityAndInteriorIconCutouts(t *testing.T) {

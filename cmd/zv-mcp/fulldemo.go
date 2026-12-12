@@ -158,7 +158,7 @@ func registerFullDemoTools(server *mcp.Server, s *studio) {
 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true}
 
 	mcp.AddTool(server, &mcp.Tool{Name: "list_hud_themes", Annotations: readOnly,
-		Description: "List the HUD designs a Full Demo (long video of a whole match) can use, with a preview image of each. " +
+		Description: "List the HUD designs a Full Demo (long video of a whole match) can use, with a preview image of each. The same catalog ids work as vertical_hud_theme for Shorts. " +
 			"Show the previews and ask the user which design they want before plan_full_demo. Names and descriptions are in Spanish. " +
 			"Every custom design also shows the round facts in shows: players alive, a win streak of 4 or more, 3K/4K/ACE, the defuse bar with or without kit and the round MVP. " +
 			"custom lists the user's own themes (save_hud_theme), without previews; options lists the plan_full_demo switches every custom design takes."},

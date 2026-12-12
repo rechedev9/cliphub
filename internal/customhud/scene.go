@@ -22,6 +22,7 @@ type Node struct {
 	W, H       int
 	Align      string
 	Color      string
+	Outline    string
 	Opacity    float64
 	Font       string
 	Weight     int
@@ -44,6 +45,11 @@ type scene struct {
 
 func (s *scene) path(id, path, color string, layer int) {
 	s.nodes = append(s.nodes, Node{ID: id, Path: path, Color: color, Opacity: 1, Layer: layer})
+}
+func (s *scene) plate(id string, x, y, w, h int, color string, layer int) {
+	t := s.r.Theme
+	s.path(id, t.plate(x, y, w, h), color, layer)
+	s.nodes[len(s.nodes)-1].Outline = t.Outline
 }
 func (s *scene) rect(id string, x, y, w, h int, color string, layer int) {
 	s.path(id, polygon(x, y, x+w, y, x+w, y+h, x, y+h), color, layer)
@@ -110,7 +116,7 @@ func (s *scene) panel(id string, x, y, w, h int, accent string) {
 	t := s.r.Theme
 	s.path(id+"/shadow", t.plate(x, y+3, w, h), "000000", 0)
 	s.fade(.18)
-	s.path(id+"/plate", t.plate(x, y, w, h), t.Background, 1)
+	s.plate(id+"/plate", x, y, w, h, t.Background, 1)
 	s.fade(t.Opacity)
 	if strings.HasPrefix(id, "score") {
 		// Keep clock and score luminance stable through flashes and camera
@@ -200,7 +206,7 @@ func (s *scene) scoreboard(state Snapshot) {
 		id, label, color string
 		x, points        int
 	}{{"ct", "CT", t.CT, center - 160, state.CTScore}, {"t", "T", t.T, center + 86, state.TScore}} {
-		s.path("score/"+side.id+"-plate", t.plate(side.x, y, 74, 64), side.color, 2)
+		s.plate("score/"+side.id+"-plate", side.x, y, 74, 64, side.color, 2)
 		s.typeText("score/"+side.id+"-points", strconv.Itoa(side.points), side.x+37, y+25, 43, 62, 700, t.Background, "center")
 		s.typeText("score/"+side.id+"-label", s.r.teamName(state, side.label), side.x+37, y+51, 12, 62, 600, t.Background, "center")
 	}
@@ -286,7 +292,7 @@ func (s *scene) focus(p Player) {
 		accent = t.Muted
 	}
 	s.panel("focus", x, y, w, h, accent)
-	s.path("focus/header", t.plate(x, y, w, 38), accent, 2)
+	s.plate("focus/header", x, y, w, 38, accent, 2)
 	s.text("focus/name", p.Name, x+w/2, y+19, 27, w-30, t.Background, "center")
 	hp, armor := "—", "—"
 	if p.Known {
@@ -314,7 +320,7 @@ func (s *scene) loadout(p Player, accent string) {
 		return
 	}
 	s.panel("loadout", x, y, w, 90, accent)
-	s.path("loadout/header", t.plate(x+3, y+3, w-6, 28), t.Surface, 2)
+	s.plate("loadout/header", x+3, y+3, w-6, 28, t.Surface, 2)
 	s.fade(.7)
 	kda, ammo := "K/D/A  —/—/—", "—"
 	if p.Known {
@@ -378,6 +384,9 @@ func svgDocument(frame svgFrame, nodes []Node) string {
 
 func svgEffects(n Node) string {
 	var style []string
+	if n.Outline != "" {
+		style = append(style, "stroke:#"+n.Outline, "stroke-width:4", "stroke-linejoin:round", "paint-order:stroke fill")
+	}
 	if n.Blur > 0 {
 		style = append(style, fmt.Sprintf("filter:blur(%dpx)", n.Blur))
 	}
