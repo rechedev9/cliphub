@@ -17,6 +17,7 @@ import {
 } from '@/lib/clips/hub';
 import { librarySummary, outputStateCount, streamActivity } from '@/lib/clips/results';
 import {
+  DRAFTS_QUERY,
   LONG_VIDEOS_HREF,
   ORPHAN_MATCH_SEGMENT,
   RESULTS_HREF,
@@ -38,11 +39,14 @@ import {
 import { isDemoServiceUnavailable } from '@/lib/demo-parse-flow';
 import { prettyMapName } from '@/lib/format';
 import { BRAND_NAME } from '@/lib/product-name';
+import { draftCards } from '@/lib/studio-query/draft-cards';
+import { useRecentDrafts } from '@/lib/studio-query/use-drafts';
 import { useMatches } from '@/lib/studio-query/use-demos';
 import { useStreamJobs } from '@/lib/studio-query/use-streams';
 import { useVideos } from '@/lib/studio-query/use-videos';
 import { currentEdition } from '@/lib/edition-routes';
 import { cn } from '@/lib/utils';
+import { DraftShelf } from '@/components/clips-hub/draft-shelf';
 import { ClipsLens } from '@/components/clips-hub/clips-lens';
 import { CompileVideosDialog, compileCandidatesFromVideos } from '@/components/videos/compile-videos-dialog';
 import { useLoteShorts } from '@/components/clips-hub/use-lote-shorts';
@@ -56,7 +60,7 @@ import { Surface } from '@/components/ds/surface';
 import { useStudioActivity } from '@/components/providers/studio-activity-provider';
 
 const PAGE_TITLE = 'Mis vídeos';
-const PAGE_DESCRIPTION = 'Todos tus vídeos, en preparación o listos para descargar.';
+const PAGE_DESCRIPTION = 'Retoma un borrador o revisa tus vídeos en curso y terminados.';
 const VISOR_FALLBACK_TOAST_ID = 'visor-fallback';
 
 const NEW_VIDEO_OPTIONS = [
@@ -87,7 +91,9 @@ export default function ResultsPage(): ReactNode {
 
 function ResultsView(): ReactNode {
   const router = useRouter();
-  const visorId = useSearchParams().get(VISOR_QUERY);
+  const search = useSearchParams();
+  const visorId = search.get(VISOR_QUERY);
+  const expandedDrafts = search.get(DRAFTS_QUERY) === '1';
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     setMounted(true);
@@ -106,6 +112,12 @@ function ResultsView(): ReactNode {
   const videosQuery = useVideos();
   const streamsQuery = useStreamJobs();
   const activity = useStudioActivity();
+  const draftsQuery = useRecentDrafts('all');
+  const drafts = useMemo(
+    () => draftCards({ drafts: draftsQuery.data ?? [], matches: matchesQuery.data, streams: streamsQuery.data }),
+    [draftsQuery.data, matchesQuery.data, streamsQuery.data],
+  );
+  const draftShelf = <DraftShelf items={drafts} expanded={expandedDrafts} />;
 
   const matches = matchesQuery.data;
   const videos = videosQuery.data;
@@ -237,6 +249,7 @@ function ResultsView(): ReactNode {
     return (
       <HubLayout title={PAGE_TITLE} description={PAGE_DESCRIPTION} actions={<NewVideoMenu />}>
         {errorBanner}
+        {draftShelf}
       </HubLayout>
     );
   }
@@ -278,26 +291,29 @@ function ResultsView(): ReactNode {
       >
         <div className="flex flex-col gap-5">
           {errorBanner}
-          <EmptyState
-            icon={<Film aria-hidden />}
-            title="Aún no hay vídeos"
-            description="Los Shorts, demos completas y clips de stream que crees aparecerán aquí, ordenados por fecha."
-            action={
-              <Button asChild variant="primary">
-                <Link href={SHORTS_HREF}>Crear Short</Link>
-              </Button>
-            }
-            secondaryAction={
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <Button asChild variant="secondary">
-                  <Link href={LONG_VIDEOS_HREF}>Demo completa</Link>
+          {draftShelf}
+          {drafts.length === 0 && !draftsQuery.isLoading ? (
+            <EmptyState
+              icon={<Film aria-hidden />}
+              title="Aún no hay vídeos"
+              description="Los Shorts, demos completas y clips de stream que crees aparecerán aquí, ordenados por fecha."
+              action={
+                <Button asChild variant="primary">
+                  <Link href={SHORTS_HREF}>Crear Short</Link>
                 </Button>
-                <Button asChild variant="secondary">
-                  <Link href={STREAMS_HREF}>Clips de stream</Link>
-                </Button>
-              </div>
-            }
-          />
+              }
+              secondaryAction={
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <Button asChild variant="secondary">
+                    <Link href={LONG_VIDEOS_HREF}>Demo completa</Link>
+                  </Button>
+                  <Button asChild variant="secondary">
+                    <Link href={STREAMS_HREF}>Clips de stream</Link>
+                  </Button>
+                </div>
+              }
+            />
+          ) : null}
         </div>
       </HubLayout>
     );
@@ -338,6 +354,7 @@ function ResultsView(): ReactNode {
     >
       <div className="flex flex-col gap-5" aria-busy={hasLoadError || undefined}>
         {errorBanner}
+        {draftShelf}
         <ClipsLens
           clips={model.clips}
           streams={streams}

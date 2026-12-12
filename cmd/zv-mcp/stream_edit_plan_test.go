@@ -22,6 +22,24 @@ func TestGetStreamEditPlanReportsMomentsAndCrops(t *testing.T) {
 	}
 }
 
+func TestEditStreamPlanReframesGameWithoutChangingFaceOrMoments(t *testing.T) {
+	f := &fakeStream{planClips: `[{"id":"mine","start_seconds":95,"end_seconds":105}]`}
+	cs := f.connect(t)
+	var out streamPlanOut
+	crop := cropOut{X: 0.6, Width: 0.32, Height: 1}
+	callTool(t, cs, "edit_stream_plan", map[string]any{
+		"id": testStreamID, "expected_updated_at": "2026-11-06T10:00:00Z", "gameplay_crop": crop,
+	}, &out)
+	if out.GameplayCrop == nil || *out.GameplayCrop != crop || out.FaceCropReviewed || string(f.savedPlan["clips"]) != f.planClips {
+		t.Fatalf("plan after reframing: %+v", out)
+	}
+	for _, invalid := range []cropOut{{}, {X: -1, Width: 1, Height: 1}, {X: 0.8, Width: 0.3, Height: 1}, {Y: 0.3, Width: 1, Height: 0.8}} {
+		if _, err := applyStreamPlanEdit(nil, editStreamPlanIn{GameplayCrop: &invalid}); err == nil {
+			t.Fatalf("accepted out-of-bounds crop %+v", invalid)
+		}
+	}
+}
+
 func TestEditStreamPlanReplacesOnlyTheGivenParts(t *testing.T) {
 	f := &fakeStream{planClips: `[{"id":"clip-001","start_seconds":95,"end_seconds":105}]`}
 	cs := f.connect(t)

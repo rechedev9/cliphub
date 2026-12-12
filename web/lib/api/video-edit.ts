@@ -1,4 +1,4 @@
-import { currentFullDemoOptions, responseJSON, type FullDemoOptions } from '../full-demo-plan.ts';
+import { currentFullDemoOptions, isFullDemoEstimate, responseJSON, type FullDemoOptions } from '../full-demo-plan.ts';
 import type { CaptureCheck, SpaceCheck } from '../produce/edit-capture.ts';
 import { projectHorizontalDraft, type HorizontalDraft } from '../produce/horizontal.ts';
 import { apiFetch } from './edition-fetch.ts';
@@ -75,8 +75,10 @@ export function projectCaptureCheck(body: unknown): CaptureCheck | null {
   if (typeof needed !== 'boolean' || !Array.isArray(missing)) return null;
   const missingCameras = cameraIds(field(body, 'missing_cameras'));
   const omittedCameras = cameraIds(field(body, 'omitted_cameras'));
+  const estimate = field(body, 'estimate');
   return {
     needed,
+    ...(isFullDemoEstimate(estimate) ? { estimate } : {}),
     missingRounds: missing.filter((round): round is number => count(round) !== null),
     ...(missingCameras.length > 0 ? { missingCameras } : {}),
     ...(omittedCameras.length > 0 ? { omittedCameras } : {}),

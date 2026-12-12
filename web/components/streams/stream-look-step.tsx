@@ -5,6 +5,10 @@ import { STREAM_VARIANTS, type StreamEditPlan, type StreamJob, type StreamVarian
 import { isKeyDropBannerStyle, type Song } from '@/lib/api/types';
 import { killFeedDefaultPosition } from '@/lib/streams/kill-feed';
 import { STREAMER_NICK_RE } from '@/lib/streams/plan';
+import { gameplayFrame, SOURCE_FRAME, zoomGameplayFrame } from '@/lib/streams/game-framing';
+import { Button } from '@/components/ds/button';
+import { Slider } from '@/components/ds/slider';
+import { useStreamFrame } from '@/components/streams/stream-frame-session';
 import { StreamBannerControls } from '@/components/streams/banner-controls';
 import { isKeyDropCodeValid, StreamKeyDropBannerControls } from '@/components/streams/keydrop-banner-controls';
 import { StreamKillFeedControls } from '@/components/streams/kill-feed-controls';
@@ -13,6 +17,42 @@ import type { StreamBannerActions } from '@/components/streams/stream-banner-act
 import { StreamLayoutBar } from '@/components/streams/stream-layout-bar';
 import { StreamLayoutStep } from '@/components/streams/stream-step-panel';
 import { clipStretch, StreamSubtitlesPanel, type StreamSubtitlesVideo } from '@/components/streams/stream-subtitles-panel';
+
+function GameFraming({
+  plan,
+  busy,
+  onPlanChange,
+}: {
+  plan: StreamEditPlan;
+  busy: boolean;
+  onPlanChange: (plan: StreamEditPlan) => void;
+}): ReactNode {
+  const { sourceWidth: width, sourceHeight: height } = useStreamFrame();
+  if (!width || !height) return null;
+  const base = gameplayFrame({ width, height });
+  const frame = gameplayFrame({ width, height }, plan.gameplay_crop);
+  const percent = Math.round((100 * base.width) / frame.width);
+  return (
+    <div className="flex flex-col gap-2 text-xs text-(--sp-ink-2)">
+      <div className="flex items-center justify-between gap-2">
+        <label htmlFor="gameplay-zoom" className="font-semibold text-(--sp-ink-1)">Zoom del juego · {percent} %</label>
+        <Button size="sm" variant="ghost" disabled={busy} onClick={() => onPlanChange({ ...plan, gameplay_crop: SOURCE_FRAME })}>
+          Restablecer encuadre
+        </Button>
+      </div>
+      <Slider
+        id="gameplay-zoom"
+        min={100}
+        max={Math.max(300, percent)}
+        step={1}
+        value={percent}
+        disabled={busy}
+        onChange={(event) => onPlanChange({ ...plan, gameplay_crop: zoomGameplayFrame({ base, frame, zoom: Number(event.target.value) / 100 }) })}
+      />
+      <p>El encuadre se aplica a todos los Shorts de este proyecto.</p>
+    </div>
+  );
+}
 
 export function StreamLookStep({
   job,
@@ -59,6 +99,12 @@ export function StreamLookStep({
     <>
       <StreamLayoutBar variant={plan.variant} disabled={busy} onVariantChange={setVariant} />
       <StreamLayoutStep needsFaceCrop={variantMeta.needsFaceCrop} faceCropReviewed={plan.face_crop_reviewed === true} />
+      {!variantMeta.needsFaceCrop ? <GameFraming plan={plan} busy={busy} onPlanChange={onPlanChange} /> : null}
+      {variantMeta.needsFaceCrop && plan.gameplay_crop && (plan.gameplay_crop.width < 1 || plan.gameplay_crop.height < 1) ? (
+        <Button size="sm" variant="secondary" disabled={busy} onClick={() => onPlanChange({ ...plan, gameplay_crop: SOURCE_FRAME })}>
+          Restablecer encuadre del juego
+        </Button>
+      ) : null}
       <StreamKillFeedControls
         centered={killFeed.centered ?? false}
         position={killFeedPosition}

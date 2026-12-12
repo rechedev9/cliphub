@@ -11,6 +11,7 @@ import {
   streamOutputSummary,
   type StreamStep,
   streamPlanBlocker,
+  streamPreviewGroup,
   streamTimelineLabel,
 } from './editor.ts';
 import { joinStreamMoments, streamPlanShorts } from './groups.ts';
@@ -70,14 +71,30 @@ test('the rail counts momentos in Momentos and Shorts only from Revisar on', () 
   assert.equal(detail('cuts'), '2 momentos');
   assert.equal(detail('review'), '1 Short');
 });
-test('the footer counts momentos until Aspecto and Shorts from Revisar on', () => {
+test('the footer announces the output before Aspecto and reports the duration of joined moments', () => {
   const joined = joinStreamMoments(plan(), ['c1', 'c2']);
   const footer = (step: StreamStep) => streamFooterLabels({ step, plan: joined, stale: false, sourceDuration: 600 });
   assert.equal(footer('cuts').count, '2 momentos · 0:36 en total');
-  assert.equal(footer('layout').count, '2 momentos · 0:36 en total');
+  assert.match(footer('cuts').summary, /1 Short/);
+  assert.equal(footer('layout').count, '1 Short · 2 momentos · 0:36 en total');
   assert.doesNotMatch(footer('layout').summary, /\d/);
   assert.equal(footer('review').count, '1 Short');
   assert.equal(footer('results').summary, '01 · 0:36');
+});
+test('Aspecto and Revisar preview the same edited group while Momentos edits individual cuts', () => {
+  const sample = plan({ clips: [
+    { id: 'a', start_seconds: 0, end_seconds: 10, edit: { speed: 2 } },
+    { id: 'b', start_seconds: 84, end_seconds: 99 },
+  ] });
+  const group = streamPlanShorts(joinStreamMoments(sample, ['a', 'b']))[0];
+  assert.equal(streamPreviewGroup('cuts', group), undefined);
+  assert.equal(streamPreviewGroup('layout', group)?.durationSeconds, 20);
+  assert.equal(streamPreviewGroup('review', group)?.durationSeconds, 20);
+  assert.equal(streamPreviewGroup('layout', streamPlanShorts(sample)[0]), undefined);
+});
+test('an empty Solo juego project has no completed editing steps', () => {
+  const empty = plan({ clips: [], variant: 'streamer-fullframe-nocam' });
+  assert.equal(streamEditorSteps({ plan: empty, renderState: null, stale: false }).some((step) => step.done), false);
 });
 test('in Momentos the footer names the momento to fix in place of the hint while one does not fit', () => {
   const broken = plan({ clips: [{ id: 'a', start_seconds: 10, end_seconds: 40 }, { id: 'b', start_seconds: 590, end_seconds: 640 }] });

@@ -30,6 +30,7 @@ import {
   streamEditorSteps,
   streamFooterLabels,
   streamPlanBlocker,
+  streamPreviewGroup,
   streamRenderQueued,
   streamTimelineLabel,
   type StreamStep,
@@ -37,6 +38,7 @@ import {
 import { useSongs } from '@/lib/studio-query/use-videos';
 import { streamRangesIssue } from '@/lib/clip-edit';
 import { streamMusicOffsets, streamPlanShorts, type StreamShort } from '@/lib/streams/groups';
+import { SOURCE_FRAME } from '@/lib/streams/game-framing';
 import { recordRendererError } from '@/lib/desktop-telemetry';
 import { fetchStreamTranscript } from '@/lib/streams/subtitles';
 import { momentZoomWindow } from '@/lib/streams/moment-edges';
@@ -123,7 +125,8 @@ export function StreamEditor({
   const [selectedClipId, setSelectedClipId] = useState<string | null>(plan.clips[0]?.id ?? null);
   const resultVideos = renderState?.videos ?? [];
   const shorts = useMemo(() => streamPlanShorts(plan), [plan]);
-  const selectedShort = shorts.find((s) => s.clips.some((c) => c.id === selectedClipId));
+  const selectedShort = shorts.find((s) => s.clips.some((c) => c.id === selectedClipId)) ?? shorts[0];
+  const selectedClip = plan.clips.find((c) => c.id === selectedClipId) ?? selectedShort?.clips[0];
   const selectedVideoId = selectedShort?.id ?? selectedClipId;
   const resultIndex = Math.max(
     0,
@@ -151,7 +154,7 @@ export function StreamEditor({
   const [playbackClipId, setPlaybackClipId] = useState(selectedClipId);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [previewReload, setPreviewReload] = useState(0);
-  const previewGroup = activeStep === STREAM_STEP.review && selectedShort?.groupId ? selectedShort : undefined;
+  const previewGroup = streamPreviewGroup(activeStep, selectedShort);
   const groupPlaying = previewGroup && playbackMode === STREAM_PLAYBACK_MODE.selected ? previewGroup : undefined;
   const [previewPlay, setPreviewPlay] = useState<{ play: StreamPlay; range: StreamClipRange } | null>(null);
   const [foundPlays, setFoundPlays] = useState<readonly StreamPlay[]>([]);
@@ -160,11 +163,16 @@ export function StreamEditor({
   const previewing = cutsStep && playbackMode === STREAM_PLAYBACK_MODE.selected ? previewPlay : null;
   const groupClips = groupPlaying?.clips;
   const playbackClips = useMemo(
-    () => (previewing ? [previewing.range] : (groupClips ?? plan.clips)),
-    [previewing, groupClips, plan.clips],
+    () => {
+      if (previewing) return [previewing.range];
+      if (groupClips) return groupClips;
+      if (!cutsStep && playbackMode === STREAM_PLAYBACK_MODE.sequence) return shorts.flatMap((short) => short.clips);
+      return plan.clips;
+    },
+    [previewing, groupClips, plan.clips, cutsStep, playbackMode, shorts],
   );
   const sessionMode = groupPlaying ? STREAM_PLAYBACK_MODE.sequence : playbackMode;
-  const sessionClipId = previewing?.range.id ?? selectedClipId;
+  const sessionClipId = previewing?.range.id ?? selectedClip?.id ?? null;
   const playbackClock = useMemo(() => {
     if (sessionMode === STREAM_PLAYBACK_MODE.source) return { elapsed: previewSeconds, duration: sourceDuration };
     const activeIndex = streamPlaybackIndex(playbackClips, playbackClipId ?? sessionClipId);
@@ -185,7 +193,6 @@ export function StreamEditor({
 
   const songsQuery = useSongs();
   const songs = useMemo(() => songsQuery.data ?? (songsQuery.isError ? [] : null), [songsQuery.data, songsQuery.isError]);
-  const selectedClip = plan.clips.find((c) => c.id === selectedClipId) ?? plan.clips[0];
   const previewMusic = useMemo(() => {
     const song = songs?.find((entry) => entry.id === plan.music?.key);
     return song?.previewUrl ? { url: song.previewUrl, volume: plan.music?.volume ?? 0.25 } : null;
@@ -212,7 +219,7 @@ export function StreamEditor({
     setPreviewPlay(null);
     setActiveStep(step);
     setPlaybackMode(step === 'cuts' ? STREAM_PLAYBACK_MODE.source : STREAM_PLAYBACK_MODE.selected);
-    const first = step === STREAM_STEP.review && selectedShort?.groupId ? selectedShort.clips[0] : undefined;
+    const first = streamPreviewGroup(step, selectedShort)?.clips[0];
     if (first) seek(first.start_seconds);
   }
   function seek(seconds: number) {
@@ -322,10 +329,15 @@ export function StreamEditor({
   const ctaDisabled = busy || (activeStep === 'cuts' && (!plan.clips.length || rangesIssue !== null));
   const panelTitle = STREAM_STEP_LABEL[activeStep];
   const footer = streamFooterLabels({ step: activeStep, plan, stale, sourceDuration });
-  const cropEditor =
-    activeStep === STREAM_STEP.layout && variantMeta.needsFaceCrop
-      ? { rect: faceCrop, disabled: busy, onChange: setFaceCrop }
-      : undefined;
+  const editingFace = activeStep === STREAM_STEP.layout && variantMeta.needsFaceCrop;
+  const cropEditor = variantMeta.needsFaceCrop
+    ? { rect: faceCrop, disabled: busy, onChange: setFaceCrop }
+    : {
+        gameplay: true,
+        rect: plan.gameplay_crop ?? SOURCE_FRAME,
+        disabled: busy,
+        onChange: (rect: NormalizedRect) => onPlanChange({ ...plan, gameplay_crop: rect }),
+      };
   const sourceMeta = [
     streamSourceLabel(job.source_url) ?? 'Archivo local',
     sourceDuration > 0 ? formatStreamClock(sourceDuration) : null,
@@ -333,8 +345,7 @@ export function StreamEditor({
     .filter((part): part is string => part !== null)
     .join(' · ');
 
-  let timelineClipId = playbackMode === STREAM_PLAYBACK_MODE.sequence ? (playbackClipId ?? selectedClipId) : selectedClipId;
-  if (previewing) timelineClipId = null;
+  const timelineClipId = playbackMode === STREAM_PLAYBACK_MODE.sequence ? (playbackClipId ?? sessionClipId) : sessionClipId;
   let watchingLabel = 'Vídeo original';
   if (previewing) watchingLabel = `Jugada · ${previewing.play.label}`;
   else if (sessionMode === STREAM_PLAYBACK_MODE.sequence) watchingLabel = 'Todos tus momentos seguidos';
@@ -351,13 +362,13 @@ export function StreamEditor({
 
   const monitor = (
     <StreamMonitor
-      cropEditor={cropEditor}
+      cropEditor={activeStep === STREAM_STEP.layout ? cropEditor : undefined}
       preview={{
         variant: plan.variant,
         faceCrop,
         gameplayCrop: plan.gameplay_crop,
         clips: playbackClips,
-        activeClipId: playbackClipId ?? selectedClipId ?? undefined,
+        activeClipId: playbackClipId ?? sessionClipId ?? undefined,
         frameSeconds: previewSeconds,
         streamerNick: plan.streamer_banner?.nick?.trim(),
         streamerPlatform: bannerPlatform,
@@ -370,9 +381,9 @@ export function StreamEditor({
         keyDropSlideEnabled: plan.keydrop_banner?.slide_enabled,
         keyDropStartSeconds: keyDropStart,
         keyDropEndSeconds: keyDropEnd,
-        onKeyDropPositionChange: busy || cropEditor ? undefined : setKeyDropPosition,
-        onStreamerPositionChange: cropEditor ? undefined : setStreamerPosition,
-        disabled: busy || cropEditor !== undefined,
+        onKeyDropPositionChange: busy || editingFace ? undefined : setKeyDropPosition,
+        onStreamerPositionChange: editingFace ? undefined : setStreamerPosition,
+        disabled: busy || editingFace,
         playheadPercent: clipProgress,
         className: 'h-full w-auto min-h-[120px]',
       }}
@@ -383,12 +394,14 @@ export function StreamEditor({
       canPlay={canPlay}
       mode={playbackMode}
       hasSelection={!!selectedClip}
-      clipCount={plan.clips.length}
+      clipCount={shorts.length}
       onModeChange={(mode) => {
         setPreviewPlaying(false);
         setPlaybackMode(mode);
         const first = previewGroup?.clips[0] ?? selectedClip;
         if (mode === STREAM_PLAYBACK_MODE.selected && first) seek(first.start_seconds);
+        const start = shorts[0]?.clips[0];
+        if (mode === STREAM_PLAYBACK_MODE.sequence && start) seek(start.start_seconds);
       }}
       loop={playbackLoop}
       onLoopChange={setPlaybackLoop}
@@ -412,7 +425,7 @@ export function StreamEditor({
       label={streamTimelineLabel({
         mode: playbackMode,
         shorts,
-        clipId: timelineClipId,
+        clipId: previewing ? null : timelineClipId,
         moments: cutsStep ? plan.clips : undefined,
       })}
       sourceDuration={sourceDuration}
@@ -585,6 +598,8 @@ export function StreamEditor({
           job={job}
           plan={plan}
           moments={moments}
+          shorts={shorts}
+          onPlanChange={onPlanChange}
           sourceDuration={sourceDuration}
           playheadSeconds={previewSeconds}
           selectedClipId={selectedClipId}

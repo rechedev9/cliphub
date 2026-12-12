@@ -73,7 +73,7 @@ function Filmstrip({
   const label =
     cues.length === 0
       ? 'Ninguna jugada elegida todavía'
-      : `${cues.length} ${cues.length === 1 ? 'jugada' : 'jugadas'} en orden, ${formatClock(totalSeconds)}`;
+      : `${cues.length} ${cues.length === 1 ? 'tramo' : 'tramos'} en orden, ${formatClock(totalSeconds)}`;
   return (
     <div role="img" aria-label={label} className="flex h-8 min-w-0 gap-1">
       {cues.map((cue, index) => (

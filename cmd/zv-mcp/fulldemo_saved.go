@@ -58,10 +58,21 @@ func checkFullDemoCapture(ctx context.Context, c *tuiclient.Client, jobID string
 	return nil, describeCaptureCheck(jobID, capture), nil
 }
 
+type fullDemoEstimate struct {
+	DurationSeconds       int    `json:"duration_seconds"`
+	CaptureSeconds        int    `json:"capture_seconds"`
+	CameraSeconds         int    `json:"camera_seconds"`
+	ProcessingSecondsAt1x int    `json:"processing_seconds_at_1x"`
+	NeededBytes           uint64 `json:"needed_bytes"`
+}
+
 func describeCaptureCheck(jobID string, capture fullDemoCapture) fullDemoPlanOut {
-	out := fullDemoPlanOut{JobID: jobID, NeedsCapture: capture.Needed, MissingRounds: capture.MissingRounds,
+	out := fullDemoPlanOut{JobID: jobID, Estimate: capture.Estimate, NeedsCapture: capture.Needed, MissingRounds: capture.MissingRounds,
 		MissingSecondCamera: capture.MissingCameras, OmittedSecondCamera: capture.OmittedCameras,
 		Summary: "Comprobación sin guardar el plan: las capturas de todas las rondas están guardadas, así que solo se vuelve a montar."}
+	if capture.Estimate != nil {
+		out.DurationSeconds = capture.Estimate.DurationSeconds
+	}
 	if capture.Needed {
 		out.Summary = fmt.Sprintf("Comprobación sin guardar el plan: con estas opciones CS2 graba %s.", describeCaptureWork(capture))
 	}

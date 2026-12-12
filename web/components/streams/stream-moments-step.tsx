@@ -4,6 +4,9 @@ import { useState, type ReactNode } from 'react';
 import { Flag, Play } from 'lucide-react';
 import type { StreamClipRange, StreamEditPlan, StreamJob, StreamPlay } from '@/lib/api/streams';
 import { momentLengthLabel, momentsInOrder } from '@/lib/streams/moments';
+import { shortsWord } from '@/lib/streams/editor';
+import { joinStreamMoments, splitStreamGroup, type StreamShort } from '@/lib/streams/groups';
+import { StreamReviewList } from '@/components/streams/stream-review-list';
 import { MOMENTS_KEY, momentsShortcutLegend, removableMomentId } from '@/lib/streams/moments-keys';
 import { fullVideoMoment } from '@/lib/streams/mark-moment';
 import { clipOutputDuration, formatStreamClock } from '@/lib/streams/plan';
@@ -146,6 +149,8 @@ export function StreamMomentsStep({
   job,
   plan,
   moments,
+  shorts,
+  onPlanChange,
   sourceDuration,
   playheadSeconds,
   selectedClipId,
@@ -167,6 +172,8 @@ export function StreamMomentsStep({
   job: StreamJob;
   plan: StreamEditPlan;
   moments: StreamMoments;
+  shorts: readonly StreamShort[];
+  onPlanChange: (plan: StreamEditPlan) => void;
   sourceDuration: number;
   playheadSeconds: number;
   selectedClipId: string | null;
@@ -257,6 +264,37 @@ export function StreamMomentsStep({
       }
       inspector={
         <div className="flex min-w-0 flex-col gap-3">
+          {plan.clips.length > 1 ? (
+            <section className="flex flex-col gap-2 rounded-[var(--sp-radius-card)] border border-(--sp-hairline) p-3">
+              <h3 className="text-sm font-semibold">Salida · {shortsWord(shorts.length)}</h3>
+              <p className="text-xs text-(--sp-ink-2)">
+                {shorts.length === plan.clips.length ? 'Cada momento se exportará por separado.' : 'Los momentos agrupados se exportarán juntos.'}
+              </p>
+              {shorts.length === plan.clips.length ? (
+                <Button size="sm" variant="secondary" disabled={busy} onClick={() => onPlanChange(joinStreamMoments(plan, plan.clips.map((clip) => clip.id)))}>
+                  Juntar todos en un Short
+                </Button>
+              ) : null}
+              {shorts.length === 1 && shorts[0]?.groupId ? (
+                <Button size="sm" variant="secondary" disabled={busy} onClick={() => onPlanChange(splitStreamGroup(plan, shorts[0]?.groupId ?? ''))}>
+                  Crear un Short por momento
+                </Button>
+              ) : null}
+              <details>
+                <summary className="cursor-pointer text-xs font-medium text-(--sp-ink-2)">Organizar momentos y Shorts</summary>
+                <div className="mt-2">
+                  <StreamReviewList
+                    plan={plan}
+                    shorts={shorts}
+                    selectedShortId={shorts.find((s) => s.clips.some((c) => c.id === cardClipId))?.id ?? null}
+                    disabled={busy}
+                    onPlanChange={onPlanChange}
+                    onSelect={(short) => { if (short.clips[0]) moments.selectClip(short.clips[0]); }}
+                  />
+                </div>
+              </details>
+            </section>
+          ) : null}
           {isVod ? (
             <StreamDetectedPlays
               jobId={job.id}

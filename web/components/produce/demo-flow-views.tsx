@@ -10,7 +10,6 @@ import { prettyMapName } from '@/lib/format';
 import type { CREATE_FLOW } from '@/lib/produce/create-flow';
 import { FLOW_HOME_DESCRIPTION, FLOW_HOME_TITLE } from '@/lib/produce/copy';
 import { pickerScore } from '@/lib/produce/picker-teams';
-import { useMatches } from '@/lib/studio-query/use-demos';
 import { cn } from '@/lib/utils';
 import { MapCover } from '@/components/brand/map-cover';
 import { DemoSourceHelp } from '@/components/onboarding/demo-source-help';
@@ -24,7 +23,7 @@ import { StageMonitor } from '@/components/ds/stage-monitor';
 import { Surface } from '@/components/ds/surface';
 import { WorkspaceSplitLayout } from '@/components/ds/workspace-split-layout';
 import { DemoList } from '@/components/produce/demo-list';
-import { FormatStageArtwork } from '@/components/produce/format-stage-artwork';
+import { CreationIntro } from '@/components/produce/creation-intro';
 import { OperationProgress } from '@/components/produce/workspace-status';
 import { WorkspaceStepper } from '@/components/produce/workspace-stepper';
 import { DemoDropzone } from '@/components/upload/demo-dropzone';
@@ -63,16 +62,12 @@ export function IdleWorkspace({
   warningBanner: ReactNode;
   onFiles: (files: File[]) => void;
 }): ReactNode {
-  const matchesQuery = useMatches();
   const [demoCount, setDemoCount] = useState<number | null>(null);
   const [source, setSource] = useState<SourceKind>(SOURCE_KIND.file);
   const hasDemos = demoCount !== null && demoCount > 0;
   const steamOpen = source === SOURCE_KIND.steam;
   const urlOpen = source === SOURCE_KIND.url;
   const isShort = format === PRODUCE_FORMAT.short;
-  const readyMatchCount = (matchesQuery.data ?? []).filter(
-    (m) => m.status === 'parsed' || m.status === 'done' || m.status === 'recorded' || m.status === 'composed',
-  ).length;
 
   const sourceToggles = (
     <>
@@ -111,7 +106,7 @@ export function IdleWorkspace({
                 {isShort ? '9:16 · 1080×1920' : '16:9 · 1920×1080'}
               </Badge>
               <Badge tone="brand" dot size="sm">
-                {isShort ? 'Short / Lote' : 'POV / Serie BO3'}
+                {isShort ? 'Short o lote' : 'POV o serie BO3/BO5'}
               </Badge>
             </div>
           }
@@ -120,53 +115,13 @@ export function IdleWorkspace({
       stage={
         <div className="flex flex-col gap-6">
           {warningBanner}
-          <StageMonitor
-            aspect={isShort ? '9:16' : '16:9'}
-            interactiveTilt
-            title={FLOW_HOME_TITLE[format]}
-            subtitle={FLOW_HOME_DESCRIPTION[format]}
-            headerActions={
-              <Badge tone="neutral" size="sm" mono>
-                {isShort ? 'Vertical 9:16' : 'Panorámico 16:9'}
-              </Badge>
-            }
-            footer={
-              <>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {isShort ? (
-                    <>
-                      <Badge tone="neutral" size="sm">
-                        Jugadas y kills
-                      </Badge>
-                      <Badge tone="neutral" size="sm">
-                        Lote Auto-Shorts
-                      </Badge>
-                      <Badge tone="neutral" size="sm">
-                        Subtítulos y música
-                      </Badge>
-                    </>
-                  ) : (
-                    <>
-                      <Badge tone="neutral" size="sm">
-                        Partida entera POV
-                      </Badge>
-                      <Badge tone="neutral" size="sm">
-                        HUD / TrueView
-                      </Badge>
-                      <Badge tone="neutral" size="sm">
-                        Segunda cámara y series
-                      </Badge>
-                    </>
-                  )}
-                </div>
-                <span className="font-mono text-xs tabular-nums text-(--sp-ink-3)">
-                  {readyMatchCount > 0 ? `${readyMatchCount} demos listas` : 'Paso 1 · Demo'}
-                </span>
-              </>
-            }
-          >
-            <FormatStageArtwork format={isShort ? 'short' : 'full'} />
-          </StageMonitor>
+          {demoCount === 0 ? (
+            <CreationIntro
+              format={format}
+              title={FLOW_HOME_TITLE[format]}
+              description={FLOW_HOME_DESCRIPTION[format]}
+            />
+          ) : null}
 
           <DemoList format={format} onCount={setDemoCount} />
         </div>

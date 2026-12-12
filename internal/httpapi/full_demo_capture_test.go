@@ -65,6 +65,20 @@ func TestFullDemoCaptureCheckSaysWhichRoundsAnEditMustRecord(t *testing.T) {
 	}
 }
 
+func TestFullDemoEstimateChargesCaptureOnlyForMissingRounds(t *testing.T) {
+	h, j, store, _, options := fullDemoAPIFixture(t)
+	first := fullDemoCaptureCheck(t, h, j, options).Estimate
+	if first.CaptureSeconds <= 0 || first.DurationSeconds <= 0 || first.ProcessingSecondsAt1x != first.CaptureSeconds+first.DurationSeconds || first.NeededBytes == 0 {
+		t.Fatalf("new capture estimate = %+v", first)
+	}
+	doc := fullDemoAPIPlan(t, h, j, options).Document
+	storeFullDemoCapture(t, store, j.ID, doc)
+	reused := fullDemoCaptureCheck(t, h, j, options).Estimate
+	if reused.CaptureSeconds != 0 || reused.ProcessingSecondsAt1x != first.DurationSeconds || reused.NeededBytes >= first.NeededBytes || reused.NeededBytes == 0 {
+		t.Fatalf("reused estimate = %+v after %+v", reused, first)
+	}
+}
+
 func fullDemoCaptureCheck(t *testing.T, h *Handlers, j job.Job, o recapplan.Options) fullDemoCapture {
 	t.Helper()
 	rw := fullDemoAPIRequest(t, h, j, "/full-demo/capture-check", map[string]any{"options": o})

@@ -16,6 +16,9 @@ test('the batch answer keeps only well-formed segment ids', () => {
   assert.equal(parseShortsBatch({ min_score: '0.6', limit: 5, segment_ids: [] }), null);
   assert.equal(parseShortsBatch({ min_score: 0.6, limit: 5 }), null);
   assert.equal(shortsBatchUrl(JOB, { minScore: 0.7, limit: 3 }), `/api/demos/${JOB}/shorts-batch?min_score=0.7&limit=3`);
+  const scoped = { minScore: 0.6, limit: 5, candidateIds: ['seg-003', 'seg-004'] };
+  assert.deepEqual(new URL(shortsBatchUrl(JOB, scoped), 'http://localhost').searchParams.getAll('candidate_id'), scoped.candidateIds);
+  assert.throws(() => shortsBatchUrl(JOB, { ...scoped, candidateIds: [] }));
 });
 
 test('a ready batch render lists every Short pinned to its revision', () => {

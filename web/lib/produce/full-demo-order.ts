@@ -1,4 +1,4 @@
-import type { FullDemoBumperOptions, FullDemoDocument } from '@/lib/full-demo-plan';
+import type { FullDemoBumperOptions, FullDemoDocument, FullDemoEstimate } from '@/lib/full-demo-plan';
 
 export type FullDemoBumperSlot = keyof FullDemoBumperOptions;
 export type FullDemoOrderPart = { kind: 'bumper'; slot: FullDemoBumperSlot } | { kind: 'rounds'; rounds: readonly number[] };
@@ -34,4 +34,26 @@ export function formatVideoDuration(seconds: number): string {
   const minutes = Math.floor((seconds % 3600) / 60);
   const rest = String(seconds % 60).padStart(2, '0');
   return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`;
+}
+
+export function estimateRoundWork({ roundSeconds, cameraCount, plannedDuration }: {
+  roundSeconds: number;
+  cameraCount: number;
+  plannedDuration?: number | null;
+}): FullDemoEstimate | null {
+  const duration = plannedDuration ?? Math.round(roundSeconds);
+  if (!Number.isFinite(duration) || duration <= 0) return null;
+  const camera = cameraCount * 11;
+  const capture = (roundSeconds > 0 ? Math.ceil(roundSeconds) : duration) + camera;
+  return {
+    duration_seconds: duration,
+    camera_seconds: camera,
+    capture_seconds: capture,
+    processing_seconds_at_1x: capture + duration,
+    needed_bytes: capture * 5_000_000 + duration * 2_500_000,
+  };
+}
+
+export function approximateMinutes(seconds: number): string {
+  return seconds < 60 ? 'Menos de 1 min' : `≈ ${Math.round(seconds / 60)} min`;
 }

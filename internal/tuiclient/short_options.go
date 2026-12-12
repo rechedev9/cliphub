@@ -24,20 +24,20 @@ type Song struct {
 
 // ShortEdit is the "edit" object of POST /api/jobs/{id}/generate for a Short.
 type ShortEdit struct {
-	Format        string `json:"format"`
-	KillEffect    string `json:"killEffect"`
-	Transition    string `json:"transition"`
+	Format        string   `json:"format"`
+	KillEffect    string   `json:"killEffect"`
+	Transition    string   `json:"transition"`
 	Intro         bool     `json:"intro"`
 	Outro         bool     `json:"outro"`
 	HookText      bool     `json:"hook_text"`
 	HookMode      string   `json:"hook,omitempty"`
 	HookVariants  []string `json:"hook_variants,omitempty"`
 	KillCounter   bool     `json:"kill_counter"`
-	VoiceComms    bool   `json:"voice_comms"`
-	NativeHUD     bool   `json:"native_hud"`
-	VictimReplay  bool   `json:"victim_replay,omitempty"`
-	CoverStrategy string `json:"cover_strategy"`
-	DeathReel     bool   `json:"death_reel,omitempty"`
+	VoiceComms    bool     `json:"voice_comms"`
+	NativeHUD     bool     `json:"native_hud"`
+	VictimReplay  bool     `json:"victim_replay,omitempty"`
+	CoverStrategy string   `json:"cover_strategy"`
+	DeathReel     bool     `json:"death_reel,omitempty"`
 	// CenteredKillfeed is omitted when off, like the server's own field.
 	CenteredKillfeed bool `json:"centered_killfeed,omitempty"`
 	// VerticalHUD draws the 9:16 scoreboard and alive counter with the centered kill feed,
@@ -169,14 +169,18 @@ type ShortsBatch struct {
 
 // ShortsBatchQuery asks for one job's Auto-Shorts choice; zero options keep the server defaults.
 type ShortsBatchQuery struct {
-	JobID    string
-	MinScore float64
-	Limit    int
+	JobID        string
+	CandidateIDs []string
+	MinScore     float64
+	Limit        int
 }
 
 // GetShortsBatch reads the Auto-Shorts choice of a job.
 func (c *Client) GetShortsBatch(ctx context.Context, q ShortsBatchQuery) (ShortsBatch, error) {
 	values := url.Values{}
+	for _, id := range q.CandidateIDs {
+		values.Add("candidate_id", id)
+	}
 	if q.MinScore > 0 {
 		values.Set("min_score", strconv.FormatFloat(q.MinScore, 'f', -1, 64))
 	}

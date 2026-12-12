@@ -6,7 +6,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Film } from 'lucide-react';
 import { streamsApi, type StreamJob, type StreamPlayScan } from '@/lib/api/streams';
 import { STREAMS_HREF, streamEditorHref } from '@/lib/clips/routes';
-import { CREATE_FLOW } from '@/lib/produce/create-flow';
 import { scanVoiceSettings } from '@/lib/streams/detection';
 import { streamHasSource } from '@/lib/streams/list';
 import { errorMessage } from '@/lib/streams/plan';
@@ -22,8 +21,7 @@ import { StageMonitor } from '@/components/ds/stage-monitor';
 import { WorkspaceSplitLayout } from '@/components/ds/workspace-split-layout';
 import { FormatStageArtwork } from '@/components/produce/format-stage-artwork';
 import { LoadErrorPanel, OperationProgress } from '@/components/produce/workspace-status';
-import { WorkspaceStepper } from '@/components/produce/workspace-stepper';
-import { StreamSummaryCard } from '@/components/streams/stream-summary';
+import { StreamSummaryCard, StreamSummaryNav, SummaryVideo } from '@/components/streams/stream-summary';
 
 const POLL_MS = 2000;
 const SCAN_FAIL_MESSAGE = 'No pudimos buscar jugadas. Vuelve a intentarlo.';
@@ -72,20 +70,6 @@ function SummaryPlays({ jobId, title }: { jobId: string; title?: string }): Reac
     return <StreamSummaryCard jobId={jobId} title={title} plays={scan.plays} />;
   }
 
-  const stepper = (
-    <WorkspaceStepper
-      flow={CREATE_FLOW.stream}
-      step={4}
-      backHref={STREAMS_HREF}
-      backLabel="Tus proyectos"
-      rightSlot={
-        <Button asChild variant="secondary" size="sm">
-          <Link href={streamEditorHref(jobId)}>Hacer Shorts</Link>
-        </Button>
-      }
-    />
-  );
-
   let inspectorContent: ReactNode;
   if (scan?.status === 'failed' || requestError) {
     inspectorContent = (
@@ -108,10 +92,10 @@ function SummaryPlays({ jobId, title }: { jobId: string; title?: string }): Reac
       <EmptyState
         icon={<Film className="size-6" />}
         title="Sin jugadas detectadas"
-        description="No hemos encontrado jugadas en este vídeo, así que no hay nada para el resumen. Puedes hacer Shorts marcando tus momentos a mano."
+        description="El resumen automático necesita al menos una jugada. Puedes elegir momentos del vídeo a mano y convertirlos en Shorts."
         action={
           <Button asChild variant="primary">
-            <Link href={streamEditorHref(jobId)}>Hacer Shorts</Link>
+            <Link href={streamEditorHref(jobId)}>Marcar momentos a mano</Link>
           </Button>
         }
       />
@@ -133,14 +117,15 @@ function SummaryPlays({ jobId, title }: { jobId: string; title?: string }): Reac
 
   return (
     <WorkspaceSplitLayout
-      stepper={stepper}
+      stepper={<StreamSummaryNav jobId={scan?.status === 'done' ? undefined : jobId} />}
       stage={
         <StageMonitor
           aspect="16:9"
+          interactiveTilt={false}
           title={title ? `Resumen de ${title}` : 'Resumen del stream'}
-          subtitle="Buscando jugadas del VOD"
+          subtitle="Vídeo original"
         >
-          <FormatStageArtwork format="stream" />
+          <SummaryVideo src={streamsApi.sourceUrl(jobId)} label="Vídeo original" />
         </StageMonitor>
       }
       inspector={inspectorContent}
@@ -152,7 +137,7 @@ function SummaryUnavailable({ job }: { job: StreamJob }): ReactNode {
   const vod = job.source_kind === 'vod';
   return (
     <WorkspaceSplitLayout
-      stepper={<WorkspaceStepper flow={CREATE_FLOW.stream} step={4} backHref={STREAMS_HREF} backLabel="Tus proyectos" />}
+      stepper={<StreamSummaryNav />}
       stage={
         <StageMonitor aspect="16:9" title="Resumen del stream" subtitle={streamTitle(job)}>
           <FormatStageArtwork format="stream" />
@@ -192,7 +177,7 @@ export function StreamSummaryScreen({ jobId }: { jobId: string }): ReactNode {
   if (jobQuery.error) {
     return (
       <WorkspaceSplitLayout
-        stepper={<WorkspaceStepper flow={CREATE_FLOW.stream} step={4} backHref={STREAMS_HREF} backLabel="Tus proyectos" />}
+        stepper={<StreamSummaryNav />}
         stage={
           <StageMonitor aspect="16:9" title="Resumen del stream" subtitle="Error al abrir">
             <FormatStageArtwork format="stream" />
@@ -212,7 +197,7 @@ export function StreamSummaryScreen({ jobId }: { jobId: string }): ReactNode {
   if (jobQuery.isLoading || job === undefined) {
     return (
       <WorkspaceSplitLayout
-        stepper={<WorkspaceStepper flow={CREATE_FLOW.stream} step={4} backHref={STREAMS_HREF} backLabel="Tus proyectos" />}
+        stepper={<StreamSummaryNav />}
         stage={
           <StageMonitor aspect="16:9" title="Resumen del stream" subtitle="Abriendo proyecto">
             <FormatStageArtwork format="stream" />
@@ -226,7 +211,7 @@ export function StreamSummaryScreen({ jobId }: { jobId: string }): ReactNode {
   if (job === null) {
     return (
       <WorkspaceSplitLayout
-        stepper={<WorkspaceStepper flow={CREATE_FLOW.stream} step={4} backHref={STREAMS_HREF} backLabel="Tus proyectos" />}
+        stepper={<StreamSummaryNav />}
         stage={
           <StageMonitor aspect="16:9" title="Resumen del stream" subtitle="Proyecto no encontrado">
             <FormatStageArtwork format="stream" />

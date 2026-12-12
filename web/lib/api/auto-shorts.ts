@@ -19,7 +19,7 @@ export const AUTO_SHORTS_LEVELS = [
 
 export const AUTO_SHORTS_LIMITS = [3, 5, 8, AUTO_SHORTS_MAX_LIMIT] as const;
 
-export type AutoShortsOptions = { minScore: number; limit: number };
+export type AutoShortsOptions = { minScore: number; limit: number; candidateIds?: readonly string[] };
 export type AutoShortsBatch = AutoShortsOptions & { segmentIds: string[] };
 
 const ARTIFACT_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -43,6 +43,8 @@ export function parseShortsBatch(raw: unknown): AutoShortsBatch | null {
 
 export function shortsBatchUrl(jobId: string, options: AutoShortsOptions): string {
   const query = new URLSearchParams({ min_score: String(options.minScore), limit: String(options.limit) });
+  if (options.candidateIds?.length === 0) throw new Error('Empty batch selection');
+  for (const id of options.candidateIds ?? []) query.append('candidate_id', id);
   return `/api/demos/${encodeURIComponent(jobId)}/shorts-batch?${query.toString()}`;
 }
 

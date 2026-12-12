@@ -53,7 +53,11 @@ choose_short_options for a picker), then generate_short with the chosen segment 
 rate_play records a thumbs up (1), thumbs down (-1) or clears (0) on a play on this PC; ratings and rendered plays nudge personal_score on list_moments, auto_pov_summary and generate_shorts_batch within +/-0.15 without changing the base score.
 A death reel (the seconds before each death of the player): list_moments with deaths, then
 generate_short with those segment ids and deaths set.
-Auto-Shorts (the Auto-Shorts button of the Short editor): generate_shorts_batch makes one Short per great play
+For one vertical Short per chosen play, use generate_short with separate_shorts and 1 to 10 kill segment_ids.
+It keeps the exact selection and does not support deaths or hook_variants.
+If a longer pre-roll would merge chosen plays, use 3 seconds or choose different plays. For one montage, omit separate_shorts.
+To rank only a filtered set, give generate_shorts_batch 1 to 200 candidate_ids from list_moments.
+Auto-Shorts (generate_shorts_batch) makes one Short per great play
 without picking plays: the best play of each round whose list_moments score reaches min_score (default 0.6), at
 most limit (default 5, up to 10), in one capture, each rendered as its own Short of one variant (list_videos lists them).
 It takes the same look options as generate_short and needs the same approval; follow with wait_for_job and the variant.
@@ -104,6 +108,9 @@ headline, play badges, win probability, stats card, player cards and vertical HU
 stays as written. It changes only the render, and horizontal_draft keeps it.
 generate_short hook picks the initial hook: none, best_kill (~2 s cold-open teaser of the best play's peak kill from the already-recorded clips, zero extra CS2 captures) or text (automatic hook title). Passing hook_variants (2 or 3 distinct modes, e.g. ["none","best_kill","text"], not with generate_shorts_batch) renders one MP4 per hook in the same revision without recording CS2 again so Mis vídeos and list_videos / list_video_versions show all variants side by side.
 A Full Demo (the whole match): choose_hud or list_hud_themes, plan_full_demo, then render_full_demo.
+When available, show the estimate from plan_full_demo (also check_only) or get_full_demo_plan before recording.
+It gives duration_seconds and needed_bytes after reuse. processing_seconds_at_1x assumes sequential real-time capture
+and render, excluding startup and queues. capture_seconds already includes the second camera's camera_seconds.
 Every custom HUD design also draws round facts from the demo: players alive per side, a win streak of 4 or more,
 3K/4K/ACE, the defuse bar with or without kit and the round MVP (list_hud_themes shows).
 The user's own HUD themes (list_hud_themes custom) copy a catalog design with other colours and corner radius:
@@ -217,6 +224,7 @@ Libreta play or every round of a detected play (play_rounds counts them); it rea
 and more_matches says when older ones were left out.
 open_in_studio brings the Studio window to the front on a studio_path (app pages only, routed in the app); opened says whether
 the window did it, and when it did not it returns the full http://127.0.0.1:<port> address for the user to open.
+Use /mis-videos?borradores=1 to show all local drafts in Studio. The browser keeps them private.
 studio_path /mis-videos?visor= opens the Visor: the finished 9:16 Shorts of Mis vídeos, from demos and streams, played full
 window one after another as a phone shows them, in the order of the list. visor=<id> (an id the Visor's own address showed) starts on
 that Short; an empty id starts on the first one, and an id that is gone, unfinished or 16:9 starts on the first with a short
@@ -424,7 +432,9 @@ layout from list_stream_variants (9:16 Shorts or 16:9), or one per group. To edi
 reads the moments and their speed, audio, fades and text (set in Revisar, per moment of each Short), the groups, the banners, music, kill feed and effects;
 kill_feed centered cuts the stream's own kill feed live, with feathered edges, and lays it centered below the scoreboard
 while the streamer's kills are on screen. edit_stream_plan changes them with expected_updated_at set to the updated_at it read (read again if
-the save fails). A group (edit_stream_plan groups) joins 2 or more moments into one Short in its clip_ids
+the save fails). To reframe gameplay across all moments, send gameplay_crop with x, y, width and height in fractions
+of the source frame. Solo juego centers a 9:16 frame inside it. Reset with x=0, y=0, width=1 and height=1.
+In Momentos or Revisar the user can also join moments. A group (edit_stream_plan groups) joins 2 or more moments into one Short in its clip_ids
 order, with the same look and music running on; groups [] separates them. shorts says how many videos
 render_stream makes; warn the user when a joined Short passes 3 minutes, the YouTube Shorts limit. Both renders return a variant for wait_for_stream_render, which reports the percent
 and, for render_stream, the video being encoded (video 2 of 3); then list_stream_videos for the

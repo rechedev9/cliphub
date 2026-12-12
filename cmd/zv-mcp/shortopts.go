@@ -86,7 +86,7 @@ var toggleOptions = []shortToggle{
 	{ID: "player_labels", Label: "Nombres y vida", Description: "Nombre y barra de vida sobre cada compañero, y sobre cada rival que tu jugador ve o daña, leídos de la demo"},
 	{ID: "grenade_trails", Label: "Estelas de granadas", Description: "Dibuja el recorrido de las granadas de tu equipo sobre el gameplay, leído de la demo"},
 	{ID: "stats_card", Label: "Tarjeta de estadísticas", Description: "Cierra el Short con K/D, ADR, HS % y rating de ClipHub del jugador, y su nivel FACEIT si lo hay (solo 9:16)"},
-	{ID: "centered_killfeed", Label: "Kill feed centrada arriba", Description: "Dibuja tus kills en el centro, arriba del Short (solo 9:16)", Default: true},
+	{ID: "centered_killfeed", Label: "Kill feed centrada arriba", Description: "Studio añade tus kills sobre el vídeo incluso sin el HUD de CS2 (solo 9:16)", Default: true},
 	{ID: "vertical_hud", Label: "HUD vertical", Description: "Marcador compacto arriba con reloj, ronda y vivos de cada bando leídos de la demo, y la kill feed centrada debajo (solo 9:16; no con el HUD nativo ni con Full HUD)"},
 	{ID: "radar", Label: "Radar de SocialPro Studio", Description: "Radar propio en una esquina con jugadores, humos, molotovs, flashes y bomba leídos de la demo, con posición, tamaño y opacidad (no con el HUD nativo ni con Full HUD, que ya muestran el radar de CS2)"},
 	{ID: "voice_comms", Label: "Comms del equipo", Description: "Mezcla las voces del equipo en el audio"},
@@ -136,10 +136,10 @@ type musicOption struct {
 }
 
 type shortOptionsOut struct {
-	Format          []shortOption  `json:"format"`
-	KillEffect      []shortOption  `json:"kill_effect"`
-	Transition      []shortOption  `json:"transition"`
-	Hook            []shortOption  `json:"hook"`
+	Format     []shortOption  `json:"format"`
+	KillEffect []shortOption  `json:"kill_effect"`
+	Transition []shortOption  `json:"transition"`
+	Hook       []shortOption  `json:"hook"`
 	Music      []musicOption  `json:"music" jsonschema:"track ids for the music field; leaving music unset renders without music"`
 	Toggles    []shortToggle  `json:"toggles" jsonschema:"on/off extras; unset keeps each default"`
 	Banners    []bannerFamily `json:"banners" jsonschema:"affiliate banner (Banner afiliado) families and styles; no banner unless banner_style is set"`
@@ -158,21 +158,21 @@ type shortOptionsOut struct {
 
 // shortChoices are the optional edit fields of generate_short. Unset fields keep the product defaults.
 type shortChoices struct {
-	Style        string `json:"style,omitempty" jsonschema:"pass channel to start from the creator's saved channel style (get_channel_style) beneath any explicit options; leave empty for product defaults"`
-	Format       string `json:"format,omitempty" jsonschema:"output format id from list_short_options; default short-9x16"`
-	KillEffect   string `json:"kill_effect,omitempty" jsonschema:"kill effect id from list_short_options; default punch-in"`
-	Transition   string `json:"transition,omitempty" jsonschema:"transition id from list_short_options; default flash"`
-	Music        string `json:"music,omitempty" jsonschema:"music track id from list_short_options; default no music"`
+	Style        string   `json:"style,omitempty" jsonschema:"pass channel to start from the creator's saved channel style (get_channel_style) beneath any explicit options; leave empty for product defaults"`
+	Format       string   `json:"format,omitempty" jsonschema:"output format id from list_short_options; default short-9x16"`
+	KillEffect   string   `json:"kill_effect,omitempty" jsonschema:"kill effect id from list_short_options; default punch-in"`
+	Transition   string   `json:"transition,omitempty" jsonschema:"transition id from list_short_options; default flash"`
+	Music        string   `json:"music,omitempty" jsonschema:"music track id from list_short_options; default no music"`
 	Intro        *bool    `json:"intro,omitempty" jsonschema:"opening card; default false"`
 	Outro        *bool    `json:"outro,omitempty" jsonschema:"closing card; default false"`
 	HookText     *bool    `jsonschema:"automatic hook title; default false" json:"hook_text,omitempty"`
 	Hook         string   `json:"hook,omitempty" jsonschema:"initial hook mode from list_short_options hook: none, best_kill or text"`
 	HookVariants []string `json:"hook_variants,omitempty" jsonschema:"render 2 or 3 distinct hook modes (none, best_kill, text) in one revision for side-by-side comparison; reuses the same capture; not with generate_shorts_batch"`
 	KillCounter  *bool    `json:"kill_counter,omitempty" jsonschema:"kill counter overlay; default false"`
-	VoiceComms   *bool  `json:"voice_comms,omitempty" jsonschema:"mix team voice comms; default false"`
-	NativeHUD    *bool  `json:"native_hud,omitempty" jsonschema:"record with the native game HUD; default false"`
-	VictimReplay *bool  `json:"victim_replay,omitempty" jsonschema:"after each play, replay its last kill from the victim's view; default false"`
-	Cover        *bool  `json:"cover,omitempty" jsonschema:"generate cover candidates; default true"`
+	VoiceComms   *bool    `json:"voice_comms,omitempty" jsonschema:"mix team voice comms; default false"`
+	NativeHUD    *bool    `json:"native_hud,omitempty" jsonschema:"record with the native game HUD; default false"`
+	VictimReplay *bool    `json:"victim_replay,omitempty" jsonschema:"after each play, replay its last kill from the victim's view; default false"`
+	Cover        *bool    `json:"cover,omitempty" jsonschema:"generate cover candidates; default true"`
 	// CenteredKillfeed is rejected outside short-9x16, like the server does.
 	CenteredKillfeed *bool    `json:"centered_killfeed,omitempty" jsonschema:"draw the kill feed centered near the top; short-9x16 only; default true for short-9x16"`
 	MusicVolume      *int     `json:"music_volume,omitempty" jsonschema:"music level in percent, 5 to 100; needs music; default 100"`

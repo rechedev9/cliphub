@@ -33,7 +33,8 @@ export function StreamReviewList({
     ids: [],
   });
   const picked = pick.groups === plan.groups ? pick.ids : [];
-  const pickedClipIds = shorts.filter((s) => picked.includes(s.id)).flatMap((s) => s.clips.map((c) => c.id));
+  const pickedShorts = shorts.filter((s) => picked.includes(s.id));
+  const pickedClipIds = pickedShorts.flatMap((s) => s.clips.map((c) => c.id));
   const toggle = (id: string) =>
     setPick({ groups: plan.groups, ids: picked.includes(id) ? picked.filter((p) => p !== id) : [...picked, id] });
   const join = () => {
@@ -90,7 +91,7 @@ export function StreamReviewList({
           );
         })}
       </ul>
-      {pickedClipIds.length >= 2 ? (
+      {pickedShorts.length >= 2 ? (
         <Button variant="primary" size="sm" disabled={disabled} onClick={join}>
           Juntar {pickedClipIds.length} momentos en un Short
         </Button>

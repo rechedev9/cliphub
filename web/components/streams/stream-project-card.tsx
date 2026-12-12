@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Clapperboard, Film, Trash2 } from 'lucide-react';
-import type { StreamJob } from '@/lib/api/streams';
+import { streamsApi, type StreamJob } from '@/lib/api/streams';
 import { streamSummaryHref } from '@/lib/clips/routes';
 import {
   streamClipCount,
@@ -22,6 +22,7 @@ import { Button, DS_FOCUS_RING } from '@/components/ds/button';
 import { ConfirmDialog } from '@/components/ds/confirm-dialog';
 import { ProgressBar } from '@/components/ds/progress-bar';
 import { Surface } from '@/components/ds/surface';
+import { VideoPoster } from '@/components/videos/video-poster';
 import { cn } from '@/lib/utils';
 
 const TAG_TO_BADGE: Record<StreamJobTagTone, 'neutral' | 'brand' | 'success' | 'warning' | 'danger'> = {
@@ -71,7 +72,11 @@ export function StreamProjectCard({
           className={cn('flex w-full flex-col text-left', DS_FOCUS_RING)}
         >
           <span className="relative flex aspect-16/9 w-full items-center justify-center overflow-hidden bg-(--sp-surface-shell)">
-            <Film aria-hidden className="size-7 text-(--sp-ink-3)" />
+            <VideoPoster
+              posterUrl={undefined}
+              videoUrl={duration && !acquiring ? streamsApi.sourceUrl(job.id) : undefined}
+              fallback={<span className="grid size-full place-items-center"><Film aria-hidden className="size-7 text-(--sp-ink-3)" /></span>}
+            />
             <span className="absolute top-2.5 left-2.5">
               <Badge tone={TAG_TO_BADGE[tag.tone]} pulse={tag.busy} dot={tag.busy} size="sm">
                 {tag.label}
@@ -94,7 +99,7 @@ export function StreamProjectCard({
               </span>
             ) : null}
           </span>
-          <span className="flex min-w-0 flex-col gap-1 px-4 pt-3.5">
+          <span className="flex w-full min-w-0 flex-col gap-1 px-4 pt-3.5">
             <span className="truncate font-display text-sm font-semibold text-(--sp-ink-1)" title={title}>
               {title}
             </span>

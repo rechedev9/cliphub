@@ -314,6 +314,11 @@ test('a death reel drops the centered kill feed from the brief, since its clips 
   const hud = (config: EditConfig) =>
     reelCreativeBrief(config, PRESET, { status: 'none' }).find((item) => item.label === 'HUD / killfeed')?.value ?? '';
   assert.match(hud(edit), /kill feed centrada arriba/);
+  const brief = reelCreativeBrief({ ...edit, separateShorts: true }, { ...PRESET, hudMode: 'clean' }, { status: 'none' });
+  assert.match(brief.find((item) => item.label === 'HUD / killfeed')?.value ?? '', /CS2 · Studio añade la kill feed/);
+  assert.equal(brief.find((item) => item.label === 'Entrega')?.value, 'Un Short por jugada');
+  assert.equal(constrainEditConfig({ ...edit, separateShorts: true, deathReel: true }).separateShorts, undefined);
+  assert.equal(constrainEditConfig({ ...edit, separateShorts: true, hookVariants: ['none', 'text'] }).hookVariants, undefined);
   assert.doesNotMatch(hud({ ...edit, deathReel: true }), /kill feed centrada/);
   assert.equal('centeredKillfeed' in constrainEditConfig({ ...edit, deathReel: true }), false);
 });

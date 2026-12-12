@@ -12,9 +12,9 @@ export const PRODUCE_DOCUMENT_TITLE = { short: 'Nuevo Short', full: 'Nueva demo 
 
 /** Each format is its own flow: the section name, its home copy and its steps. */
 export const FLOW_TITLE = { short: 'Short', full: 'Demo completa' } as const;
-export const FLOW_HOME_TITLE = { short: 'Tu mejor minuto, en vertical', full: 'La partida entera, con su vista' } as const;
+export const FLOW_HOME_TITLE = { short: 'Un montaje o varios Shorts', full: 'La partida entera, con su vista' } as const;
 export const FLOW_HOME_DESCRIPTION = {
-  short: `Elige una demo y un jugador. ${BRAND_NAME} encuentra sus jugadas y las monta en un Short de 9:16.`,
+  short: 'Elige una demo y un jugador. Junta sus mejores jugadas en un vídeo vertical o crea un Short por jugada.',
   full: 'La partida entera o un resumen con las kills de un jugador, o las mejores jugadas de varios del equipo, en 16:9.',
 } as const;
 export const FLOW_PRODUCE_CTA = {

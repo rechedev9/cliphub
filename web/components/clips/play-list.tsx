@@ -31,6 +31,7 @@ export type PlayListProps = {
   onToggle: (id: string) => void;
   onSelectAll: () => void;
   onClear: () => void;
+  onKeepVisible?: () => void;
 };
 
 /**
@@ -54,6 +55,7 @@ export function PlayList({
   onToggle,
   onSelectAll,
   onClear,
+  onKeepVisible,
 }: PlayListProps): ReactNode {
   const [previewPlay, setPreviewPlay] = useState<Play | null>(null);
   const rows = visibleIds ? plays.filter((play) => visibleIds.has(play.id)) : plays;
@@ -85,8 +87,13 @@ export function PlayList({
             title="Añade todas las jugadas de la lista, aunque el vídeo pase del objetivo. Con un filtro activo, solo las que se ven."
             onClick={onSelectAll}
           >
-            Seleccionar todas
+            {rows.length < plays.length ? 'Seleccionar visibles' : 'Seleccionar todas'}
           </Button>
+          {onKeepVisible ? (
+            <Button type="button" variant="ghost" size="xs" onClick={onKeepVisible}>
+              Quitar ocultas
+            </Button>
+          ) : null}
           <Button
             type="button"
             variant="ghost"
@@ -94,7 +101,7 @@ export function PlayList({
             disabled={selectedIds.size === 0}
             onClick={onClear}
           >
-            Limpiar
+            Limpiar selección completa
           </Button>
         </div>
       </div>

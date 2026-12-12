@@ -39,3 +39,10 @@ test('projectCaptureCheck reads the second camera ids and leaves them out when e
   assert.deepEqual(check?.omittedCameras, ['round-002-camera-5']);
   assert.equal(Object.hasOwn(projectCaptureCheck({ needed: false, missing_rounds: [], omitted_cameras: [] }) ?? {}, 'omittedCameras'), false);
 });
+
+test('capture checks expose plan estimates including a render with reused recordings', () => {
+  const estimate = { duration_seconds: 60, camera_seconds: 0, capture_seconds: 0, processing_seconds_at_1x: 60, needed_bytes: 150_000_000 };
+  const source = { needed: false, missing_rounds: [], estimate };
+  assert.deepEqual(projectCaptureCheck(source)?.estimate, estimate);
+  assert.equal(projectCaptureCheck({ ...source, estimate: { ...estimate, needed_bytes: -1 } })?.estimate, undefined);
+});

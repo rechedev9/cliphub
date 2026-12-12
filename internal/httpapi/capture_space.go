@@ -22,6 +22,10 @@ type spaceEstimate struct {
 	RenderSeconds  float64
 }
 
+func (work spaceEstimate) neededBytes() uint64 {
+	return uint64(max(work.CaptureSeconds, 0)*captureBytesPerSecond + max(work.RenderSeconds, 0)*renderBytesPerSecond)
+}
+
 // spaceCheck backs the low disk space warning before a capture or render; it never blocks one.
 type spaceCheck struct {
 	FreeBytes   uint64 `json:"free_bytes"`
@@ -35,7 +39,7 @@ func checkSpace(work spaceEstimate, free func() (uint64, error)) *spaceCheck {
 	if err != nil {
 		return nil
 	}
-	needed := uint64(max(work.CaptureSeconds, 0)*captureBytesPerSecond + max(work.RenderSeconds, 0)*renderBytesPerSecond)
+	needed := work.neededBytes()
 	return &spaceCheck{FreeBytes: available, NeededBytes: needed, Short: needed > available}
 }
 

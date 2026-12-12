@@ -6,6 +6,7 @@ import (
 
 	"github.com/rechedev9/cliphub/internal/editor"
 	"github.com/rechedev9/cliphub/internal/job"
+	"github.com/rechedev9/cliphub/internal/parser"
 	"github.com/rechedev9/cliphub/internal/recapplan"
 	"github.com/rechedev9/cliphub/internal/renderplan"
 )
@@ -48,6 +49,10 @@ func (h *Handlers) validatePlaySelection(w http.ResponseWriter, j job.Job, ids [
 	}
 	if edit.PreRollSeconds != 0 && j.IsMultiPOV() {
 		writeCodedError(w, http.StatusBadRequest, multiPOVSelectionCode, "the pre-roll is for a video of one player")
+		return false
+	}
+	if edit.SeparateShorts && j.KillPlan != nil && len(parser.PreRollIDs(*j.KillPlan, edit.PreRollSeconds, ids)) < len(ids) {
+		writeError(w, http.StatusBadRequest, "pre_roll_seconds merges selected plays; use 3 for separate Shorts")
 		return false
 	}
 	return h.validateSegmentSelection(w, j, ids, edit.DeathReel)

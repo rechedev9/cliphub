@@ -25,7 +25,6 @@ import { HudCompositionSwitches, HudTeamNameFields, HudThemePicker } from './ful
 import { NativeHudArt } from './full-demo-native-hud';
 
 type HudKind = 'custom' | 'native';
-const PREVIEW_MAP = 'de_dust2';
 const HUD_KINDS: readonly { value: HudKind; label: string; detail: string }[] = [
   {
     value: 'custom',
@@ -36,10 +35,12 @@ const HUD_KINDS: readonly { value: HudKind; label: string; detail: string }[] = 
 ];
 
 export function FullDemoHud({
+  map,
   options,
   onChange,
   onAssetBusy,
 }: {
+  map: string;
   options: FullDemoOptions;
   onChange: (options: FullDemoOptions) => void;
   onAssetBusy: (busy: boolean) => void;
@@ -210,7 +211,7 @@ export function FullDemoHud({
                 <HudThemePicker
                   base={selected.id}
                   style={options.overlays.hud_custom}
-                  backdrop={<PreviewBackdrop />}
+                  backdrop={<PreviewBackdrop map={map} />}
                   onSelect={(nextId, style) => choose(nextId, portrait, style)}
                 />
               </div>
@@ -325,12 +326,10 @@ export function FullDemoHud({
 
 export function FullDemoHudPreview({
   options,
-  title,
-  subtitle,
+  map,
 }: {
   options: FullDemoOptions;
-  title?: string;
-  subtitle?: string;
+  map: string;
 }): ReactNode {
   const theme = customHudTheme(options.overlays.hud_theme);
   const portrait = options.overlays.hud_portrait;
@@ -340,8 +339,9 @@ export function FullDemoHudPreview({
     <Dialog>
       <StageMonitor
         aspect="16:9"
-        title={title ?? previewName}
-        subtitle={subtitle}
+        title={previewName}
+        subtitle="Ejemplo de diseño 16:9 con datos ilustrativos"
+        className="mx-auto w-full max-w-[min(100%,78dvh)]"
         headerActions={
           <DialogTrigger asChild>
             <Button type="button" variant="secondary" size="sm">
@@ -350,12 +350,6 @@ export function FullDemoHudPreview({
             </Button>
           </DialogTrigger>
         }
-        footer={
-          <p className="flex items-center gap-1.5 text-xs text-(--sp-ink-3)">
-            <Expand className="size-3.5 shrink-0" aria-hidden />
-            Ejemplo con datos ilustrativos. Pulsa la imagen o «Ampliar» para verla a tamaño completo.
-          </p>
-        }
       >
         <DialogTrigger asChild>
           <button
@@ -363,17 +357,17 @@ export function FullDemoHudPreview({
             aria-label={`Ampliar ${previewName}`}
             className={cn('relative block size-full overflow-hidden text-left', DS_FOCUS_RING)}
           >
-            <HudPreview theme={theme} portrait={portrait} overlays={options.overlays} />
+            <HudPreview map={map} theme={theme} portrait={portrait} overlays={options.overlays} />
           </button>
         </DialogTrigger>
       </StageMonitor>
 
       <DialogContent className="max-h-[92dvh] gap-4 overflow-y-auto p-4 sm:max-w-[min(1540px,calc(100%-3rem))]">
         <DialogHeader>
-          <DialogTitle>{previewName}</DialogTitle>
+          <DialogTitle>{previewName} · Ejemplo con datos ilustrativos</DialogTitle>
         </DialogHeader>
         <div className="min-w-0 overflow-hidden rounded-[var(--sp-radius-control)] border border-(--sp-hairline)">
-          <HudPreview theme={theme} portrait={portrait} overlays={options.overlays} />
+          <HudPreview map={map} theme={theme} portrait={portrait} overlays={options.overlays} />
         </div>
       </DialogContent>
     </Dialog>
@@ -430,10 +424,12 @@ function HudKindCard({
 }
 
 function HudPreview({
+  map,
   theme,
   portrait,
   overlays,
 }: {
+  map: string;
   theme?: CustomHudTheme;
   portrait?: FullDemoAssetRef | null;
   overlays: FullDemoOptions['overlays'];
@@ -452,7 +448,7 @@ function HudPreview({
   const name = overlays.hud_custom?.name ?? theme?.name;
   return (
     <div className="relative isolate aspect-video w-full overflow-hidden bg-(--sp-canvas)">
-      <PreviewBackdrop />
+      <PreviewBackdrop map={map} />
       {theme ? (
         <img
           src={drawn ?? `/hud/${theme.id}${hasPortrait ? '-portrait' : ''}.webp`}
@@ -481,8 +477,8 @@ function HudPreview({
   );
 }
 
-export function PreviewBackdrop(): ReactNode {
-  return <MapCover map={PREVIEW_MAP} className="absolute inset-0" imageClassName="brightness-[0.8]" />;
+export function PreviewBackdrop({ map }: { map: string }): ReactNode {
+  return <MapCover map={map} className="absolute inset-0" imageClassName="brightness-[0.8]" />;
 }
 
 function scrollParent(element: HTMLElement): Element {

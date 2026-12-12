@@ -50,7 +50,6 @@ export function FullDemoOverlays({
   onChange: (options: FullDemoOptions) => void;
   onAssetBusy: (busy: boolean) => void;
 }): ReactNode {
-  void map;
   void onAssetBusy;
   const { kit } = useBrandKit();
   const card = kit ? brandSubscribeOf(kit) : undefined;
@@ -68,13 +67,13 @@ export function FullDemoOverlays({
         label="Diseño"
         items={introDesignGallery(options.overlays)}
         shape="video"
-        backdrop={<PreviewBackdrop />}
+        backdrop={<PreviewBackdrop map={map} />}
         onSelect={choose}
       />
       {options.overlays.scoreboard ? (
         <figure className="grid min-w-0 max-w-64 gap-1.5">
           <span className="relative isolate block aspect-video w-full overflow-hidden rounded-[var(--sp-radius-control)] border border-(--sp-hairline) bg-(--sp-canvas)">
-            <PreviewBackdrop />
+            <PreviewBackdrop map={map} />
             <SafeCoverImage
               src={introDesignPreviewUrl({ design: chosen, overlays: options.overlays, outro: true })}
               className="absolute inset-0 object-contain"

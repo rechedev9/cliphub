@@ -25,6 +25,7 @@ export type ProduceFooterProps = {
   busy: boolean;
   back: ProduceBack;
   error: string | null;
+  warning?: string | null;
   cta: ReactNode;
 };
 
@@ -41,6 +42,7 @@ export function ProduceFooter({
   busy,
   back,
   error,
+  warning,
   cta,
 }: ProduceFooterProps): ReactNode {
   const briefId = `produce-brief-${tone}`;
@@ -78,12 +80,12 @@ export function ProduceFooter({
             />
             Resumen de la configuración
           </summary>
-          <Surface level="z3" radius="card" aria-labelledby={briefId} className="mt-2 p-3">
-            <dl className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-xs sm:grid-cols-2">
+          <Surface level="z3" radius="card" aria-labelledby={briefId} className="mt-2 max-h-[28dvh] overflow-y-auto p-3">
+            <dl className="grid grid-cols-1 gap-y-1.5 text-xs">
               {briefItems.map((item) => (
                 <div key={item.label} className="flex items-baseline justify-between gap-2">
                   <dt className="text-(--sp-ink-3)">{item.label}</dt>
-                  <dd className="min-w-0 truncate font-medium text-(--sp-ink-1)">{item.value}</dd>
+                  <dd className="min-w-0 flex-1 text-right font-medium wrap-anywhere text-(--sp-ink-1)">{item.value}</dd>
                 </div>
               ))}
             </dl>
@@ -101,21 +103,22 @@ export function ProduceFooter({
         </p>
       ) : null}
 
+      {warning ? <p role="status" className="text-xs text-(--sp-warning)">{warning}</p> : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-[1_1_11rem]">
           <p className="text-[11px] font-medium text-(--sp-ink-3)">{eyebrow}</p>
           {summary !== null ? (
-            <p className="mt-0.5 truncate text-xs text-(--sp-ink-1)">{summary}</p>
+            <p className="mt-0.5 text-xs wrap-anywhere text-(--sp-ink-1)">{summary}</p>
           ) : (
-            <p className="mt-0.5 truncate text-xs text-(--sp-ink-2)">{hint}</p>
+            <p className="mt-0.5 text-xs text-(--sp-ink-2)">{hint}</p>
           )}
-          {!busy && (summary !== null || ready) ? (
-            <p role="status" className="sr-only">
+          {!busy && (summary !== null || ready) && !(ready && warning) ? (
+            <p role="status" className={ready ? 'sr-only' : 'mt-1 text-xs text-(--sp-ink-2)'}>
               {nextStepContent}
             </p>
           ) : null}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
           <ProduceBackButton back={back} />
           {cta}
         </div>

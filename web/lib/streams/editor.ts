@@ -38,6 +38,9 @@ export function streamVariantLabel(plan: StreamEditPlan): string {
 export function shortsWord(count: number): string {
   return count === 1 ? '1 Short' : `${count} Shorts`;
 }
+export function streamPreviewGroup(step: StreamStep, selected: StreamShort | undefined): StreamShort | undefined {
+  return (step === STREAM_STEP.layout || step === STREAM_STEP.review) && selected?.groupId ? selected : undefined;
+}
 /** No worker has claimed the render yet: renders wait while a capture runs. */
 export function streamRenderQueued(renderState: StreamRenderState | null): boolean {
   return renderState === null || renderState.status === 'queued';
@@ -73,7 +76,7 @@ export function streamEditorSteps({
       key: 'layout',
       ...workflowEntry('layout'),
       detail: faceReady ? streamVariantLabel(plan) : 'Ajusta la cámara',
-      done: faceReady,
+      done: plan.clips.length > 0 && faceReady,
       optional: false,
       disabled: false,
     },
@@ -123,10 +126,16 @@ export function streamFooterLabels({
 }): { count: string; summary: string } {
   if (step === STREAM_STEP.cuts) {
     const issue = momentsRangeIssue({ clips: plan.clips, sourceDuration });
-    return { count: momentsFooterText(plan.clips), summary: issue ?? momentsFooterHint(plan.clips.length) };
+    const hint = plan.clips.length > 1
+      ? `Salida · ${shortsWord(streamShortCount(plan))}. Puedes juntar o separar momentos aquí y en Revisar.`
+      : momentsFooterHint(plan.clips.length);
+    return { count: momentsFooterText(plan.clips), summary: issue ?? hint };
   }
   if (step === STREAM_STEP.layout) {
-    return { count: momentsFooterText(plan.clips), summary: 'En el siguiente paso revisas tus Shorts antes de exportar.' };
+    return {
+      count: plan.clips.length ? `${shortsWord(streamShortCount(plan))} · ${momentsFooterText(plan.clips)}` : momentsFooterText(plan.clips),
+      summary: 'En el siguiente paso puedes revisar la edición y el orden de cada momento.',
+    };
   }
   return { count: shortsWord(streamShortCount(plan)), summary: streamOutputSummary(plan, stale) };
 }
