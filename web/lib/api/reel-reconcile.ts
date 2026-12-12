@@ -219,6 +219,7 @@ export function retryReelAction(input: {
 function captureContractMatches(intentEdit: EditConfig, renderEdit: EditConfig | undefined): boolean {
   if (!renderEdit) return false;
   return intentEdit.matchRecap === renderEdit.matchRecap && intentEdit.nativeHud === renderEdit.nativeHud &&
+    (intentEdit.capture120Fps === true) === (renderEdit.capture120Fps === true) &&
     (intentEdit.victimReplay === true) === (renderEdit.victimReplay === true);
 }
 

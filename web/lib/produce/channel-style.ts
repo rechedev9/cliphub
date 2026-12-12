@@ -57,6 +57,8 @@ export function shortStyleFromSettings(settings: ShortSettings): {
     ...(edit.endCard ? { end_card: edit.endCard } : {}),
     ...(edit.coverCard ? { cover_card: edit.coverCard } : {}),
     cover_strategy: edit.coverStrategy,
+    ...(edit.capture120Fps ? { capture_120fps: true } : {}),
+    ...(edit.impactSound ? { impact_sound: true } : {}),
     victim_replay: edit.victimReplay === true,
     ...(edit.victimReplay && edit.victimReplaySpeed ? { victim_replay_speed: edit.victimReplaySpeed } : {}),
     voice_comms: edit.voiceComms,
@@ -139,6 +141,8 @@ export function applyChannelStyleToShort({
       ...(short.end_card ? { endCard: short.end_card } : {}),
       ...(short.cover_card ? { coverCard: short.cover_card } : {}),
       coverStrategy: short.cover_strategy ?? 'generated-gameplay',
+      ...(short.capture_120fps ? { capture120Fps: true } : {}),
+      ...(short.impact_sound ? { impactSound: true } : {}),
       victimReplay: short.victim_replay,
       ...(short.victim_replay && short.victim_replay_speed ? { victimReplaySpeed: short.victim_replay_speed } : {}),
       voiceComms: short.voice_comms,
@@ -407,6 +411,8 @@ export function shortOverlaysSummary(edit: EditConfig): string {
   if (edit.grenadeTrails) parts.push('Estelas de granadas');
   if (edit.endCard && edit.format === 'short-9x16') parts.push('Carta de jugador');
   else if (edit.statsCard && edit.format === 'short-9x16') parts.push('Estadísticas');
+  if (edit.capture120Fps) parts.push('120 FPS');
+  if (edit.impactSound && edit.format === 'short-9x16' && !edit.deathReel) parts.push('Sonido de impacto');
   if (edit.victimReplay) parts.push('Repetición');
   if (edit.brandWatermark) parts.push('Marca de agua');
   if (edit.brandBanner && !edit.keyDropStyle) parts.push('Sponsor');

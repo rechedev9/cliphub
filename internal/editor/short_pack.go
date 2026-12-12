@@ -222,7 +222,7 @@ func (p *shortPackRenderer) renderShort(ctx context.Context, i int, short *Short
 					p.encode.setFraction(i, fraction)
 				}
 			}
-			err = runFFmpegAtomicWithProgress(ctx, short.FFmpegCommand, "short edit", short.RenderLogPath, short.Output, expectedDuration, onFraction)
+			err = renderPlay(ctx, *short, expectedDuration, onFraction)
 		}
 		if short.FullDemo != nil {
 			if err == nil {
@@ -646,7 +646,7 @@ func compilationPartsMatch(a, b []ShortPart) bool {
 }
 
 func artifactProducerContractMatches(previous, current ShortResult, role string) bool {
-	videoMatches := len(current.FFmpegCommand) > 0 &&
+	videoMatches := previous.Preset == current.Preset && len(current.FFmpegCommand) > 0 &&
 		previous.NarrationSHA256 == current.NarrationSHA256 &&
 		slices.Equal(previous.FFmpegCommand, current.FFmpegCommand) &&
 		compilationPartsMatch(previous.Parts, current.Parts)

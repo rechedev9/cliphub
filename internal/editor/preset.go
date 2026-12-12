@@ -20,6 +20,12 @@ const (
 	// PresetViralAggressive60 is the public aggressive TikTok look: same
 	// deathnotices HUD as viral-60-clean, with the viral-aggressive grade.
 	PresetViralAggressive60 = "viral-aggressive-60"
+	PresetParallax          = "parallax"
+	PresetParallaxSoft      = "parallax-soft"
+	PresetParallaxMax       = "parallax-max"
+	PresetRedlineCinema     = "redline-cinema"
+	PresetRedline           = "redline"
+	PresetPhonkEdit         = "phonk-edit"
 
 	// PresetGameplayPOV60 is the landscape YouTube POV: native CS2 HUD,
 	// no viral grade, no punch-in. Distinct from Shorts viral-60-clean.
@@ -67,14 +73,6 @@ type RenderPreset struct {
 	HUDMode string
 }
 
-// renderPresets is the single source of preset knowledge: encoder defaults,
-// filtergraph layout, default effects, feature flags, and grading. The first
-// entry is the product default.
-// renderPresets share the same proven render path (effects, encoder, feature
-// flags, 60fps); they differ only in the recording-stage
-// HUDMode, which is what the user actually sees as "Kill Feed" vs "Clean POV"
-// vs "Full HUD". The render stage never reads HUDMode (see RenderPreset.HUDMode);
-// it travels to zv-recorder --hud at record time.
 var renderPresets = []RenderPreset{
 	{
 		Name:           PresetViral60Clean,
@@ -103,6 +101,108 @@ var renderPresets = []RenderPreset{
 		VideoCRF:       StandardVideoCRF,
 		VideoPreset:    StandardVideoPreset,
 		EffectsPreset:  EffectsPresetViralAggressive,
+		HQFilters:      true,
+		AudioNormalize: true,
+		QualityChecks:  true,
+		CoverSheets:    true,
+		KillfeedSource: true,
+		HUDMode:        "deathnotices",
+	},
+	{
+		Name:           PresetPhonkEdit,
+		Label:          "Phonk Edit",
+		Description:    "Vertical beat-synced montage with a player title, radial zoom cuts and a colour drop on the first kill",
+		FPS:            60,
+		Width:          1080,
+		Height:         1920,
+		VideoCRF:       StandardVideoCRF,
+		VideoPreset:    StandardVideoPreset,
+		EffectsPreset:  EffectsPresetGameplayNative,
+		HQFilters:      true,
+		AudioNormalize: true,
+		QualityChecks:  true,
+		CoverSheets:    true,
+		KillfeedSource: true,
+		HUDMode:        "deathnotices",
+	},
+	{
+		Name:           PresetRedline,
+		Label:          "Redline",
+		Description:    "Beat-synced comic montage with red ink, kinetic type and fixed framing in velocity mode",
+		FPS:            60,
+		Width:          1080,
+		Height:         1920,
+		VideoCRF:       StandardVideoCRF,
+		VideoPreset:    StandardVideoPreset,
+		EffectsPreset:  EffectsPresetGameplayNative,
+		HQFilters:      true,
+		AudioNormalize: true,
+		QualityChecks:  true,
+		CoverSheets:    true,
+		KillfeedSource: true,
+		HUDMode:        "deathnotices",
+	},
+	{
+		Name:           PresetParallax,
+		Label:          "Parallax",
+		Description:    "Balanced AI depth of field with dimensional titles and cinematic cuts",
+		FPS:            60,
+		Width:          1080,
+		Height:         1920,
+		VideoCRF:       StandardVideoCRF,
+		VideoPreset:    StandardVideoPreset,
+		EffectsPreset:  EffectsPresetGameplayNative,
+		HQFilters:      true,
+		AudioNormalize: true,
+		QualityChecks:  true,
+		CoverSheets:    true,
+		KillfeedSource: true,
+		HUDMode:        "deathnotices",
+	},
+	{
+		Name:           PresetParallaxSoft,
+		Label:          "Parallax · Suave",
+		Description:    "Subtle AI depth of field with dimensional titles and cinematic cuts",
+		FPS:            60,
+		Width:          1080,
+		Height:         1920,
+		VideoCRF:       StandardVideoCRF,
+		VideoPreset:    StandardVideoPreset,
+		EffectsPreset:  EffectsPresetGameplayNative,
+		HQFilters:      true,
+		AudioNormalize: true,
+		QualityChecks:  true,
+		CoverSheets:    true,
+		KillfeedSource: true,
+		HUDMode:        "deathnotices",
+	},
+	{
+		Name:           PresetParallaxMax,
+		Label:          "Parallax · Intenso",
+		Description:    "Strong AI depth of field with dimensional titles and cinematic cuts",
+		FPS:            60,
+		Width:          1080,
+		Height:         1920,
+		VideoCRF:       StandardVideoCRF,
+		VideoPreset:    StandardVideoPreset,
+		EffectsPreset:  EffectsPresetGameplayNative,
+		HQFilters:      true,
+		AudioNormalize: true,
+		QualityChecks:  true,
+		CoverSheets:    true,
+		KillfeedSource: true,
+		HUDMode:        "deathnotices",
+	},
+	{
+		Name:           PresetRedlineCinema,
+		Label:          "Redline Cinema",
+		Description:    "Cinematic montage with a moving title mask, film colour, sound bridges and a stable frame",
+		FPS:            60,
+		Width:          1080,
+		Height:         1920,
+		VideoCRF:       StandardVideoCRF,
+		VideoPreset:    StandardVideoPreset,
+		EffectsPreset:  EffectsPresetGameplayNative,
 		HQFilters:      true,
 		AudioNormalize: true,
 		QualityChecks:  true,

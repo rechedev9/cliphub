@@ -79,6 +79,7 @@ export function shortEditNeedsCapture(recorded: ShortCaptureChoice, next: ShortC
   if (captureHud(recorded) !== captureHud(next) || portraitFraming(recorded.edit) !== portraitFraming(next.edit)) return true;
   if ((recorded.edit.deathReel === true) !== (next.edit.deathReel === true)) return true;
   if (next.edit.deathReel !== true && preRollOf(recorded.edit) !== preRollOf(next.edit)) return true;
+  if ((next.edit.capture120Fps === true) !== (recorded.edit.capture120Fps === true)) return true;
   if (next.edit.victimReplay === true && recorded.edit.victimReplay !== true) return true;
   const have = new Set(recorded.playIds);
   return next.playIds.some((id) => !have.has(id));

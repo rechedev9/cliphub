@@ -22,6 +22,20 @@ func decodeEdit(t *testing.T, edit tuiclient.ShortEdit) renderplan.EditRequest {
 	return req
 }
 
+func TestShortCaptureAndImpactChoices(t *testing.T) {
+	edit, err := resolveEdit(shortChoices{Capture120FPS: new(true), ImpactSound: new(true), KillEffect: "velocity"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := decodeEdit(t, edit)
+	if !got.Capture120FPS || !got.ImpactSound || got.KillEffect != "velocity" || got.Validate() != nil {
+		t.Fatalf("edit: %+v", got)
+	}
+	if _, err := resolveEdit(shortChoices{Format: "landscape-16x9", ImpactSound: new(true)}); err == nil {
+		t.Fatal("impact_sound accepted for landscape")
+	}
+}
+
 func TestResolveEditDefaultsMatchProduct(t *testing.T) {
 	edit, err := resolveEdit(shortChoices{})
 	if err != nil {

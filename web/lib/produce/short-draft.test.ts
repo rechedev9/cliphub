@@ -1,9 +1,64 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clearShortDraft, defaultShortSettings, loadShortDraft, parseShortDraft, saveShortDraft, shortDraftKey, summaryDraftId } from './short-draft.ts';
+import { clearShortDraft, defaultShortSettings, loadShortDraft, parseShortDraft, saveShortDraft, shortPresetSettings, shortDraftKey, summaryDraftId } from './short-draft.ts';
 
 const defaults = defaultShortSettings([]);
 const draft = { ...defaults, version: 1, selectedIds: ['r1', 'r2'], musicDecided: true };
+test('Phonk Edit suggests a track once and respects silence or a custom track', () => {
+  const suggested = shortPresetSettings(defaults, 'phonk-edit');
+  assert.equal(suggested.songId, 'pressao-do-grave');
+  assert.equal(suggested.editConfig?.killEffect, 'velocity');
+  assert.equal(suggested.editConfig?.transition, 'zoom-whip');
+  assert.equal(shortPresetSettings(draft, 'phonk-edit').songId, undefined);
+  assert.equal(shortPresetSettings({ ...draft, songId: 'custom' }, 'phonk-edit').musicVolume, undefined);
+  assert.deepEqual(shortPresetSettings(defaults, 'clean-pov-60'), { variant: 'clean-pov-60' });
+});
+
+test('leaving Phonk Edit undoes only suggestions that have not been edited', () => {
+  const active = { ...defaults, ...shortPresetSettings(defaults, 'phonk-edit') };
+  const restored = parseShortDraft({ ...active, version: 1 }, new Set<string>());
+  assert.ok(restored);
+  const clean = shortPresetSettings(restored, 'clean-pov-60');
+  assert.equal(clean.songId, null);
+  assert.deepEqual(clean.editConfig, defaults.editConfig);
+  const custom = shortPresetSettings({ ...active, songId: 'custom' }, 'clean-pov-60');
+  assert.equal(custom.songId, undefined);
+});
+
+test('Redline switches from Phonk without inheriting zoom and restores explicit choices on exit', () => {
+  const previous = { ...defaults, editConfig: { ...defaults.editConfig, killEffect: 'shake' as const } };
+  const active = { ...previous, ...shortPresetSettings(previous, 'phonk-edit') };
+  const red = { ...active, ...shortPresetSettings(active, 'redline') };
+  assert.equal(red.songId, 'tropa-na-bruma');
+  assert.equal(red.editConfig.killEffect, 'velocity');
+  assert.equal(red.editConfig.transition, 'cut');
+  const saved = parseShortDraft({ ...red, version: 1 }, new Set<string>());
+  assert.ok(saved);
+  assert.deepEqual(shortPresetSettings(saved, 'clean-pov-60').editConfig, previous.editConfig);
+  assert.equal(shortPresetSettings({ ...active, songId: 'custom' }, 'redline').songId, undefined);
+  assert.equal(shortPresetSettings(draft, 'redline').songId, undefined);
+});
+
+test('Cinema keeps a custom song and resets Phonk zoom', () => {
+  const phonk = { ...defaults, ...shortPresetSettings(defaults, 'phonk-edit'), songId: 'custom' };
+  const cinema = { ...phonk, ...shortPresetSettings(phonk, 'redline-cinema') };
+  assert.equal(cinema.songId, 'custom');
+  assert.equal(cinema.editConfig.transition, 'cut');
+  assert.equal(cinema.editConfig.killEffect, 'velocity');
+});
+
+test('Parallax intensity changes preserve music, capture rate and explicit edits', () => {
+  const active = { ...defaults, ...shortPresetSettings(defaults, 'parallax') };
+  assert.equal(active.songId, 'tropa-na-bruma');
+  assert.equal(active.editConfig.killEffect, 'velocity');
+  assert.equal(active.editConfig.transition, 'cut');
+  const custom = { ...active, songId: 'custom', editConfig: { ...active.editConfig, capture120Fps: true } };
+  for (const variant of ['parallax-soft', 'parallax-max']) {
+    assert.deepEqual(shortPresetSettings(custom, variant), { variant });
+    assert.equal(shortPresetSettings(draft, variant).songId, undefined);
+  }
+});
+
 const validIds = new Set(['r1']);
 
 test('rejects incompatible versions and malformed selection containers', () => {

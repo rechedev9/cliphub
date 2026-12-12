@@ -13,6 +13,9 @@ import (
 // The player labels and grenade trails go with their world track (shortDataArgs).
 func shortOverlayArgs(edit renderplan.EditRequest) []string {
 	var args []string
+	if edit.ImpactSound {
+		args = append(args, "--impact-sound")
+	}
 	if edit.VictimReplay {
 		args = append(args, "--victim-replay")
 		if edit.VictimReplaySpeed != 0 {

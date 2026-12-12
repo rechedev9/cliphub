@@ -26,6 +26,18 @@ function edit(overrides: Partial<EditConfig> = {}): EditConfig {
   };
 }
 
+test('120 FPS and impact options survive drafts and version edits without changing old defaults', () => {
+  const saved = coerceEditConfig(edit({ capture120Fps: true, impactSound: true, killEffect: 'velocity' }));
+  const body = buildEditRequest(saved);
+  assert.equal(body.capture_120fps, true);
+  assert.equal(body.impact_sound, true);
+  const reopened = parseEffectiveEditConfig(body);
+  assert.equal(reopened?.capture120Fps, true);
+  assert.equal(reopened?.impactSound, true);
+  assert.equal(buildEditRequest(edit()).capture_120fps, undefined);
+  assert.equal(buildEditRequest(edit()).impact_sound, undefined);
+});
+
 test('buildEditRequest persists family with the style so a later render cannot forget it', () => {
   const keyDrop = buildEditRequest(edit({ keyDropStyle: 'tigerr', keyDropCode: 'zackcsgo' }));
   assert.equal(keyDrop.keydrop_family, 'KEYDROP');

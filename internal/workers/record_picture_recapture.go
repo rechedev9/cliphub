@@ -41,6 +41,9 @@ func buildRecorderArgs(
 	if portraitSafeKillfeed {
 		args = append(args, "--portrait-safe-killfeed")
 	}
+	if expectedStream.FPS > 0 && expectedStream.FPS != recording.DefaultStreamConfig().FPS {
+		args = append(args, "--fps", fmt.Sprint(expectedStream.FPS))
+	}
 	if expectedStream.VictimReplay {
 		args = append(args, "--victim-replay")
 	}

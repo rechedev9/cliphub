@@ -25,6 +25,8 @@ type renderEditRequest struct {
 	SeparateShorts      *bool               `json:"separate_shorts"`
 	VoiceComms          *bool               `json:"voice_comms"`
 	VoiceVolume         *float64            `json:"voice_volume"`
+	Capture120FPS       *bool               `json:"capture_120fps,omitempty"`
+	ImpactSound         *bool               `json:"impact_sound,omitempty"`
 	NativeHUD           *bool               `json:"native_hud"`
 	VictimReplay        *bool               `json:"victim_replay"`
 	VictimReplaySpeed   *float64            `json:"victim_replay_speed"`
@@ -117,6 +119,12 @@ func (r renderEditRequest) merge(base renderplan.EditRequest) renderplan.EditReq
 	if r.VoiceVolume != nil {
 		v := *r.VoiceVolume
 		base.VoiceVolume = &v
+	}
+	if r.Capture120FPS != nil {
+		base.Capture120FPS = *r.Capture120FPS
+	}
+	if r.ImpactSound != nil {
+		base.ImpactSound = *r.ImpactSound
 	}
 	if r.NativeHUD != nil {
 		base.NativeHUD = *r.NativeHUD

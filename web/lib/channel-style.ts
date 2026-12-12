@@ -46,6 +46,8 @@ export type ShortChannelStyle = {
   end_card?: string;
   cover_card?: string;
   cover_strategy?: EditConfig['coverStrategy'];
+  capture_120fps?: boolean;
+  impact_sound?: boolean;
   victim_replay: boolean;
   victim_replay_speed?: VictimReplaySpeed;
   voice_comms: boolean;
@@ -139,6 +141,8 @@ function parseShortChannelStyle(value: unknown): ShortChannelStyle | undefined {
     player_labels: value.player_labels === true,
     grenade_trails: value.grenade_trails === true,
     stats_card: value.stats_card === true,
+    ...(value.capture_120fps === true ? { capture_120fps: true } : {}),
+    ...(value.impact_sound === true ? { impact_sound: true } : {}),
     victim_replay: value.victim_replay === true,
     voice_comms: value.voice_comms === true,
     subtitles: value.subtitles === true,

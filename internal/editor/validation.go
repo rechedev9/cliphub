@@ -66,6 +66,10 @@ func ValidateSourceArtifact(artifact recording.RecordingArtifact, stream recordi
 	if artifact.ProbeError != "" {
 		return []string{fmt.Sprintf("source %s probe failed: %s", artifact.SegmentID, artifact.ProbeError)}
 	}
+	fps := stream.FPS
+	if fps <= 0 {
+		fps = recording.DefaultStreamConfig().FPS
+	}
 	if stream.Width <= 0 || stream.Height <= 0 {
 		stream = recording.DefaultStreamConfig()
 	}
@@ -73,8 +77,8 @@ func ValidateSourceArtifact(artifact recording.RecordingArtifact, stream recordi
 	if artifact.Width != 0 && artifact.Height != 0 && (artifact.Width != width || artifact.Height != height) {
 		warnings = append(warnings, fmt.Sprintf("source %s resolution = %dx%d, want %dx%d", artifact.SegmentID, artifact.Width, artifact.Height, width, height))
 	}
-	if artifact.FrameRate != "" && !frameRateMatches(artifact.FrameRate, 60) {
-		warnings = append(warnings, fmt.Sprintf("source %s frame_rate = %q, want 60fps", artifact.SegmentID, artifact.FrameRate))
+	if artifact.FrameRate != "" && !frameRateMatches(artifact.FrameRate, float64(fps)) {
+		warnings = append(warnings, fmt.Sprintf("source %s frame_rate = %q, want %dfps", artifact.SegmentID, artifact.FrameRate, fps))
 	}
 	return warnings
 }

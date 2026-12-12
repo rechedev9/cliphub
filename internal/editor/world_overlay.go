@@ -102,5 +102,5 @@ func worldOverlayFilter(short ShortEdit, segmentID string) string {
 
 // sourceVideoFilter is VideoFilter for a single-clip Short, with the world overlay drawn first.
 func sourceVideoFilter(short ShortEdit) string {
-	return worldOverlayFilter(short, short.SegmentID) + VideoFilter(short)
+	return worldOverlayFilter(short, short.SegmentID) + velocityFilter(short, short.Kills, short.DurationSeconds) + VideoFilter(short)
 }

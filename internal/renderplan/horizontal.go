@@ -10,6 +10,7 @@ type ShortCapture struct {
 
 // The generate_short ids of the options HorizontalEdit leaves out of the 16:9 summary.
 const (
+	DroppedImpactSound      = "impact_sound"
 	DroppedVerticalHUD      = "vertical_hud"
 	DroppedCenteredKillfeed = "centered_killfeed"
 	DroppedStatsCard        = "stats_card"
@@ -34,13 +35,14 @@ func HorizontalEdit(short EditRequest, capture ShortCapture) (EditRequest, []str
 	for _, option := range []struct {
 		id string
 		on bool
-	}{{DroppedStatsCard, short.StatsCard}, {DroppedRadar, short.Radar}, {DroppedKillCounter, short.KillCounter},
+	}{{DroppedImpactSound, short.ImpactSound}, {DroppedStatsCard, short.StatsCard}, {DroppedRadar, short.Radar}, {DroppedKillCounter, short.KillCounter},
 		{DroppedPlayerCards, short.OpeningCard != "" || short.EndCard != "" || short.CoverCard != ""}} {
 		if option.on {
 			dropped = append(dropped, option.id)
 		}
 	}
 	next := short
+	next.ImpactSound = false
 	next.Format, next.MatchRecap, next.DeathReel, next.SeparateShorts = FormatLandscape16x9, false, false, false
 	next.HookVariants = nil
 	next.VerticalHUD, next.VerticalHUDTheme, next.CenteredKillfeed, next.StatsCard, next.KillCounter = false, "", false, false, false

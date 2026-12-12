@@ -3189,11 +3189,8 @@ func tryDecodeStoredRecordingResult(store storage.Storage, id uuid.UUID) (record
 // dimensions, CRF, deathnotice safe zone and lifetime), so worker idempotency
 // changes automatically when any output-affecting recorder default changes.
 func normalizedRecordingStream(plan *killplan.Plan, choice recording.StreamConfig) (recording.StreamConfig, error) {
-	stream := recording.DefaultStreamConfig()
-	stream.HUDMode = choice.HUDMode
-	stream.PortraitSafeKillfeed = choice.PortraitSafeKillfeed
-	stream.Encoder = choice.Encoder
-	stream.VictimReplay = choice.VictimReplay
+	stream := choice
+	stream.Mode = recording.DefaultStreamConfig().Mode
 	normalized, err := recording.NewPlanFromKillPlan(*plan, "profile.dem", "profile", stream)
 	if err != nil {
 		return recording.StreamConfig{}, err

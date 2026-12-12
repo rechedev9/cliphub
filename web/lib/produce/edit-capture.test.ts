@@ -42,6 +42,10 @@ const recorded: ShortCaptureChoice = { playIds: ['a', 'b', 'c'], hudMode: 'death
 
 test('a Short edit records again only for what its capture lacks', () => {
   const edit = (patch: Partial<EditConfig>): EditConfig => ({ ...recorded.edit, ...patch });
+  const fast = { ...recorded, edit: edit({ capture120Fps: true }) };
+  assert.equal(shortEditNeedsCapture(recorded, fast), true);
+  assert.equal(shortEditNeedsCapture(fast, recorded), true);
+  assert.equal(shortEditNeedsCapture(recorded, { ...recorded, edit: edit({ killEffect: 'velocity', impactSound: true }) }), false);
   assert.equal(shortEditNeedsCapture(recorded, { ...recorded, playIds: ['c', 'a'] }), false, 'fewer plays reuse their clips');
   assert.equal(shortEditNeedsCapture(recorded, { ...recorded, edit: edit({ killEffect: 'glitch', transition: 'whip', intro: true }) }), false, 'effects are render only');
   assert.equal(shortEditNeedsCapture(recorded, { ...recorded, playIds: ['a', 'd'] }), true, 'a new play');

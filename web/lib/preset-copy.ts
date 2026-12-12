@@ -6,6 +6,15 @@ export const NATIVE_HUD_LABEL = 'Nativo CS2 (radar, vida, killfeed)';
 export const PRESET_DESCRIPTION_ES: Record<string, string> = {
   'viral-60-clean':
     'Edición viral limpia por defecto: POV a 60fps sin HUD que conserva el kill feed del juego, con un zoom rápido en cada baja.',
+  parallax: 'El foco pasa del primer plano a la jugada. Títulos con volumen y cortes al ritmo de la música.',
+  'parallax-soft': 'Desenfoque suave para mantener más detalle del escenario.',
+  'parallax-max': 'Cambios de foco más marcados y mayor separación entre planos.',
+  'redline-cinema':
+    'Montaje de cine con el nombre del jugador sobre la acción, color de película y sonido continuo entre planos.',
+  redline:
+    'Estilo de cómic en tinta roja con cortes al ritmo de la pista y cámara lenta sin zoom en las bajas.',
+  'phonk-edit':
+    'El color entra con la primera baja. El montaje ajusta las pausas al ritmo de la pista que elijas.',
   'clean-pov-60':
     'POV en primera persona totalmente sin HUD: zoom cinematográfico en cada baja, sin HUD ni kill feed del juego.',
   'full-hud-60':

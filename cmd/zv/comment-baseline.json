@@ -388,7 +388,7 @@
   "internal/editor/metadata.go": 2,
   "internal/editor/multi_pov.go": 7,
   "internal/editor/player_cards.go": 7,
-  "internal/editor/preset.go": 38,
+  "internal/editor/preset.go": 30,
   "internal/editor/preset_test.go": 3,
   "internal/editor/progress.go": 3,
   "internal/editor/publish.go": 7,

@@ -267,6 +267,7 @@ func buildManifest(result recording.RecordingResult, opts ManifestOptions) (Mani
 			coverTime = coverTimeSecondsForSmoke(smokes[0], duration)
 		}
 		edit := ShortEdit{
+			ImpactSound:         opts.ImpactSound,
 			Index:               index,
 			SegmentID:           segment.ID,
 			Preset:              preset,
@@ -354,17 +355,12 @@ func buildManifest(result recording.RecordingResult, opts ManifestOptions) (Mani
 	if len(manifest.Shorts) == 0 {
 		manifest.Warnings = append(manifest.Warnings, "segment selection produced no shorts")
 	}
-	if err := applyEffectsToManifest(&manifest, effectsSource, opts.FFmpegPath, opts.KillfeedFrameProbe); err != nil {
-		return manifest, err
-	}
-	return manifest, nil
+	err = finishShortManifest(&manifest, effectsSource, opts)
+	return manifest, err
 }
 
 func resolveCoverSheets(presetValue, optionValue, optionSet bool) bool {
-	if optionSet || optionValue {
-		return optionValue
-	}
-	return presetValue
+	return optionValue || !optionSet && presetValue
 }
 
 func uniqueSegmentIDs(ids []string) []string {
@@ -510,6 +506,7 @@ func buildCompiledShort(result recording.RecordingResult, opts ManifestOptions, 
 	duration := cursor
 	coverTime := coverTimeSeconds(kills, duration)
 	short := ShortEdit{
+		ImpactSound:            opts.ImpactSound,
 		Index:                  1,
 		SegmentID:              segmentID,
 		Preset:                 c.Preset,

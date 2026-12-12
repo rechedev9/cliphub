@@ -5,7 +5,8 @@ import { cn } from '@/lib/utils';
 
 const PRESET_HUD: Record<string, string> = {
   'viral-60-clean': 'deathnotices', 'viral-aggressive-60': 'deathnotices',
-  'clean-pov-60': 'clean', 'full-hud-60': 'gameplay',
+  parallax: 'deathnotices', 'parallax-soft': 'deathnotices', 'parallax-max': 'deathnotices',
+  'redline-cinema': 'deathnotices', redline: 'deathnotices', 'phonk-edit': 'deathnotices', 'clean-pov-60': 'clean', 'full-hud-60': 'gameplay',
 };
 
 /** The HUD a style records: CS2's full HUD, only its kill feed, or none. */
@@ -49,6 +50,44 @@ export function PresetScene({ preset, feed = true, map = 'de_ancient', centered 
           <rect x="71" y={y + 3} width="12" height="2" fill="#f4b873" />
         </g>
       )) : null}
+      {preset.name.startsWith('parallax') ? (
+        <g>
+          <rect width="90" height="160" fill="#391c0c" opacity=".34" />
+          <g transform="skewY(-6)" fontSize="21" fontWeight="950" textAnchor="middle">
+            <text x="48" y="71" textLength="76" lengthAdjust="spacingAndGlyphs" fill="#561e14">FOCUS</text>
+            <text x="44" y="68" textLength="76" lengthAdjust="spacingAndGlyphs" fill="#ff6741">FOCUS</text>
+          </g>
+          <path d="M75 0H90V160H69Z" fill="#272527" opacity=".85" style={{ filter: 'blur(2px)' }} />
+        </g>
+      ) : null}
+      {preset.name === 'redline-cinema' ? (
+        <g>
+          <rect width="90" height="160" fill="#141317" opacity=".66" />
+          <path d="M0 0H90V39H0ZM0 118H90V160H0Z" fill="#0c0d0e" />
+          <path d="M0 77H90" stroke="#fb3927" strokeWidth="1.5" />
+          <text x="45" y="84" textLength="82" lengthAdjust="spacingAndGlyphs" fontWeight="950" textAnchor="middle" fill="#f3e5c7" fontSize="27">CINEMA</text>
+          <path d="M32 91H58" stroke="#fc3320" strokeWidth="2" />
+        </g>
+      ) : null}
+      {preset.name === 'redline' ? (
+        <g>
+          <rect width="90" height="160" fill="#ed2816" opacity=".62" />
+          <path d="M0 50L90 32V62L0 77Z M0 81L90 67V68L0 83Z M0 115L68 93L0 121Z M90 85L62 89L90 81Z" fill="#140f15" />
+          <text x="45" y="61" fill="#fff5db" transform="rotate(-10 45 56)" fontWeight="950" fontStyle="italic" textAnchor="middle" fontSize="16">REDLINE</text>
+          <path d="M0 131L90 113V116L0 135Z M5 139L85 122L0 147Z" fill="#ffefdc" />
+        </g>
+      ) : null}
+      {preset.name === 'phonk-edit' ? (
+        <g>
+          <rect width="90" height="160" fill="#151126" opacity=".46" />
+          <path d="M0 26L26 57M90 26L64 57M0 134L26 103M90 134L64 103" stroke="#62f4fe" strokeWidth="3" opacity=".45" />
+          <g fontSize="18" fontStyle="italic" fontWeight="900" textAnchor="middle">
+            <text x="43" y="86" fill="#ff2661">PHONK</text>
+            <text x="47" y="86" fill="#00ddee">PHONK</text>
+            <text x="45" y="85" fill="#efff57">PHONK</text>
+          </g>
+        </g>
+      ) : null}
       {aggressive ? <path d="M0 88H90M0 91H90" stroke="#ff2d78" opacity=".35" /> : null}
     </>
   );

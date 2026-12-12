@@ -68,6 +68,8 @@ type ShortStyle struct {
 	EndCard           string   `json:"end_card,omitempty"`
 	CoverCard         string   `json:"cover_card,omitempty"`
 	CoverStrategy     string   `json:"cover_strategy,omitempty"`
+	Capture120FPS     bool     `json:"capture_120fps,omitempty"`
+	ImpactSound       bool     `json:"impact_sound,omitempty"`
 	VictimReplay      bool     `json:"victim_replay"`
 	VictimReplaySpeed float64  `json:"victim_replay_speed,omitempty"`
 	VoiceComms        bool     `json:"voice_comms"`

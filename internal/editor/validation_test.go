@@ -7,6 +7,19 @@ import (
 	"github.com/rechedev9/cliphub/internal/recording"
 )
 
+func TestShortSourceChecksCaptureFPSIndependentlyOfOutput(t *testing.T) {
+	stream := recording.DefaultStreamConfig()
+	stream.FPS = 120
+	source := recording.RecordingArtifact{FrameRate: "120/1"}
+	if warnings := ValidateSourceArtifact(source, stream); len(warnings) != 0 {
+		t.Fatal(warnings)
+	}
+	source.FrameRate = "60/1"
+	if warnings := ValidateSourceArtifact(source, stream); len(warnings) != 1 || !strings.Contains(warnings[0], "want 120fps") {
+		t.Fatal(warnings)
+	}
+}
+
 func TestValidateShortArtifactWarnsWhenTooLongForYouTubeShorts(t *testing.T) {
 	warnings := validateShortArtifact(recording.RecordingArtifact{
 		SegmentID:       "seg-long",

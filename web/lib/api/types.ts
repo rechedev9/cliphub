@@ -328,6 +328,8 @@ export type EditConfig = {
   subtitles?: boolean;
   /** Phrase ids of the demo transcript this video leaves out. */
   subtitlesHidden?: string[];
+  capture120Fps?: boolean;
+  impactSound?: boolean;
   nativeHud: boolean;
   /** Shorts only: replay each play's last kill from the victim, at victimReplaySpeed. */
   victimReplay?: boolean;

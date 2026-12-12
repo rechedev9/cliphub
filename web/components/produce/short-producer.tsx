@@ -23,7 +23,7 @@ import {
 } from '@/lib/produce/copy';
 import { addWithoutClashes, BEST_MOMENTS_TARGET_SECONDS, bestMomentsEdit, clashingPlay } from '@/lib/produce/multi-pov';
 import { autoPovNotes, autoPovSummary, fetchAutoPov } from '@/lib/produce/auto-pov';
-import { defaultShortSettings } from '@/lib/produce/short-draft';
+import { defaultShortSettings, isParallax, shortPresetSettings } from '@/lib/produce/short-draft';
 import { preRollOf, preRolledPlays, preRolledSelection, timelineSelection, withPreRoll } from '@/lib/produce/pre-roll';
 import { summaryStyle, withoutOnePlayerOptions, withSummaryStyle } from '@/lib/produce/summary-style';
 import {
@@ -93,6 +93,7 @@ import { ShortHero } from './short-hero';
 import { roundOrdinals } from '@/lib/produce/round-ordinals';
 import { playsInRounds, roundListLabel } from '@/lib/library/analysis-video';
 import { ShortStyleComparison } from './short-style-comparison';
+import { ShortStyleControls } from './short-style-controls';
 import { ShortPreview } from './short-preview';
 import { PlayFilters } from './play-filters';
 import { AutoShortsDialog } from './auto-shorts-dialog';
@@ -235,6 +236,8 @@ export function ShortProducer({
   const hiddenSelected = selectedPlays.filter((play) => !visibleIds.has(play.id)).length;
   const codeMissing = missingAffiliateCode(editConfig);
   const visiblePresets = presets === null ? null : shortsPresetsForFormat(presets, format);
+  const styleChoices = visiblePresets?.filter((p) => !isParallax(p.name) || p.name === 'parallax') ?? [];
+  const selectedStyle = isParallax(variant) ? 'parallax' : variant;
   const presetsFailed = visiblePresets !== null && visiblePresets.length === 0;
 
   const clashes = useMemo(() => {
@@ -290,7 +293,7 @@ export function ShortProducer({
   }
   const [space, setSpace] = useState<SpaceCheck | null>(null);
   const renderSeconds = Math.round(estimatedSeconds);
-  const captureSeconds = needsCapture === false ? 0 : renderSeconds;
+  const captureSeconds = needsCapture === false ? 0 : renderSeconds * (editConfig.capture120Fps ? 2 : 1);
   useEffect(() => {
     if (renderSeconds === 0) return;
     const controller = new AbortController();
@@ -369,7 +372,8 @@ export function ShortProducer({
 
   function chooseVariant(nextVariant: string): void {
     if (busy) return;
-    updateSettings({ variant: selectShortsPreset(nextVariant, format, presets ?? []).variant });
+    const selected = selectShortsPreset(nextVariant, format, presets ?? []).variant;
+    updateSettings((cur) => shortPresetSettings(cur, selected));
   }
 
   function onChooseSong(chosenId: string, chosenTitle: string): void {
@@ -782,18 +786,19 @@ export function ShortProducer({
               {!presetsFailed && !ownStyle ? (
                 <Select
                   id="short-preset"
-                  value={variant ?? ''}
+                  value={selectedStyle ?? ''}
                   disabled={busy || visiblePresets === null}
                   onChange={(event) => chooseVariant(event.target.value)}
                 >
                   {visiblePresets === null ? <option value="">Cargando estilos…</option> : null}
-                  {(visiblePresets ?? []).map((preset) => (
+                  {styleChoices.map((preset) => (
                     <option key={preset.name} value={preset.name}>
                       {preset.label}
                     </option>
                   ))}
                 </Select>
               ) : null}
+              {!ownStyle && <ShortStyleControls variant={variant} disabled={busy} onSelect={chooseVariant} />}
               {shownPreset?.hudMode === 'clean' && !landscape && (editConfig.centeredKillfeed || editConfig.verticalHud) ? (
                 <p className="text-xs text-(--sp-ink-2)">
                   CS2 se graba sin HUD. Studio añade la kill feed centrada. Puedes desactivarla en «Textos y gráficos».
@@ -936,8 +941,8 @@ export function ShortProducer({
 
       <SongPickerDialog duration={batch ? Math.max(0, ...cues.map((cue) => cue.seconds)) : estimatedSeconds} open={songOpen} onOpenChange={setSongOpen} onChoose={onChooseSong} selectedSongId={songId} />
       <ShortStyleComparison map={match.map} centered={!landscape && !deathReel && (editConfig.centeredKillfeed === true || editConfig.verticalHud === true)}
-        presets={visiblePresets ?? []} selected={variant} busy={busy} onSelect={(name) => {
-        chooseVariant(name);
+        presets={styleChoices} selected={selectedStyle} busy={busy} onSelect={(name) => {
+        if (name !== selectedStyle) chooseVariant(name);
         setStylesOpen(false);
       }} />
     </Dialog>
