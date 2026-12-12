@@ -3,6 +3,7 @@ package httpapi
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/rechedev9/cliphub/internal/moments"
@@ -37,6 +38,21 @@ func (h *Handlers) GetShortsBatch(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		internalError(w, "apply personal ranking", err)
 		return
+	}
+	if ids := r.URL.Query()["candidate_id"]; ids != nil {
+		if len(ids) > 200 {
+			writeError(w, http.StatusBadRequest, "at most 200 candidates")
+			return
+		}
+		allowed := make(map[string]bool, len(ids))
+		for _, id := range ids {
+			allowed[id] = true
+		}
+		ranked = slices.DeleteFunc(ranked, func(m moments.Moment) bool { return !allowed[m.SegmentID] })
+		if len(ranked) != len(ids) {
+			writeError(w, http.StatusBadRequest, "unknown or repeated candidate_id")
+			return
+		}
 	}
 	picked := moments.PickBatch(ranked, opts)
 	out := shortsBatchResponse{MinScore: opts.MinScore, Limit: opts.Limit, SegmentIDs: make([]string, 0, len(picked)), Moments: picked}

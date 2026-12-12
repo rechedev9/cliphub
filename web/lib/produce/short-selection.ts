@@ -81,14 +81,20 @@ export function autoPickBestPlays(
   return picked;
 }
 
-type OverTargetInput = { totalSeconds: number; targetSeconds: number; /** What the victim replay adds to the total. */ replaySeconds: number; short: boolean };
+type OverTargetInput = { totalSeconds: number; targetSeconds: number; /** What the victim replay adds to the total. */ replaySeconds: number; short: boolean; deathReel?: boolean };
 
 /** Why the video runs past its target and what to do; names the victim replay when it is the cause. */
-export function overTargetNotice({ totalSeconds, targetSeconds, replaySeconds, short }: OverTargetInput): string | null {
+export function overTargetNotice({ totalSeconds, targetSeconds, replaySeconds, short, deathReel }: OverTargetInput): string | null {
   if (totalSeconds <= targetSeconds) return null;
+  const excess = (limit: number) => totalSeconds - limit < 0.5 ? 'menos de 1 s' : formatClock(totalSeconds - limit);
+  if (short && totalSeconds > 180) {
+    const action = deathReel ? 'Ajustar a 1 min' : 'Elegir las mejores (1 min)';
+    return `Supera los 3 min por ${excess(180)}. Pulsa «${action}» o reduce la selección.`;
+  }
   const over = targetSeconds === SHORT_TARGET_SECONDS ? 'Pasa del minuto' : `Pasa de ${formatClock(targetSeconds)}`;
   const video = short ? 'un Short' : 'un vídeo';
   const replay = Math.round(replaySeconds);
+  if (short && replay <= 0) return `Superas el objetivo por ${excess(targetSeconds)}. Reduce la selección o conserva la duración actual.`;
   if (replay <= 0) return `${over}: quita una jugada o acepta ${video} más largo.`;
   if (totalSeconds - replaySeconds <= targetSeconds) {
     return `${over} por la repetición desde la víctima (+${replay} s): quítala, súbele la velocidad o quita una jugada.`;

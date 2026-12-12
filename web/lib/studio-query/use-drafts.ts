@@ -8,14 +8,14 @@ function isDesktop(): boolean {
   return currentEdition() === 'desktop';
 }
 
-export function useRecentDrafts(limit = 8, options?: { readonly enabled?: boolean }) {
+export function useRecentDrafts(limit: number | 'all' = 8, options?: { readonly enabled?: boolean }) {
   const queryClient = useQueryClient();
   const query = useQuery<StudioDraftEntry[], unknown, StudioDraftEntry[]>({
     queryKey: studioQueryKeys.drafts.recent,
     queryFn: () => listStudioDrafts(),
-    select: (drafts) => drafts.slice(0, limit),
+    select: (drafts) => limit === 'all' ? drafts : drafts.slice(0, limit),
     enabled: isDesktop() && (options?.enabled ?? true),
-    staleTime: 5_000,
+    staleTime: 0,
   });
 
   const pruneOrphans = useCallback(

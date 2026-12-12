@@ -425,6 +425,11 @@ export function isFullDemoSnapshot(value: unknown): value is FullDemoSnapshot {
 export function fullDemoOptionsKey(options: FullDemoOptions): string {
   return canonicalJSON(options);
 }
+export function fullDemoTimingKey({ rounds, editorial, hook, transitions, bumpers, overlays, round_titles }: FullDemoOptions): string {
+  const { halftime, roster, scoreboard } = overlays;
+  return canonicalJSON({ rounds, editorial, hook, transitions, bumpers, halftime, roster, scoreboard, round_titles });
+}
+
 function canonicalJSON(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalJSON).join(',')}]`;
   if (record(value)) return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalJSON(value[key])}`).join(',')}}`;
@@ -495,8 +500,19 @@ const cameraCandidatesShape = object({
   candidates: array(cameraCandidate, 200),
 });
 export type FullDemoCameraCandidates = Guarded<typeof cameraCandidatesShape>;
+export const isFullDemoEstimate = object({
+  duration_seconds: integer,
+  capture_seconds: integer,
+  camera_seconds: integer,
+  processing_seconds_at_1x: integer,
+  needed_bytes: integer,
+});
+export type FullDemoEstimate = Guarded<typeof isFullDemoEstimate>;
 // `capture` comes with a saved plan: whether rendering it again opens CS2.
-const captureShape = object({ needed: boolean, missing_rounds: array(integer, 1000), missing_cameras: array(string, 100), omitted_cameras: array(string, 100), space: object({ free_bytes: integer, needed_bytes: integer, short: boolean }) }, ['missing_cameras', 'omitted_cameras', 'space']);
+const captureShape = object({
+  needed: boolean, missing_rounds: array(integer, 1000), missing_cameras: array(string, 100), omitted_cameras: array(string, 100),
+  space: object({ free_bytes: integer, needed_bytes: integer, short: boolean }), estimate: isFullDemoEstimate,
+}, ['missing_cameras', 'omitted_cameras', 'space', 'estimate']);
 const envelopeShape = object({ document: nullable(documentShape), defaults: isFullDemoOptions, pro_players: array(proPlayer, 500), compatibility: oneOf('legacy-until-planned-and-approved', 'editorial-v1'), capture: captureShape, second_camera_candidates: cameraCandidatesShape, library_match_id: uuid }, ['pro_players', 'capture', 'second_camera_candidates', 'library_match_id']);
 export type FullDemoPlanEnvelope = Guarded<typeof envelopeShape>;
 export async function loadFullDemoPlan(jobId: string, signal?: AbortSignal): Promise<FullDemoPlanEnvelope> {

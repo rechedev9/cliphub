@@ -99,6 +99,7 @@ type streamPlanOut struct {
 }
 
 type editStreamPlanIn struct {
+	GameplayCrop      *cropOut           `json:"gameplay_crop,omitempty" jsonschema:"source area for the gameplay in all Shorts, x y width height normalized to 0..1. Solo juego centers a 9:16 frame inside it. Use x=0 y=0 width=1 height=1 to reset"`
 	ID                string             `json:"id" jsonschema:"stream_id"`
 	ExpectedUpdatedAt string             `json:"expected_updated_at" jsonschema:"updated_at from get_stream_edit_plan; the save fails when the plan changed after that"`
 	Clips             *[]planClipArg     `json:"clips,omitempty" jsonschema:"the full new list of moments in render order; it replaces the saved list, so send back the moments and edits to keep. Leave it out to keep the moments"`
@@ -138,7 +139,7 @@ func registerStreamPlanTools(server *mcp.Server, s *studio) {
 
 	mcp.AddTool(server, &mcp.Tool{Name: "edit_stream_plan",
 		Description: "Change a stream's edit plan without rendering, as the stream editor in Studio does: add, remove, trim, retitle or reorder the moments " +
-			"and set each moment's speed, audio, fades and text (Revisar in Studio, for each moment of the selected Short); join two or more moments into one Short with groups, or separate them; set the streamer banner, the affiliate banner, the music, the kill feed and the effects. " +
+			"and set each moment's speed, audio, fades and text (Revisar in Studio, for each moment of the selected Short); join two or more moments into one Short with groups, or separate them; reframe the gameplay with gameplay_crop; set the streamer banner, the affiliate banner, the music, the kill feed and the effects. " +
 			"Each field given replaces that part of the plan; fields left out stay as saved. Call get_stream_edit_plan first and pass its updated_at as expected_updated_at: " +
 			"the save fails if the plan changed since, so read it again and redo the change. render_stream then renders the saved plan. Returns the saved plan."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in editStreamPlanIn) (*mcp.CallToolResult, streamPlanOut, error) {
@@ -148,8 +149,8 @@ func registerStreamPlanTools(server *mcp.Server, s *studio) {
 			if _, err := planTime(in.ExpectedUpdatedAt); err != nil {
 				return nil, streamPlanOut{}, errors.New("expected_updated_at must be the updated_at get_stream_edit_plan returned")
 			}
-			if in.Clips == nil && in.Groups == nil && in.StreamerBanner == nil && in.KeyDropBanner == nil && in.Music == nil && in.KillFeed == nil && in.Effects == nil {
-				return nil, streamPlanOut{}, errors.New("nothing to change: set clips, groups, streamer_banner, keydrop_banner, music, kill_feed or effects")
+			if in.GameplayCrop == nil && in.Clips == nil && in.Groups == nil && in.StreamerBanner == nil && in.KeyDropBanner == nil && in.Music == nil && in.KillFeed == nil && in.Effects == nil {
+				return nil, streamPlanOut{}, errors.New("nothing to change: set clips, groups, gameplay_crop, streamer_banner, keydrop_banner, music, kill_feed or effects")
 			}
 			c, err := s.client(ctx)
 			if err != nil {
@@ -236,11 +237,15 @@ func applyStreamPlanEdit(doc map[string]json.RawMessage, in editStreamPlanIn) (m
 			return nil, err
 		}
 	}
+	if c := in.GameplayCrop; c != nil && (c.X < 0 || c.Y < 0 || c.Width <= 0 || c.Height <= 0 || c.X+c.Width > 1 || c.Y+c.Height > 1) {
+		return nil, errors.New("gameplay_crop needs a positive width and height and must stay within the source frame (0 to 1)")
+	}
 	parts := []struct {
 		key string
 		set bool
 		v   any
 	}{
+		{"gameplay_crop", in.GameplayCrop != nil, in.GameplayCrop},
 		{"streamer_banner", in.StreamerBanner != nil, in.StreamerBanner}, {"keydrop_banner", in.KeyDropBanner != nil, in.KeyDropBanner},
 		{"music", in.Music != nil, in.Music}, {"kill_feed", in.KillFeed != nil, in.KillFeed}, {"effects", in.Effects != nil, in.Effects},
 	}

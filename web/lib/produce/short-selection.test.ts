@@ -17,7 +17,11 @@ import {
 test('the over-target notice names the victim replay when it is what pushes the Short past the minute', () => {
   const base = { targetSeconds: SHORT_TARGET_SECONDS, short: true };
   assert.equal(overTargetNotice({ ...base, totalSeconds: 60, replaySeconds: 20 }), null);
-  assert.equal(overTargetNotice({ ...base, totalSeconds: 75, replaySeconds: 0 }), 'Pasa del minuto: quita una jugada o acepta un Short más largo.');
+  assert.match(overTargetNotice({ ...base, totalSeconds: 75, replaySeconds: 0 }) ?? '', /objetivo por 0:15/);
+  assert.match(overTargetNotice({ ...base, totalSeconds: 261.4, replaySeconds: 0 }) ?? '', /3 min por 1:21/);
+  assert.match(overTargetNotice({ ...base, totalSeconds: 261, replaySeconds: 0, deathReel: true }) ?? '', /Ajustar a 1 min/);
+  assert.match(overTargetNotice({ ...base, totalSeconds: 180.1, replaySeconds: 0 }) ?? '', /menos de 1 s/);
+  assert.doesNotMatch(overTargetNotice({ ...base, totalSeconds: 180, replaySeconds: 0 }) ?? '', /3 min/);
   assert.match(overTargetNotice({ ...base, totalSeconds: 88, replaySeconds: 35 }) ?? '', /^Pasa del minuto por la repetición desde la víctima \(\+35 s\)/);
   assert.match(overTargetNotice({ ...base, totalSeconds: 120, replaySeconds: 35 }) ?? '', /la repetición desde la víctima suma 35 s/);
   assert.equal(overTargetNotice({ targetSeconds: 180, short: false, totalSeconds: 200, replaySeconds: 0 }), 'Pasa de 3:00: quita una jugada o acepta un vídeo más largo.');

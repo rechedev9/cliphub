@@ -16,6 +16,8 @@ export function streamSummaryHref(jobId: string): string {
 }
 export const LONG_VIDEOS_HREF = '/videos-largos' as const;
 export const RESULTS_HREF = '/mis-videos' as const;
+export const DRAFTS_QUERY = 'borradores' as const;
+export const DRAFTS_HREF = `${RESULTS_HREF}?${DRAFTS_QUERY}=1` as const;
 export const VISOR_QUERY = 'visor' as const;
 export function demoVisorEntryId(videoId: string, shortId?: string | null): string {
   return shortId ? `demo:${videoId}/${shortId}` : `demo:${videoId}`;

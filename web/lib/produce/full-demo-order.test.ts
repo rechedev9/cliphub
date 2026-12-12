@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatVideoDuration, fullDemoDurationSeconds, fullDemoOrder, fullDemoOrderRounds } from './full-demo-order.ts';
+import { approximateMinutes, estimateRoundWork, formatVideoDuration, fullDemoDurationSeconds, fullDemoOrder, fullDemoOrderRounds } from './full-demo-order.ts';
 
 test('the sponsor sits after the second round, or after the only one', () => {
   assert.deepEqual(fullDemoOrder([1, 2, 3, 4]).map((part) => part.kind === 'bumper' ? part.slot : part.rounds), ['intro', [1, 2], 'sponsor', [3, 4], 'outro']);
@@ -20,4 +20,21 @@ test('the duration comes from the last frame of the timeline', () => {
   assert.equal(fullDemoDurationSeconds({ clock, timeline: [{ ...entry, end_frame: 600 }, { ...entry, end_frame: 148_080 }] }), 2468);
   assert.equal(formatVideoDuration(2468), '41:08');
   assert.equal(formatVideoDuration(3725), '1:02:05');
+});
+
+test('a camera adds capture work but no playback time, and absent timing is not a zero-minute video', () => {
+  assert.equal(estimateRoundWork({ roundSeconds: 0, cameraCount: 4 }), null);
+  const updated = estimateRoundWork({ roundSeconds: 1990, cameraCount: 4, plannedDuration: 2059 });
+  assert.equal(updated?.duration_seconds, 2059);
+  assert.equal(updated?.capture_seconds, 2034);
+  assert.equal(updated?.processing_seconds_at_1x, 4093);
+  assert.equal(approximateMinutes(45), 'Menos de 1 min');
+  assert.equal(approximateMinutes(4162), '≈ 69 min');
+  assert.deepEqual(estimateRoundWork({ roundSeconds: 2059, cameraCount: 4 }), {
+    duration_seconds: 2059,
+    camera_seconds: 44,
+    capture_seconds: 2103,
+    processing_seconds_at_1x: 4162,
+    needed_bytes: 15_662_500_000,
+  });
 });

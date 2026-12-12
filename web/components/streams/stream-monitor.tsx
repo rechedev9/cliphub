@@ -19,7 +19,7 @@ const DEFAULT_MONITOR_HEIGHT = 460;
 
 type MonitorStyle = CSSProperties & Record<'--monitor-height', string>;
 
-export type StreamCropEditor = { rect: NormalizedRect; disabled: boolean; onChange: (rect: NormalizedRect) => void };
+export type StreamCropEditor = { rect: NormalizedRect; gameplay?: boolean; disabled: boolean; onChange: (rect: NormalizedRect) => void };
 
 export function StreamMonitor({
   preview,
@@ -85,6 +85,7 @@ export function StreamMonitor({
     [PLAYBACK_STATUS.seeking]: 'Buscando posición...',
   };
   const statusLabel = statusLabels[status];
+  const cropLabel = cropEditor?.gameplay ? 'Encuadre del juego · 9:16' : 'Selecciona la cámara en el original';
   const notices = (
     <>
       {statusLabel ? (
@@ -176,7 +177,7 @@ export function StreamMonitor({
               {formatStreamClock(elapsedSeconds)} / {formatStreamClock(playbackDuration)}
             </output>
             <label htmlFor={sizeId} className="flex items-center gap-2 text-xs text-(--sp-ink-3)">
-              Tamaño
+              Tamaño de vista previa
               <Slider
                 id={sizeId}
                 min={280}
@@ -203,7 +204,7 @@ export function StreamMonitor({
         >
           <div className="flex min-h-0 min-w-0 flex-col self-stretch max-sm:h-[42dvh]">
             <p className="mb-2 text-xs font-semibold text-(--sp-ink-2)">
-              {cropEditor ? 'Selecciona la cámara en el original' : 'Vídeo original'}
+              {cropEditor ? cropLabel : 'Vídeo original'}
             </p>
             {cropEditor ? (
               <CropPicker {...cropEditor} />
@@ -213,7 +214,9 @@ export function StreamMonitor({
               </div>
             )}
             {cropEditor ? (
-              <p className="mt-2 text-xs text-(--sp-ink-3)">Arrastra el marco y su esquina. También puedes usar las flechas.</p>
+              <p className="mt-2 text-xs text-(--sp-ink-2)">
+                {cropEditor.gameplay ? 'Arrastra el marco o usa las flechas para centrar la acción.' : 'Arrastra el marco y su esquina. También puedes usar las flechas.'}
+              </p>
             ) : null}
           </div>
           <div className="flex min-h-0 min-w-0 flex-col items-center self-stretch max-sm:h-[42dvh]">

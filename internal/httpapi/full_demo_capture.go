@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"math"
 	"net/http"
 	"slices"
 
@@ -13,11 +14,20 @@ import (
 // fullDemoCapture tells the producer whether a plan only renders again or
 // must open CS2 first, and for which source rounds.
 type fullDemoCapture struct {
-	Needed         bool        `json:"needed"`
-	MissingRounds  []int       `json:"missing_rounds"`
-	MissingCameras []string    `json:"missing_cameras,omitempty"`
-	OmittedCameras []string    `json:"omitted_cameras,omitempty"`
-	Space          *spaceCheck `json:"space,omitempty"`
+	Needed         bool             `json:"needed"`
+	MissingRounds  []int            `json:"missing_rounds"`
+	MissingCameras []string         `json:"missing_cameras,omitempty"`
+	OmittedCameras []string         `json:"omitted_cameras,omitempty"`
+	Space          *spaceCheck      `json:"space,omitempty"`
+	Estimate       fullDemoEstimate `json:"estimate"`
+}
+
+type fullDemoEstimate struct {
+	DurationSeconds       int    `json:"duration_seconds"`
+	CaptureSeconds        int    `json:"capture_seconds"`
+	CameraSeconds         int    `json:"camera_seconds"`
+	ProcessingSecondsAt1x int    `json:"processing_seconds_at_1x"`
+	NeededBytes           uint64 `json:"needed_bytes"`
 }
 
 const fullDemoCameraCaptureSeconds = recapplan.SecondCameraLeadSeconds*2 + recapplan.SecondCameraTailSeconds
@@ -79,6 +89,20 @@ func (h *Handlers) fullDemoCaptureFor(id uuid.UUID, d recapplan.Document) (fullD
 	if err != nil {
 		return fullDemoCapture{}, err
 	}
-	work.CaptureSeconds += float64(len(missingCameras) * fullDemoCameraCaptureSeconds)
-	return fullDemoCapture{Needed: len(missing) > 0 || len(missingCameras) > 0, MissingRounds: missing, MissingCameras: missingCameras, OmittedCameras: omittedCameras, Space: checkSpace(work, h.dataDiskFree)}, nil
+	cameraSeconds := len(missingCameras) * fullDemoCameraCaptureSeconds
+	work.CaptureSeconds += float64(cameraSeconds)
+	if len(d.Timeline) > 0 && d.Clock.FPS > 0 {
+		work.RenderSeconds = float64(d.Timeline[len(d.Timeline)-1].EndFrame) / float64(d.Clock.FPS)
+	}
+	duration := int(math.Round(work.RenderSeconds))
+	capture := int(math.Ceil(work.CaptureSeconds))
+	return fullDemoCapture{
+		Needed:        len(missing) > 0 || len(missingCameras) > 0,
+		MissingRounds: missing, MissingCameras: missingCameras, OmittedCameras: omittedCameras,
+		Space: checkSpace(work, h.dataDiskFree),
+		Estimate: fullDemoEstimate{
+			DurationSeconds: duration, CaptureSeconds: capture, CameraSeconds: cameraSeconds,
+			ProcessingSecondsAt1x: capture + duration, NeededBytes: work.neededBytes(),
+		},
+	}, nil
 }

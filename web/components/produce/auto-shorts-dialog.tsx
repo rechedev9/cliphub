@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Layers, RefreshCw } from 'lucide-react';
 import {
   AUTO_SHORTS_DEFAULT_LIMIT,
   AUTO_SHORTS_DEFAULT_MIN_SCORE,
   AUTO_SHORTS_LEVELS,
   AUTO_SHORTS_LIMITS,
+  AUTO_SHORTS_MAX_LIMIT,
   fetchShortsBatch,
   type AutoShortsBatch,
 } from '@/lib/api/auto-shorts';
@@ -27,45 +28,65 @@ import { Surface } from '@/components/ds/surface';
 export type AutoShortsDialogProps = {
   matchId: string;
   plays: readonly Play[];
+  selected: readonly Play[];
+  filtered: readonly Play[] | null;
   disabled: boolean;
-  creating: boolean;
-  onCreate: (playIds: string[]) => void;
+  onApply: (playIds: string[]) => void;
 };
 
-type BatchView = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; batch: AutoShortsBatch };
+type Scope = 'selected' | 'filtered' | 'all';
+type BatchView = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; batch: AutoShortsBatch; key: string };
 
-export function AutoShortsDialog({ matchId, plays, disabled, creating, onCreate }: AutoShortsDialogProps): ReactNode {
+export function AutoShortsDialog({ matchId, plays, selected, filtered, disabled, onApply }: AutoShortsDialogProps): ReactNode {
   const [open, setOpen] = useState(false);
+  const [scope, setScope] = useState<Scope>('all');
   const [minScore, setMinScore] = useState(AUTO_SHORTS_DEFAULT_MIN_SCORE);
   const [limit, setLimit] = useState(AUTO_SHORTS_DEFAULT_LIMIT);
   const [attempt, setAttempt] = useState(0);
   const [view, setView] = useState<BatchView>({ status: 'loading' });
+  const manual = scope === 'selected';
+  const pool = scope === 'filtered' ? filtered ?? [] : plays;
+  const candidateIds = useMemo(() => scope === 'filtered' ? filtered?.map((play) => play.id) : undefined, [filtered, scope]);
+  const key = JSON.stringify([matchId, minScore, limit, candidateIds, attempt]);
+  const hidden = filtered ? selected.filter((play) => !filtered.some((item) => item.id === play.id)).length : 0;
+  const empty = pool.length === 0;
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || manual || empty) return;
     const controller = new AbortController();
     setView({ status: 'loading' });
-    fetchShortsBatch(matchId, { minScore, limit, signal: controller.signal })
-      .then((batch) => setView({ status: 'ready', batch }))
+    fetchShortsBatch(matchId, { minScore, limit, candidateIds, signal: controller.signal })
+      .then((batch) => {
+        if (!controller.signal.aborted) setView({ status: 'ready', batch, key });
+      })
       .catch(() => {
         if (!controller.signal.aborted) setView({ status: 'failed' });
       });
     return () => controller.abort();
-  }, [open, matchId, minScore, limit, attempt]);
+  }, [open, matchId, minScore, limit, key, candidateIds, manual, empty]);
 
-  const byId = new Map(plays.map((play) => [play.id, play]));
-  const chosen = view.status === 'ready' ? view.batch.segmentIds.filter((id) => byId.has(id)) : [];
+  const byId = new Map((manual ? selected : pool).map((play) => [play.id, play]));
+  const ranked = view.status === 'ready' && view.key === key ? view.batch.segmentIds.filter((id) => byId.has(id)) : [];
+  const chosen = manual ? [...byId.keys()] : ranked;
+  const tooMany = chosen.length > AUTO_SHORTS_MAX_LIMIT;
   const level = AUTO_SHORTS_LEVELS.find((option) => option.minScore === minScore);
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !creating && setOpen(next)}>
+    <Dialog open={open} onOpenChange={(next) => {
+      if (next) {
+        const unfiltered = selected.length ? 'selected' : 'all';
+        setScope(filtered ? 'filtered' : unfiltered);
+        setView({ status: 'loading' });
+      }
+      setOpen(next);
+    }}>
       <DialogTrigger asChild>
         <Button
           type="button"
           size="sm"
           variant="secondary"
           disabled={disabled || plays.length === 0}
-          title="Hace un Short aparte de cada gran jugada, la mejor de cada ronda. Antes de crear eliges el nivel mínimo y cuántos Shorts."
+          title="Elige qué jugadas forman el lote antes de grabar."
         >
           <Layers aria-hidden />
           Auto-Shorts
@@ -73,17 +94,29 @@ export function AutoShortsDialog({ matchId, plays, disabled, creating, onCreate 
       </DialogTrigger>
       <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Auto-Shorts</DialogTitle>
+          <DialogTitle>Auto-Shorts · Un vídeo por jugada</DialogTitle>
           <DialogDescription>
-            Un Short por cada gran jugada: la mejor de cada ronda que llegue al nivel elegido. CS2 las graba todas en una sola sesión y cada una sale como un Short aparte, con el estilo, la música y los textos que ya tienes elegidos.
+            Al aplicar, estas jugadas sustituirán tu selección. Podrás revisarlas antes de grabar en CS2.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <label className="flex flex-col gap-1.5 text-xs text-(--sp-ink-2)">
+          Jugadas para el lote
+          <Select value={scope} onChange={(event) => {
+            const value = event.target.value;
+            if (value === 'selected' || value === 'filtered' || value === 'all') setScope(value);
+          }}>
+            <option value="selected" disabled={!selected.length}>Mi selección ({selected.length}){hidden ? ` · ${hidden} fuera del filtro` : ''}</option>
+            {filtered ? <option value="filtered">Las mejores del filtro ({filtered.length})</option> : null}
+            <option value="all">Las mejores de toda la partida ({plays.length})</option>
+          </Select>
+        </label>
+        {manual ? (
+          <p className="text-xs text-(--sp-ink-2)">Se incluyen todas las jugadas seleccionadas, sin aplicar puntuación mínima.</p>
+        ) : <div className="grid gap-3 sm:grid-cols-2">
           <label className="flex min-w-0 flex-col gap-1.5 text-xs text-(--sp-ink-2)">
             Nivel mínimo
             <Select
               value={String(minScore)}
-              disabled={creating}
               onChange={(event) => setMinScore(Number(event.target.value))}
             >
               {AUTO_SHORTS_LEVELS.map((option) => (
@@ -97,7 +130,6 @@ export function AutoShortsDialog({ matchId, plays, disabled, creating, onCreate 
             Máximo de Shorts
             <Select
               value={String(limit)}
-              disabled={creating}
               onChange={(event) => setLimit(Number(event.target.value))}
             >
               {AUTO_SHORTS_LIMITS.map((option) => (
@@ -107,8 +139,8 @@ export function AutoShortsDialog({ matchId, plays, disabled, creating, onCreate 
               ))}
             </Select>
           </label>
-        </div>
-        {level ? <p className="text-xs text-(--sp-ink-3)">{level.hint}</p> : null}
+        </div>}
+        {!manual && level ? <p className="text-xs text-(--sp-ink-2)">Solo la mejor de cada ronda. {level.hint}</p> : null}
         <Surface
           level="z2"
           radius="card"
@@ -116,8 +148,9 @@ export function AutoShortsDialog({ matchId, plays, disabled, creating, onCreate 
           aria-live="polite"
           className="flex min-h-24 flex-col gap-2 p-3"
         >
-          {view.status === 'loading' ? <p className="text-xs text-(--sp-ink-2)">Buscando jugadas…</p> : null}
-          {view.status === 'failed' ? (
+          {!manual && empty ? <p className="text-xs text-(--sp-ink-2)">No hay jugadas con esos filtros. Cambia el filtro o elige toda la partida.</p> : null}
+          {!manual && !empty && view.status === 'loading' ? <p className="text-xs text-(--sp-ink-2)">Buscando jugadas…</p> : null}
+          {!manual && !empty && view.status === 'failed' ? (
             <div role="alert" className="flex flex-wrap items-center gap-2 text-xs text-(--sp-ink-2)">
               <span>No se pudieron buscar las jugadas.</span>
               <Button type="button" size="sm" variant="secondary" onClick={() => setAttempt((n) => n + 1)}>
@@ -126,10 +159,11 @@ export function AutoShortsDialog({ matchId, plays, disabled, creating, onCreate 
               </Button>
             </div>
           ) : null}
-          {view.status === 'ready' && chosen.length === 0 ? (
+          {!manual && !empty && view.status === 'ready' && view.key === key && chosen.length === 0 ? (
             <p className="text-xs text-(--sp-ink-2)">Ninguna jugada llega a este nivel. Prueba con un nivel más bajo.</p>
           ) : null}
-          {chosen.length > 0 ? (
+          {tooMany ? <p role="alert" className="text-xs text-(--sp-warning)">El lote admite hasta {AUTO_SHORTS_MAX_LIMIT} jugadas. Reduce la selección o elige las mejores.</p> : null}
+          {chosen.length > 0 && !tooMany ? (
             <ol className="flex flex-col gap-1.5">
               {chosen.map((id, index) => {
                 const play = byId.get(id);
@@ -144,18 +178,19 @@ export function AutoShortsDialog({ matchId, plays, disabled, creating, onCreate 
           ) : null}
         </Surface>
         <DialogFooter>
-          <Button type="button" variant="secondary" disabled={creating} onClick={() => setOpen(false)}>
+          <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
             Cancelar
           </Button>
           <Button
             type="button"
             variant="primary"
-            disabled={chosen.length === 0}
-            loading={creating}
-            loadingText="Preparando grabación…"
-            onClick={() => onCreate(chosen)}
+            disabled={disabled || chosen.length === 0 || tooMany}
+            onClick={() => {
+              onApply(chosen);
+              setOpen(false);
+            }}
           >
-            {chosen.length === 1 ? 'Crear 1 Short' : `Crear ${chosen.length} Shorts`}
+            {chosen.length > 0 && !tooMany ? `Aplicar al lote (${chosen.length})` : 'Aplicar al lote'}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -39,6 +39,18 @@ func TestDescribeCaptureCheckReportsSecondCameraWindows(t *testing.T) {
 	}
 }
 
+func TestFullDemoEstimateSurvivesChecksAndSavedPlans(t *testing.T) {
+	capture := fullDemoCapture{Needed: true, Estimate: &fullDemoEstimate{
+		DurationSeconds: 30, CaptureSeconds: 11, CameraSeconds: 11, ProcessingSecondsAt1x: 41, NeededBytes: 130000000,
+	}}
+	checked := describeCaptureCheck("job", capture)
+	var saved fullDemoPlanOut
+	describeFullDemoCapture(&saved, &capture)
+	if saved.Estimate != capture.Estimate || checked.Estimate != capture.Estimate || checked.DurationSeconds != 30 {
+		t.Fatalf("estimates saved=%+v checked=%+v", saved.Estimate, checked.Estimate)
+	}
+}
+
 func TestDescribeFullDemoRoundsTimesEachRoundByTheDemoTickrate(t *testing.T) {
 	plan := tuiclient.Plan{Demo: tuiclient.PlanDemo{Tickrate: 128}, Segments: []tuiclient.Segment{
 		{Round: 1, TickStart: 1000, TickEnd: 1000 + 128*90, Kills: make([]tuiclient.Kill, 2)},

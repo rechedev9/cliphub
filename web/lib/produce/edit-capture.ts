@@ -7,9 +7,17 @@ import { preRollOf } from './pre-roll.ts';
 import { formatBytes } from '../storage.ts';
 import type { ShortSettings } from './short-draft.ts';
 import type { VideoVersion } from '../api/video-edit.ts';
+import type { FullDemoEstimate } from '../full-demo-plan.ts';
 
 /** The server's answer to "does this plan open CS2?" (`POST /full-demo/capture-check`). */
-export type CaptureCheck = { needed: boolean; missingRounds: readonly number[]; missingCameras?: readonly string[]; omittedCameras?: readonly string[]; space?: SpaceCheck | null };
+export type CaptureCheck = {
+  needed: boolean;
+  missingRounds: readonly number[];
+  missingCameras?: readonly string[];
+  omittedCameras?: readonly string[];
+  space?: SpaceCheck | null;
+  estimate?: FullDemoEstimate;
+};
 export type SpaceCheck = { freeBytes: number; neededBytes: number; short: boolean };
 
 export const EDIT_RENDER_CTA = 'Volver a montar';

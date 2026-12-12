@@ -71,7 +71,7 @@ const TRANSITION_LABEL: Record<EditConfig['transition'], string> = {
 
 const HUD_LABEL: Record<string, string> = {
   deathnotices: 'Sin HUD, conserva killfeed',
-  clean: 'Sin HUD ni killfeed',
+  clean: 'Sin HUD ni avisos de bajas de CS2',
   gameplay: 'HUD completo con killfeed',
 };
 
@@ -103,6 +103,12 @@ export function isLandscapeHighlights(edit: Pick<EditConfig, 'format' | 'matchRe
 }
 
 export function constrainEditConfig(edit: EditConfig): EditConfig {
+  if (edit.separateShorts && (edit.deathReel || edit.format !== 'short-9x16' || edit.hookVariants?.length)) {
+    const next = { ...edit };
+    if (edit.deathReel || edit.format !== 'short-9x16') delete next.separateShorts;
+    else delete next.hookVariants;
+    return constrainEditConfig(next);
+  }
   // The hook, the counter and the centered kill feed tell kills; Studio drops them from a death reel too.
   if (edit.deathReel && (edit.hookText || edit.hook || edit.hookVariants?.length || edit.killCounter || edit.centeredKillfeed || edit.verticalHud || edit.playBadges || edit.winProbability)) {
     const next: EditConfig = { ...edit, hookText: false, killCounter: false };
@@ -195,11 +201,12 @@ export function reelCreativeBrief(
   if (edit.verticalHud && edit.format === 'short-9x16') {
     hud = `${hud} · HUD vertical ${verticalHudTheme(edit.verticalHudTheme).name} con kill feed centrada`;
   } else if (edit.centeredKillfeed && edit.format === 'short-9x16') {
-    hud = `${hud} · kill feed centrada arriba`;
+    hud = `${hud} · Studio añade la kill feed centrada arriba`;
   }
+  const plays = edit.separateShorts ? 'Un Short por jugada' : 'Compilado de jugadas';
   return [
     { label: 'Formato', value: FORMAT_LABEL[resolvedReelFormat(edit.format, preset)] },
-    { label: 'Entrega', value: isLandscapeRecap(edit) ? 'POV landscape · rondas en vivo (sin freeze)' : 'Compilado de jugadas' },
+    { label: 'Entrega', value: isLandscapeRecap(edit) ? 'POV landscape · rondas en vivo (sin freeze)' : plays },
     {
       label: 'Comms',
       value: edit.voiceComms

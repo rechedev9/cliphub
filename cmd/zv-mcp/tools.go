@@ -15,6 +15,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/rechedev9/cliphub/internal/moments"
 	"github.com/rechedev9/cliphub/internal/renderplan"
 	"github.com/rechedev9/cliphub/internal/tuiclient"
 )
@@ -41,16 +42,16 @@ const statusRecorded = "recorded"
 type empty struct{}
 
 type statusOut struct {
-	Running            bool   `json:"running"`
-	CaptureEnabled     bool   `json:"capture_enabled" jsonschema:"false means Steam, CS2 or HLAE is missing, so generate_short will fail"`
-	RenderEnabled      bool   `json:"render_enabled"`
-	StreamLinks        bool   `json:"stream_links" jsonschema:"false means import_stream cannot download Twitch, Kick or YouTube links (yt-dlp is missing); a local .mp4 still works"`
-	DefaultPreset      string `json:"default_preset"`
-	StudioVersion      string `json:"studio_version,omitempty" jsonschema:"the Studio release; cite it in a bug report"`
-	SupportCode        string `json:"support_code,omitempty" jsonschema:"lets the SocialPro Studio team find this installation's diagnostics; cite it in a bug report"`
-	LogPath            string `json:"log_path,omitempty" jsonschema:"studio.log of this installation; read the lines near a failure for a bug report"`
-	AutoApproveStarts  bool   `json:"auto_approve_starts" jsonschema:"true means the user turned on automatic approval of recordings and renders in Studio, Ajustes, Asistentes, so those start without asking; only the user can change it, in Studio"`
-	OrphanRisk         string `json:"orphan_risk,omitempty" jsonschema:"set when a capture or render process could not be tied to Studio, so it may keep running after Studio closes and block an update; tell the user, and ask them to restart Studio and end leftover zv-editor.exe or zv-recorder.exe processes in Task Manager if an update refuses to install"`
+	Running            bool                 `json:"running"`
+	CaptureEnabled     bool                 `json:"capture_enabled" jsonschema:"false means Steam, CS2 or HLAE is missing, so generate_short will fail"`
+	RenderEnabled      bool                 `json:"render_enabled"`
+	StreamLinks        bool                 `json:"stream_links" jsonschema:"false means import_stream cannot download Twitch, Kick or YouTube links (yt-dlp is missing); a local .mp4 still works"`
+	DefaultPreset      string               `json:"default_preset"`
+	StudioVersion      string               `json:"studio_version,omitempty" jsonschema:"the Studio release; cite it in a bug report"`
+	SupportCode        string               `json:"support_code,omitempty" jsonschema:"lets the SocialPro Studio team find this installation's diagnostics; cite it in a bug report"`
+	LogPath            string               `json:"log_path,omitempty" jsonschema:"studio.log of this installation; read the lines near a failure for a bug report"`
+	AutoApproveStarts  bool                 `json:"auto_approve_starts" jsonschema:"true means the user turned on automatic approval of recordings and renders in Studio, Ajustes, Asistentes, so those start without asking; only the user can change it, in Studio"`
+	OrphanRisk         string               `json:"orphan_risk,omitempty" jsonschema:"set when a capture or render process could not be tied to Studio, so it may keep running after Studio closes and block an update; tell the user, and ask them to restart Studio and end leftover zv-editor.exe or zv-recorder.exe processes in Task Manager if an update refuses to install"`
 	AutoApproveDeletes bool                 `json:"auto_approve_deletes" jsonschema:"true means the user turned on automatic approval of deleting videos and captures in Studio, Ajustes, Asistentes, so delete_video and delete_captures run without asking; other deletes still ask, and only the user can change it, in Studio"`
 	Preflight          *preflightSummaryOut `json:"preflight,omitempty" jsonschema:"compact live capture preflight summary (CS2 running or updated since boot, Steam, HLAE version, encoder, disk free, and issue codes)"`
 }
@@ -163,11 +164,12 @@ type presetsOut struct {
 }
 
 type generateIn struct {
-	JobID      string   `json:"job_id"`
-	SegmentIDs []string `json:"segment_ids" jsonschema:"segment ids from list_moments"`
-	Preset     string   `json:"preset,omitempty" jsonschema:"preset name from list_presets; empty uses the default"`
-	Approve    string   `json:"approve,omitempty" jsonschema:"only when asked: the approval code from a previous call, after the user agreed"`
-	Deaths     bool     `json:"deaths,omitempty" jsonschema:"true when segment_ids come from list_moments with deaths: a reel of the player's deaths"`
+	JobID          string   `json:"job_id"`
+	SegmentIDs     []string `json:"segment_ids" jsonschema:"segment ids from list_moments"`
+	SeparateShorts bool     `json:"separate_shorts,omitempty" jsonschema:"one vertical Short per chosen kill segment instead of a compilation; 1 to 10 plays, no deaths or hook_variants"`
+	Preset         string   `json:"preset,omitempty" jsonschema:"preset name from list_presets; empty uses the default"`
+	Approve        string   `json:"approve,omitempty" jsonschema:"only when asked: the approval code from a previous call, after the user agreed"`
+	Deaths         bool     `json:"deaths,omitempty" jsonschema:"true when segment_ids come from list_moments with deaths: a reel of the player's deaths"`
 	shortChoices
 }
 
@@ -469,6 +471,9 @@ func registerTools(server *mcp.Server, s *studio) {
 			if err := checkSegmentIDs(in.SegmentIDs); err != nil {
 				return nil, generateOut{}, err
 			}
+			if in.SeparateShorts && (in.Deaths || len(in.SegmentIDs) > moments.MaxBatchLimit) {
+				return nil, generateOut{}, fmt.Errorf("separate_shorts requires up to %d kill plays", moments.MaxBatchLimit)
+			}
 			c, err := s.client(ctx)
 			if err != nil {
 				return nil, generateOut{}, toolError(err)
@@ -504,8 +509,16 @@ func registerTools(server *mcp.Server, s *studio) {
 				return nil, generateOut{}, err
 			}
 			body.SegmentIDs = in.SegmentIDs
-			summary := fmt.Sprintf("Grabar un Short con %s y el preset %s: %s. Opciones: %s. CS2 se abrirá a pantalla completa y grabará durante varios minutos.",
-				what, body.Preset, plays, describeShortRequest(body))
+			output := "un Short"
+			if in.SeparateShorts {
+				if len(body.Edit.HookVariants) > 0 || body.Edit.Format != "short-9x16" {
+					return nil, generateOut{}, errors.New("separate_shorts requires short-9x16 without hook_variants")
+				}
+				body.Edit.SeparateShorts = true
+				output = plural(len(in.SegmentIDs), "Short", "Shorts") + ", uno por jugada,"
+			}
+			summary := fmt.Sprintf("Grabar %s con %s y el preset %s: %s. Opciones: %s. CS2 se abrirá a pantalla completa y grabará durante varios minutos.",
+				output, what, body.Preset, plays, describeShortRequest(body))
 			ok, err := sessionApprovals.approve(req, approvalSpec{Tool: "generate_short", JobID: in.JobID, Request: body, Summary: summary, Given: in.Approve, Auto: autoStart})
 			if err != nil {
 				return nil, generateOut{}, err

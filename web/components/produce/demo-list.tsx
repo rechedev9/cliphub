@@ -8,7 +8,7 @@ import { ArrowRight, History } from 'lucide-react';
 import { toast } from 'sonner';
 import { listLibraryDemos, listLibraryMatches, type LibraryDemo, type LibraryMatch } from '@/lib/api/library';
 import { buildHubModel, hubTransitions, sameHubProps, type HubModel } from '@/lib/clips/hub';
-import { PRODUCE_FORMAT, produceHref, RESULTS_HREF, type ProduceFormat } from '@/lib/clips/routes';
+import { DRAFTS_HREF, PRODUCE_FORMAT, produceHref, RESULTS_HREF, type ProduceFormat } from '@/lib/clips/routes';
 import { isDemoServiceUnavailable } from '@/lib/demo-parse-flow';
 import { prettyMapName } from '@/lib/format';
 import { FLOW_PRODUCE_CTA } from '@/lib/produce/copy';
@@ -51,7 +51,7 @@ export function DemoList({ format, onCount, addTile }: DemoListProps): ReactNode
   const videosQuery = useVideos();
   const streamsQuery = useStreamJobs();
   const deleteMatchMutation = useDeleteMatchMutation();
-  const { data: drafts = [], pruneOrphans } = useRecentDrafts(12);
+  const { data: drafts = [], pruneOrphans } = useRecentDrafts('all');
   const [query, setQuery] = useState('');
   const prevModelRef = useRef<HubModel | null>(null);
   const lastPrunedKeyRef = useRef<string>('');
@@ -148,7 +148,7 @@ export function DemoList({ format, onCount, addTile }: DemoListProps): ReactNode
     );
   }, [drafts, format]);
 
-  const draftDemoIds = useMemo(() => new Set(relevantDrafts.map((d) => d.id)), [relevantDrafts]);
+  const draftById = useMemo(() => new Map(relevantDrafts.toReversed().map((d) => [d.id, d])), [relevantDrafts]);
 
   const errorObj = matchesQuery.error ?? videosQuery.error ?? null;
   const offline = errorObj ? isDemoServiceUnavailable(errorObj) : null;
@@ -211,8 +211,8 @@ export function DemoList({ format, onCount, addTile }: DemoListProps): ReactNode
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             {relevantDrafts.slice(0, 3).map((draft) => {
-              const row = rows.find((item) => item.match.id === draft.id);
-              const label = row ? prettyMapName(row.match.map) : 'Continuar';
+              const row = model.rows.find((item) => item.match.id === draft.id);
+              const label = row ? [prettyMapName(row.match.map), row.match.player].filter(Boolean).join(' · ') : 'Continuar';
               let draftLabel = 'Demo';
               if (draft.kind === 'summary') draftLabel = 'Resumen';
               else if (format === 'short') draftLabel = 'Short';
@@ -227,6 +227,11 @@ export function DemoList({ format, onCount, addTile }: DemoListProps): ReactNode
                 </Button>
               );
             })}
+            {relevantDrafts.length > 3 ? (
+              <Button asChild size="sm" variant="ghost">
+                <Link href={DRAFTS_HREF}>Ver todos</Link>
+              </Button>
+            ) : null}
           </div>
         </Surface>
       ) : null}
@@ -260,7 +265,7 @@ export function DemoList({ format, onCount, addTile }: DemoListProps): ReactNode
             row={row}
             format={format}
             library={linked.get(row.match.id)}
-            hasDraft={draftDemoIds.has(row.match.id)}
+            draft={draftById.get(row.match.id)}
             onChange={refreshAll}
             onTitleSaved={onTitleSaved}
             onDelete={() => deleteJobs(row.jobIds, deleteMatchMutation.mutateAsync, refreshAll)}

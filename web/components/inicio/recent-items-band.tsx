@@ -4,13 +4,11 @@ import Link from 'next/link';
 import { useEffect, useMemo, type ReactElement } from 'react';
 import { ArrowRight, Clapperboard, Film, Sparkles } from 'lucide-react';
 import { demoPlaybackItem } from '@/lib/api/playback';
-import type { Match, Video } from '@/lib/api/types';
-import type { StreamJob } from '@/lib/api/streams';
+import type { Video } from '@/lib/api/types';
 import { videoDisplayTitle, videoKind, type VideoKind } from '@/lib/clips/results';
-import { FACEIT_PLAYERS_HREF, RESULTS_HREF, SHORTS_HREF, demoVisorEntryId, visorHref } from '@/lib/clips/routes';
+import { DRAFTS_HREF, FACEIT_PLAYERS_HREF, RESULTS_HREF, SHORTS_HREF, demoVisorEntryId, visorHref } from '@/lib/clips/routes';
 import { prettyMapName, timeAgo } from '@/lib/format';
-import { streamTitle } from '@/lib/streams/title';
-import type { DraftKind, StudioDraftEntry } from '@/lib/studio-query/drafts';
+import { draftCards } from '@/lib/studio-query/draft-cards';
 import { useMatches } from '@/lib/studio-query/use-demos';
 import { useRecentDrafts } from '@/lib/studio-query/use-drafts';
 import { useStreamJobs } from '@/lib/studio-query/use-streams';
@@ -29,13 +27,6 @@ const VIDEO_KIND_LABEL: Record<VideoKind, string> = {
   full: 'Demo completa',
   summary: 'Resumen',
   stream: 'Clip de stream',
-};
-
-const DRAFT_KIND_LABEL: Record<DraftKind, string> = {
-  short: 'Short',
-  summary: 'Resumen',
-  'full-demo': 'Demo completa',
-  stream: 'Clips de stream',
 };
 
 const ONBOARDING_STEPS = [
@@ -85,43 +76,6 @@ function buildVideoCard(video: Video): RecentCardItem {
   };
 }
 
-function buildDraftCard(
-  draft: StudioDraftEntry,
-  matchesById: ReadonlyMap<string, Match>,
-  streamsById: ReadonlyMap<string, StreamJob>,
-): RecentCardItem {
-  if (draft.kind === 'stream') {
-    const stream = streamsById.get(draft.id);
-    return {
-      key: `draft:${draft.storageKey}`,
-      sortAt: draft.savedAt ?? 0,
-      title: stream ? streamTitle(stream) : 'Borrador de stream',
-      subtitle: draft.savedAt !== null ? `Borrador guardado ${timeAgo(draft.savedAt)}` : 'Borrador listo para retomar',
-      href: draft.href,
-      kindLabel: DRAFT_KIND_LABEL[draft.kind],
-      isDraft: true,
-    };
-  }
-
-  const match = matchesById.get(draft.id);
-  const mapLabel = match && hasKnownMap(match.map) ? prettyMapName(match.map) : '';
-  const title = match
-    ? [mapLabel || 'Demo', match.player?.trim() ?? ''].filter(Boolean).join(' · ')
-    : 'Borrador de demo';
-
-  return {
-    key: `draft:${draft.storageKey}`,
-    sortAt: draft.savedAt ?? 0,
-    title,
-    subtitle: draft.savedAt !== null ? `Borrador guardado ${timeAgo(draft.savedAt)}` : 'Borrador listo para retomar',
-    href: draft.href,
-    posterUrl: match?.thumbnailUrl,
-    map: match?.map,
-    kindLabel: DRAFT_KIND_LABEL[draft.kind],
-    isDraft: true,
-  };
-}
-
 export function RecentItemsBand(): ReactElement | null {
   const activity = useStudioActivity();
   const videosQuery = useRecentVideos(12);
@@ -145,13 +99,11 @@ export function RecentItemsBand(): ReactElement | null {
   }, [validDemoIds, validStreamIds, pruneOrphans]);
 
   const items = useMemo<RecentCardItem[]>(() => {
-    const matchesById = new Map((matchesQuery.data ?? []).map((match) => [match.id, match]));
-    const streamsById = new Map((streamsQuery.data ?? []).map((stream) => [stream.id, stream]));
     const readyVideos = (videosQuery.data ?? [])
       .filter((video) => video.status === 'ready')
       .slice(0, 6)
       .map(buildVideoCard);
-    const drafts = (draftsQuery.data ?? []).map((draft) => buildDraftCard(draft, matchesById, streamsById));
+    const drafts = draftCards({ drafts: draftsQuery.data ?? [], matches: matchesQuery.data, streams: streamsQuery.data });
 
     return [...readyVideos, ...drafts].sort((a, b) => b.sortAt - a.sortAt).slice(0, 8);
   }, [draftsQuery.data, matchesQuery.data, streamsQuery.data, videosQuery.data]);
@@ -215,7 +167,7 @@ export function RecentItemsBand(): ReactElement | null {
           description="Últimos vídeos terminados y borradores listos para retomar."
           actions={
             <Button asChild variant="ghost" size="sm">
-              <Link href={RESULTS_HREF}>
+              <Link href={items.every((item) => item.isDraft) ? DRAFTS_HREF : RESULTS_HREF}>
                 Ver en Mis vídeos
                 <ArrowRight aria-hidden className="size-3.5" />
               </Link>

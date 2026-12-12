@@ -53,11 +53,12 @@ func (l shortLook) catalogPreset(ctx context.Context, c *tuiclient.Client) (stri
 }
 
 type shortsBatchIn struct {
-	JobID    string  `json:"job_id"`
-	MinScore float64 `json:"min_score,omitempty" jsonschema:"lowest play score, 0 to 1, using personal_score when available or score from list_moments; 0 or unset uses 0.6 (about a triple kill, or a double with a clutch or a big win-chance swing)"`
-	Limit    int     `json:"limit,omitempty" jsonschema:"most Shorts to make, 1 to 10; default 5"`
-	Preset   string  `json:"preset,omitempty" jsonschema:"preset name from list_presets; empty uses the default"`
-	Approve  string  `json:"approve,omitempty" jsonschema:"only when asked: the approval code from a previous call, after the user agreed"`
+	JobID        string   `json:"job_id"`
+	CandidateIDs []string `json:"candidate_ids,omitempty" jsonschema:"optional nonempty list of up to 200 kill segment IDs from list_moments to rank instead of the entire job; for exact choices use generate_short with separate_shorts"`
+	MinScore     float64  `json:"min_score,omitempty" jsonschema:"lowest play score, 0 to 1, using personal_score when available or score from list_moments; 0 or unset uses 0.6 (about a triple kill, or a double with a clutch or a big win-chance swing)"`
+	Limit        int      `json:"limit,omitempty" jsonschema:"most Shorts to make, 1 to 10; default 5"`
+	Preset       string   `json:"preset,omitempty" jsonschema:"preset name from list_presets; empty uses the default"`
+	Approve      string   `json:"approve,omitempty" jsonschema:"only when asked: the approval code from a previous call, after the user agreed"`
 	shortChoices
 }
 
@@ -79,6 +80,11 @@ func registerShortsBatchTool(server *mcp.Server, s *studio) {
 			if err := checkUUID("job_id", in.JobID); err != nil {
 				return nil, shortsBatchOut{}, err
 			}
+			if in.CandidateIDs != nil {
+				if err := checkSegmentIDs(in.CandidateIDs); err != nil {
+					return nil, shortsBatchOut{}, fmt.Errorf("candidate_ids: %w", err)
+				}
+			}
 			c, err := s.client(ctx)
 			if err != nil {
 				return nil, shortsBatchOut{}, toolError(err)
@@ -97,7 +103,7 @@ func registerShortsBatchTool(server *mcp.Server, s *studio) {
 			if body.Preset, err = look.catalogPreset(ctx, c); err != nil {
 				return nil, shortsBatchOut{}, err
 			}
-			batch, err := c.GetShortsBatch(ctx, tuiclient.ShortsBatchQuery{JobID: in.JobID, MinScore: in.MinScore, Limit: in.Limit})
+			batch, err := c.GetShortsBatch(ctx, tuiclient.ShortsBatchQuery{JobID: in.JobID, CandidateIDs: in.CandidateIDs, MinScore: in.MinScore, Limit: in.Limit})
 			if err != nil {
 				return nil, shortsBatchOut{}, toolError(err)
 			}

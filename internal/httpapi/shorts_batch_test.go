@@ -60,6 +60,15 @@ func TestGetShortsBatchPicksOnePlayPerRoundOverTheBar(t *testing.T) {
 	if got.MinScore != 0.6 || got.Limit != 5 || len(got.Moments) != 2 {
 		t.Fatalf("response = %+v", got)
 	}
+	rw = shortsBatchRequest(t, j, "?candidate_id=seg-003&candidate_id=seg-001&min_score=0.6&limit=1")
+	if err := json.Unmarshal(rw.Body.Bytes(), &got); err != nil || !slices.Equal(got.SegmentIDs, []string{"seg-003"}) {
+		t.Fatalf("the candidate filter must apply before picking the best play per round: %s", rw.Body.String())
+	}
+	for _, query := range []string{"?candidate_id=", "?candidate_id=seg-999", "?candidate_id=seg-003&candidate_id=seg-003"} {
+		if rw := shortsBatchRequest(t, j, query); rw.Code != http.StatusBadRequest {
+			t.Errorf("%s: status = %d, want 400", query, rw.Code)
+		}
+	}
 }
 
 func TestGetShortsBatchRejectsBadOptionsAndUnparsedJobs(t *testing.T) {

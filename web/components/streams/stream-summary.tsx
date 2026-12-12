@@ -3,10 +3,9 @@
 import { useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, Mic } from 'lucide-react';
+import { ChevronLeft, Download, Mic } from 'lucide-react';
 import { streamsApi, type StreamPlay, type StreamSummary } from '@/lib/api/streams';
 import { STREAMS_HREF, streamEditorHref } from '@/lib/clips/routes';
-import { CREATE_FLOW } from '@/lib/produce/create-flow';
 import { errorMessage, formatStreamClock } from '@/lib/streams/plan';
 import { isVoiceOnly, orderPlays, sameIds, summaryPlayIds } from '@/lib/streams/plays';
 import { playTimeLabel } from '@/lib/streams/moments';
@@ -20,9 +19,7 @@ import { Badge } from '@/components/ds/badge';
 import { Button } from '@/components/ds/button';
 import { StageMonitor } from '@/components/ds/stage-monitor';
 import { WorkspaceSplitLayout } from '@/components/ds/workspace-split-layout';
-import { FormatStageArtwork } from '@/components/produce/format-stage-artwork';
 import { OperationProgress } from '@/components/produce/workspace-status';
-import { WorkspaceStepper } from '@/components/produce/workspace-stepper';
 import { clipStretch, StreamSubtitlesPanel } from '@/components/streams/stream-subtitles-panel';
 
 const POLL_MS = 2000;
@@ -34,12 +31,31 @@ function startLabel(status: StreamSummary['status'], stale: boolean): string {
   return stale ? 'Rehacer resumen' : 'Crear resumen';
 }
 
-function SummaryVideo({ src }: { src: string }): ReactNode {
+export function StreamSummaryNav({ jobId }: { jobId?: string }): ReactNode {
+  return (
+    <nav aria-label="Resumen del stream" className="flex w-full flex-wrap items-center gap-3">
+      <Button asChild variant="ghost" size="sm" className="-ml-1.5 text-(--sp-ink-2)">
+        <Link href={STREAMS_HREF}>
+          <ChevronLeft aria-hidden />
+          Tus proyectos
+        </Link>
+      </Button>
+      <span className="text-sm font-semibold">Resumen · 16:9</span>
+      {jobId ? (
+        <Button asChild variant="secondary" size="sm" className="ml-auto">
+          <Link href={streamEditorHref(jobId)}>Hacer Shorts</Link>
+        </Button>
+      ) : null}
+    </nav>
+  );
+}
+
+export function SummaryVideo({ src, label }: { src: string; label: string }): ReactNode {
   const poster = useRef<number | null>(null);
   return (
     <video
       src={src}
-      aria-label="Resumen"
+      aria-label={label}
       controls
       preload="metadata"
       className="size-full bg-black object-contain"
@@ -123,23 +139,9 @@ export function StreamSummaryCard({
   const canStart = !running && !startSummaryMutation.isPending && selectedPlays.length > 0;
   const stretches = selectedPlays.map(clipStretch);
 
-  const stepper = (
-    <WorkspaceStepper
-      flow={CREATE_FLOW.stream}
-      step={4}
-      backHref={STREAMS_HREF}
-      backLabel="Tus proyectos"
-      rightSlot={
-        <Button asChild variant="secondary" size="sm">
-          <Link href={streamEditorHref(jobId)}>Hacer Shorts</Link>
-        </Button>
-      }
-    />
-  );
-
   return (
     <WorkspaceSplitLayout
-      stepper={stepper}
+      stepper={<StreamSummaryNav jobId={jobId} />}
       stage={
         <section aria-label="Tu resumen" className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-col gap-0.5">
@@ -154,11 +156,11 @@ export function StreamSummaryCard({
           <StageMonitor
             aspect="16:9"
             interactiveTilt={false}
-            title="Tu resumen"
+            title={videoUrl ? 'Tu resumen' : 'Vídeo original'}
             subtitle={
               done && videoUrl
                 ? `${summary.play_count} jugadas · ${formatStreamClock(summary.duration_seconds ?? 0)}`
-                : 'Formato horizontal 16:9'
+                : 'VOD completo'
             }
             footer={
               done && videoUrl ? (
@@ -177,9 +179,9 @@ export function StreamSummaryCard({
             }
           >
             {done && videoUrl ? (
-              <SummaryVideo key={videoUrl} src={videoUrl} />
+              <SummaryVideo key={videoUrl} src={videoUrl} label="Resumen" />
             ) : (
-              <FormatStageArtwork format="stream" />
+              <SummaryVideo src={streamsApi.sourceUrl(jobId)} label="Vídeo original" />
             )}
           </StageMonitor>
 

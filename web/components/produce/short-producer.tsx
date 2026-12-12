@@ -1,5 +1,4 @@
 'use client';
-
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -8,6 +7,7 @@ import { toast } from 'sonner';
 import { parseFailureReason } from '@/lib/api/failure-reason';
 import { DEFAULT_PRE_ROLL_SECONDS, type EditConfig, type Match, type Play, type RenderFormat } from '@/lib/api/types';
 import { GAME_VOLUME_DEFAULT_PERCENT } from '@/lib/api/reel-music';
+import { AUTO_SHORTS_MAX_LIMIT } from '@/lib/api/auto-shorts';
 import { fetchStorageSpace } from '@/lib/api/video-edit';
 import { PRODUCE_FORMAT, RESULTS_HREF, STORAGE_HREF, seriesHref } from '@/lib/clips/routes';
 import { FORGE_HINT_LOADING_PRESETS, forgeHint } from '@/lib/forge-hint';
@@ -43,7 +43,7 @@ import {
   withShortFraming,
   type HorizontalDraft,
 } from '@/lib/produce/horizontal';
-import { filterPlays, NO_PLAY_FILTER, playFilterOptions, type PlayFilter } from '@/lib/produce/play-filter';
+import { filterPlays, isFilterActive, NO_PLAY_FILTER, playFilterOptions, type PlayFilter } from '@/lib/produce/play-filter';
 import { useShortDraft } from '@/hooks/use-short-draft';
 import { useShortChannelStyle } from '@/hooks/use-short-channel-style';
 import { shortOverlaysSummary } from '@/lib/produce/channel-style';
@@ -73,18 +73,10 @@ import { radarAllowed } from '@/lib/radar-overlay';
 import { MULTI_PLAYER_CARD_REASON } from '@/lib/player-cards';
 import { selectShortsFormat, selectShortsPreset, shortsPresetsForFormat } from '@/lib/reel-format';
 import { cn } from '@/lib/utils';
-import { presetDescription } from '@/lib/preset-copy';
 import { useCreateVideoMutation, usePresets } from '@/lib/studio-query/use-videos';
 import { Badge } from '@/components/ds/badge';
 import { Button, DS_FOCUS_RING } from '@/components/ds/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ds/dialog';
+import { Dialog, DialogTrigger } from '@/components/ds/dialog';
 import { SegmentedControl } from '@/components/ds/segmented-control';
 import { Select } from '@/components/ds/select';
 import { StageMonitor } from '@/components/ds/stage-monitor';
@@ -100,7 +92,7 @@ import { ShortStoryboard } from './short-storyboard';
 import { ShortHero } from './short-hero';
 import { roundOrdinals } from '@/lib/produce/round-ordinals';
 import { playsInRounds, roundListLabel } from '@/lib/library/analysis-video';
-import { PresetPreview } from './preset-preview';
+import { ShortStyleComparison } from './short-style-comparison';
 import { ShortPreview } from './short-preview';
 import { PlayFilters } from './play-filters';
 import { AutoShortsDialog } from './auto-shorts-dialog';
@@ -194,6 +186,7 @@ export function ShortProducer({
     updateSettings,
   });
   const editConfig = shape(settings.editConfig, deathReel);
+  const batch = editConfig.separateShorts === true;
   const plays = deathReel ? deathPlays : killPlays;
   const selectedIds = useMemo(() => new Set(settings.selectedIds), [settings.selectedIds]);
   const [songOpen, setSongOpen] = useState(false);
@@ -222,9 +215,15 @@ export function ShortProducer({
   const rowPlays = preRolledPlays(plays, preRoll);
   const cues = selectionTimeline(recorded, { selectedIds: new Set(recorded.map((play) => play.id)), ...replay });
   const estimatedSeconds = estimatedSelectionSeconds(recorded, replay);
-  const capSeconds = onePlayerSummary ? null : targetSeconds;
+  const capSeconds = onePlayerSummary || batch ? null : targetSeconds;
   const overTarget = capSeconds !== null && estimatedSeconds > capSeconds;
-  const overNotice =
+  let batchError: string | null = null;
+  if (batch && selectedPlays.length > AUTO_SHORTS_MAX_LIMIT) {
+    batchError = `Máximo ${AUTO_SHORTS_MAX_LIMIT} Shorts. Quita jugadas o usa Auto-Shorts para elegir las mejores.`;
+  } else if (batch && recorded.length < selectedPlays.length) {
+    batchError = 'Hay jugadas que se unen al ampliar el inicio. Elige 3 s antes de cada kill o quita las que se solapan.';
+  }
+  const overNotice = batchError ?? (
     capSeconds === null
       ? null
       : overTargetNotice({
@@ -232,7 +231,8 @@ export function ShortProducer({
           targetSeconds: capSeconds,
           replaySeconds: estimatedSeconds - estimatedSelectionSeconds(recorded),
           short: !landscape,
-        });
+          deathReel,
+        }));
   const hiddenSelected = selectedPlays.filter((play) => !visibleIds.has(play.id)).length;
   const codeMissing = missingAffiliateCode(editConfig);
   const visiblePresets = presets === null ? null : shortsPresetsForFormat(presets, format);
@@ -263,6 +263,7 @@ export function ShortProducer({
   const hudAllowed = verticalHudAllowed(selectedPreset);
   const briefItems = reelCreativeBrief(editConfig, shownPreset, musicBriefFor(songTitle, musicVolume, gameVolume));
   const ready =
+    !batchError &&
     !codeMissing &&
     canForgeReel({
       creating: busy,
@@ -409,15 +410,9 @@ export function ShortProducer({
     );
   }
 
-  async function onCreateAutoShorts(playIds: string[]): Promise<void> {
-    if (busy || playIds.length === 0 || selectedPreset === null || codeMissing) return;
-    await startReel(playIds, { ...withPresetLimits(shape(editConfig, false), selectedPreset), separateShorts: true });
-  }
-
   async function startReel(playIds: string[], edit: EditConfig): Promise<void> {
     setCreating(true);
     setCreateError(null);
-    const batch = edit.separateShorts === true;
     try {
       const video = await createVideoMutation.mutateAsync({
         matchId,
@@ -433,8 +428,8 @@ export function ShortProducer({
       if (video.status === 'failed') {
         toast.error(failedStartTitle(landscape, batch), { description: parseFailureReason(video.failureReason).message });
       } else if (batch) {
-        toast('Auto-Shorts en preparación', {
-          description: `CS2 graba ${playIds.length} ${playIds.length === 1 ? 'jugada' : 'jugadas'} y cada una sale como un Short en Mis vídeos.`,
+        toast('Lote de Shorts en preparación', {
+          description: 'Cada jugada sale como un Short. Sigue el progreso en Mis vídeos.',
         });
       } else if (horizontal !== null && needsCapture === false) {
         toast('Montaje en cola', {
@@ -456,23 +451,29 @@ export function ShortProducer({
     }
   }
 
-  const heroTitle = producerTitle(match, landscape);
+  const heroTitle = batch ? `Lote de Shorts · ${match.player ?? match.map}` : producerTitle(match, landscape);
   const musicSummary = songTitle ? `♪ ${songTitle}` : 'Sin música';
   const flow = landscape ? PRODUCE_FORMAT.full : PRODUCE_FORMAT.short;
   const doneHref = seriesId ? seriesHref(seriesId, flow) : RESULTS_HREF;
+  const shortCount = `${selectedPlays.length} ${selectedPlays.length === 1 ? 'Short' : 'Shorts'}`;
+  const playCount = `${selectedPlays.length} ${selectedPlays.length === 1 ? 'jugada' : 'jugadas'}`;
+  const verticalTitle = batch ? 'Lote de Shorts' : 'Short';
+  const defaultCta = landscape ? PRODUCE_SUMMARY_CTA : PRODUCE_SHORT_CTA;
+  const batchCta = selectedPlays.length ? `Crear ${shortCount}` : 'Crear lote';
+  const verticalCta = batch ? batchCta : defaultCta;
   const summary =
     selectedPlays.length > 0 ? (
       <>
-        {selectedPlays.length} {selectedPlays.length === 1 ? 'jugada' : 'jugadas'}
+        {batch ? shortCount : playCount}
         <span className="text-(--sp-ink-3)"> · </span>
-        <span className={overTarget ? 'text-(--sp-warning)' : undefined}>{formatClock(estimatedSeconds)} aprox.</span>
+        <span className={overTarget ? 'text-(--sp-warning)' : undefined}>{formatClock(estimatedSeconds)} {batch ? 'en total' : 'aprox.'}</span>
         <span className="text-(--sp-ink-3)"> · </span>
         <span className="text-(--sp-ink-1)">
           {presetLabel ?? (presets === null ? 'Cargando estilo' : 'Estilo pendiente')}
         </span>
         <span className="text-(--sp-ink-3)"> · </span>
         {musicSummary}
-        {overNotice ? <span className="mt-0.5 block text-(--sp-warning)">{overNotice}</span> : null}
+        {hiddenSelected ? <span className="mt-1 block text-(--sp-warning)">Incluye {hiddenSelected} {hiddenSelected === 1 ? 'jugada oculta' : 'jugadas ocultas'} por el filtro.</span> : null}
       </>
     ) : null;
 
@@ -480,11 +481,17 @@ export function ShortProducer({
   if (selectedPlays.length > 0) {
     footerHint = codeMissing
       ? 'Escribe tu código de afiliado en Textos y gráficos, o quita el banner afiliado.'
-      : forgeHint(roundsSummary(selectedPlays), { label: presetLabel, loading: presets === null });
+      : batchError ?? forgeHint(roundsSummary(selectedPlays), { label: presetLabel, loading: presets === null });
   }
 
   const noticesNode = (
     <>
+      {!batch && recorded.length < selectedPlays.length ? (
+        <p role="status" className="text-xs text-(--sp-ink-2)">
+          Con {preRoll} s antes de cada kill, las jugadas que se solapan se unen. Tus {selectedPlays.length} jugadas
+          quedan en {recorded.length} {recorded.length === 1 ? 'tramo' : 'tramos'}.
+        </p>
+      ) : null}
       {focusRounds && focusRounds.length > 0 ? (
         <p role="status" className="text-xs text-(--sp-ink-2)">
           {focusIds.length > 0
@@ -556,11 +563,36 @@ export function ShortProducer({
         stepper={stepper}
         stage={
           <div data-short-workspace="" className="flex min-w-0 flex-col gap-5">
+            {!landscape && !deathReel ? (
+              <div className="flex flex-wrap items-center gap-2.5">
+                <SegmentedControl
+                  aria-label="Entrega del vídeo"
+                  value={batch ? 'batch' : 'single'}
+                  onValueChange={(mode) => changeEditConfig({ ...editConfig, separateShorts: mode === 'batch' })}
+                  options={[
+                    { value: 'single', label: 'Un Short', disabled: busy },
+                    { value: 'batch', label: 'Lote de Shorts', disabled: busy },
+                  ]}
+                />
+                <span className="text-xs text-(--sp-ink-2)">{batch ? 'Un vídeo por jugada en una sola sesión de CS2.' : 'Todas las jugadas elegidas en un vídeo.'}</span>
+                <AutoShortsDialog
+                  matchId={matchId}
+                  plays={killPlays}
+                  selected={selectedPlays}
+                  filtered={isFilterActive(playFilter) ? visiblePlays : null}
+                  disabled={busy}
+                  onApply={(ids) => {
+                    updateSettings({ selectedIds: ids, editConfig: shape({ ...editConfig, separateShorts: true }, false) });
+                    setPlayFilter(NO_PLAY_FILTER);
+                  }}
+                />
+              </div>
+            ) : null}
             {topBanner}
             <ShortHero
               tone={tone}
               title={heroTitle}
-              meta={match.map}
+              meta={batch ? `${match.map} · Duración total del lote` : match.map}
               cues={cues}
               totalSeconds={estimatedSeconds}
               targetSeconds={capSeconds}
@@ -580,7 +612,7 @@ export function ShortProducer({
                   tone={tone}
                   toolbar={
                     <div className="flex flex-wrap gap-2">
-                      {onePlayerSummary ? null : (
+                      {onePlayerSummary || batch ? null : (
                         <Button
                           type="button"
                           size="sm"
@@ -610,7 +642,7 @@ export function ShortProducer({
                           {deathReel ? `Ajustar a ${targetMinutes} min` : `Elegir las mejores (${targetMinutes} min)`}
                         </Button>
                       )}
-                      {(multiPov || onePlayerSummary) && !deathReel ? (
+                      {(multiPov || onePlayerSummary) && !deathReel && !batch ? (
                         <Button
                           type="button"
                           size="sm"
@@ -626,17 +658,8 @@ export function ShortProducer({
                           onClick={() => void chooseAutomatically()}
                         >
                           <Clapperboard aria-hidden />
-                          Elegir automáticamente
+                          {isFilterActive(playFilter) ? 'Elegir en toda la partida' : 'Elegir automáticamente'}
                         </Button>
-                      ) : null}
-                      {!landscape && !deathReel ? (
-                        <AutoShortsDialog
-                          matchId={matchId}
-                          plays={killPlays}
-                          disabled={busy || selectedPreset === null || codeMissing}
-                          creating={creating}
-                          onCreate={(ids) => void onCreateAutoShorts(ids)}
-                        />
                       ) : null}
                     </div>
                   }
@@ -662,13 +685,14 @@ export function ShortProducer({
                     !busy && updateSettings({ selectedIds: addWithoutClashes(selectedPlays, visiblePlays).map((play) => play.id) })
                   }
                   onClear={() => !busy && updateSettings({ selectedIds: [] })}
+                  onKeepVisible={hiddenSelected > 0 ? () => !busy && updateSettings({ selectedIds: selectedIdList.filter((id) => visibleIds.has(id)) }) : undefined}
                 />
               </div>
 
               <div className="flex min-w-0 flex-col gap-3 xl:sticky xl:top-14">
                 <StageMonitor
                   aspect="auto"
-                  title="Monitor en vivo"
+                  title="Ejemplo de estilo"
                   subtitle={presetLabel ?? 'Vista previa'}
                   headerActions={
                     <Badge tone="neutral" mono size="sm">
@@ -701,6 +725,7 @@ export function ShortProducer({
                 </p>
                 <ShortStoryboard
                   cues={cues}
+                  batch={batch}
                   ordinals={roundOrdinals(plays)}
                   {...(landscape ? { title: 'Guion del resumen', videoLabel: 'Resumen' } : {})}
                 />
@@ -762,6 +787,11 @@ export function ShortProducer({
                     </option>
                   ))}
                 </Select>
+              ) : null}
+              {shownPreset?.hudMode === 'clean' && !landscape && (editConfig.centeredKillfeed || editConfig.verticalHud) ? (
+                <p className="text-xs text-(--sp-ink-2)">
+                  CS2 se graba sin HUD. Studio añade la kill feed centrada. Puedes desactivarla en «Textos y gráficos».
+                </p>
               ) : null}
             </Surface>
 
@@ -867,7 +897,8 @@ export function ShortProducer({
             ready={ready}
             busy={creating}
             tone={tone}
-            eyebrow={landscape ? 'Resumen 16:9' : 'Short'}
+            eyebrow={landscape ? 'Resumen 16:9' : verticalTitle}
+            warning={batchError ? null : overNotice}
             summary={summary}
             hint={footerHint}
             briefItems={briefItems}
@@ -889,7 +920,7 @@ export function ShortProducer({
                   : editCtaLabel({
                       capture: needsCapture === null ? null : { needed: needsCapture, missingRounds: [] },
                       editing: editSeed !== null,
-                      fallback: landscape ? PRODUCE_SUMMARY_CTA : PRODUCE_SHORT_CTA,
+                      fallback: verticalCta,
                     })}
               </Button>
             }
@@ -898,40 +929,10 @@ export function ShortProducer({
       />
 
       <SongPickerDialog open={songOpen} onOpenChange={setSongOpen} onChoose={onChooseSong} selectedSongId={songId} />
-      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-4xl">
-        <DialogHeader>
-          <DialogTitle>Compara los estilos</DialogTitle>
-          <DialogDescription>
-            Dibujos de ejemplo del HUD y el color de cada estilo: arriba a la derecha, la kill feed del juego si el estilo la conserva. El vídeo final usa tus jugadas, y el radar, los textos y los efectos no salen aquí.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-3">
-          {(visiblePresets ?? []).map((preset) => (
-            <button
-              key={preset.name}
-              type="button"
-              disabled={busy}
-              aria-pressed={variant === preset.name}
-              onClick={() => {
-                chooseVariant(preset.name);
-                setStylesOpen(false);
-              }}
-              className={cn(
-                'flex flex-col items-start gap-3 rounded-[var(--sp-radius-card)] border p-3 text-left transition-colors disabled:opacity-50',
-                variant === preset.name
-                  ? 'border-(--sp-brand-pulse)/70 bg-(--sp-surface-card)'
-                  : 'border-(--sp-hairline) bg-(--sp-surface-card) hover:border-(--sp-hairline-strong)',
-                DS_FOCUS_RING,
-              )}
-            >
-              <PresetPreview preset={preset} className="mx-auto w-24" />
-              <span className="text-[13px] font-semibold text-(--sp-ink-1)">{preset.label}</span>
-              <span className="text-xs text-(--sp-ink-2)">{presetDescription(preset)}</span>
-              {variant === preset.name ? <Badge tone="brand" size="sm">Seleccionado</Badge> : null}
-            </button>
-          ))}
-        </div>
-      </DialogContent>
+      <ShortStyleComparison presets={visiblePresets ?? []} selected={variant} busy={busy} onSelect={(name) => {
+        chooseVariant(name);
+        setStylesOpen(false);
+      }} />
     </Dialog>
   );
 }
@@ -970,7 +971,7 @@ function producerTitle(match: Match, landscape: boolean): string {
 
 function failedStartTitle(landscape: boolean, batch: boolean): string {
   if (landscape) return 'El resumen no ha empezado';
-  return batch ? 'Los Auto-Shorts no han empezado' : 'El Short no ha empezado';
+  return batch ? 'El lote de Shorts no ha empezado' : 'El Short no ha empezado';
 }
 
 function musicBriefFor(songTitle: string | null, volumePercent: number, gameVolumePercent: number): MusicBrief {
@@ -980,7 +981,7 @@ function musicBriefFor(songTitle: string | null, volumePercent: number, gameVolu
 
 function previewCaption(presetLabel: string | null, loading: boolean): string {
   if (presetLabel) {
-    return `${presetLabel} con datos de ejemplo: el efecto de kill, la transición y los textos y gráficos que elijas, donde los pone el vídeo. Tus jugadas se ven al grabar.`;
+    return 'Los efectos y gráficos se muestran con datos de ejemplo. Tus jugadas se verán al grabar.';
   }
   return loading ? FORGE_HINT_LOADING_PRESETS : 'Elige un estilo para verlo aquí';
 }

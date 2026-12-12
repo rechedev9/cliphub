@@ -22,6 +22,7 @@ import { matchDateLabel, prettyMapName } from '@/lib/format';
 import { FLOW_PRODUCE_CTA } from '@/lib/produce/copy';
 import { demoDeleteLabel, demoDeletePrompt, type DemoRowGroup } from '@/lib/produce/demo-rows';
 import { libraryRowTeams, type LibraryDemoRow } from '@/lib/produce/library-rows';
+import type { StudioDraftEntry } from '@/lib/studio-query/drafts';
 import { cn } from '@/lib/utils';
 import { MapCover } from '@/components/brand/map-cover';
 import { crearJobFor, toastCrearHandoffError } from '@/components/matches/open-in-crear-button';
@@ -50,19 +51,21 @@ type DemoCardProps = {
   row: DemoRowGroup;
   format: ProduceFormat;
   library?: LibraryDemoRow | undefined;
-  hasDraft?: boolean;
+  draft?: StudioDraftEntry | undefined;
   onChange: () => void;
   onTitleSaved: (saved: LibraryDemo) => void;
   onDelete: () => Promise<void>;
 };
 
-export function DemoCard({ row, format, library, hasDraft = false, onChange, onTitleSaved, onDelete }: DemoCardProps): ReactNode {
+export function DemoCard({ row, format, library, draft, onChange, onTitleSaved, onDelete }: DemoCardProps): ReactNode {
   const router = useRouter();
   const { match, stage } = row;
   const mapName = prettyMapName(match.map);
   const parsing = stage === HUB_ROW_STAGE.parsing;
   const ready = stage === HUB_ROW_STAGE.ready;
   const made = madeCount(row, format);
+  const createLabel = made === 0 ? FLOW_PRODUCE_CTA[format].first : FLOW_PRODUCE_CTA[format].again;
+  const resumeLabel = draft?.kind === 'summary' ? 'Retomar resumen' : 'Retomar borrador';
   const meta = matchMetaParts(match, '').filter((part) => part !== '');
   const teams = library === undefined ? null : libraryRowTeams(library.match);
   const score = match.score === '' ? (teams?.score ?? '') : match.score;
@@ -109,7 +112,7 @@ export function DemoCard({ row, format, library, hasDraft = false, onChange, onT
         {library === undefined ? null : <DemoLabels demo={library.demo} />}
         <div className="flex flex-wrap items-center gap-1.5">
           <StateLine row={row} format={format} />
-          {hasDraft ? (
+          {draft ? (
             <Badge tone="brand" size="sm" dot>
               Borrador guardado
             </Badge>
@@ -130,8 +133,8 @@ export function DemoCard({ row, format, library, hasDraft = false, onChange, onT
         <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
           {ready ? (
             <Button asChild variant="primary" size="sm" className="min-w-0 flex-1 shrink">
-              <Link href={produceHref(match.id, format)} className="truncate">
-                {made === 0 ? FLOW_PRODUCE_CTA[format].first : FLOW_PRODUCE_CTA[format].again}
+              <Link href={draft?.href ?? produceHref(match.id, format)} className="truncate">
+                {draft ? resumeLabel : createLabel}
               </Link>
             </Button>
           ) : null}

@@ -2,6 +2,7 @@
 
 import { useCallback, useId, useRef, type ReactNode } from 'react';
 import type { NormalizedRect } from '@/lib/api/streams';
+import { gameplayFrame } from '@/lib/streams/game-framing';
 import { StreamFrameCanvas, useStreamFrame } from '@/components/streams/stream-frame-session';
 
 const MIN_SIZE = 0.08;
@@ -26,17 +27,15 @@ function clampRect(rect: NormalizedRect, minWidth: number, minHeight: number): N
   return { x, y, width, height };
 }
 
-/**
- * The facecam source crop picker. Pointer and keyboard controls both emit a
- * normalized rectangle against the shared session frame.
- */
 export function CropPicker({
   rect,
   onChange,
+  gameplay = false,
   disabled = false,
 }: {
   rect: NormalizedRect;
   onChange: (rect: NormalizedRect) => void;
+  gameplay?: boolean;
   disabled?: boolean;
 }): ReactNode {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -46,7 +45,9 @@ export function CropPicker({
     ? `${frame.sourceWidth} / ${frame.sourceHeight}`
     : null;
   const instructionsId = useId();
-  const safeRect = clampRect(rect, MIN_SIZE, MIN_SIZE);
+  const safeRect = gameplay && sourceAspectRatio
+    ? gameplayFrame({ width: frame.sourceWidth, height: frame.sourceHeight }, rect)
+    : clampRect(rect, MIN_SIZE, MIN_SIZE);
 
   const normalizedDelta = useCallback((clientX: number, clientY: number, drag: Drag) => {
     const container = containerRef.current;
@@ -82,8 +83,8 @@ export function CropPicker({
       if (drag.kind === 'move') {
         onChange(clampRect(
           { ...drag.startRect, x: drag.startRect.x + dx, y: drag.startRect.y + dy },
-          MIN_SIZE,
-          MIN_SIZE,
+          drag.startRect.width,
+          drag.startRect.height,
         ));
         return;
       }
@@ -110,7 +111,7 @@ export function CropPicker({
       if (event.key === 'ArrowDown') next = { ...safeRect, y: safeRect.y + step };
       if (!next) return;
       event.preventDefault();
-      onChange(clampRect(next, MIN_SIZE, MIN_SIZE));
+      onChange(clampRect(next, safeRect.width, safeRect.height));
     },
     [onChange, safeRect],
   );
@@ -131,14 +132,14 @@ export function CropPicker({
   );
 
   return (
-    <div className="flex flex-col gap-3" data-stream-crop-picker="facecam">
+    <div className="flex min-h-0 flex-1 items-center justify-center [container-type:size]" data-stream-crop-picker={gameplay ? 'gameplay' : 'facecam'}>
       <p id={instructionsId} className="sr-only">
-        Usa las flechas para ajustar el recorte. Mantén Mayús para mover o redimensionar más rápido.
+        Usa las flechas para ajustar el recorte. Mantén Mayús para moverlo más rápido.
       </p>
       <div
         ref={containerRef}
         className="relative aspect-video w-full touch-none overflow-hidden rounded-lg border border-border bg-background select-none"
-        style={sourceAspectRatio ? { aspectRatio: sourceAspectRatio } : undefined}
+        style={sourceAspectRatio ? { aspectRatio: sourceAspectRatio, maxWidth: `${100 * frame.sourceWidth / frame.sourceHeight}cqh` } : undefined}
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
@@ -150,7 +151,7 @@ export function CropPicker({
         <button
           type="button"
           disabled={disabled}
-          aria-label={MOVE_LABEL}
+          aria-label={gameplay ? 'Mover encuadre del juego' : MOVE_LABEL}
           aria-describedby={instructionsId}
           onPointerDown={beginDrag('move')}
           onKeyDown={moveWithKeyboard}
@@ -162,7 +163,7 @@ export function CropPicker({
             height: `${safeRect.height * 100}%`,
           }}
         />
-        <button
+        {!gameplay ? <button
           type="button"
           disabled={disabled}
           aria-label={`${RESIZE_LABEL}. X ${Math.round(safeRect.x * 100)} %, Y ${Math.round(safeRect.y * 100)} %, ancho ${Math.round(safeRect.width * 100)} %, alto ${Math.round(safeRect.height * 100)} %.`}
@@ -176,7 +177,7 @@ export function CropPicker({
           }}
         >
           <span className="pointer-events-none size-4 rounded-sm border-2 border-background bg-primary" aria-hidden />
-        </button>
+        </button> : null}
       </div>
     </div>
   );

@@ -5,11 +5,15 @@ export const runtime = 'nodejs';
 
 const NUMBER_RE = /^\d+(?:\.\d+)?$/;
 
-/** GET /api/demos/{jobId}/shorts-batch: the Auto-Shorts plays; only numeric min_score and limit travel. */
 export async function GET(request: Request, { params }: { params: Promise<{ jobId: string }> }): Promise<Response> {
   const { jobId } = await params;
   const incoming = new URL(request.url).searchParams;
   const query = new URLSearchParams();
+  const candidates = incoming.getAll('candidate_id');
+  if (candidates.length > 200 || candidates.some((id) => !/^seg--?\d{1,6}$/.test(id))) {
+    return NextResponse.json({ error: 'invalid candidate_id' }, { status: 400 });
+  }
+  for (const id of candidates) query.append('candidate_id', id);
   for (const key of ['min_score', 'limit']) {
     const value = incoming.get(key);
     if (value === null) continue;

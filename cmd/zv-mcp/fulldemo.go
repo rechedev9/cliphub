@@ -86,6 +86,7 @@ type planFullDemoIn struct {
 }
 
 type fullDemoPlanOut struct {
+	Estimate            *fullDemoEstimate       `json:"estimate,omitempty" jsonschema:"time and space estimate after reuse; processing_seconds_at_1x is capture plus render at real time excluding startup and queues; camera_seconds are included in capture_seconds"`
 	JobID               string                  `json:"job_id"`
 	PlanHash            string                  `json:"plan_hash" jsonschema:"pass to render_full_demo"`
 	Ready               bool                    `json:"ready" jsonschema:"false when blockers stop the render"`
@@ -140,10 +141,11 @@ type fullDemoState struct {
 
 // fullDemoCapture is the server's answer to "does this plan open CS2?".
 type fullDemoCapture struct {
-	Needed         bool     `json:"needed"`
-	MissingRounds  []int    `json:"missing_rounds"`
-	MissingCameras []string `json:"missing_cameras,omitempty"`
-	OmittedCameras []string `json:"omitted_cameras,omitempty"`
+	Estimate       *fullDemoEstimate `json:"estimate,omitempty"`
+	Needed         bool              `json:"needed"`
+	MissingRounds  []int             `json:"missing_rounds"`
+	MissingCameras []string          `json:"missing_cameras,omitempty"`
+	OmittedCameras []string          `json:"omitted_cameras,omitempty"`
 	Space          *struct {
 		FreeBytes   int64 `json:"free_bytes"`
 		NeededBytes int64 `json:"needed_bytes"`
@@ -586,7 +588,7 @@ func describeFullDemoCapture(out *fullDemoPlanOut, capture *fullDemoCapture) {
 	if capture == nil {
 		return
 	}
-	out.NeedsCapture, out.MissingRounds = capture.Needed, capture.MissingRounds
+	out.NeedsCapture, out.MissingRounds, out.Estimate = capture.Needed, capture.MissingRounds, capture.Estimate
 	defer describeSecondCameraCapture(out, capture)
 	switch {
 	case !capture.Needed:

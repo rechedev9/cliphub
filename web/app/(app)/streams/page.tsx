@@ -2,7 +2,7 @@
 
 import { useCallback, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, ArrowRight, Film } from 'lucide-react';
+import { AlertTriangle, ArrowRight } from 'lucide-react';
 import type { StreamJob, StreamSourceKind } from '@/lib/api/streams';
 import { uploadProgress, type UploadProgress } from '@/lib/api/upload';
 import { isStreamURLValidationError } from '@/lib/streams/plan';
@@ -17,10 +17,8 @@ import {
 } from '@/lib/studio-query/use-streams';
 import { Badge } from '@/components/ds/badge';
 import { Button } from '@/components/ds/button';
-import { EmptyState } from '@/components/ds/empty-state';
-import { StageMonitor } from '@/components/ds/stage-monitor';
 import { WorkspaceSplitLayout } from '@/components/ds/workspace-split-layout';
-import { FormatStageArtwork } from '@/components/produce/format-stage-artwork';
+import { CreationIntro } from '@/components/produce/creation-intro';
 import { LoadErrorPanel, OperationProgress } from '@/components/produce/workspace-status';
 import { WorkspaceStepper } from '@/components/produce/workspace-stepper';
 import { StreamProjectCard } from '@/components/streams/stream-project-card';
@@ -103,10 +101,12 @@ export default function StreamsPage(): ReactNode {
     listContent = <OperationProgress stage="Cargando tus proyectos" detail="Consultando la biblioteca local." />;
   } else if (jobs.length === 0) {
     listContent = (
-      <EmptyState
-        icon={<Film className="size-6" />}
-        title="Aún no tienes proyectos de stream"
-        description="Importa un enlace de VOD o clip, o sube un MP4 desde el panel derecho."
+      <CreationIntro
+        format="stream"
+        title={sourceKind === 'vod' ? 'De un directo a varios vídeos' : 'De un clip a un Short'}
+        description={sourceKind === 'vod'
+          ? 'Pega el enlace de un VOD o importa un MP4. Elige jugadas detectadas o marca tus propios momentos para montar Shorts.'
+          : 'Pega el enlace o importa un MP4. Ajusta el encuadre y revisa el resultado en vertical.'}
       />
     );
   } else {
@@ -124,14 +124,6 @@ export default function StreamsPage(): ReactNode {
       stepper={<WorkspaceStepper flow={CREATE_FLOW.stream} step={0} />}
       stage={
         <div className="flex min-w-0 flex-col gap-6">
-          <StageMonitor
-            aspect="16:9"
-            title="Clips de stream"
-            subtitle={sourceKind === 'vod' ? 'VOD completo · detección de jugadas y voz' : 'Clip · vertical directo'}
-          >
-            <FormatStageArtwork format="stream" />
-          </StageMonitor>
-
           <section aria-labelledby="stream-projects-title" className="flex flex-col gap-3">
             <div className="flex items-center gap-2.5">
               <h2 id="stream-projects-title" className="font-display text-sm font-semibold text-(--sp-ink-1)">

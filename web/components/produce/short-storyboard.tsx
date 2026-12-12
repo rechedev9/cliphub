@@ -13,15 +13,18 @@ export function ShortStoryboard({
   ordinals,
   title = STORYBOARD_TITLE,
   videoLabel = 'Short',
+  batch = false,
 }: {
   cues: SelectionCue[];
   ordinals: ReadonlyMap<string, RoundOrdinal>;
   title?: string;
   videoLabel?: string;
+  batch?: boolean;
 }): ReactNode {
+  const heading = batch ? 'Shorts del lote' : title;
   return (
-    <Surface level="z2" radius="card" aria-label={title} className="flex w-full min-w-0 flex-col gap-2.5 p-3.5">
-      <h2 className="text-[13px] font-semibold text-(--sp-ink-1)">{title}</h2>
+    <Surface level="z2" radius="card" aria-label={heading} className="flex w-full min-w-0 flex-col gap-2.5 p-3.5">
+      <h2 className="text-[13px] font-semibold text-(--sp-ink-1)">{heading}</h2>
       {cues.length === 0 ? (
         <p className="text-xs text-(--sp-ink-3)">{EMPTY_HINT}</p>
       ) : (
@@ -49,7 +52,7 @@ export function ShortStoryboard({
                   ) : null}
                 </span>
                 <span className="font-mono text-xs tabular-nums text-(--sp-ink-3)">
-                  <span className="whitespace-nowrap">{videoLabel} {formatClock(cue.startAt)}</span> ·{' '}
+                  <span className="whitespace-nowrap">{videoLabel} {batch ? index + 1 : formatClock(cue.startAt)}</span> ·{' '}
                   <span className="whitespace-nowrap">{cue.seconds} s</span>
                 </span>
               </span>

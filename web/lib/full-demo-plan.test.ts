@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
-  approveFullDemo, bumperSummary, currentFullDemoOptions, fixedFullDemoFreeze, fullDemoApprovalKey, fullDemoOptionsKey, fullDemoOverlaySource, fullDemoPlanEdit, isFullDemoOptions, isFullDemoSnapshot,
+  approveFullDemo, bumperSummary, currentFullDemoOptions, fixedFullDemoFreeze, fullDemoApprovalKey, fullDemoOptionsKey, fullDemoTimingKey, fullDemoOverlaySource, fullDemoPlanEdit, isFullDemoOptions, isFullDemoSnapshot,
   loadFullDemoPlan, localFileProvenance, saveFullDemoPlan, uploadFullDemoAsset, uploadFullDemoBumper, withFullDemoCameraAuto, withFullDemoCameraMax, withFullDemoCameraRemoved, withFullDemoCameraSelection, withFullDemoHook, withFullDemoRoundTitles, withFullDemoRounds, withFullDemoSecondCamera, withFullDemoStoryOverlay, type FullDemoOptions, type FullDemoSnapshot,
 } from './full-demo-plan.ts';
 import { buildEditRequest, editConfigsEqual } from './api/edit-request.ts';
@@ -20,6 +20,13 @@ function fixture(): FullDemoSnapshot {
   value.document.options = currentFullDemoOptions(value.document.options);
   return value;
 }
+
+test('a second camera keeps the planned duration but a new round selection invalidates it', () => {
+  const options = fixture().document.options;
+  const key = fullDemoTimingKey(options);
+  assert.equal(fullDemoTimingKey(withFullDemoSecondCamera(options, true)), key);
+  assert.notEqual(fullDemoTimingKey(withFullDemoRounds(options, [23])), key);
+});
 
 test('old drafts normalize removed choices into the automatic Full Demo contract', () => {
   const raw: unknown = JSON.parse(readFileSync(new URL('./full-demo-plan.fixture.json', import.meta.url), 'utf8'));
