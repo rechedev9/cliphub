@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import * as path from 'node:path';
 import * as fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { bootCopy, readLanguage, saveLanguage } from './language';
 import { escapeHtml } from './escaping';
 import { BOOT_SURFACE, bootErrorScreenHtml } from './boot-error-screen';
 import { createOrphanBootActions } from './orphan-orchestrators';
@@ -129,6 +130,9 @@ const nextServer = resourcePath('web', 'server.js');
 const dataDir = path.join(app.getPath('userData'), 'data');
 const musicDir = path.join(dataDir, 'music');
 
+const languageFile = path.join(app.getPath('userData'), 'language.txt');
+const language = readLanguage(languageFile);
+const copy = bootCopy[language];
 // Packaged stdout is invisible; the error screen shows the tail of this log.
 const logFile = path.join(app.getPath('userData'), 'studio.log');
 let logStream: fs.WriteStream | null = null;
@@ -407,10 +411,7 @@ function createWindow(): BrowserWindow {
       return;
     }
     // Second crash in the window: reload did not help; stop looping.
-    showErrorScreen(`La interfaz se ha bloqueado repetidamente (motivo: ${details.reason}).`, {
-      title: 'La interfaz se ha bloqueado repetidamente',
-      hint: `Cierra ${PRODUCT_NAME} y vuelve a abrirlo. Si el problema persiste, revisa el registro.`,
-    });
+    showErrorScreen(details.reason, { title: copy.crash, hint: copy.restart });
   });
 
   return win;
@@ -437,8 +438,8 @@ function showErrorScreen(err: unknown, screen: { title?: string; hint?: string; 
   const win = aliveWindow();
   if (win === null) return;
   const html = bootErrorScreenHtml({
-    title: screen.title || `${PRODUCT_NAME} no pudo arrancar`, message: err, logFile, logTail: logTail(), retryUrl: RETRY_URL, closeOrphansUrl: CLOSE_ORPHANS_URL,
-    offerCloseOrphans: screen.offerCloseOrphans ?? false, hint: screen.hint || `Si un antivirus ha bloqueado o puesto en cuarentena archivos de ${PRODUCT_NAME}, restáuralos y vuelve a abrir la app.` });
+    language, title: screen.title || copy.title, message: err, logFile, logTail: logTail(), retryUrl: RETRY_URL, closeOrphansUrl: CLOSE_ORPHANS_URL,
+    offerCloseOrphans: screen.offerCloseOrphans ?? false, hint: screen.hint || copy.hint });
   const url = 'data:text/html;charset=utf-8,' + encodeURIComponent(html);
   // Only the error screen currently on display is a trusted navigation
   // target; drop whatever the previous error screen (if any) allowed.
@@ -549,6 +550,7 @@ async function runBootAttempt(attempt: BootAttempt): Promise<void> {
   await bootWindow.loadFile(loadingHtmlPath);
   assertBootAttemptActive(attempt);
   loadingScreenShowing = true;
+  setLoadingStatus(copy.start);
   allowedOrigins.clear();
   allowedInternalUrls.clear();
 
@@ -584,7 +586,7 @@ async function runBootAttempt(attempt: BootAttempt): Promise<void> {
   const web = attempt.processes.launch('web', process.execPath, [nextServer], {
     ELECTRON_RUN_AS_NODE: '1',
     NODE_ENV: 'production',
-    PORT: String(webPort),
+    CLIPHUB_LANGUAGE: language, PORT: String(webPort),
     HOSTNAME: LOOPBACK_HOST,
     ORCHESTRATOR_URL: orchestratorUrl,
     NODE_OPTIONS: '--max-old-space-size=256 --max-semi-space-size=8',
@@ -593,7 +595,7 @@ async function runBootAttempt(attempt: BootAttempt): Promise<void> {
     XAI_API_KEY: undefined,
   });
 
-  setLoadingStatus('Preparando herramientas (solo el primer arranque)…');
+  setLoadingStatus(copy.tools);
   // A web crash meanwhile surfaces through childExited once provisioning ends.
   const toolEnv = await provisionRuntimeTools(
     {
@@ -604,11 +606,11 @@ async function runBootAttempt(attempt: BootAttempt): Promise<void> {
       signal: attempt.controller.signal,
     },
     (name, detail) =>
-      setLoadingStatus(`Preparando ${RUNTIME_TOOL_LABELS[name]}${detail ? ` (${detail})` : ''}…`),
+      setLoadingStatus(`${copy.prepare} ${RUNTIME_TOOL_LABELS[name]}${detail ? ` (${detail})` : ''}…`),
   );
   assertBootAttemptActive(attempt);
 
-  setLoadingStatus('Arrancando los servicios locales…');
+  setLoadingStatus(copy.start);
   const orch = attempt.processes.launch(
     'orchestrator',
     orchestratorExe,
@@ -656,8 +658,8 @@ async function runBootAttempt(attempt: BootAttempt): Promise<void> {
     attempt.processes.watchUnexpectedExit(child, (err: unknown) => {
       if (quitting || activeBootAttempt !== attempt) return;
       failBootAttempt(attempt, err, {
-        title: `${PRODUCT_NAME} se ha detenido`,
-        hint: 'El backend se detuvo de forma inesperada. Cierra y vuelve a abrir la app.',
+        title: copy.stopped,
+        hint: copy.reopen,
         logLabel: 'post-boot crash',
       });
     });
@@ -665,7 +667,7 @@ async function runBootAttempt(attempt: BootAttempt): Promise<void> {
   watchPostBoot(orch);
   watchPostBoot(web);
 
-  setLoadingStatus('Casi listo…');
+  setLoadingStatus(copy.ready);
   allowedInternalUrls.clear();
   await loadStudio(webPort, security.proxyMutationCapability);
   assertBootAttemptActive(attempt);
@@ -774,6 +776,7 @@ function registerStudioSettingsIPC(): void {
     } catch {
       return settingsFailure('Solicitud de Ajustes no válida.');
     }
+    if (request.action === 'set-language') return saveLanguage(languageFile, request.language);
     if (request.action === 'telemetry-status' || request.action === 'telemetry-update') {
       return handleTelemetrySettingsAction(request, { client: telemetryClient, journal: telemetryJournal, diagnosticLogs, log: logLine });
     }
@@ -812,7 +815,7 @@ function registerStudioSettingsIPC(): void {
     const teamspeak = { packagePath: resourcePath('bin', TEAMSPEAK_PLUGIN_FILE), exists: fs.existsSync, openPath: (file: string) => shell.openPath(file), logLine };
     if (request.action === 'teamspeak-plugin-install') return openTeamSpeakPlugin(teamspeak);
     const build = app.isPackaged ? 'production' : 'development';
-    return { version: app.getVersion(), build, electronVersion: process.versions.electron, chromiumVersion: process.versions.chrome, localeCountry: app.getLocaleCountryCode() };
+    return { version: app.getVersion(), build, electronVersion: process.versions.electron, chromiumVersion: process.versions.chrome, language: readLanguage(languageFile), localeCountry: app.getLocaleCountryCode() };
   });
 }
 

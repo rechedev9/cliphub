@@ -36,6 +36,7 @@
     "@types/react-dom": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
+    "studio-typescript-parser": "npm:typescript@5.9.3",
     "tailwindcss": "catalog:",
     "typescript": "catalog:"
   }

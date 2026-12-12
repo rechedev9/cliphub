@@ -3,13 +3,14 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactElement } from 'react';
-import { CircleHelp, PanelLeft } from 'lucide-react';
+import { CircleHelp, Languages, PanelLeft } from 'lucide-react';
 import { openAppTour } from '@/lib/app-tour-state';
 import { FULL_SERIES_SEGMENT, LONG_VIDEOS_HREF, RESULTS_HREF, SHORTS_HREF } from '@/lib/clips/routes';
 import { editionSectionForPath } from '@/lib/edition';
 import { prettyMapName } from '@/lib/format';
 import type { NavSection } from '@/lib/nav';
 import { BRAND_NAME } from '@/lib/product-name';
+import { studioText } from '@/lib/studio-language';
 import { cn } from '@/lib/utils';
 import { useCurrentRouteTitle } from '@/components/shell/route-title';
 import { DS_FOCUS_RING } from '@/components/ds/button';
@@ -51,6 +52,7 @@ export type DesktopTopbarProps = {
 };
 
 export function DesktopTopbar({ onToggleSidebar }: DesktopTopbarProps): ReactElement {
+  const languageLabel = studioText('Idioma / Language', 'Language', 'Язык / Language', 'Idioma / Language');
   const pathname = usePathname();
   const section = editionSectionForPath(pathname, 'desktop');
   const routeTitle = useCurrentRouteTitle();
@@ -117,6 +119,17 @@ export function DesktopTopbar({ onToggleSidebar }: DesktopTopbarProps): ReactEle
         >
           <CircleHelp aria-hidden className="size-4" />
         </button>
+        <Link
+          href="/settings#language"
+          title={languageLabel}
+          aria-label={languageLabel}
+          className={cn(
+            'inline-flex size-7 shrink-0 items-center justify-center rounded-[var(--sp-radius-control)] text-(--sp-ink-2) hover:bg-(--sp-surface-elevated) hover:text-(--sp-ink-1)',
+            DS_FOCUS_RING,
+          )}
+        >
+          <Languages aria-hidden className="size-4" />
+        </Link>
         <DesktopUpdateControl />
       </div>
     </header>

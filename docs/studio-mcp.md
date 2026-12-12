@@ -322,6 +322,7 @@ Write:
 
 | Tool | Orchestrator calls | Approval |
 | --- | --- | --- |
+| `studio_language` | Desktop only. Omit `language` to read the saved preference or pass `es`, `en`, `ru` or `pt` for the next launch. Does not restart Studio. | no |
 | `import_demo` | `POST /api/library/demos` (multipart `tag` fields, then `demo`; the server applies only tags sent before the file, and a duplicate keeps its own tags) | no |
 | `update_demo` | `PATCH /api/library/demos/{id}` with `source` (not `shared`) and/or the whole `tags` set, or `add_tags` and `remove_tags` for single tags (the Etiqueta button of a Partidas row), and/or `title` (the pencil of a Crear card and Renombrar in a Partidas row: trimmed, one line of at most 80 characters, empty clears it; the file and its videos keep their names) | no |
 | `reanalyze_demo` | `POST /api/library/demos/{id}/analyze`; a demo already queued or parsing is left alone, a shared match answers 409. A match still dated by its import day takes the date the scan reads from the demo, or the start of its FACEIT room | no |

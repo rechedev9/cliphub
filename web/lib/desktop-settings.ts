@@ -13,6 +13,7 @@ export type StudioAppInfo = {
   chromiumVersion: string;
   /** The two-letter country of the Windows region setting; absent from an older desktop process. */
   localeCountry?: string;
+  language?: string;
 };
 
 export type StudioTelemetryStatus = {
@@ -77,6 +78,7 @@ export type StudioStartupUpdate = {
 };
 
 export interface DesktopSettingsBridge {
+  setLanguage?(language: string): Promise<unknown>;
   getAppInfo(): Promise<StudioAppInfo>;
   /** Optional so a current UI can still use settings exposed by an older preload. */
   getPlaybackInfo?(): Promise<StudioPlaybackInfo>;
@@ -147,7 +149,8 @@ export function getDesktopSettingsBridge(scope: unknown = globalThis): DesktopSe
 
 function isDesktopSettingsBridge(value: unknown): value is DesktopSettingsBridge {
   if (!isRecord(value)) return false;
-  return typeof value.getAppInfo === 'function'
+  return (value.setLanguage === undefined || typeof value.setLanguage === 'function')
+    && typeof value.getAppInfo === 'function'
     && (value.getPlaybackInfo === undefined || typeof value.getPlaybackInfo === 'function')
     && typeof value.getTelemetry === 'function'
     && typeof value.updateTelemetry === 'function'

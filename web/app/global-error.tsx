@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, type CSSProperties, type ReactElement } from 'react';
+import { studioLanguage } from '@/lib/studio-language';
 import { recordRendererError } from '@/lib/desktop-telemetry';
 import { PRODUCT_NAME } from '@/lib/product-name';
 
@@ -80,7 +81,7 @@ export default function GlobalError({
   }, [error]);
 
   return (
-    <html lang="es">
+    <html lang={studioLanguage()}>
       <body style={PAGE}>
         <main role="alert" style={PANEL}>
           <p style={EYEBROW}>{PRODUCT_NAME}</p>

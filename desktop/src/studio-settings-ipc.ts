@@ -1,6 +1,7 @@
 export const STUDIO_SETTINGS_CHANNEL = 'cliphub:studio-settings';
 
 export const STUDIO_SETTINGS_ACTION = {
+  language: 'set-language',
   appInfo: 'app-info',
   playbackInfo: 'playback-info',
   telemetryStatus: 'telemetry-status',
@@ -12,7 +13,12 @@ export const STUDIO_SETTINGS_ACTION = {
   teamspeakPluginInstall: 'teamspeak-plugin-install',
 } as const;
 
+export function isLanguage(value: unknown): value is 'es' | 'en' | 'ru' | 'pt' {
+  return value === 'es' || value === 'en' || value === 'ru' || value === 'pt';
+}
+
 export type StudioSettingsRequest =
+  | { action: typeof STUDIO_SETTINGS_ACTION.language; language: 'es' | 'en' | 'ru' | 'pt' }
   | { action: typeof STUDIO_SETTINGS_ACTION.appInfo }
   | { action: typeof STUDIO_SETTINGS_ACTION.playbackInfo }
   | { action: typeof STUDIO_SETTINGS_ACTION.telemetryStatus }
@@ -51,6 +57,10 @@ export function parseStudioSettingsRequest(value: unknown): StudioSettingsReques
     throw new Error('invalid Studio settings request');
   }
   const action = value.action;
+  if (action === STUDIO_SETTINGS_ACTION.language && isLanguage(value.language)) {
+    requireExactKeys(value, ['action', 'language']);
+    return { action, language: value.language };
+  }
   if (action === STUDIO_SETTINGS_ACTION.appInfo
     || action === STUDIO_SETTINGS_ACTION.playbackInfo
     || action === STUDIO_SETTINGS_ACTION.telemetryStatus

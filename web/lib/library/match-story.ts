@@ -1,3 +1,4 @@
+import { studioCount, studioLanguage } from '../studio-language.ts';
 import { LIBRARY_TEAM_KEYS, type LibraryTeamKey } from '../api/library.ts';
 import { TACTICAL_BUY_TYPES, TACTICAL_ROUND_TAGS, TACTICAL_SIDES, TACTICAL_SITES } from '../api/tactical.ts';
 import type { TacticalRound, TacticalSide } from '../api/tactical.ts';
@@ -42,11 +43,15 @@ const COUNT_WORDS = ['cero', 'una', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 's
 const OVERTIME_ORDINALS = ['', 'primera', 'segunda', 'tercera', 'cuarta', 'quinta', 'sexta'];
 
 function countWord(n: number): string {
-  return COUNT_WORDS[n] ?? String(n);
+  return studioLanguage() === 'es' ? COUNT_WORDS[n] ?? String(n) : String(n);
+}
+
+function streakLength(n: number): string {
+  return studioLanguage() === 'ru' ? `${n} ${studioCount(n, 'ronda')}` : countWord(n);
 }
 
 function overtimeName(overtime: number): string {
-  const ordinal = OVERTIME_ORDINALS[overtime];
+  const ordinal = studioLanguage() === 'es' ? OVERTIME_ORDINALS[overtime] : undefined;
   return ordinal ? `la ${ordinal} prórroga` : `la prórroga ${overtime}`;
 }
 
@@ -178,7 +183,7 @@ function streakFact(options: { rounds: readonly StoryRound[]; names: TeamNames; 
   const base = { rounds: label, at: first.number, rank: 2 };
 
   if (end === rounds.length - 1) {
-    const text = start === 0 ? `${name} gana todas las rondas${side}${eco}.` : `${name} gana las ${countWord(run.length)} últimas rondas${side}${eco}.`;
+    const text = start === 0 ? `${name} gana todas las rondas${side}${eco}.` : `${name} gana las ${streakLength(run.length)} últimas rondas${side}${eco}.`;
     return { ...base, text };
   }
   const [own, other] = ownScore(winsOf(rounds.slice(0, end + 1)), team);
@@ -191,7 +196,7 @@ function streakFact(options: { rounds: readonly StoryRound[]; names: TeamNames; 
   if (blockKey(first) !== blockKey(last)) gap = ' tras el descanso';
   if (lastOvertime > 0 && firstOvertime === 0) gap = ' ya en la prórroga';
   if (lastOvertime > firstOvertime && firstOvertime > 0) gap = ` ya en ${overtimeName(lastOvertime)}`;
-  return { ...base, text: `${name} encadena ${countWord(run.length)} rondas${side}${eco}${eco === '' ? '' : ','} y ${score}${gap}.` };
+  return { ...base, text: `${name} encadena ${streakLength(run.length)} rondas${side}${eco}${eco === '' || studioLanguage() !== 'es' ? '' : ','} y ${score}${gap}.` };
 }
 
 function overtimeFact(rounds: readonly StoryRound[]): RankedFact | null {

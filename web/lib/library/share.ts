@@ -1,3 +1,4 @@
+import { studioCount } from '../studio-language.ts';
 /**
  * Copy for share packages (`internal/sharepkg`): what a .cliphub file carries
  * and what an import did, in the words the dialogs show.
@@ -37,8 +38,8 @@ export function shareErrorLabel(code: string | undefined, fallback: string): str
   return (code === undefined ? undefined : SHARE_ERROR_LABEL[code]) ?? fallback;
 }
 
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
+function plural(count: number, one: Parameters<typeof studioCount>[1]): string {
+  return `${count} ${studioCount(count, one)}`;
 }
 
 /** File size the way the Windows explorer reads it, with a decimal comma. */
@@ -50,7 +51,7 @@ export function packageSizeLabel(bytes: number): string {
 
 /** What a report package will carry, before it is built. */
 export function reportShareSummary(matches: number): string {
-  return `Lleva el informe y ${plural(matches, 'partida', 'partidas')} con sus rondas, posiciones y notas, sin las demos.`;
+  return `Lleva el informe y ${plural(matches, 'partida')} con sus rondas, posiciones y notas, sin las demos.`;
 }
 
 /** One line on what an import added to the library. */
@@ -58,9 +59,9 @@ export function shareImportSummary(result: SharePackageImport): string {
   const what = 'El informe';
   if (result.duplicate) return `${what} «${result.title}» ya estaba en tu biblioteca.`;
   const parts = [];
-  if (result.matches_imported > 0) parts.push(plural(result.matches_imported, 'partida nueva', 'partidas nuevas'));
-  if (result.matches_existing > 0) parts.push(`${plural(result.matches_existing, 'partida', 'partidas')} que ya tenías`);
-  if (result.annotations > 0) parts.push(plural(result.annotations, 'nota', 'notas'));
+  if (result.matches_imported > 0) parts.push(plural(result.matches_imported, 'partida nueva'));
+  if (result.matches_existing > 0) parts.push(`${plural(result.matches_existing, 'partida')} que ya tenías`);
+  if (result.annotations > 0) parts.push(plural(result.annotations, 'nota'));
   const added = parts.length === 0 ? '' : `: ${parts.join(', ')}`;
   return `${what} «${result.title}» está en tu biblioteca${added}.`;
 }
