@@ -159,7 +159,7 @@ export function EditOptions({
             <ToggleGroup
               type="multiple"
               value={[value.capture120Fps ? 'fps120' : '', portraitShort && value.impactSound ? 'sound' : ''].filter(Boolean)}
-              onValueChange={(items) => onChange({ ...value, capture120Fps: items.includes('fps120'), impactSound: items.includes('sound') })}
+              onValueChange={(items) => onChange({ ...value, capture120Fps: items.includes('fps120'), impactSound: portraitShort ? items.includes('sound') : value.impactSound })}
               disabled={disabled}
               variant="outline"
               spacing={CHIP_SPACING}

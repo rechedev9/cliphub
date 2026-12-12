@@ -1,7 +1,10 @@
 package editor
 
 import (
+	"context"
 	"math"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -33,6 +36,26 @@ func TestPhonkKeepsChainsAndAlignsCutsToTrack(t *testing.T) {
 	preparePhonk(&base, track)
 	if base.DurationSeconds != 6 || base.Phonk.MusicStartSeconds != 0 {
 		t.Fatal("retimed without music")
+	}
+}
+
+func TestPhonkDryRunDoesNotExecuteFFmpeg(t *testing.T) {
+	dir := t.TempDir()
+	music := filepath.Join(dir, "song.mp3")
+	if err := os.WriteFile(music, []byte("not audio"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	result, err := Run(context.Background(), Config{
+		RecordingResultPath: writeRecordingResultFixture(t, dir),
+		OutputDir:           filepath.Join(dir, "shorts"),
+		FFmpegPath:          filepath.Join(dir, "missing-ffmpeg"),
+		Preset:              PresetRedlineCinema,
+		MusicPath:           music,
+		CompileSegments:     true,
+		DryRun:              true,
+	})
+	if err != nil || len(result.Shorts) != 1 {
+		t.Fatalf("dry run: %d shorts, %v", len(result.Shorts), err)
 	}
 }
 

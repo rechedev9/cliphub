@@ -412,7 +412,7 @@ export function shortOverlaysSummary(edit: EditConfig): string {
   if (edit.endCard && edit.format === 'short-9x16') parts.push('Carta de jugador');
   else if (edit.statsCard && edit.format === 'short-9x16') parts.push('Estadísticas');
   if (edit.capture120Fps) parts.push('120 FPS');
-  if (edit.impactSound) parts.push('Sonido de impacto');
+  if (edit.impactSound && edit.format === 'short-9x16' && !edit.deathReel) parts.push('Sonido de impacto');
   if (edit.victimReplay) parts.push('Repetición');
   if (edit.brandWatermark) parts.push('Marca de agua');
   if (edit.brandBanner && !edit.keyDropStyle) parts.push('Sponsor');

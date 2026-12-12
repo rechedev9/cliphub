@@ -215,7 +215,7 @@ export function reelCreativeBrief(
     },
     { label: 'HUD / killfeed', value: hud },
     ...(edit.capture120Fps ? [{ label: 'Captura', value: '120 FPS · exportación a 60 FPS' }] : []),
-    ...(edit.impactSound && !edit.deathReel ? [{ label: 'Sonido de impacto', value: 'Activado' }] : []),
+    ...(edit.impactSound && edit.format === 'short-9x16' && !edit.deathReel ? [{ label: 'Sonido de impacto', value: 'Activado' }] : []),
     { label: 'Efecto de kill', value: EFFECT_LABEL[edit.killEffect] },
     { label: 'Transiciones', value: TRANSITION_LABEL[edit.transition] },
     { label: 'Título / contador', value: `${hookBriefLabel(edit)} · ${edit.killCounter ? 'Contador de kills' : 'Sin contador'}` },
