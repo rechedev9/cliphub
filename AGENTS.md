@@ -98,6 +98,22 @@ it. [ClipMind and the VPS](.claude/rules/clipmind.md).
 - A few Full Demo editor tests depend on the FFmpeg version; Studio ships FFmpeg 8.1.2.
   [Render and the editor](.claude/rules/render-editor.md).
 
+## Branch review
+
+After the final commit, read the shared `~/.agents/skills/autoreview/SKILL.md`. From the branch
+checkout, fetch the PR base and run the independent review. For a different base, replace
+`main` in both commands.
+
+```powershell
+git fetch origin main
+if ($LASTEXITCODE -ne 0) { throw "Could not refresh the PR base" }
+python "$HOME/.agents/skills/autoreview/scripts/autoreview" --engine codex --codex-speed default --mode branch --base origin/main --max-priority P2 --source-context-file AGENTS.md
+```
+
+Check findings against the code, fix confirmed defects and rerun affected checks. Each fix
+commit follows the usual staged checks. Report the range actually reviewed and any remaining
+findings or gaps. Only `scoped-clean` clears the reviewed range at the requested priorities.
+
 ## Golden rules
 
 Each rule names what enforces it. "Review only" means nothing fails when an agent skips it: those are the next to turn into a check. Follow the link before you work around one.
@@ -112,7 +128,8 @@ Each rule names what enforces it. "Review only" means nothing fails when an agen
 | A store method lands in SQLite and memory with a shared contract test. [SQLite store](.claude/rules/store-sqlite.md) | Contract tests in `internal/store` |
 | No new e2e suites, verification scripts, evidence folders or reports; the one test to extend is the `internal/pipeline` golden test. The `cmd/zv/*_e2e_test.go` CLI tests and the smoke and capture-lab scripts under `scripts/` are older than this rule: do not add siblings to them. [Render and the editor](.claude/rules/render-editor.md) | Review only |
 | No CI on pushes or pull requests; the full Go suite runs locally before a PR and a release. [Release](.claude/rules/release.md) | Review only |
-| `/post-work-review` (Skill tool) before every commit, `/code-review high --fix` before a PR. [Post-work review](.claude/skills/post-work-review/SKILL.md) | `.githooks/pre-commit` refuses an agent's commit whose staged tree the review did not record (`core.hooksPath` set by the `SessionStart` hook in `.claude/settings.json`) |
+| Before each commit, invoke [`/post-work-review`](.claude/skills/post-work-review/SKILL.md) with the Skill tool to check the staged files and record the tree. | With `CLAUDECODE` set, `.githooks/pre-commit` rejects a missing or mismatched tree ID. The `SessionStart` hook in `.claude/settings.json` sets `core.hooksPath`. |
+| Before opening a PR, run [Autoreview](#branch-review) once on the committed branch for bugs, regressions and security issues through P2. | Review only |
 | A user-visible change is checked by hand in a throwaway Studio profile, never the real `%APPDATA%\cliphub-studio` or the session's `cliphub-studio` MCP; the profile is deleted after. [Verify in Studio](.claude/skills/verify-in-studio/SKILL.md) | Review only |
 | The repository is public: `<user>` and `%APPDATA%`, never tokens, keys, support codes or `agent-session.json` contents | Review only |
 
@@ -138,7 +155,7 @@ Each rule names what enforces it. "Review only" means nothing fails when an agen
 - [Update pipeline goldens](.claude/skills/update-golden/SKILL.md): `go test ./internal/pipeline` fails on a golden diff.
 - [Verify in Studio](.claude/skills/verify-in-studio/SKILL.md): run Studio from source and check a change by hand.
 - [Diff review](.claude/skills/diff-review/SKILL.md): review a branch, diff or PR. Read-only.
-- [Post-work review](.claude/skills/post-work-review/SKILL.md): review and fix the staged change before each commit, then record it for `.githooks/pre-commit`.
+- [Post-work review](.claude/skills/post-work-review/SKILL.md): run the applicable checks and record the staged tree for `.githooks/pre-commit`.
 - [Release check](.claude/skills/release-check/SKILL.md): full checks and a dry-run release workflow before a tag. It does not publish.
 
 ### Docs
