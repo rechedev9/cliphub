@@ -23,6 +23,7 @@ import (
 // FullDemoExecution is an attempt-local materialization of a durable approval.
 // Paths live here only; approved/effective documents contain immutable refs.
 type FullDemoExecution struct {
+	Previous      *FullDemoPrevious    `json:"previous,omitempty"`
 	HUDTelemetry  *FullDemoLocalHUD    `json:"hud_telemetry,omitempty"`
 	Radar         *FullDemoLocalRadar  `json:"radar,omitempty"`
 	SchemaVersion string               `json:"schema_version"`
@@ -65,11 +66,13 @@ type FullDemoMusicInterval struct {
 }
 
 type FullDemoTrackLevel struct {
-	Ref           string              `json:"ref"`
-	Role          string              `json:"role"`
-	Measurement   LoudnessMeasurement `json:"measurement"`
-	AppliedGainDB float64             `json:"applied_gain_db"`
-	Policy        string              `json:"policy"`
+	SourceSHA256    string              `json:"source_sha256,omitempty"`
+	ReferenceFilter string              `json:"reference_filter,omitempty"`
+	Ref             string              `json:"ref"`
+	Role            string              `json:"role"`
+	Measurement     LoudnessMeasurement `json:"measurement"`
+	AppliedGainDB   float64             `json:"applied_gain_db"`
+	Policy          string              `json:"policy"`
 }
 
 type FullDemoRenderEvidence struct {
@@ -92,15 +95,16 @@ type FullDemoRenderEvidence struct {
 }
 
 type fullDemoRenderContext struct {
-	hud            *customhud.Timeline
-	radar          *fullDemoRadar
-	cameras        map[int64]fullDemoCameraShot
-	execution      FullDemoExecution
-	recording      recording.RecordingResult
-	ffmpeg         string
-	workDir        string
-	voicePaths     []string
-	preparedInputs []string
+	videoFingerprint string
+	hud              *customhud.Timeline
+	radar            *fullDemoRadar
+	cameras          map[int64]fullDemoCameraShot
+	execution        FullDemoExecution
+	recording        recording.RecordingResult
+	ffmpeg           string
+	workDir          string
+	voicePaths       []string
+	preparedInputs   []string
 }
 
 func readFullDemoExecution(ctx context.Context, path, outDir, publishDir string) (*FullDemoExecution, error) {
@@ -175,6 +179,9 @@ func readFullDemoExecution(ctx context.Context, path, outDir, publishDir string)
 	voiceExpected := execution.Approved.Document.Options.Audio.Voice.Enabled && execution.Approved.Document.Voice.Availability == "available"
 	if voiceExpected != (len(execution.VoiceTracks) > 0) {
 		return nil, fmt.Errorf("full demo materialized voice differs from its approved availability")
+	}
+	if prior := execution.Previous; prior != nil && prior.Path != "" {
+		inputs = append(inputs, pathguard.Input{Flag: "previous Full Demo", Path: prior.Path})
 	}
 	for _, root := range []string{outDir, publishDir} {
 		if err := pathguard.RejectInputsWithinDirectory(root, inputs...); err != nil {

@@ -32,6 +32,10 @@
   aac
   -b:a
   192k
+  -ar
+  48000
+  -ac
+  2
   -movflags
   +faststart
   $WORK/render/short-001-demo-compilation.mp4

@@ -305,6 +305,26 @@ func ApplyProbeOutput(artifact *RecordingArtifact, out []byte) error {
 		return fmt.Errorf("ffprobe: no streams")
 	}
 	stream := probe.Streams[0]
+	artifact.VideoStreams, artifact.AudioStreams = 0, 0
+	artifact.AudioDurationSeconds, artifact.AudioCodec = 0, ""
+	artifact.Channels, artifact.SampleRate = 0, 0
+	for _, s := range probe.Streams {
+		switch s.CodecType {
+		case "video":
+			artifact.VideoStreams++
+			if artifact.VideoStreams == 1 {
+				stream = s
+			}
+		case "audio":
+			artifact.AudioStreams++
+			if artifact.AudioStreams == 1 {
+				artifact.AudioCodec = s.CodecName
+				artifact.Channels = s.Channels
+				artifact.SampleRate, _ = strconv.Atoi(s.SampleRate)
+				artifact.AudioDurationSeconds, _ = strconv.ParseFloat(s.Duration, 64)
+			}
+		}
+	}
 	artifact.Codec = stream.CodecName
 	artifact.FrameRate = stream.AvgFrameRate
 	if artifact.FrameRate == "" {
@@ -315,11 +335,9 @@ func ApplyProbeOutput(artifact *RecordingArtifact, out []byte) error {
 	}
 	artifact.Width = stream.Width
 	artifact.Height = stream.Height
-	artifact.Channels = stream.Channels
-	if stream.SampleRate != "" {
-		if v, err := strconv.Atoi(stream.SampleRate); err == nil {
-			artifact.SampleRate = v
-		}
+	if artifact.AudioStreams == 0 && stream.CodecType == "" {
+		artifact.Channels = stream.Channels
+		artifact.SampleRate, _ = strconv.Atoi(stream.SampleRate)
 	}
 	if stream.NBFrames != "" {
 		if v, err := strconv.ParseInt(stream.NBFrames, 10, 64); err == nil {

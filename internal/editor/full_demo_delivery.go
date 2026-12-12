@@ -18,12 +18,13 @@ import (
 )
 
 type FullDemoDeliveryEvidence struct {
-	FullDecode      bool    `json:"full_decode"`
-	FrameCount      int64   `json:"frame_count"`
-	SampleRate      int     `json:"sample_rate"`
-	Channels        int     `json:"channels"`
-	DurationSeconds float64 `json:"duration_seconds"`
-	ContentSHA256   string  `json:"content_sha256"`
+	VideoFingerprint string  `json:"video_fingerprint,omitempty"`
+	FullDecode       bool    `json:"full_decode"`
+	FrameCount       int64   `json:"frame_count"`
+	SampleRate       int     `json:"sample_rate"`
+	Channels         int     `json:"channels"`
+	DurationSeconds  float64 `json:"duration_seconds"`
+	ContentSHA256    string  `json:"content_sha256"`
 }
 
 // fullDemoDeliveryDiagnostics requests the optional black/freeze quality
@@ -37,6 +38,7 @@ type fullDemoDeliveryDiagnostics struct {
 // fullDemoDeliveryOutcome carries the strict delivery evidence plus everything
 // the optional diagnostics produced during the same mandatory decode.
 type fullDemoDeliveryOutcome struct {
+	Artifact        recording.RecordingArtifact
 	Evidence        *FullDemoDeliveryEvidence
 	QualityLog      string
 	QualityWarnings []string
@@ -65,7 +67,7 @@ func verifyFullDemoDeliveryWithDiagnostics(ctx context.Context, ffmpeg, ffprobe,
 		digestCh <- digestResult{hash, err}
 	}()
 	progress.report("Comprobando formato del vídeo", 0)
-	output, err := runFFmpegOutput(ctx, []string{ffprobe, "-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height,r_frame_rate,sample_rate,channels,duration", "-of", "json", path}, "Full Demo delivery probe")
+	output, err := runFFmpegOutput(ctx, []string{ffprobe, "-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height,r_frame_rate,avg_frame_rate,sample_rate,channels,duration,nb_frames", "-of", "json", path}, "Full Demo delivery probe")
 	if err != nil {
 		return nil, err
 	}
@@ -151,7 +153,8 @@ func verifyFullDemoDeliveryWithDiagnostics(ctx context.Context, ffmpeg, ffprobe,
 		return nil, fmt.Errorf("full_demo_output_invalid: complete decode did not certify %d frames (got %d): %v", frames, count, err)
 	}
 	e.FrameCount = count
-	if info, err := os.Stat(path); err != nil || info.Size() == 0 {
+	info, err := os.Stat(path)
+	if err != nil || info.Size() == 0 {
 		return nil, fmt.Errorf("full_demo_output_invalid: missing delivered file")
 	}
 	progress.report("Verificando archivo final", .9)
@@ -161,7 +164,12 @@ func verifyFullDemoDeliveryWithDiagnostics(ctx context.Context, ffmpeg, ffprobe,
 	}
 	e.ContentSHA256 = digest.hash
 	e.FullDecode = true
-	outcome := &fullDemoDeliveryOutcome{Evidence: e, DecodeMS: decodeMS}
+	artifact := recording.RecordingArtifact{Type: "video", Role: "short", Path: path, SizeBytes: info.Size(), ContentSHA256: digest.hash}
+	if err := recording.ApplyProbeOutput(&artifact, []byte(output)); err != nil {
+		return nil, err
+	}
+	artifact.FrameCount = count
+	outcome := &fullDemoDeliveryOutcome{Evidence: e, DecodeMS: decodeMS, Artifact: artifact}
 	if len(filters) > 0 {
 		outcome.QualityLog = qualityLog
 		outcome.QualityWarnings = QualityWarningsFromFFmpegLog(diagnostics.SegmentID, qualityLog)

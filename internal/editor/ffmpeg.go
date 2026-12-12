@@ -18,8 +18,8 @@ func BuildFFmpegCommand(ffmpegPath string, short ShortEdit) []string {
 	if len(short.Parts) > 0 {
 		return BuildCompilationFFmpegCommand(ffmpegPath, short)
 	}
-	if short.MusicPath != "" {
-		return BuildMusicFFmpegCommand(ffmpegPath, short)
+	if short.MusicPath != "" || short.NarrationAudio != "" {
+		return buildMixedFFmpegCommand(ffmpegPath, short)
 	}
 	command := []string{
 		ffmpegPath,
@@ -89,38 +89,27 @@ func musicGameVolumeFilter(short ShortEdit) string {
 	return fmt.Sprintf("[gamea]volume=%.2f[game]", gameMixVolume(short))
 }
 
-func BuildMusicFFmpegCommand(ffmpegPath string, short ShortEdit) []string {
-	if ffmpegPath == "" {
-		ffmpegPath = "ffmpeg"
-	}
-	audioOut := "[game][music]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,aresample=48000"
-	if short.AudioNormalize {
-		audioOut += ",loudnorm=I=-16:TP=-1.5:LRA=11"
-	}
-	audioOut += "[a]"
+func buildMixedFFmpegCommand(ffmpegPath string, short ShortEdit) []string {
 	videoClauses := []string{fmt.Sprintf("[0:v]%s[v]", sourceVideoFilter(short))}
 	if killfeeds := killfeedEffects(short.Effects); len(killfeeds) > 0 || short.CoverFirstFrame || len(singleClipBrandImages(short)) > 0 {
 		videoClauses = singleClipVideoClauses(short, killfeeds)
 	}
-	gameVol := fmt.Sprintf("%.2f", gameMixVolume(short))
-	filter := fmt.Sprintf(
-		"%s;[0:a]volume=%s[game];[1:a]volume=%.2f[music];%s",
-		strings.Join(videoClauses, ";"),
-		gameVol,
-		musicMixVolume(short),
-		audioOut,
-	)
-	command := []string{
-		ffmpegPath,
-		"-y",
-		"-v", "error",
-		"-i", short.Input,
-		"-stream_loop", "-1",
-		"-i", short.MusicPath,
+	command := []string{ffmpegPath, "-y", "-v", "error", "-i", short.Input}
+	bed := "[0:a]"
+	if short.SourceArtifact.VideoStreams > 0 && short.SourceArtifact.AudioStreams == 0 && short.DurationSeconds > 0 {
+		bed = fmt.Sprintf("anullsrc=r=48000:cl=stereo:d=%.6f,", short.DurationSeconds)
+	}
+	if short.MusicPath != "" {
+		command = append(command, "-stream_loop", "-1", "-i", short.MusicPath)
+		bed += fmt.Sprintf("volume=%.2f[game];[1:a]volume=%.2f[music];", gameMixVolume(short), musicMixVolume(short)) + musicBed
 	}
 	command = appendBrandImageInputs(command, short)
+	if short.NarrationAudio != "" {
+		command = append(command, "-i", short.NarrationAudio)
+	}
+	audio := shortAudioOutput(short, bed, singleClipImageInputStart(short)+len(singleClipBrandImages(short)))
 	command = append(command,
-		"-filter_complex", filter,
+		"-filter_complex", strings.Join(append(videoClauses, audio), ";"),
 		"-map", "[v]",
 		"-map", "[a]",
 	)
@@ -129,7 +118,10 @@ func BuildMusicFFmpegCommand(ffmpegPath string, short ShortEdit) []string {
 	command = append(command, "-movflags", "+faststart")
 	command = append(command, tailTrimArgs(short)...)
 	command = appendThreadArgs(command, short)
-	return append(command, "-shortest", short.Output)
+	if short.MusicPath != "" {
+		command = append(command, "-shortest")
+	}
+	return append(command, short.Output)
 }
 
 // appendThreadArgs adds the encoder thread cap right before the output file
@@ -236,16 +228,29 @@ func coverFirstFrameClauses(short ShortEdit, in string) ([]string, string) {
 }
 
 func appendAudioEncodeArgs(command []string, short ShortEdit) []string {
+	filter := singleClipAudioWindow(short)
 	if short.AudioNormalize {
-		command = append(command, "-af", "loudnorm=I=-16:TP=-1.5:LRA=11")
+		filter += "loudnorm=I=-16:TP=-1.5:LRA=11"
+	}
+	if filter != "" {
+		command = append(command, "-af", strings.TrimSuffix(filter, ","))
 	}
 	return appendAudioCodecArgs(command)
+}
+
+func singleClipAudioWindow(short ShortEdit) string {
+	if short.DurationSeconds <= 0 || len(short.Parts) != 0 {
+		return ""
+	}
+	return fmt.Sprintf("apad=whole_dur=%.6f,atrim=duration=%.6f,", short.DurationSeconds, short.DurationSeconds)
 }
 
 func appendAudioCodecArgs(command []string) []string {
 	return append(command,
 		"-c:a", "aac",
 		"-b:a", "192k",
+		"-ar", "48000",
+		"-ac", "2",
 	)
 }
 
@@ -281,6 +286,9 @@ func BuildCompilationFFmpegCommand(ffmpegPath string, short ShortEdit) []string 
 	for _, effect := range imageEffects(short.Effects) {
 		command = append(command, "-i", effect.Path)
 	}
+	if short.NarrationAudio != "" {
+		command = append(command, "-i", short.NarrationAudio)
+	}
 	command = append(command,
 		"-filter_complex", CompilationFilter(short),
 		"-map", "[v]",
@@ -302,6 +310,7 @@ func CompilationFilter(short ShortEdit) string {
 	partShort.Parts = nil
 	// The killfeed, the vertical HUD and the subtitles run once on the concatenated timeline, never per part.
 	partShort.KillfeedASS, partShort.VerticalHUDASS, partShort.SubtitlesASS = "", "", ""
+	partShort.NarrationASS = ""
 	clauses := []string{}
 	concatLabels := []string{}
 	concatCount := 0
@@ -348,7 +357,7 @@ func CompilationFilter(short ShortEdit) string {
 		holdV, holdA, holdFrames := partHoldFilters(part, fps)
 		clauses = append(clauses,
 			fmt.Sprintf("[%d:v]%s%s%s%s,trim=end_frame=%d,setpts=PTS-STARTPTS%s[%s]", i, world, slowIn, VideoFilter(partShort), slowFlash, partFrames, holdV, videoLabel),
-			fmt.Sprintf("[%d:a]aformat=channel_layouts=stereo,aresample=48000%s,atrim=duration=%.6f,asetpts=PTS-STARTPTS%s[%s]", i, slowAudio, partDuration, holdA, audioLabel),
+			fmt.Sprintf("[%d:a]aformat=channel_layouts=stereo,aresample=48000%s,atrim=duration=%.6f,asetpts=PTS-STARTPTS,apad=whole_dur=%.6f%s[%s]", i, slowAudio, partDuration, partDuration, holdA, audioLabel),
 		)
 		if voice := voiceMixFilter(short, i, part, audioLabel, partDuration); voice != "" {
 			clauses = append(clauses, voice)
@@ -371,18 +380,11 @@ func CompilationFilter(short ShortEdit) string {
 	}
 	imageInputStart += len(short.VoiceTracks)
 	clauses = appendCompilationProgramVideo(clauses, short, "catv", imageInputStart)
+	bed := "[gamea]"
 	if short.MusicPath != "" {
-		musicInput := len(short.Parts)
-		audio := fmt.Sprintf("[%d:a]volume=%.2f[music];%s;[game][music]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,aresample=48000", musicInput, musicMixVolume(short), musicGameVolumeFilter(short))
-		if short.AudioNormalize {
-			audio += ",loudnorm=I=-16:TP=-1.5:LRA=11"
-		}
-		clauses = append(clauses, audio+"[a]")
-	} else if short.AudioNormalize {
-		clauses = append(clauses, "[gamea]loudnorm=I=-16:TP=-1.5:LRA=11[a]")
-	} else {
-		clauses = append(clauses, "[gamea]anull[a]")
+		bed = fmt.Sprintf("[%d:a]volume=%.2f[music];%s;", len(short.Parts), musicMixVolume(short), musicGameVolumeFilter(short)) + musicBed
 	}
+	clauses = append(clauses, shortAudioOutput(short, bed, imageInputStart+len(imageEffects(short.Effects))))
 	return strings.Join(clauses, ";")
 }
 
@@ -628,18 +630,18 @@ func BuildQualityCheckFFmpegCommand(ffmpegPath string, short ShortEdit) []string
 	if ffmpegPath == "" {
 		ffmpegPath = "ffmpeg"
 	}
-	filters := qualityCheckFilters(short)
-	return []string{
-		ffmpegPath,
-		"-hide_banner",
-		"-nostats",
-		"-v", "info",
-		"-i", short.Output,
-		"-vf", strings.Join(filters, ","),
-		"-an",
-		"-f", "null",
-		"-",
+	return shortDeliveryCommand(ffmpegPath, short.Output, qualityCheckFilters(short))
+}
+
+func shortDeliveryCommand(ffmpeg, input string, filters []string) []string {
+	command := []string{
+		ffmpeg, "-hide_banner", "-nostats", "-v", "info", "-xerror", "-i", input,
+		"-map", "0:v:0", "-map", "0:a:0?", "-fps_mode", "passthrough",
 	}
+	if len(filters) > 0 {
+		command = append(command, "-vf", strings.Join(filters, ","))
+	}
+	return append(command, "-f", "null", "-")
 }
 
 func runFFmpegOutput(ctx context.Context, command []string, label string) (string, error) {

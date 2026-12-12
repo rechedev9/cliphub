@@ -12,6 +12,7 @@ import (
 	"github.com/rechedev9/cliphub/internal/ffmpegfilter"
 	"github.com/rechedev9/cliphub/internal/keydropbanner"
 	"github.com/rechedev9/cliphub/internal/mediafont"
+	"github.com/rechedev9/cliphub/internal/videoencode"
 )
 
 const (
@@ -40,6 +41,7 @@ const (
 // on-disk path (MusicPath) and reports whether the probed source has an audio
 // stream, which decides how music is mixed.
 type FFmpegInputs struct {
+	VideoEncoder   string
 	SourcePath     string
 	OutputPath     string
 	MusicPath      string // resolved track file; empty renders without music
@@ -66,7 +68,6 @@ type FFmpegInputs struct {
 	SubtitlesFilter string
 }
 
-// AACBitrate is the audio bitrate of every stream render, joined Shorts included.
 const AACBitrate = defaultAACBitrate
 
 func BuildFFmpegArgs(in FFmpegInputs, plan EditPlan, clip ClipRange) ([]string, error) {
@@ -198,21 +199,34 @@ func BuildFFmpegArgs(in FFmpegInputs, plan EditPlan, clip ClipRange) ([]string, 
 		// and with a stale probe passing the stream untouched would desync it.
 		audioMap = ""
 	}
-	args = append(args,
-		"-filter_complex", filter,
-		"-map", "[v]",
-	)
+	videoMap := "[v]"
+	if in.JoinedPart {
+		frames := joinedClipFrames(clip)
+		filter += fmt.Sprintf(";[v]tpad=stop_mode=clone:stop=%d,trim=end_frame=%d,setpts=PTS-STARTPTS[partv]", frames, frames)
+		videoMap = "[partv]"
+		if audioMap != "" {
+			if audioMap == "0:a?" {
+				audioMap = "[0:a:0]"
+			}
+			samples := frames * (48000 / outputFPS)
+			filter += fmt.Sprintf(";%saresample=48000,apad=whole_len=%d,atrim=end_sample=%d,asetpts=N/SR/TB[parta]", audioMap, samples, samples)
+			audioMap = "[parta]"
+			shortest = false
+		}
+	}
+	args = append(args, "-filter_complex", filter, "-map", videoMap)
 	if audioMap != "" {
 		args = append(args, "-map", audioMap)
 	}
-	args = append(args,
-		"-c:v", "libx264",
-		"-preset", defaultPreset,
-		"-crf", strconv.Itoa(defaultVideoCRF),
-		"-c:a", "aac",
-		"-b:a", defaultAACBitrate,
-		"-movflags", "+faststart",
-	)
+	args = videoencode.AppendH264(args, in.VideoEncoder, defaultPreset, defaultVideoCRF)
+	if in.JoinedPart {
+		args = append(args, "-abort_on", "empty_output_stream", "-movie_timescale", "48000")
+		if audioMap != "" {
+			args = append(args, "-c:a", "alac", "-sample_fmt", "s32p", "-ar", "48000", "-ac", "2")
+		}
+	} else {
+		args = append(args, "-c:a", "aac", "-b:a", AACBitrate, "-ar", "48000", "-movflags", "+faststart")
+	}
 	if shortest {
 		args = append(args, "-shortest")
 	}

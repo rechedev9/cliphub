@@ -28,7 +28,7 @@ Studio ships FFmpeg 8.1.2. Some Full Demo and `internal/demooverlay` tests fail 
 
 - A part crops to the output aspect before it scales to the output size. Scaling up and then cropping spends Lanczos on pixels the crop throws away. A zoom keeps its per-frame scale. `TestBaseGeometryCropsBeforeScalingForEveryFormat` (`internal/editor/scale_filters_test.go`).
 - Overlays that cover a whole part or item blend with `overlay=format=yuv420`. `format=auto` converts every frame to RGBA and back, even while the overlay is disabled. Only the single-frame cover card keeps `format=auto`. `TestFullDemoCompilationFilterOverlayWindowGraph`.
-- The editor's NVENC preset is `p4` (`internal/editor/video_encode.go`). On CS2 footage it encodes about a third faster than `p5` at the same bitrate, and the quality difference cannot be seen. `p3` and faster presets lose more quality and spend more bits. Measure SSIM and bitrate before you move it.
+- The editor's NVENC preset is `p4` (`internal/videoencode/h264.go`). On CS2 footage it encodes about a third faster than `p5` at the same bitrate, and the quality difference cannot be seen. `p3` and faster presets lose more quality and spend more bits. Measure SSIM and bitrate before you move it.
 
 ## Render deadline
 
@@ -78,3 +78,9 @@ Which captures an edit reuses and which ones `captureretention` frees: `docs/inc
 - An overlay never invents a value: a missing fact hides the element (alive counts, win probability, FACEIT statistics). A Short without radar data renders without the radar, while a Full Demo radar track that is missing or does not match its SHA-256 fails the render.
 - The intro and scoreboard pages render in Studio's own Chromium through `--cliphub-render-overlay` (`ZV_OVERLAY_RENDERER_PATH`); do not add a Python or second browser runtime. Own HUD themes stay on the PC, outside library sync, and a plan copies the theme whole.
 - That renderer draws only a 1920x1080 or 1080x1920 page, so a sprite sheet (the Full Demo SUBSCRIBE button, the Short's like and subscribe card) renders its cells across several such pages stacked into one PNG (`renderSpriteSheet` in `internal/demooverlay`). Each `editor.SpriteClip` holds its last cell until the card leaves, so the Short card stays liked and SUBSCRIBED; the first bell swing adds the generated marimba note unless the plan mutes every audio source. Tests: `internal/demooverlay/short_subscribe_test.go`, `TestLikeThenSubscribeHoldAndDingInTheCompilation` (`internal/editor`).
+
+## FFmpeg delivery and reuse
+
+- Every Short must decode completely before publication, including reused videos without FFprobe. When a probe is available, check the planned video and audio as well. Keep diagnostic filter failures separate from strict decode failures. See `TestRunRejectsCorruptReuseWithoutFFprobe`, `TestValidateShortDelivery` and `TestDecodeShortDeliveryRejectsTruncation`.
+- Grouped VOD clips use a common video encoder and lossless intermediate audio. A hardware fallback restarts the group on one encoder. Keep picture padding, audio and reported group duration on the same output frame clock (`TestStreamJoinKeepsLosslessPartsOnTheVideoClock`).
+- A Full Demo re-edit can reuse a previous delivery's video only when its visual inputs and delivered bytes match. It must still master and certify the new delivery. The optional `ZV_CUDA_SCALE=1` path for stretched NVENC rounds bypasses video reuse. See `TestFullDemoVideoReuseRequiresMatchingVisualInputsAndBytes` and `TestFullDemoCUDARetryOnlyForDeviceFailure`.

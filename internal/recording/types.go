@@ -228,25 +228,29 @@ type VictimReplay struct {
 
 // RecordingArtifact is one file discovered after recording.
 type RecordingArtifact struct {
-	CaptureRevision string  `json:"capture_revision,omitempty"`
-	ContentSHA256   string  `json:"content_sha256,omitempty"`
-	StorageKey      string  `json:"storage_key,omitempty"`
-	SegmentID       string  `json:"segment_id,omitempty"`
-	TakeID          string  `json:"take_id,omitempty"`
-	Type            string  `json:"type,omitempty"`
-	Role            string  `json:"role,omitempty"`
-	Path            string  `json:"path"`
-	SizeBytes       int64   `json:"size_bytes"`
-	DurationSeconds float64 `json:"duration_seconds,omitempty"`
-	FrameCount      int64   `json:"frame_count,omitempty"`
-	FrameRate       string  `json:"frame_rate,omitempty"`
-	Codec           string  `json:"codec,omitempty"`
-	Width           int     `json:"width,omitempty"`
-	Height          int     `json:"height,omitempty"`
-	BitsPerPixel    float64 `json:"bits_per_pixel,omitempty"`
-	SampleRate      int     `json:"sample_rate,omitempty"`
-	Channels        int     `json:"channels,omitempty"`
-	ProbeError      string  `json:"probe_error,omitempty"`
+	VideoStreams         int     `json:"video_streams,omitempty"`
+	AudioStreams         int     `json:"audio_streams,omitempty"`
+	AudioCodec           string  `json:"audio_codec,omitempty"`
+	AudioDurationSeconds float64 `json:"audio_duration_seconds,omitempty"`
+	CaptureRevision      string  `json:"capture_revision,omitempty"`
+	ContentSHA256        string  `json:"content_sha256,omitempty"`
+	StorageKey           string  `json:"storage_key,omitempty"`
+	SegmentID            string  `json:"segment_id,omitempty"`
+	TakeID               string  `json:"take_id,omitempty"`
+	Type                 string  `json:"type,omitempty"`
+	Role                 string  `json:"role,omitempty"`
+	Path                 string  `json:"path"`
+	SizeBytes            int64   `json:"size_bytes"`
+	DurationSeconds      float64 `json:"duration_seconds,omitempty"`
+	FrameCount           int64   `json:"frame_count,omitempty"`
+	FrameRate            string  `json:"frame_rate,omitempty"`
+	Codec                string  `json:"codec,omitempty"`
+	Width                int     `json:"width,omitempty"`
+	Height               int     `json:"height,omitempty"`
+	BitsPerPixel         float64 `json:"bits_per_pixel,omitempty"`
+	SampleRate           int     `json:"sample_rate,omitempty"`
+	Channels             int     `json:"channels,omitempty"`
+	ProbeError           string  `json:"probe_error,omitempty"`
 }
 
 // RecordingResult is the file emitted by zv-recorder after a run.

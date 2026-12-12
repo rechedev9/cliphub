@@ -107,7 +107,7 @@ func fullDemoProgramAudioPath(short ShortEdit) string {
 // the legacy global pass.
 func buildFullDemoProgramCommand(ffmpeg string, short ShortEdit) []string {
 	command := []string{ffmpeg, "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", fullDemoConcatListPath(short)}
-	if len(short.Effects) == 0 || fullDemoProgramUsesItemOverlays(short) {
+	if (len(short.Effects) == 0 && !short.CoverFirstFrame) || fullDemoProgramUsesItemOverlays(short) {
 		command = append(command, "-map", "0:v:0", "-c:v", "copy")
 	} else {
 		for _, effect := range imageEffects(short.Effects) {

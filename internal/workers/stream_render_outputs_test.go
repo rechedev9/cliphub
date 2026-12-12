@@ -108,14 +108,17 @@ func TestStreamRenderWorkerRendersOneVideoPerGroup(t *testing.T) {
 }
 
 func TestStreamJoinArgsReencodeOnlyTheAudio(t *testing.T) {
-	args := strings.Join(streamJoinArgs("list.txt", []string{"a.mp4", "b.mp4"}, true, "out.mp4"), " ")
-	for _, want := range []string{"-i list.txt -i a.mp4 -i b.mp4", "[1:a][2:a]concat=n=2:v=0:a=1[a]", "-map 0:v -map [a] -c:v copy -c:a aac"} {
+	args := strings.Join(streamJoinArgs("list.txt", true, "out.mp4"), " ")
+	if strings.Count(args, "-i ") != 1 {
+		t.Fatalf("joined parts opened more than once: %s", args)
+	}
+	for _, want := range []string{"-i list.txt", "-map 0:v -c:v copy", "-map 0:a:0 -c:a aac", "-ar 48000"} {
 		if !strings.Contains(args, want) {
 			t.Fatalf("join args missing %q: %s", want, args)
 		}
 	}
-	silent := strings.Join(streamJoinArgs("list.txt", []string{"a.mp4", "b.mp4"}, false, "out.mp4"), " ")
-	if strings.Contains(silent, "a.mp4") || !strings.Contains(silent, "-map 0:v -c:v copy") {
+	silent := strings.Join(streamJoinArgs("list.txt", false, "out.mp4"), " ")
+	if strings.Contains(silent, "-map 0:a") || !strings.Contains(silent, "-map 0:v -c:v copy") {
 		t.Fatalf("silent join args = %s", silent)
 	}
 }

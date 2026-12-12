@@ -73,6 +73,8 @@ func parseEditorArgs(args []string, onError flag.ErrorHandling) (editorArgs, err
 		effectsPath         = fs.String("effects", "", "optional Lua effects script; overrides --effects-preset")
 		effectsPreset       = fs.String("effects-preset", "", "effects preset: viral-ultra-clean, viral-aggressive; defaults by preset")
 		musicPath           = fs.String("music", "", "optional external music file to mix into rendered shorts")
+		narrationAudio      = fs.String("narration-audio", "", "local narration audio for Shorts, starting 300 ms in and ducking the game, team voice and music")
+		narrationPath       = fs.String("narration", "", "local narration JSON with adjacent audio and timed word captions for Shorts")
 		voiceDir            = fs.String("voice-dir", "", "optional directory of POV-team Ogg tracks from zv demo voice --extract")
 		musicVolume         = fs.Float64("music-volume", 1.0, "music track gain in (0,1]; higher is louder")
 		gameVolume          = fs.Float64("game-volume", -1, "game-audio gain in [0,1] when mixing music; <0 keeps the historical 0.20 duck")
@@ -226,6 +228,8 @@ func parseEditorArgs(args []string, onError flag.ErrorHandling) (editorArgs, err
 		EffectsPath:           *effectsPath,
 		EffectsPreset:         *effectsPreset,
 		MusicPath:             *musicPath,
+		NarrationAudio:        *narrationAudio,
+		NarrationPath:         *narrationPath,
 		MusicVolume:           *musicVolume,
 		GameVolume:            optionalMixVolume(*gameVolume),
 		VoiceVolume:           optionalMixVolume(*voiceVolume),

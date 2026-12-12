@@ -80,8 +80,6 @@ func TestFullDemoItemOverlayEligibility(t *testing.T) {
 		t.Fatal("an overlay without a materialized still must fall back")
 	}
 
-	// The cover first-frame freeze is a program-global n-based clause; the
-	// item graph cannot express it, so it must fall back even with valid stills.
 	cover := supported
 	cover.CoverFirstFrame = true
 	if fullDemoItemOverlayEligible(cover) {

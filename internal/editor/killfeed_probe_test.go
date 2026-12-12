@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"image"
@@ -12,7 +13,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 )
 
 // killfeedTestFrame draws a CS2-style highlighted kill notice in the
@@ -182,7 +182,7 @@ func TestRefineKillfeedEffectsMeasuresCropPerKill(t *testing.T) {
 		},
 	}
 
-	warnings := refineKillfeedEffects(&short, probe)
+	warnings := refineKillfeedEffects(&short, testKillfeedProbe(probe))
 	if len(warnings) != 0 {
 		t.Fatalf("warnings = %v", warnings)
 	}
@@ -249,7 +249,7 @@ func TestRefineKillfeedEffectsKeepsDefaultsOnFailure(t *testing.T) {
 				},
 			}
 
-			warnings := refineKillfeedEffects(&short, tt.probe)
+			warnings := refineKillfeedEffects(&short, testKillfeedProbe(tt.probe))
 			if len(warnings) != 1 || !strings.Contains(warnings[0], tt.want) {
 				t.Fatalf("warnings = %v, want one containing %q", warnings, tt.want)
 			}
@@ -293,7 +293,7 @@ func TestRefineKillfeedEffectsUsesShortInputWithoutParts(t *testing.T) {
 		},
 	}
 
-	if warnings := refineKillfeedEffects(&short, probe); len(warnings) != 0 {
+	if warnings := refineKillfeedEffects(&short, testKillfeedProbe(probe)); len(warnings) != 0 {
 		t.Fatalf("warnings = %v", warnings)
 	}
 	if gotInput != "seg-001.mp4" {
@@ -318,7 +318,7 @@ func TestRefineKillfeedEffectsDropsGeneratedOverlayWithoutHighlight(t *testing.T
 		return image.NewRGBA(image.Rect(0, 0, 1920, 1080)), nil
 	}
 
-	warnings := refineKillfeedEffects(&short, probe)
+	warnings := refineKillfeedEffects(&short, testKillfeedProbe(probe))
 	if len(warnings) != 2 {
 		t.Fatalf("warnings = %v, want one per killfeed effect", warnings)
 	}
@@ -560,7 +560,7 @@ func TestRefineKillfeedEffectsKeepsOverlayNearClipEnd(t *testing.T) {
 		},
 	}
 
-	warnings := refineKillfeedEffects(&short, probe)
+	warnings := refineKillfeedEffects(&short, testKillfeedProbe(probe))
 	if len(warnings) != 0 {
 		t.Fatalf("warnings = %v, want none: the backward sample should find the notice", warnings)
 	}
@@ -637,7 +637,7 @@ func TestRefineKillfeedEffectsFindsLateDeathNotice(t *testing.T) {
 		},
 	}
 
-	warnings := refineKillfeedEffects(&short, probe)
+	warnings := refineKillfeedEffects(&short, testKillfeedProbe(probe))
 	if len(warnings) != 0 {
 		t.Fatalf("warnings = %v, want success once the late notice is found", warnings)
 	}
@@ -667,10 +667,6 @@ func TestRefineKillfeedEffectsFindsLateDeathNotice(t *testing.T) {
 	}
 }
 
-// TestKillfeedFrameProbeCommandStreamsToPipe pins the probe argv: the frame
-// leaves FFmpeg through the image2pipe muxer on stdout, so no temp file is
-// created, written and read back once per sample (up to
-// killfeedSampleMaxCount samples per kill, one killfeed effect per kill).
 func TestKillfeedFrameProbeCommandStreamsToPipe(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -749,7 +745,7 @@ func TestDecodeKillfeedFrameCommand(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := decodeKillfeedFrameCommand(killfeedProbeHelperCommand(t, tt.args...))
+			got, err := decodeKillfeedFrameCommand(context.Background(), killfeedProbeHelperCommand(t, tt.args...))
 			if tt.wantErr != "" {
 				if err == nil {
 					t.Fatalf("err = nil, want one containing %q", tt.wantErr)
@@ -956,7 +952,7 @@ func TestRefineKillfeedEffectsLateNoticeMutations(t *testing.T) {
 				}},
 				Parts: []ShortPart{{SegmentID: "seg-001", Input: "seg-001.mp4", DurationSeconds: 2.5, TimelineStartSeconds: 0}},
 			}
-			warnings := refineKillfeedEffects(&short, tt.probe(&calls))
+			warnings := refineKillfeedEffects(&short, testKillfeedProbe(tt.probe(&calls)))
 			if tt.wantWarn && len(warnings) == 0 {
 				t.Fatal("warnings empty, want a failure warning")
 			}
@@ -979,14 +975,13 @@ func TestRefineKillfeedEffectsLateNoticeMutations(t *testing.T) {
 	}
 }
 
-func TestProbeKillfeedEffectPrefersEarlierSampleWhenLaterFinishesFirst(t *testing.T) {
+func TestProbeKillfeedEffectPrefersEarlierSample(t *testing.T) {
 	early := image.Rect(1400, 90, 1650, 126)
 	late := image.Rect(1700, 90, 1910, 126)
 	earlyFrame := killfeedTestFrame(t, early)
 	lateFrame := killfeedTestFrame(t, late)
 	probe := func(_ string, at float64) (image.Image, error) {
 		if at < 1.5 {
-			time.Sleep(80 * time.Millisecond)
 			return earlyFrame, nil
 		}
 		return lateFrame, nil
@@ -1000,12 +995,12 @@ func TestProbeKillfeedEffectPrefersEarlierSampleWhenLaterFinishesFirst(t *testin
 		Effects:         []Effect{effect},
 		Parts:           []ShortPart{{SegmentID: "seg-001", Input: "seg-001.mp4", DurationSeconds: 2.5, TimelineStartSeconds: 0}},
 	}
-	got := probeKillfeedEffect(&short, effect, probe)
-	if !got.keep {
+	refineKillfeedEffects(&short, testKillfeedProbe(probe))
+	if len(short.Effects) == 0 {
 		t.Fatal("killfeed dropped, want the earlier sample's highlight")
 	}
-	if got.effect.CropX > 1550 {
-		t.Fatalf("cropX = %d, want the earlier notice near %d (later sample finished first)", got.effect.CropX, early.Min.X)
+	if short.Effects[0].CropX > 1550 {
+		t.Fatalf("cropX = %d, want the earlier notice near %d", short.Effects[0].CropX, early.Min.X)
 	}
 }
 

@@ -2,8 +2,6 @@
 package editor
 
 import (
-	"image"
-
 	"github.com/rechedev9/cliphub/internal/demooverlay"
 	"github.com/rechedev9/cliphub/internal/killplan"
 	"github.com/rechedev9/cliphub/internal/overlaylang"
@@ -80,6 +78,8 @@ type Config struct {
 	EffectsPath           string
 	EffectsPreset         string
 	MusicPath             string
+	NarrationAudio        string
+	NarrationPath         string
 	RhythmPath            string
 	OutputFormat          string
 	KillEffect            string
@@ -92,10 +92,10 @@ type Config struct {
 	IntroText string
 	OutroText string
 	// HookText draws the generated headline over the first ~2s of each short.
-	HookText          bool
-	HookMode          string
-	HookVariants      []string
-	KillCounter       bool
+	HookText     bool
+	HookMode     string
+	HookVariants []string
+	KillCounter  bool
 	// KillfeedOverlay re-overlays the source's kill notices near the top of
 	// the frame, so the killfeed survives the 9:16 center crop. Only applies
 	// to presets whose capture actually shows a killfeed.
@@ -289,7 +289,7 @@ type ManifestOptions struct {
 	KillPlan               *killplan.Plan
 	// KillfeedFrameProbe loads a source frame for per-kill killfeed crop
 	// measurement; nil keeps the static crop defaults.
-	KillfeedFrameProbe func(input string, atSeconds float64) (image.Image, error)
+	KillfeedFrameProbe killfeedWindowProbe
 }
 
 type Manifest struct {
@@ -348,9 +348,10 @@ type Manifest struct {
 }
 
 type ShortEdit struct {
-	FullDemo *FullDemoRenderEvidence `json:"full_demo,omitempty"`
-	fullDemo *fullDemoRenderContext
-	Index    int `json:"index"`
+	killfeedProbeMS int64
+	FullDemo        *FullDemoRenderEvidence `json:"full_demo,omitempty"`
+	fullDemo        *fullDemoRenderContext
+	Index           int `json:"index"`
 	// SegmentOrdinal and SegmentTotal position this clip among the rendered
 	// batch so transition-flash dip-to-white fades apply only at real cuts.
 	SegmentOrdinal  int                         `json:"segment_ordinal,omitempty"`
@@ -371,6 +372,8 @@ type ShortEdit struct {
 	PromptPath      string                      `json:"prompt_path"`
 	PublishPath     string                      `json:"publish_path"`
 	MusicPath       string                      `json:"music_path,omitempty"`
+	NarrationAudio  string                      `json:"narration_audio,omitempty"`
+	NarrationSHA256 string                      `json:"narration_sha256,omitempty"`
 	// MusicVolume is the gain applied to the mixed music track, in (0,1];
 	// 0 means unset and keeps the default 1.0 balance.
 	MusicVolume float64 `json:"music_volume,omitempty"`
@@ -421,6 +424,8 @@ type ShortEdit struct {
 	// SubtitlesASS and SubtitlesFontsDir are the team comms subtitles and their faces.
 	SubtitlesASS      string `json:"subtitles_ass,omitempty"`
 	SubtitlesFontsDir string `json:"subtitles_fonts_dir,omitempty"`
+	NarrationASS      string `json:"narration_ass,omitempty"`
+	NarrationFontsDir string `json:"narration_fonts_dir,omitempty"`
 	// KeyDropFamily / KeyDropStyle / KeyDropCode / KeyDropPositionY / KeyDropImagePath paint
 	// the optional sponsor plate for a bounded window of the short.
 	KeyDropFamily          string      `json:"keydrop_family,omitempty"`
@@ -581,8 +586,9 @@ type Result struct {
 // short. It deliberately stores no machine identity or media path, so results
 // can be compared across real jobs without expanding telemetry exposure.
 type RenderPerformance struct {
-	RenderMS int64 `json:"render_ms,omitempty"`
-	ProbeMS  int64 `json:"probe_ms,omitempty"`
+	KillfeedProbeMS int64 `json:"killfeed_probe_ms,omitempty"`
+	RenderMS        int64 `json:"render_ms,omitempty"`
+	ProbeMS         int64 `json:"probe_ms,omitempty"`
 	// QualityCheckMS is the elapsed process time that executed quality checks.
 	// For plain shorts that is the separate quality-check pass. For Full Demo it
 	// is now the combined mandatory delivery decode plus the optional
@@ -621,6 +627,7 @@ type ShortResult struct {
 	PromptPath         string                      `json:"prompt_path"`
 	PublishPath        string                      `json:"publish_path"`
 	MusicPath          string                      `json:"music_path,omitempty"`
+	NarrationSHA256    string                      `json:"narration_sha256,omitempty"`
 	RhythmPath         string                      `json:"rhythm_path,omitempty"`
 	OutputFormat       string                      `json:"output_format,omitempty"`
 	KillEffect         string                      `json:"kill_effect,omitempty"`

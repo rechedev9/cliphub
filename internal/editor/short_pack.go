@@ -52,11 +52,7 @@ type shortPackRenderer struct {
 	// timing records the per-short, per-stage intervals the render already
 	// measures. It is evidence only: nothing about scheduling, the pool size or
 	// when a render job slot is released depends on it.
-	timing *shortPackTimingCollector
-	// shortMu guards p.result.Shorts[i]/p.manifest.Shorts[i] for each short
-	// index i: renderOne's publish/quality/cover goroutines can write
-	// different fields of the same struct concurrently, which the race
-	// detector (rightly) treats as unsafe without this.
+	timing  *shortPackTimingCollector
 	shortMu []sync.Mutex
 }
 
@@ -83,119 +79,116 @@ func (p *shortPackRenderer) render(ctx context.Context) error {
 		p.opts.Progress.Set("Montando cortes y ritmo", progressPrepPercent)
 		p.encode = newEncodeProgressState(buildEncodeProgressPlan(p.manifest.Shorts), p.opts.Progress, "Montando cortes y ritmo")
 	}
-	jobs := normalizeRenderJobs(p.opts.RenderJobs)
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	p.shortMu = make([]sync.Mutex, len(p.manifest.Shorts))
-	p.timing = newShortPackTimingCollector(len(p.manifest.Shorts))
-
-	// Each short writes only its own index in result.Shorts/manifest.Shorts;
-	// warnings are collected per short and merged in segment order afterwards
-	// so output stays deterministic regardless of scheduling.
-	warnings := make([][]string, len(p.manifest.Shorts))
-	var (
-		wg       sync.WaitGroup
-		once     sync.Once
-		firstErr error
-	)
-	sem := make(chan struct{}, jobs)
-	for i := range p.manifest.Shorts {
-		if ctx.Err() != nil {
-			break
-		}
-		wg.Add(1)
-		sem <- struct{}{}
-		// The pool granted the slot here and the goroutine below releases it;
-		// both moments are recorded so slot occupancy is measured rather than
-		// inferred. Scheduling, pool size and release point are unchanged.
+	count := len(p.manifest.Shorts)
+	p.shortMu = make([]sync.Mutex, count)
+	p.timing = newShortPackTimingCollector(count)
+	warnings := make([][]string, count)
+	overlappedQC := make([][]string, count)
+	encode := func(ctx context.Context, i int) error {
 		p.timing.beginSlot(i)
-		go func(i int) {
-			defer wg.Done()
-			// Registered before the release defer, so it runs after it (defers
-			// are LIFO) and the recorded occupancy covers the whole time this
-			// short held the slot.
-			defer p.snapshotTiming(i)
-			defer func() { <-sem }()
-			if err := p.renderOne(ctx, i, &warnings[i]); err != nil {
-				once.Do(func() {
-					firstErr = err
-					cancel()
-				})
-			}
-		}(i)
+		defer p.timing.finishSlot(i)
+		return p.renderShort(ctx, i, &p.manifest.Shorts[i], &overlappedQC[i])
 	}
-	wg.Wait()
-	for _, w := range warnings {
+	post := func(ctx context.Context, i int) error {
+		return p.finishShort(ctx, i, &warnings[i], overlappedQC[i])
+	}
+	err := runShortPools(ctx, count, normalizeRenderJobs(p.opts.RenderJobs), encode, post)
+	for i, w := range warnings {
+		p.snapshotTiming(i)
 		p.result.Warnings = append(p.result.Warnings, w...)
 	}
-	return firstErr
+	return err
 }
 
-// renderOne renders one short's video, then fans the independent post-encode
-// work out to sibling goroutines instead of chaining it: publish (hardlink),
-// quality check, and cover/cover-sheet all only read the already-written
-// short.Output, so none waits on the others. Each goroutine collects its own
-// warnings in a private slice; renderOne merges them back into *warn in a
-// fixed publish -> quality -> cover -> cover-sheet order once every goroutine
-// has finished, so the result stays deterministic regardless of which
-// goroutine actually finishes first. p.shortMu[i] serializes the handful of
-// p.result.Shorts[i]/p.manifest.Shorts[i] field writes these goroutines make,
-// since a struct is not otherwise safe to write from more than one goroutine
-// at a time even when the fields touched differ.
-func (p *shortPackRenderer) renderOne(ctx context.Context, i int, warn *[]string) error {
+func runShortPools(parent context.Context, count, jobs int, encode, post func(context.Context, int) error) error {
+	ctx, cancel := context.WithCancelCause(parent)
+	defer cancel(nil)
+	jobs = min(count, max(1, jobs))
+	inputs := make(chan int)
+	ready := make(chan int, jobs)
+	var encoders, consumers sync.WaitGroup
+	for range min(jobs, 2) {
+		consumers.Go(func() {
+			for i := range ready {
+				if ctx.Err() != nil {
+					return
+				}
+				if err := post(ctx, i); err != nil {
+					cancel(err)
+					return
+				}
+			}
+		})
+	}
+	for range jobs {
+		encoders.Go(func() {
+			for i := range inputs {
+				if ctx.Err() != nil {
+					return
+				}
+				if err := encode(ctx, i); err != nil {
+					cancel(err)
+					return
+				}
+				select {
+				case ready <- i:
+				case <-ctx.Done():
+					return
+				}
+			}
+		})
+	}
+schedule:
+	for i := range count {
+		select {
+		case inputs <- i:
+		case <-ctx.Done():
+			break schedule
+		}
+	}
+	close(inputs)
+	encoders.Wait()
+	close(ready)
+	consumers.Wait()
+	return context.Cause(ctx)
+}
+
+func (p *shortPackRenderer) finishShort(ctx context.Context, i int, warn *[]string, overlappedQC []string) error {
 	short := &p.manifest.Shorts[i]
-	var overlappedQC []string
-	if err := p.renderShort(ctx, i, short, warn, &overlappedQC); err != nil {
+	if err := p.probeShort(ctx, i, short, warn); err != nil {
 		return err
 	}
 
-	var (
-		publishWarn, qaWarn, coverWarn []string
-		publishErr                     error
-		wg                             sync.WaitGroup
-	)
-
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		publishErr = p.publishShort(ctx, i, short, &publishWarn)
-	}()
-
-	if short.FullDemo == nil {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			p.runQualityCheck(ctx, i, short, &qaWarn)
-		}()
-	} else {
-		qaWarn = overlappedQC
-	}
-
+	var coverWarn []string
+	var wg sync.WaitGroup
 	if p.opts.CoversEnabled {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			p.renderCover(ctx, i, short, &coverWarn)
 			p.renderCoverSheet(ctx, i, short, &coverWarn)
-		}()
+		})
 	}
-
+	var err error
+	if short.FullDemo == nil {
+		err = p.runQualityCheck(ctx, i, short, warn)
+	} else {
+		*warn = append(*warn, overlappedQC...)
+	}
 	wg.Wait()
-	*warn = append(*warn, publishWarn...)
-	*warn = append(*warn, qaWarn...)
 	*warn = append(*warn, coverWarn...)
-
-	if publishErr != nil {
-		return publishErr
+	if err != nil {
+		return err
 	}
-	return nil
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return p.publishShort(ctx, i, short, warn)
 }
 
-func (p *shortPackRenderer) renderShort(ctx context.Context, i int, short *ShortEdit, warn *[]string, overlappedQC *[]string) error {
+func (p *shortPackRenderer) renderShort(ctx context.Context, i int, short *ShortEdit, overlappedQC *[]string) error {
 	if err := os.MkdirAll(filepath.Dir(short.Output), 0o750); err != nil {
 		return err
 	}
-	performance := &RenderPerformance{}
+	performance := &RenderPerformance{KillfeedProbeMS: short.killfeedProbeMS}
 	p.result.Shorts[i].Performance = performance
 	if short.FullDemo != nil {
 		// Only Full Demo renders attach a timing collector. The snapshot runs on
@@ -241,7 +234,10 @@ func (p *shortPackRenderer) renderShort(ctx context.Context, i int, short *Short
 				var outcome *fullDemoDeliveryOutcome
 				outcome, err = verifyFullDemoDeliveryWithDiagnostics(fullDemoTimingScope(ctx, "delivery", i, -1, expectedDuration), short.fullDemo.ffmpeg, p.opts.FFprobePath, short.Output, frames, fullProgress.within(.94, 1), diagnostics)
 				if err == nil {
+					outcome.Evidence.VideoFingerprint = short.fullDemo.videoFingerprint
 					short.FullDemo.Delivery = outcome.Evidence
+					outcome.Artifact.SegmentID = short.SegmentID
+					short.OutputArtifact = outcome.Artifact
 					if diagnostics != nil {
 						// Full Demo shares one process for the mandatory complete
 						// delivery decode and the optional quality filters, so this
@@ -281,11 +277,19 @@ func (p *shortPackRenderer) renderShort(ctx context.Context, i int, short *Short
 			p.encode.markDone(i)
 		}
 	}
-	probeStarted := time.Now()
-	artifact := p.probeArtifact(ctx, short.SegmentID, "short", "video", short.Output)
-	probeFinished := time.Now()
-	performance.ProbeMS = probeFinished.Sub(probeStarted).Milliseconds()
-	p.timing.recordOutcome(i, shortPackStageProbe, shortPackProbeOutput, probeStarted, probeFinished, artifactProbeOutcome(artifact))
+	return nil
+}
+
+func (p *shortPackRenderer) probeShort(ctx context.Context, i int, short *ShortEdit, warn *[]string) error {
+	performance := p.result.Shorts[i].Performance
+	artifact := short.OutputArtifact
+	if short.FullDemo == nil {
+		probeStarted := time.Now()
+		artifact = p.probeArtifact(ctx, short.SegmentID, "short", "video", short.Output)
+		probeFinished := time.Now()
+		performance.ProbeMS = probeFinished.Sub(probeStarted).Milliseconds()
+		p.timing.recordOutcome(i, shortPackStageProbe, shortPackProbeOutput, probeStarted, probeFinished, artifactProbeOutcome(artifact))
+	}
 	performance.OutputBytes = artifact.SizeBytes
 	performance.MediaDurationSeconds = artifact.DurationSeconds
 	if performance.MediaDurationSeconds <= 0 {
@@ -295,17 +299,16 @@ func (p *shortPackRenderer) renderShort(ctx context.Context, i int, short *Short
 	p.result.Shorts[i].OutputArtifact = artifact
 	p.manifest.Shorts[i].OutputArtifact = artifact
 	if p.opts.ValidateVideos {
+		if short.FullDemo == nil {
+			if err := validateShortDelivery(*short, artifact, p.opts.FFprobePath); err != nil {
+				return fmt.Errorf("short %s: %w", short.SegmentID, err)
+			}
+		}
 		*warn = append(*warn, validateShortArtifact(artifact, outputFPS(*short), short.OutputFormat)...)
 	}
 	return nil
 }
 
-// publishShort hardlinks (or, on a cross-device fallback, byte-copies) the
-// rendered short to its publish path: same bytes, same inode when hardlinked.
-// A second ffprobe over that identical content would only ever re-derive
-// what renderShort's probe of short.Output already measured, so this reuses
-// that artifact and just repoints it at the publish path and role instead of
-// spawning another ffprobe process.
 func (p *shortPackRenderer) publishShort(ctx context.Context, i int, short *ShortEdit, warn *[]string) error {
 	started := time.Now()
 	err := publishShort(*short)
@@ -342,12 +345,19 @@ func (p *shortPackRenderer) derivedArtifact(base recording.RecordingArtifact, ro
 	return artifact
 }
 
-func (p *shortPackRenderer) runQualityCheck(ctx context.Context, i int, short *ShortEdit, warn *[]string) {
-	if len(short.QualityCommand) == 0 {
-		return
+func (p *shortPackRenderer) runQualityCheck(ctx context.Context, i int, short *ShortEdit, warn *[]string) error {
+	if len(short.QualityCommand) == 0 && !p.opts.ValidateVideos {
+		return nil
 	}
 	started := time.Now()
-	output, err := runFFmpegOutput(ctx, short.QualityCommand, "quality check")
+	strict := p.opts.ValidateVideos
+	var output string
+	var err error
+	if strict {
+		output, err = decodeShortDelivery(ctx, *short, warn)
+	} else {
+		output, err = runFFmpegOutput(ctx, short.QualityCommand, "quality check")
+	}
 	finished := time.Now()
 	p.updatePerformance(i, func(performance *RenderPerformance) {
 		performance.QualityCheckMS = finished.Sub(started).Milliseconds()
@@ -359,10 +369,14 @@ func (p *shortPackRenderer) runQualityCheck(ctx context.Context, i int, short *S
 		}
 	}
 	if err != nil {
+		if strict {
+			return fmt.Errorf("short %s delivery decode: %w", short.SegmentID, err)
+		}
 		*warn = append(*warn, fmt.Sprintf("quality check %s: %v", short.SegmentID, err))
-		return
+		return nil
 	}
 	*warn = append(*warn, QualityWarningsFromFFmpegLog(short.SegmentID, output)...)
+	return nil
 }
 
 func (p *shortPackRenderer) renderCover(ctx context.Context, i int, short *ShortEdit, warn *[]string) {
@@ -481,7 +495,6 @@ func artifactProbeOutcome(artifact recording.RecordingArtifact) string {
 // performance record, so a short that failed before one was created keeps the
 // exact result shape it had before.
 func (p *shortPackRenderer) snapshotTiming(i int) {
-	p.timing.finishSlot(i)
 	metrics := p.timing.snapshot(i)
 	if metrics == nil {
 		return
@@ -634,6 +647,7 @@ func compilationPartsMatch(a, b []ShortPart) bool {
 
 func artifactProducerContractMatches(previous, current ShortResult, role string) bool {
 	videoMatches := len(current.FFmpegCommand) > 0 &&
+		previous.NarrationSHA256 == current.NarrationSHA256 &&
 		slices.Equal(previous.FFmpegCommand, current.FFmpegCommand) &&
 		compilationPartsMatch(previous.Parts, current.Parts)
 	switch role {

@@ -3,7 +3,6 @@ package editor
 import (
 	"context"
 	"fmt"
-	"image"
 	"io"
 	"math"
 	"os"
@@ -138,7 +137,7 @@ func normalizeEffectsPreset(preset string) string {
 	return preset
 }
 
-func applyEffectsToManifest(manifest *Manifest, source effectsSource, ffmpegPath string, killfeedProbe func(input string, atSeconds float64) (image.Image, error)) error {
+func applyEffectsToManifest(manifest *Manifest, source effectsSource, ffmpegPath string, killfeedProbe killfeedWindowProbe) error {
 	manifest.EffectsPath = source.Path
 	manifest.EffectsPreset = source.Preset
 	if err := ensureKeyDropPlate(manifest, ffmpegPath); err != nil {

@@ -409,16 +409,14 @@ func TestRunRejectsInvalidVideoEncodingOptions(t *testing.T) {
 	}
 }
 
-func TestRunSkipExistingReusesRenderedFiles(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
+func seedReusableShorts(t *testing.T, dir, ffmpeg string) Config {
+	t.Helper()
 	recordingResultPath := writeRecordingResultFixture(t, dir)
 	outDir := filepath.Join(dir, "shorts")
-	publishDir := defaultPublishDir(outDir)
 	prior, err := Run(context.Background(), Config{
 		RecordingResultPath: recordingResultPath,
 		OutputDir:           outDir,
-		FFmpegPath:          filepath.Join(dir, "missing-ffmpeg"),
+		FFmpegPath:          ffmpeg,
 		SkipExisting:        true,
 		DryRun:              true,
 	})
@@ -454,12 +452,20 @@ func TestRunSkipExistingReusesRenderedFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	result, err := Run(context.Background(), Config{
+	return Config{
 		RecordingResultPath: recordingResultPath,
 		OutputDir:           outDir,
-		FFmpegPath:          filepath.Join(dir, "missing-ffmpeg"),
+		FFmpegPath:          ffmpeg,
+		FFprobePath:         missingFFprobe(dir),
 		SkipExisting:        true,
-	})
+	}
+}
+
+func TestRunSkipExistingReusesRenderedFiles(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	cfg := seedReusableShorts(t, dir, fakeFFmpeg(t, dir))
+	result, err := Run(t.Context(), cfg)
 	if err != nil {
 		t.Fatalf("Run error = %v", err)
 	}
@@ -472,8 +478,29 @@ func TestRunSkipExistingReusesRenderedFiles(t *testing.T) {
 	if result.Shorts[0].OutputArtifact.SizeBytes == 0 || result.Shorts[0].CoverArtifact.SizeBytes == 0 {
 		t.Fatalf("reused artifacts missing size: %#v", result.Shorts[0])
 	}
-	if _, err := os.Stat(filepath.Join(publishDir, "01_seg-001_martinezsa_de_ancient_2k_ak47.mp4")); err != nil {
+	if _, err := os.Stat(filepath.Join(defaultPublishDir(cfg.OutputDir), "01_seg-001_martinezsa_de_ancient_2k_ak47.mp4")); err != nil {
 		t.Fatalf("publish output missing after reuse: %v", err)
+	}
+}
+
+func TestRunRejectsCorruptReuseWithoutFFprobe(t *testing.T) {
+	ffmpeg, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Skip(err)
+	}
+	cfg := seedReusableShorts(t, t.TempDir(), ffmpeg)
+	cfg.DisableCovers = true
+	result, err := Run(t.Context(), cfg)
+	if err == nil || !strings.Contains(err.Error(), "delivery decode") {
+		t.Fatalf("corrupt reuse returned %v", err)
+	}
+	if len(result.Shorts) == 0 || !result.Shorts[0].RenderSkipped {
+		t.Fatal("expected a cached video")
+	}
+	for _, s := range result.Shorts {
+		if _, err := os.Stat(s.PublishPath); !os.IsNotExist(err) {
+			t.Fatalf("corrupt video published at %s: %v", s.PublishPath, err)
+		}
 	}
 }
 
@@ -820,6 +847,7 @@ func main() {
 		os.Exit(2)
 	}
 	if out == "-" {
+		fmt.Println("frame=1\ndup_frames=0\ndrop_frames=0\nprogress=end")
 		return
 	}
 	_ = os.MkdirAll(filepath.Dir(out), 0755)
@@ -840,7 +868,7 @@ func main() {
 			return
 		}
 	} else {
-		body := "#!/bin/sh\nlast=\nfor arg in \"$@\"; do last=\"$arg\"; done\nmode=$(basename \"$0\")\ncase \"$mode:$last\" in *fail-short*:*.mp4) echo short render failed >&2; exit 2;; *fail-cover*:*.jpg) exit 2;; *:-) exit 0;; esac\nmkdir -p \"$(dirname \"$last\")\"\nprintf fake > \"$last\"\n"
+		body := "#!/bin/sh\nlast=\nfor arg in \"$@\"; do last=\"$arg\"; done\nmode=$(basename \"$0\")\ncase \"$mode:$last\" in *fail-short*:*.mp4) echo short render failed >&2; exit 2;; *fail-cover*:*.jpg) exit 2;; *:-) printf 'frame=1\\ndup_frames=0\\ndrop_frames=0\\nprogress=end\\n'; exit 0;; esac\nmkdir -p \"$(dirname \"$last\")\"\nprintf fake > \"$last\"\n"
 		if err := os.WriteFile(fakeFFmpegPath, []byte(body), 0o755); err != nil {
 			fakeFFmpegFixtureErr = err
 			return

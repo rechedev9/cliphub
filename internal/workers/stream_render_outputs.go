@@ -67,7 +67,7 @@ func (w *StreamRenderWorker) assembleStreamOutput(ctx context.Context, a streamO
 	if err := os.WriteFile(listPath, []byte(list.String()), 0o600); err != nil {
 		return "", 0, err
 	}
-	if _, err := w.runner.Run(ctx, a.ffmpeg, streamJoinArgs(listPath, parts, a.hasAudio, outPath)...); err != nil {
+	if _, err := w.runner.Run(ctx, a.ffmpeg, streamJoinArgs(listPath, a.hasAudio, outPath)...); err != nil {
 		return "", 0, fmt.Errorf("join group %s: %w", a.output.ID, err)
 	}
 	return outPath, elapsed + time.Since(started), nil
@@ -113,22 +113,12 @@ func publishStreamOutput(p streamOutputPublish) (streamPublishedOutput, error) {
 	}, nil
 }
 
-// streamJoinArgs copies the video through the concat demuxer and re-encodes
-// the audio with the concat filter: copying AAC parts keeps each part's
-// encoder delay, which shifts the audio about 23 ms at every cut.
-func streamJoinArgs(listPath string, parts []string, hasAudio bool, outPath string) []string {
-	args := []string{"-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", listPath}
-	if !hasAudio {
-		return append(args, "-map", "0:v", "-c:v", "copy", "-movflags", "+faststart", outPath)
+func streamJoinArgs(listPath string, hasAudio bool, outPath string) []string {
+	args := []string{"-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", listPath, "-map", "0:v", "-c:v", "copy"}
+	if hasAudio {
+		args = append(args, "-map", "0:a:0", "-c:a", "aac", "-b:a", streamclips.AACBitrate, "-ar", "48000", "-ac", "2")
 	}
-	var filter strings.Builder
-	for i, part := range parts {
-		args = append(args, "-i", part)
-		fmt.Fprintf(&filter, "[%d:a]", i+1)
-	}
-	fmt.Fprintf(&filter, "concat=n=%d:v=0:a=1[a]", len(parts))
-	return append(args, "-filter_complex", filter.String(), "-map", "0:v", "-map", "[a]",
-		"-c:v", "copy", "-c:a", "aac", "-b:a", streamclips.AACBitrate, "-movflags", "+faststart", outPath)
+	return append(args, "-movie_timescale", "48000", "-movflags", "+faststart", outPath)
 }
 
 func (w *StreamRenderWorker) writeStreamCover(ctx context.Context, ffmpegPath, videoPath, filename string) error {

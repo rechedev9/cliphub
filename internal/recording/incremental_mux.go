@@ -140,8 +140,11 @@ func muxPair(ctx context.Context, ffmpegPath, video, audio, out string) error {
 	// discard the last few video frames even when the WAV is only milliseconds
 	// shorter. Render owns the approved video/audio window for both Full Demo
 	// and Shorts; the capture mux must not cut either source stream.
-	// #nosec G204 -- ffmpegPath is configured locally and media paths are passed as arguments.
-	cmd := exec.CommandContext(ctx, ffmpegPath,
+	audioArgs := []string{"-c:a", "aac", "-b:a", "192k"}
+	if os.Getenv("ZV_LOSSLESS_CAPTURE_AUDIO") == "1" {
+		audioArgs = []string{"-c:a", "alac"}
+	}
+	args := []string{
 		"-y",
 		"-v", "error",
 		"-i", video,
@@ -149,11 +152,9 @@ func muxPair(ctx context.Context, ffmpegPath, video, audio, out string) error {
 		"-map", "0:v:0",
 		"-map", "1:a:0",
 		"-c:v", "copy",
-		"-c:a", "aac",
-		"-b:a", "192k",
-		"-f", "mp4", // the .part temp name hides the container from ffmpeg
-		tmp,
-	)
+	}
+	args = append(args, audioArgs...)
+	cmd := exec.CommandContext(ctx, ffmpegPath, append(args, "-f", "mp4", tmp)...)
 	if err := cmd.Run(); err != nil {
 		_ = os.Remove(tmp)
 		return err

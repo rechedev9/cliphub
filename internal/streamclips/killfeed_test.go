@@ -38,7 +38,7 @@ func TestKillFeedCutsTheLiveFeedAndCentersItBelowTheHUD(t *testing.T) {
 	for _, want := range []string{
 		// The cut reads the source before the panel hides the original notices.
 		"[0:v]split=2[kfmain][kfsrc];[kfmain]split=2[facein][gamein]",
-		"[kfsrc]crop=488:162:1426:121,scale=520:172:",
+		"[kfsrc]crop@stream_feed=488:162:1426:121,scale=520:172:",
 		// The feathered mask keeps the cut slightly see-through.
 		"color=c=0xEBEBEB:",
 		"[kfcut][kfmask]alphamerge,split=2[kfa0][kfa1]",

@@ -2,6 +2,7 @@ package streamclips
 
 import (
 	"fmt"
+	"math"
 	"strings"
 )
 
@@ -22,11 +23,14 @@ type PlanOutput struct {
 
 // DurationSeconds is the output length: the members play back to back.
 func (o PlanOutput) DurationSeconds() float64 {
-	total := 0.0
-	for _, clip := range o.Clips {
-		total += clip.OutputDurationSeconds()
+	if len(o.Clips) == 1 {
+		return o.Clips[0].OutputDurationSeconds()
 	}
-	return total
+	var frames int64
+	for _, clip := range o.Clips {
+		frames += joinedClipFrames(clip)
+	}
+	return float64(frames) / outputFPS
 }
 
 // Outputs lists the videos the plan renders. A group takes the place of its
@@ -88,13 +92,17 @@ func (p EditPlan) Placements() map[string]ClipPlacement {
 	outputs := p.Outputs()
 	placements := make(map[string]ClipPlacement, len(p.Clips))
 	for i, out := range outputs {
-		offset := 0.0
+		var frames int64
 		for _, clip := range out.Clips {
-			placements[clip.ID] = ClipPlacement{Video: i + 1, Videos: len(outputs), MusicOffsetSeconds: offset, Joined: len(out.Clips) > 1}
-			offset += clip.OutputDurationSeconds()
+			placements[clip.ID] = ClipPlacement{Video: i + 1, Videos: len(outputs), MusicOffsetSeconds: float64(frames) / outputFPS, Joined: len(out.Clips) > 1}
+			frames += joinedClipFrames(clip)
 		}
 	}
 	return placements
+}
+
+func joinedClipFrames(clip ClipRange) int64 {
+	return max(1, int64(math.Round(clip.OutputDurationSeconds()*outputFPS)))
 }
 
 func (p EditPlan) validateGroups() error {

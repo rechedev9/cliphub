@@ -162,5 +162,9 @@ func appendShortASSFilters(filters []string, short ShortEdit) []string {
 	if short.VerticalHUDASS != "" {
 		filters = append(filters, customhud.ASSFilter(short.VerticalHUDASS, short.VerticalHUDFontsDir, false))
 	}
-	return appendSubtitlesFilter(appendCenteredKillfeedFilter(filters, short), short)
+	filters = appendSubtitlesFilter(appendCenteredKillfeedFilter(filters, short), short)
+	if short.NarrationASS != "" {
+		filters = append(filters, customhud.ASSFilter(short.NarrationASS, short.NarrationFontsDir, false))
+	}
+	return filters
 }

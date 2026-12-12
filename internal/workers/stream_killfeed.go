@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/rechedev9/cliphub/internal/streamclips"
 	"github.com/rechedev9/cliphub/internal/vodplays"
@@ -62,15 +63,16 @@ func renderStreamClip(ctx context.Context, r streamClipRender) (string, error) {
 	}
 	// Each retry drops one more part of the feed: first the mask, then the cut.
 	// FFmpeg's whole stderr is in runErr; the warning keeps only the outcome.
-	if hasSourceMask(r.in.KillFeed) {
+	if hasSourceMask(r.in.KillFeed) && streamMaskFailure(runErr) {
 		r.in.KillFeed = withoutSourceMask(r.in.KillFeed)
 		err := r.rerun(ctx)
 		if err == nil {
 			return fmt.Sprintf("clip %s: original kill feed not hidden, FFmpeg refused the mask", r.clip.ID), nil
 		}
-		if ctx.Err() != nil {
-			return "", err
-		}
+		runErr = err
+	}
+	if ctx.Err() != nil || !strings.Contains(runErr.Error(), "[crop@stream_feed @") {
+		return "", runErr
 	}
 	r.in.KillFeed = nil
 	if err := r.rerun(ctx); err != nil {
@@ -85,6 +87,11 @@ func (r streamClipRender) rerun(ctx context.Context) error {
 		return err
 	}
 	return r.run(ctx, args)
+}
+
+func streamMaskFailure(err error) bool {
+	message := err.Error()
+	return strings.Contains(message, "[Parsed_delogo_") || strings.Contains(message, "No such filter: 'delogo'") || strings.Contains(message, "Error applying option") && strings.Contains(message, "to filter 'delogo'")
 }
 
 func hasSourceMask(o *streamclips.KillFeedOverlay) bool {
