@@ -111,6 +111,7 @@ headline, play badges, win probability, stats card, player cards and vertical HU
 stays as written. It changes only the render, and horizontal_draft keeps it.
 generate_short hook picks the initial hook: none, best_kill (~2 s cold-open teaser of the best play's peak kill from the already-recorded clips, zero extra CS2 captures) or text (automatic hook title). Passing hook_variants (2 or 3 distinct modes, e.g. ["none","best_kill","text"], not with generate_shorts_batch) renders one MP4 per hook in the same revision without recording CS2 again so Mis vídeos and list_videos / list_video_versions show all variants side by side.
 A Full Demo (the whole match): choose_hud or list_hud_themes, plan_full_demo, then render_full_demo.
+For Pulse with sky-blue CT, orange T and black borders, use pulse-outline as hud or vertical_hud_theme.
 When available, show the estimate from plan_full_demo (also check_only) or get_full_demo_plan before recording.
 It gives duration_seconds and needed_bytes after reuse. processing_seconds_at_1x assumes sequential real-time capture
 and render, excluding startup and queues. capture_seconds already includes the second camera's camera_seconds.

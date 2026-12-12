@@ -312,7 +312,7 @@ func (r *Renderer) verticalScene(v VerticalState, language overlaylang.Language)
 		id, mid := "score/"+side.id, side.x+verticalSideW/2
 		s.path(id+"-shadow", t.plate(side.x, verticalTop+3, verticalSideW, verticalScoreH), "000000", 0)
 		s.fade(.18)
-		s.path(id+"-plate", t.plate(side.x, verticalTop, verticalSideW, verticalScoreH), side.color, 2)
+		s.plate(id+"-plate", side.x, verticalTop, verticalSideW, verticalScoreH, side.color, 2)
 		s.typeText(id+"-points", strconv.Itoa(side.points), mid, verticalTop+36, 58, verticalSideW-16, 700, t.Background, "center")
 		s.typeText(id+"-name", side.name, mid, verticalTop+71, 20, verticalSideW-20, 600, t.Background, "center")
 		s.verticalAlive(id, side.x, side.alive, side.slots, side.color)
@@ -354,7 +354,7 @@ func (s *scene) verticalAlive(id string, x, alive, slots int, color string) {
 		return
 	}
 	t := s.r.Theme
-	s.path(id+"-alive-plate", t.plate(x, verticalAliveY, verticalSideW, verticalAliveH), t.Background, 1)
+	s.plate(id+"-alive-plate", x, verticalAliveY, verticalSideW, verticalAliveH, t.Background, 1)
 	s.fade(t.Opacity)
 	s.typeText(id+"-alive", strconv.Itoa(alive), x+22, verticalAliveY+verticalAliveH/2, 25, 28, 700, color, "center")
 	const pipW, pipGap = 20, 4

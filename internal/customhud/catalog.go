@@ -45,6 +45,7 @@ type Theme struct {
 	Opacity      float64 `json:"opacity"`
 	// Radius is the corner radius of a round shape; 0 keeps the design's own.
 	Radius       int    `json:"radius,omitempty"`
+	Outline      string `json:"outline,omitempty"`
 	Glow         string `json:"glow,omitempty"`
 	Caption      string `json:"caption,omitempty"`
 	CaptionColor string `json:"caption_color,omitempty"`

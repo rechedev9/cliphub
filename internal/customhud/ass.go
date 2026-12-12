@@ -48,7 +48,11 @@ func assEffects(n Node) string {
 func assNode(n Node) string {
 	alpha := uint8(math.Round(255 * (1 - max(0, min(1, n.Opacity)))))
 	if n.Path != "" {
-		return fmt.Sprintf("{\\an7\\pos(0,0)\\bord0\\shad0%s\\1c&H%s&\\1a&H%02X&\\p1}%s{\\p0}", assEffects(n), assColor(n.Color), alpha, assDrawing(n.Path))
+		border := "\\bord0"
+		if n.Outline != "" {
+			border = fmt.Sprintf("\\bord2\\3c&H%s&\\3a&H%02X&", assColor(n.Outline), alpha)
+		}
+		return fmt.Sprintf("{\\an7\\pos(0,0)%s\\shad0%s\\1c&H%s&\\1a&H%02X&\\p1}%s{\\p0}", border, assEffects(n), assColor(n.Color), alpha, assDrawing(n.Path))
 	}
 	align := 4
 	if n.Align == "center" {
