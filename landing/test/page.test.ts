@@ -22,12 +22,18 @@ function attr(tag: string, name: string): string | undefined {
   return new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
 }
 
-test("the hero offers the tool and the editing service", () => {
-  assert.match(html, /<h1[^>]*>Tu demo, hecha vídeo\.<\/h1>/);
+test("the hero shows a creator's journey and gives the editing service its own page", () => {
+  assert.equal(html.match(/<h1\b/g)?.length, 1);
+  assert.match(html, /<h1\b[^>]*>[^<]*\S[^<]*/);
+  assert.ok(html.includes('href="/editing"'));
+  const service = readFileSync(path.join("out", "editing.html"), "utf8");
   assert.ok(html.includes(`href="${constant("DOWNLOAD_URL")}"`), "no link to the installer");
   assert.ok(html.includes("Descargar gratis"));
   assert.ok(html.includes(`href="${constant("SERVICE_CONTACT_URL")}"`), "no link to ask for the service");
-  assert.ok(html.includes("Habla con nosotros"));
+  const contact = constant("SERVICE_CONTACT_URL");
+  assert.ok(service.includes(`href="${contact}"`));
+  assert.ok(service.includes(`href="${contact}?subject=`));
+  assert.ok(service.includes("&amp;body="));
   assert.ok(html.includes(constant("RELEASE_VERSION")), "the release version is not shown");
 });
 
@@ -62,7 +68,9 @@ test("the page names no competitor and no old brand", () => {
 
 test("the page calls the app SocialPro Studio", () => {
   assert.equal(constant("APP_NAME"), "SocialPro Studio");
-  const text = html.replace(/https:\/\/[^"'\s<\\]+|\/brand\/cliphub-mark\.svg/g, "");
+  const file = constant("DOWNLOAD_URL").split("/").at(-1) ?? "";
+  assert.ok(html.includes("<code>" + file + "</code>"));
+  const text = html.replaceAll(file, "").replace(/https:\/\/[^"'\s<\\]+|\/brand\/cliphub-mark\.svg/g, "");
   assert.doesNotMatch(text, /clip ?hub/i);
 });
 
