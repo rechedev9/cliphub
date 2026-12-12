@@ -240,6 +240,23 @@ func TestLoadFullDemoStateSkewedDefaults(t *testing.T) {
 	}
 }
 
+func TestTournamentRadarDefaults(t *testing.T) {
+	for _, id := range []string{"tournament", "huasopeek", "martinezsa"} {
+		options, err := applyFullDemoChoices(recapplan.DefaultOptions(), planFullDemoIn{HUD: id})
+		if err != nil || !options.Capture.ClipHubRadar {
+			t.Fatalf("%s without radar: %+v %v", id, options.Capture, err)
+		}
+		off, err := applyFullDemoChoices(recapplan.DefaultOptions(), planFullDemoIn{HUD: id, ClipHubRadar: ptrTo(false)})
+		if err != nil || off.Capture.ClipHubRadar {
+			t.Fatalf("%s ignored radar opt-out: %+v %v", id, off.Capture, err)
+		}
+		kept, err := applyFullDemoChoices(off, planFullDemoIn{HUD: "tournament"})
+		if err != nil || kept.Capture.ClipHubRadar {
+			t.Fatalf("%s lost radar opt-out: %+v %v", id, kept.Capture, err)
+		}
+	}
+}
+
 func TestApplyFullDemoChoicesClipHubRadar(t *testing.T) {
 	got, err := applyFullDemoChoices(recapplan.DefaultOptions(), planFullDemoIn{HUD: "focus", ClipHubRadar: ptrTo(true)})
 	if err != nil || !got.Capture.ClipHubRadar || got.Capture.HUDProfile != customhud.CaptureProfile {

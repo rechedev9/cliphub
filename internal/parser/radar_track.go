@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"sync"
@@ -32,6 +33,7 @@ type RadarTrackOptions struct {
 	TickRate   int
 	Map        string
 	Windows    []radaroverlay.Window
+	FullDemo   bool
 }
 
 // ExtractRadarTrack reads the demo up to the last window and keeps, for each window, the living
@@ -92,6 +94,7 @@ type radarSampler struct {
 	step     int
 	lead     int
 	lastTick int
+	fullDemo bool
 	segs     []*radarSegment
 	slots    map[uint64]int
 	deaths   []radaroverlay.Death
@@ -112,7 +115,7 @@ type radarSegment struct {
 
 func newRadarSampler(opts RadarTrackOptions) *radarSampler {
 	s := &radarSampler{
-		windows: opts.Windows, step: max(1, opts.TickRate/radaroverlay.SamplesPerSecond), lead: radarUtilityLeadSeconds * opts.TickRate,
+		fullDemo: opts.FullDemo, windows: opts.Windows, step: max(1, opts.TickRate/radaroverlay.SamplesPerSecond), lead: radarUtilityLeadSeconds * opts.TickRate,
 		slots: map[uint64]int{}, openSmokes: map[int]int{}, openFires: map[int64]int{},
 	}
 	for _, w := range opts.Windows {
@@ -224,11 +227,14 @@ func (s *radarSampler) endFire(id int64, tick int) {
 func (s *radarSampler) frame(gs demoinfocs.GameState, tick int) {
 	if len(s.openFires) > 0 {
 		for _, inf := range gs.Infernos() {
-			if _, open := s.openFires[inf.UniqueID()]; open && safeFlamesOut(inf) {
-				s.endFire(inf.UniqueID(), tick)
+			if inf != nil {
+				if at, open := s.openFires[inf.UniqueID()]; open {
+					s.observeFire(inf.UniqueID(), at, tick, safeFlames(inf))
+				}
 			}
 		}
 	}
+	var projectiles []radaroverlay.Projectile
 	var playing []*common.Player
 	var bomb *radaroverlay.Bomb
 	sampled := false
@@ -239,14 +245,17 @@ func (s *radarSampler) frame(gs demoinfocs.GameState, tick int) {
 		}
 		if !sampled {
 			playing, bomb, sampled = gs.Participants().Playing(), s.bomb(gs), true
+			if s.fullDemo {
+				projectiles = radarProjectiles(gs.GrenadeProjectiles())
+			}
 		}
-		seg.add(s, tick, playing, bomb)
+		seg.add(s, tick, playing, bomb, projectiles)
 		seg.next = tick + s.step
 	}
 }
 
-func (w *radarSegment) add(s *radarSampler, tick int, playing []*common.Player, bomb *radaroverlay.Bomb) {
-	frame := radaroverlay.Frame{Tick: tick, Bomb: bomb}
+func (w *radarSegment) add(s *radarSampler, tick int, playing []*common.Player, bomb *radaroverlay.Bomb, projectiles []radaroverlay.Projectile) {
+	frame := radaroverlay.Frame{Tick: tick, Bomb: bomb, Projectiles: projectiles}
 	for _, p := range playing {
 		if p == nil {
 			continue
@@ -261,6 +270,14 @@ func (w *radarSegment) add(s *radarSampler, tick int, playing []*common.Player, 
 		pos, ok := safeFeet(p)
 		if !ok {
 			continue
+		}
+		if s.fullDemo && p.SteamID64 != 0 {
+			if w.seg.SteamIDs == nil {
+				w.seg.SteamIDs = make(map[int]string)
+			}
+			if _, ok := w.seg.SteamIDs[slot]; !ok {
+				w.seg.SteamIDs[slot] = strconv.FormatUint(p.SteamID64, 10)
+			}
 		}
 		yaw, _, _ := safeViewAngles(p)
 		frame.Players = append(frame.Players, radaroverlay.Player{Slot: slot, Side: teamLabel(p.Team), X: pos[0], Y: pos[1], Z: pos[2], Yaw: round1(yaw)})
@@ -335,6 +352,28 @@ func (s *radarSampler) segments() []radaroverlay.Segment {
 	return out
 }
 
+func radarProjectiles(active map[int]*common.GrenadeProjectile) []radaroverlay.Projectile {
+	var out []radaroverlay.Projectile
+	for _, g := range active {
+		if g == nil || g.Entity == nil || g.WeaponInstance == nil {
+			continue
+		}
+		kind := worldGrenadeKind(g.WeaponInstance.Type)
+		if kind == "" {
+			continue
+		}
+		pos, ok := safeProjectilePosition(g)
+		if !ok || (pos[0] == 0 && pos[1] == 0 && pos[2] == 0) {
+			continue
+		}
+		out = append(out, radaroverlay.Projectile{ID: int64(g.Entity.SerialNum())<<32 | int64(g.Entity.ID()), Kind: kind, X: pos[0], Y: pos[1], Z: pos[2]})
+	}
+	if len(out) > 1 {
+		sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	}
+	return out
+}
+
 func safeFeet(p *common.Player) (out [3]float64, ok bool) {
 	if p == nil {
 		return out, false
@@ -369,14 +408,50 @@ func safeInfernoThrower(inf *common.Inferno) (out *common.Player) {
 	return inf.Thrower()
 }
 
-func safeFlamesOut(inf *common.Inferno) (out bool) {
+func safeFlames(inf *common.Inferno) (out []common.Fire) {
 	defer func() {
 		if recover() != nil {
-			out = false
+			out = nil
 		}
 	}()
-	fires := inf.Fires()
-	return len(fires.List()) > 0 && len(fires.Active().List()) == 0
+	return inf.Fires().List()
+}
+
+func (s *radarSampler) observeFire(id int64, at, tick int, fires []common.Fire) {
+	if len(fires) == 0 {
+		return
+	}
+	active := false
+	var points [][3]float64
+	for _, f := range fires {
+		if !f.IsBurning {
+			continue
+		}
+		active = true
+		if s.fullDemo && !zeroVec(f.Vector) {
+			points = append(points, [3]float64{round1(f.X), round1(f.Y), round1(f.Z)})
+		}
+	}
+	if !active {
+		s.endFire(id, tick)
+		return
+	}
+	u := &s.utility[at]
+	if len(points) == 0 || tick < u.Tick {
+		return
+	}
+	n := len(u.Spread)
+	if n > 0 {
+		last := &u.Spread[n-1]
+		if tick < last.Tick || slices.Equal(last.Points, points) {
+			return
+		}
+		if tick == last.Tick {
+			last.Points = points
+			return
+		}
+	}
+	u.Spread = append(u.Spread, radaroverlay.FireSpread{Tick: tick, Points: points})
 }
 
 func zeroVec(v r3.Vector) bool { return v.X == 0 && v.Y == 0 && v.Z == 0 }

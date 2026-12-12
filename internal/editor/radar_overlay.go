@@ -143,9 +143,10 @@ func writeRadarOverlay(short *ShortEdit) error {
 	width, height := outputDimensions(*short)
 	box := radarBox(*short)
 	opacity := radaroverlay.EffectiveOpacity(r.Opacity)
-	script, err := radaroverlay.Script(radaroverlay.Layout{
+	layout := radaroverlay.Layout{
 		Width: width, Height: height, TickRate: track.TickRate, Calibration: track.Calibration, Box: box, Opacity: opacity,
-	}, spans)
+	}
+	script, err := radaroverlay.Script(layout, spans)
 	if err != nil || script == "" {
 		return err
 	}
@@ -154,7 +155,7 @@ func writeRadarOverlay(short *ShortEdit) error {
 		path, ok := plates[group.level]
 		if !ok {
 			path = fmt.Sprintf("%s.radar-%s.png", short.Output, group.level)
-			if err := radaroverlay.WritePlate(path, radarArt(*r, group.level), box.W, opacity); err != nil {
+			if err := layout.WritePlate(path, radarArt(*r, group.level)); err != nil {
 				return fmt.Errorf("radar plate: %w", err)
 			}
 			plates[group.level] = path

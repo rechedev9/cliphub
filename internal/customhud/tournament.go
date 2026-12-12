@@ -28,6 +28,36 @@ const (
 	tourPortraitInset = 4
 )
 
+func tournamentSlot(index int, right bool) int {
+	if right {
+		return (index + 6) % 10
+	}
+	return index + 1
+}
+
+func (d Timeline) TournamentNumber(tick int, steamID string) (int, bool) {
+	state, ok := d.At(tick)
+	if !ok || steamID == "" {
+		return 0, false
+	}
+	for _, p := range state.Players {
+		if p.Inactive || p.SteamID != steamID {
+			continue
+		}
+		index := 0
+		for _, other := range state.Players {
+			if !other.Inactive && other.Side == p.Side && other.SteamID < steamID {
+				index++
+			}
+		}
+		if index >= 5 {
+			return 0, false
+		}
+		return tournamentSlot(index, p.Side == "T"), true
+	}
+	return 0, false
+}
+
 func (s *scene) tournament(state Snapshot, ct, tr []Player, target string) {
 	s.tournamentScore(state, ct, tr)
 	s.tournamentCaption(state)
@@ -39,10 +69,7 @@ func (s *scene) tournament(state Snapshot, ct, tr []Player, target string) {
 			s.tournamentRail(len(players), right)
 			for i, p := range players {
 				y := tourCardBottom - (len(players)-i)*tourCardHeight - (len(players)-1-i)*tourCardGap
-				slot := i + 1
-				if right {
-					slot = (i + 6) % 10
-				}
+				slot := tournamentSlot(i, right)
 				s.tournamentCard(p, slot, y, right, p.SteamID == target)
 			}
 		}

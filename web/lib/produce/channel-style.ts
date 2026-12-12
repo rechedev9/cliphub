@@ -246,11 +246,13 @@ export function fullDemoStyleFromOptions(
 
 export function applyChannelStyleToFullDemo({
   options,
+  radarAvailable,
   style,
   customThemes = [],
   brandKit,
 }: {
   options: FullDemoOptions;
+  radarAvailable: boolean;
   style: ChannelStyle;
   customThemes?: readonly UserHudTheme[];
   brandKit?: BrandKit | null;
@@ -313,7 +315,7 @@ export function applyChannelStyleToFullDemo({
       ...restCapture,
       hud_profile: hudProfile,
       ...(fd.trueview ? { trueview: true } : {}),
-      ...(!isNative && fd.cliphub_radar ? { cliphub_radar: true } : {}),
+      ...(!isNative && radarAvailable && fd.cliphub_radar ? { cliphub_radar: true } : {}),
     },
     overlays: {
       ...restOverlays,

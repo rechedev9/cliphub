@@ -37,7 +37,7 @@ func TestChooseHUDLeavesValidOptionsForEveryDesign(t *testing.T) {
 			if canonical.Overlays.HUDTheme != to {
 				t.Fatalf("%q after %q planned theme %q", to, from, canonical.Overlays.HUDTheme)
 			}
-			if (canonical.Overlays.HUDPortrait != nil) != (to == "focus") {
+			if (canonical.Overlays.HUDPortrait != nil) != customhud.SupportsPortrait(to) {
 				t.Fatalf("%q after %q kept portrait %v", to, from, canonical.Overlays.HUDPortrait)
 			}
 		}

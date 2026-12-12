@@ -5,7 +5,10 @@ import (
 	"context"
 	"testing"
 
+	"github.com/golang/geo/r3"
 	demoinfocs "github.com/rechedev9/demo-parser-rsn/pkg/demoinfocs"
+	"github.com/rechedev9/demo-parser-rsn/pkg/demoinfocs/common"
+	"github.com/rechedev9/demo-parser-rsn/pkg/demoinfocs/sendtables"
 
 	"github.com/rechedev9/cliphub/internal/radaroverlay"
 )
@@ -67,6 +70,65 @@ func TestRadarSamplerKeepsTheRoundDeathsAndTheUtilityOfEachWindow(t *testing.T) 
 	}
 	if len(kinds) != 3 || kinds[0] != radaroverlay.KindSmoke || kinds[1] != radaroverlay.KindHE || kinds[2] != radaroverlay.KindFire {
 		t.Errorf("utility = %v, want the burning smoke, the HE and the fire", kinds)
+	}
+}
+
+type radarEntity struct {
+	sendtables.Entity
+	serial int
+	pos    r3.Vector
+}
+
+func (e radarEntity) ID() int             { return 21 }
+func (e radarEntity) SerialNum() int      { return e.serial }
+func (e radarEntity) Position() r3.Vector { return e.pos }
+
+func TestRadarProjectilesDistinguishReusedEntitiesAndSkipMissingPositions(t *testing.T) {
+	sample := func(serial int) radaroverlay.Projectile {
+		g := &common.Equipment{Type: common.EqIncendiary}
+		got := radarProjectiles(map[int]*common.GrenadeProjectile{
+			1: nil, 2: {Entity: radarEntity{}, WeaponInstance: g},
+			21: {Entity: radarEntity{serial: serial, pos: r3.Vector{X: 1.123, Y: 2, Z: 3}}, WeaponInstance: g},
+		})
+		if len(got) != 1 || got[0].Kind != radaroverlay.KindFire || got[0].X != 1.1 {
+			t.Fatalf("projectiles: %+v", got)
+		}
+		return got[0]
+	}
+	if sample(2) != sample(2) || sample(2).ID == sample(3).ID {
+		t.Fatal("projectile identity must stay stable until an entity is reused")
+	}
+}
+
+func TestRadarFireRecordsChangesAndEndsWithLastFlame(t *testing.T) {
+	for _, full := range []bool{false, true} {
+		s := newRadarSampler(RadarTrackOptions{FullDemo: full, TickRate: 64})
+		s.utility = []radaroverlay.Utility{{Kind: radaroverlay.KindFire, Tick: 100}}
+		s.openFires[8] = 0
+		first := common.Fire{Vector: r3.Vector{X: 120, Y: 200}, IsBurning: true}
+		second := common.Fire{Vector: r3.Vector{X: 148, Y: 210}, IsBurning: true}
+		s.observeFire(8, 0, 100, []common.Fire{first})
+		s.observeFire(8, 0, 101, []common.Fire{first})
+		s.observeFire(8, 0, 103, []common.Fire{first, second})
+		first.IsBurning = false
+		s.observeFire(8, 0, 110, []common.Fire{first, second})
+		s.observeFire(8, 0, 116, nil)
+		if s.utility[0].EndTick != 0 {
+			t.Fatal("missing samples extinguished active flames")
+		}
+		second.IsBurning = false
+		s.observeFire(8, 0, 120, []common.Fire{first, second})
+		u := s.utility[0]
+		if u.EndTick != 120 || len(s.openFires) != 0 {
+			t.Fatalf("fire did not stop at the last flame: %+v", u)
+		}
+		if full {
+			if len(u.Spread) != 3 || u.Spread[1].Tick != 103 || len(u.Spread[1].Points) != 2 || len(u.Spread[2].Points) != 1 || u.Spread[2].Points[0][0] != 148 {
+				t.Fatalf("wrong fire history: %+v", u.Spread)
+			}
+		} else if len(u.Spread) != 0 {
+			t.Fatal("Short acquired fire history")
+		}
 	}
 }
 

@@ -71,13 +71,27 @@ func rimCoverage(x, y, side, radius float64) float64 {
 	return math.Max(0, math.Min(1, 2-d))
 }
 
+func tournamentContrast(plate *image.NRGBA) {
+	for i := 0; i < len(plate.Pix); i += 4 {
+		rgb := plate.Pix[i : i+3]
+		r, g, b := int(rgb[0]), int(rgb[1]), int(rgb[2])
+		if r > g+12 && r > b+12 && g-b < 9 {
+			rgb[0] = uint8(min(255, r*2))
+		} else if r > 24 {
+			rgb[0] = uint8(min(255, r*9/10))
+			rgb[1] = uint8(min(255, g*5/4))
+			rgb[2] = uint8(min(255, b*3/2))
+		}
+	}
+}
+
 func mixWhite(c color.NRGBA, f float64) color.NRGBA {
 	mix := func(v uint8) uint8 { return uint8(math.Round(float64(v) + (255-float64(v))*f)) }
 	return color.NRGBA{R: mix(c.R), G: mix(c.G), B: mix(c.B), A: max(c.A, uint8(math.Round(255*f)))}
 }
 
 // WritePlate decodes the PNG map art (empty for none), bakes the plate and writes it as a PNG at path.
-func WritePlate(path string, art []byte, side int, opacity float64) error {
+func (l Layout) WritePlate(path string, art []byte) error {
 	var decoded image.Image
 	if len(art) > 0 {
 		img, err := png.Decode(bytes.NewReader(art))
@@ -93,7 +107,11 @@ func WritePlate(path string, art []byte, side int, opacity float64) error {
 	if err != nil {
 		return err
 	}
-	if err := png.Encode(out, Plate(decoded, side, opacity)); err != nil {
+	plate := Plate(decoded, l.Box.W, l.Opacity)
+	if l.Number != nil {
+		tournamentContrast(plate)
+	}
+	if err := png.Encode(out, plate); err != nil {
 		_ = out.Close()
 		return err
 	}

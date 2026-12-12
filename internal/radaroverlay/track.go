@@ -60,17 +60,27 @@ type Segment struct {
 	TickStart int    `json:"tick_start"`
 	TickEnd   int    `json:"tick_end"`
 	// POV is the slot of the filmed player; -1 when the demo never showed it in the window.
-	POV     int       `json:"pov"`
-	Frames  []Frame   `json:"frames"`
-	Deaths  []Death   `json:"deaths,omitempty"`
-	Utility []Utility `json:"utility,omitempty"`
+	POV      int            `json:"pov"`
+	SteamIDs map[int]string `json:"steam_ids,omitempty"`
+	Frames   []Frame        `json:"frames"`
+	Deaths   []Death        `json:"deaths,omitempty"`
+	Utility  []Utility      `json:"utility,omitempty"`
 }
 
 // Frame is one sample: every living player and the bomb.
 type Frame struct {
-	Tick    int      `json:"tick"`
-	Players []Player `json:"players,omitempty"`
-	Bomb    *Bomb    `json:"bomb,omitempty"`
+	Tick        int          `json:"tick"`
+	Projectiles []Projectile `json:"projectiles,omitempty"`
+	Players     []Player     `json:"players,omitempty"`
+	Bomb        *Bomb        `json:"bomb,omitempty"`
+}
+
+type Projectile struct {
+	ID   int64   `json:"id"`
+	Kind string  `json:"kind"`
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	Z    float64 `json:"z"`
 }
 
 // Player is one living player; Yaw is CS2's view yaw in degrees, counter-clockwise from +X.
@@ -103,16 +113,22 @@ type Death struct {
 	Z     float64 `json:"z"`
 }
 
+type FireSpread struct {
+	Tick   int          `json:"tick"`
+	Points [][3]float64 `json:"points"`
+}
+
 // Utility is one smoke, fire, flash or HE where it went off. EndTick is when a smoke or fire went
 // out; 0 when it was still burning at the end of the window.
 type Utility struct {
-	Kind    string  `json:"kind"`
-	Side    string  `json:"side,omitempty"`
-	Tick    int     `json:"tick"`
-	EndTick int     `json:"end_tick,omitempty"`
-	X       float64 `json:"x"`
-	Y       float64 `json:"y"`
-	Z       float64 `json:"z"`
+	Spread  []FireSpread `json:"spread,omitempty"`
+	Kind    string       `json:"kind"`
+	Side    string       `json:"side,omitempty"`
+	Tick    int          `json:"tick"`
+	EndTick int          `json:"end_tick,omitempty"`
+	X       float64      `json:"x"`
+	Y       float64      `json:"y"`
+	Z       float64      `json:"z"`
 }
 
 // Load reads and checks a track written by the render worker.
@@ -168,6 +184,11 @@ func (s Segment) validate() error {
 		case KindSmoke, KindFire, KindFlash, KindHE:
 		default:
 			return fmt.Errorf("unknown utility kind %q", u.Kind)
+		}
+		for i, f := range u.Spread {
+			if u.Kind != KindFire || f.Tick < u.Tick || (i > 0 && f.Tick <= u.Spread[i-1].Tick) || len(f.Points) == 0 {
+				return fmt.Errorf("invalid fire spread at tick %d", f.Tick)
+			}
 		}
 		if u.EndTick != 0 && u.EndTick < u.Tick {
 			return fmt.Errorf("%s ends before it starts", u.Kind)

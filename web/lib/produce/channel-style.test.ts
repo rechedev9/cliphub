@@ -181,6 +181,7 @@ test('fullDemoStyleFromOptions and applyChannelStyleToFullDemo resolve custom HU
   ];
   const base = baseFullDemoOptions();
   const styled = applyChannelStyleToFullDemo({
+    radarAvailable: true,
     options: base,
     style: {
       full_demo: {
@@ -228,6 +229,7 @@ test('fullDemoStyleFromOptions and applyChannelStyleToFullDemo resolve custom HU
   assert.equal(extracted.hud_theme_id, customThemeId);
 
   const deletedThemeFallback = applyChannelStyleToFullDemo({
+    radarAvailable: true,
     options: base,
     style: { full_demo: extracted },
     customThemes: [],
@@ -238,6 +240,7 @@ test('fullDemoStyleFromOptions and applyChannelStyleToFullDemo resolve custom HU
   assert.equal(deletedThemeFallback.overlays.hud_custom, undefined);
 
   const nativeApplied = applyChannelStyleToFullDemo({
+    radarAvailable: true,
     options: styled,
     style: {
       full_demo: {
@@ -253,6 +256,20 @@ test('fullDemoStyleFromOptions and applyChannelStyleToFullDemo resolve custom HU
   assert.equal(nativeApplied.capture.hud_profile, NATIVE_HUD_CAPTURE_PROFILE);
   assert.equal(nativeApplied.overlays.hud_theme, undefined);
   assert.equal(nativeApplied.capture.cliphub_radar, undefined);
+});
+
+test('a saved Tournament radar follows map availability without changing the saved preference', () => {
+  const options = baseFullDemoOptions();
+  const fullDemo = fullDemoStyleFromOptions(options, []);
+  const style = { full_demo: { ...fullDemo, hud_theme_id: 'huasopeek', cliphub_radar: true } };
+  const supported = applyChannelStyleToFullDemo({ options, style, radarAvailable: true });
+  assert.equal(supported.capture.cliphub_radar, true);
+  const unsupported = applyChannelStyleToFullDemo({ options: supported, style, radarAvailable: false });
+  assert.equal(unsupported.capture.cliphub_radar, undefined);
+  assert.equal(unsupported.overlays.hud_theme, 'huasopeek');
+  assert.equal(style.full_demo.cliphub_radar, true);
+  const optedOut = { full_demo: { ...style.full_demo, cliphub_radar: false } };
+  assert.equal(applyChannelStyleToFullDemo({ options: supported, style: optedOut, radarAvailable: true }).capture.cliphub_radar, undefined);
 });
 
 test('shortOverlaysSummary lists active Short overlays', () => {

@@ -41,7 +41,7 @@ func (w *RenderWorker) materializeFullDemoRadar(ctx context.Context, in fullDemo
 	if err != nil {
 		return nil, err
 	}
-	track, err := parser.ExtractRadarTrack(ctx, demo, parser.RadarTrackOptions{DemoSHA256: d.Input.DemoSHA256, TickRate: d.Clock.TickRate, Map: mapName, Windows: windows})
+	track, err := parser.ExtractRadarTrack(ctx, demo, parser.RadarTrackOptions{DemoSHA256: d.Input.DemoSHA256, TickRate: d.Clock.TickRate, Map: mapName, Windows: windows, FullDemo: true})
 	if closeErr := demo.Close(); err == nil {
 		err = closeErr
 	}

@@ -43,6 +43,9 @@ type Layout struct {
 	Calibration   radarmap.Calibration
 	Box           Rect
 	Opacity       float64
+	CT, T         string
+	FullDemo      bool
+	Number        func(tick int, steamID string) (int, bool)
 }
 
 // Span is one captured play on the edited timeline: timeline second Offset shows demo tick
@@ -62,6 +65,9 @@ func Script(layout Layout, spans []Span) (string, error) {
 		return "", fmt.Errorf("invalid radar layout")
 	}
 	w := &writer{l: layout, dot: math.Max(3, float64(layout.Box.W)*0.019)}
+	if layout.Number != nil {
+		w.dot = float64(layout.Box.W) * 0.031
+	}
 	b := &w.b
 	fmt.Fprintf(b, "[Script Info]\nScriptType: v4.00+\nPlayResX: %d\nPlayResY: %d\nScaledBorderAndShadow: yes\nWrapStyle: 2\n\n", layout.Width, layout.Height)
 	b.WriteString("[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n")
@@ -73,6 +79,9 @@ func Script(layout Layout, spans []Span) (string, error) {
 		}
 		v := view{Span: s, tickRate: float64(layout.TickRate)}
 		w.utility(v)
+		if layout.FullDemo {
+			w.flights(v)
+		}
 		w.deaths(v)
 		w.bomb(v)
 		w.players(v)
@@ -175,6 +184,14 @@ func (w *writer) utility(v view) {
 			if !ok {
 				continue
 			}
+			if w.l.FullDemo {
+				if u.Kind == KindFire {
+					w.fire(v, u, a, z, w.units(fireRadius))
+				} else {
+					w.smoke(v, u, a, z, pos, w.units(smokeRadius))
+				}
+				continue
+			}
 			in, out := v.entryFade(a), 0
 			if a == start {
 				in = utilityFadeMS
@@ -188,11 +205,16 @@ func (w *writer) utility(v view) {
 				p = paint{fill: inkFire, rim: "&H1E46D2&", fillAlpha: w.alpha(0x68, v, u.Z), rimAlp: w.alpha(0x20, v, u.Z), border: 1.5}
 				radius = fireRadius
 			}
-			w.shape(0, a, z, pos, fadeTag(min(in, int((z-a)*500)), min(out, int((z-a)*500))), p, circle(w.units(radius)))
+			fade := fadeTag(min(in, int((z-a)*500)), min(out, int((z-a)*500)))
+			w.shape(0, a, z, pos, fade, p, circle(w.units(radius)))
 		case KindFlash, KindHE:
 			ink, reach := inkFlash, 110.0
 			if u.Kind == KindHE {
 				ink, reach = inkHE, 100.0
+			}
+			if w.l.FullDemo {
+				w.burst(v, u, pos, ink, w.units(reach))
+				continue
 			}
 			for step := range burstSteps {
 				start := v.time(u.Tick) + float64(step)*burstStepSeconds
@@ -221,7 +243,7 @@ func (w *writer) deaths(v view) {
 			continue
 		}
 		x, y := w.point(d.X, d.Y)
-		ink := cmpInk(sideInk[d.Side])
+		ink := w.teamInk(d.Side)
 		p := paint{fill: ink, rim: inkOutline, fillAlpha: w.alpha(0x50, v, d.Z), rimAlp: w.alpha(0x90, v, d.Z), border: 1}
 		w.shape(2, a, z, fmt.Sprintf(`\pos(%.1f,%.1f)`, x, y), fadeTag(v.entryFade(a), 0), p, cross(w.dot*0.85, math.Max(1.6, w.dot*0.35)))
 	}
@@ -292,13 +314,19 @@ func (w *writer) players(v view) {
 			if !ok {
 				continue
 			}
-			ink := cmpInk(sideInk[p.Side])
+			ink := w.teamInk(p.Side)
 			paintP := paint{fill: ink, rim: inkOutline, fillAlpha: w.alpha(0, v, p.Z), rimAlp: w.alpha(0x10, v, p.Z), border: 1.2}
 			layer := 4
 			if p.Slot == pov {
 				paintP.rim, paintP.border, layer = inkPOV, 2.2, 6
 			}
-			w.shape(layer, a, z, move, fadeTag(v.entryFade(a), 0), paintP, dotWithWedge(w.dot, p.Yaw))
+			fade := fadeTag(v.entryFade(a), 0)
+			w.shape(layer, a, z, move, fade, paintP, dotWithWedge(w.dot, p.Yaw))
+			if w.l.Number != nil {
+				if n, ok := w.l.Number(f.Tick, v.Segment.SteamIDs[p.Slot]); ok {
+					w.number(layer, a, z, move, fade, paintP.fillAlpha, n)
+				}
+			}
 		}
 	}
 }
@@ -343,7 +371,18 @@ func find(players []Player, slot int) (Player, bool) {
 	return Player{}, false
 }
 
-func cmpInk(ink string) string {
+func (w *writer) teamInk(side string) string {
+	ink := sideInk[side]
+	rgb := ""
+	switch side {
+	case "CT":
+		rgb = w.l.CT
+	case "T":
+		rgb = w.l.T
+	}
+	if len(rgb) == 6 {
+		return "&H" + rgb[4:] + rgb[2:4] + rgb[:2] + "&"
+	}
 	if ink == "" {
 		return inkNeutral
 	}

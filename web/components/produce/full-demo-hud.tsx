@@ -9,6 +9,7 @@ import {
   customHudTheme,
   hudPortraitBox,
   hudTakesPortrait,
+  radarForHudSelection,
   type CustomHudTheme,
 } from '@/lib/custom-hud';
 import { uploadFullDemoPortrait, type FullDemoAssetRef, type FullDemoOptions } from '@/lib/full-demo-plan';
@@ -36,6 +37,7 @@ const HUD_KINDS: readonly { value: HudKind; label: string; detail: string }[] = 
 
 export function FullDemoHud({
   map,
+  radarAvailable,
   options,
   onChange,
   onAssetBusy,
@@ -43,6 +45,7 @@ export function FullDemoHud({
   map: string;
   options: FullDemoOptions;
   onChange: (options: FullDemoOptions) => void;
+  radarAvailable: boolean;
   onAssetBusy: (busy: boolean) => void;
 }): ReactNode {
   const theme = customHudTheme(options.overlays.hud_theme);
@@ -114,6 +117,13 @@ export function FullDemoHud({
     restored?: { look?: HudOptions; names?: HudTeamNames; radar?: boolean },
   ): void {
     const { hud_portrait: _portrait, hud_custom: _custom, ...current } = options.overlays;
+    const radar = radarForHudSelection({
+      current: theme?.id,
+      available: radarAvailable,
+      next: themeId,
+      enabled: options.capture.cliphub_radar,
+      restored: restored?.radar,
+    });
     const overlays = restored
       ? {
           ...current,
@@ -128,7 +138,7 @@ export function FullDemoHud({
       capture: {
         ...options.capture,
         hud_profile: CUSTOM_HUD_CAPTURE_PROFILE,
-        ...(restored?.radar ? { cliphub_radar: true } : {}),
+        ...(radar ? { cliphub_radar: true } : {}),
       },
       overlays: {
         ...overlays,
@@ -157,7 +167,7 @@ export function FullDemoHud({
     cancelUpload();
     setError(null);
     const { cliphub_radar: radar, ...capture } = options.capture;
-    setSetAside({ theme: theme?.id, portrait, style, look, names, radar });
+    setSetAside({ theme: theme?.id, portrait, style, look, names, radar: radar === true });
     onChange({ ...options, capture: { ...capture, hud_profile: NATIVE_HUD_CAPTURE_PROFILE }, overlays });
   }
 
@@ -277,6 +287,7 @@ export function FullDemoHud({
             <label className="flex min-w-0 cursor-pointer items-start gap-3 text-xs">
               <input
                 type="checkbox"
+                disabled={!radarAvailable && !options.capture.cliphub_radar}
                 checked={options.capture.cliphub_radar === true}
                 aria-label={FULL_DEMO_RADAR_LABEL}
                 aria-describedby={`${id}-radar`}
@@ -286,7 +297,9 @@ export function FullDemoHud({
               <span className="min-w-0">
                 <span className="block font-semibold text-(--sp-ink-1)">{FULL_DEMO_RADAR_LABEL}</span>
                 <span id={`${id}-radar`} className="mt-0.5 block text-(--sp-ink-2)">
-                  Arriba a la izquierda, en lugar del de CS2: el mapa del Replay 2D, cada jugador y hacia dónde mira, humos, fuegos, flashes, muertes y la bomba, sin nombres de zona. Se vuelve a grabar.
+                  {radarAvailable
+                    ? 'Muestra jugadores, orientación, granadas en vuelo, humos, fuego, flashes, explosiones, muertes y la bomba. En Tournament, Huasopeek y MartinezSa se activa por defecto y los números coinciden con las fichas laterales. Cambiarlo requiere volver a grabar.'
+                    : 'Este mapa aún no está calibrado. Usa el radar de CS2.'}
                 </span>
               </span>
             </label>

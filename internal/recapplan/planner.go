@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	"github.com/rechedev9/cliphub/internal/customhud"
 	"github.com/rechedev9/cliphub/internal/killplan"
 	"github.com/rechedev9/cliphub/internal/voicecomms"
 )
@@ -130,7 +131,7 @@ func CanonicalNewOptions(options Options) (Options, error) {
 		return Options{}, err
 	}
 	canonical.Capture.ProSettings = proSettings
-	if canonical.Overlays.HUDTheme == "focus" {
+	if customhud.SupportsPortrait(canonical.Overlays.HUDTheme) {
 		canonical.Overlays.HUDPortrait = options.Overlays.HUDPortrait
 	}
 	canonical.Overlays.Brand = options.Overlays.Brand
