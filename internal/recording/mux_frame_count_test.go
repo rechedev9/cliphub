@@ -29,6 +29,20 @@ func TestMuxPreservesEveryVideoFrame(t *testing.T) {
 	video := filepath.Join(dir, "video.mp4")
 	run("-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=160x90:rate=60",
 		"-frames:v", "122", "-c:v", "libx264", "-preset", "medium", "-bf", "3", "-threads", "2", video)
+	t.Run("lossless audio", func(t *testing.T) {
+		t.Setenv("ZV_LOSSLESS_CAPTURE_AUDIO", "1")
+		audio, output := filepath.Join(dir, "tone.wav"), filepath.Join(dir, "lossless.mp4")
+		run("-y", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=914:sample_rate=44100:duration=2.026304", "-ac", "2", "-c:a", "pcm_s16le", audio)
+		if err := muxPair(ctx, ffmpeg, video, audio, output); err != nil {
+			t.Fatal(err)
+		}
+		pcm := func(path string) string {
+			return string(run("-v", "error", "-i", path, "-map", "0:a:0", "-c:a", "pcm_s16le", "-f", "md5", "-"))
+		}
+		if pcm(audio) != pcm(output) {
+			t.Fatal("lossless mux changed samples")
+		}
+	})
 	videoHash := string(run("-v", "error", "-i", video, "-map", "0:v:0", "-f", "framemd5", "-"))
 	for _, tc := range []struct{ name, duration string }{
 		{"shorter audio", "2.026304"},

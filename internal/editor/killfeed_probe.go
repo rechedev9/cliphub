@@ -3,6 +3,7 @@ package editor
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"fmt"
 	"image"
 	"image/png"
@@ -10,6 +11,7 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+	"time"
 )
 
 const (
@@ -55,7 +57,6 @@ const (
 	// killfeed effect (forward window plus any backward fallback samples),
 	// matching the historical up-to-8-samples budget.
 	killfeedSampleMaxCount = 8
-	killfeedSampleJobs     = 4
 )
 
 // killfeedProbeResult is the outcome of measuring one effect: whether to keep
@@ -74,38 +75,26 @@ type killfeedProbeResult struct {
 // freeze uses the same winning frame. Probe errors on one sample continue the
 // window; exhausting the window with no highlight drops generated
 // ("edit-request") overlays and keeps script-authored crops with a warning.
-//
-// Each killfeed effect is measured in its own goroutine, bounded by the same
-// sem/WaitGroup pattern shortPackRenderer.render uses. A kill's sample window
-// is probed concurrently (up to killfeedSampleJobs at a time); results are
-// stored by sample index and the first in-order highlight still wins, so a
-// later sample that happens to finish first cannot steal the crop. Effects
-// are read into local copies before any goroutine starts, and results land
-// in a slice indexed by the effect's original position, so the final
-// filter-and-merge stays single-threaded and the returned warnings keep the
-// original effect order regardless of which goroutine finished first.
-func refineKillfeedEffects(short *ShortEdit, probe func(input string, atSeconds float64) (image.Image, error)) []string {
+func refineKillfeedEffects(short *ShortEdit, probe killfeedWindowProbe) []string {
 	if probe == nil {
 		return nil
 	}
+	started := time.Now()
 	results := make([]killfeedProbeResult, len(short.Effects))
-	jobs := normalizeRenderJobs(0)
-	sem := make(chan struct{}, jobs)
+	groups := killfeedGroups(short, results)
+	sem := make(chan struct{}, normalizeRenderJobs(0))
 	var wg sync.WaitGroup
-	for i, effect := range short.Effects {
-		if effect.Type != EffectKillfeed {
-			results[i] = killfeedProbeResult{keep: true, effect: effect}
-			continue
-		}
-		wg.Add(1)
+	for _, group := range groups {
 		sem <- struct{}{}
-		go func(i int, effect Effect) {
-			defer wg.Done()
+		wg.Go(func() {
 			defer func() { <-sem }()
-			results[i] = probeKillfeedEffect(short, effect, probe)
-		}(i, effect)
+			group.measure(short, probe, results)
+		})
 	}
 	wg.Wait()
+	if len(groups) > 0 {
+		short.killfeedProbeMS = time.Since(started).Milliseconds()
+	}
 
 	var warnings []string
 	kept := short.Effects[:0]
@@ -121,12 +110,7 @@ func refineKillfeedEffects(short *ShortEdit, probe func(input string, atSeconds 
 	return warnings
 }
 
-// probeKillfeedEffect walks the sample window for a single killfeed effect
-// and reports whether to keep it (with the measured crop, if any) and a
-// warning to surface. It only reads short (Input/Parts/DurationSeconds),
-// never mutates it, so it is safe to call concurrently across effects.
-func probeKillfeedEffect(short *ShortEdit, effect Effect, probe func(input string, atSeconds float64) (image.Image, error)) killfeedProbeResult {
-	input, samples := killfeedSampleTimes(short, effect)
+func measuredKillfeedEffect(short *ShortEdit, effect Effect, input string, samples []float64, outcomes map[float64]killfeedMeasurement) killfeedProbeResult {
 	if input == "" || len(samples) == 0 {
 		return killfeedProbeResult{
 			keep:    true,
@@ -134,30 +118,6 @@ func probeKillfeedEffect(short *ShortEdit, effect Effect, probe func(input strin
 			warning: fmt.Sprintf("killfeed crop at %.2fs: no source input to probe; keeping default crop", effect.StartSeconds),
 		}
 	}
-
-	type sampleOutcome struct {
-		frame image.Image
-		err   error
-	}
-	outcomes := make([]sampleOutcome, len(samples))
-	jobs := killfeedSampleJobs
-	if jobs > len(samples) {
-		jobs = len(samples)
-	}
-	sem := make(chan struct{}, jobs)
-	var wg sync.WaitGroup
-	for i, sampleAt := range samples {
-		wg.Add(1)
-		go func(i int, sampleAt float64) {
-			defer wg.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
-			frame, err := probe(input, sampleAt)
-			outcomes[i] = sampleOutcome{frame: frame, err: err}
-		}(i, sampleAt)
-	}
-	wg.Wait()
-
 	var (
 		lastErr     error
 		sawEmpty    bool
@@ -165,13 +125,14 @@ func probeKillfeedEffect(short *ShortEdit, effect Effect, probe func(input strin
 		foundSample float64
 		rect        image.Rectangle
 	)
-	for i, sampleAt := range samples {
-		if outcomes[i].err != nil {
-			lastErr = outcomes[i].err
+	for _, sampleAt := range samples {
+		outcome := outcomes[sampleAt]
+		if outcome.err != nil {
+			lastErr = outcome.err
 			continue
 		}
-		r, ok := detectKillfeedHighlight(outcomes[i].frame)
-		if !ok {
+		r := outcome.rect
+		if r.Empty() {
 			sawEmpty = true
 			continue
 		}
@@ -353,7 +314,10 @@ func killfeedSamplePart(short *ShortEdit, effect Effect) (int, float64) {
 // anti-aliased edge. Returns the padded bounding box, or ok=false when no
 // component looks like a notice.
 func detectKillfeedHighlight(frame image.Image) (image.Rectangle, bool) {
-	bounds := frame.Bounds()
+	return detectKillfeedRegion(frame, frame.Bounds())
+}
+
+func detectKillfeedRegion(frame image.Image, bounds image.Rectangle) (image.Rectangle, bool) {
 	scanRegion := image.Rect(
 		bounds.Min.X+bounds.Dx()*3/5,
 		bounds.Min.Y,
@@ -534,22 +498,6 @@ func redPixelMatcher(frame image.Image, minRed, maxGreenBlue uint32) func(int, i
 	}
 }
 
-// ffmpegFrameProbe extracts a single source frame as PNG via FFmpeg for
-// killfeed crop measurement. Up to killfeedSampleMaxCount frames are probed
-// per killfeed effect and a compilation carries one effect per kill, so this
-// runs dozens of times per render; the PNG is streamed over the process stdout
-// pipe instead of round-tripping a full-frame temp file. It is the same PNG
-// encoder feeding the same PNG decoder, so the measured pixels are unchanged.
-func ffmpegFrameProbe(ffmpegPath string) func(input string, atSeconds float64) (image.Image, error) {
-	return func(input string, atSeconds float64) (image.Image, error) {
-		frame, err := decodeKillfeedFrameCommand(killfeedFrameProbeCommand(ffmpegPath, input, atSeconds))
-		if err != nil {
-			return nil, fmt.Errorf("extract frame from %s at %.3fs: %w", input, atSeconds, err)
-		}
-		return frame, nil
-	}
-}
-
 // killfeedFrameProbeCommand builds the single-frame PNG probe argv. The frame
 // goes to stdout through the image2pipe muxer rather than to a file, so no
 // temp path appears in the command.
@@ -573,12 +521,12 @@ func killfeedFrameProbeCommand(ffmpegPath, input string, atSeconds float64) []st
 // straight off its stdout pipe. Stdout is read to completion (png.Decode stops
 // at IEND) before Wait so the child never blocks on a full pipe, and stderr is
 // buffered so a probe failure still reports what FFmpeg said.
-func decodeKillfeedFrameCommand(command []string) (image.Image, error) {
+func decodeKillfeedFrameCommand(ctx context.Context, command []string) (image.Image, error) {
 	if len(command) == 0 || command[0] == "" {
 		return nil, fmt.Errorf("killfeed frame probe command is empty")
 	}
 	// #nosec G204 -- ffmpegPath and input are local pipeline configuration, not untrusted input.
-	cmd := exec.Command(command[0], command[1:]...)
+	cmd := exec.CommandContext(ctx, command[0], command[1:]...)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return nil, fmt.Errorf("open killfeed frame pipe: %w", err)

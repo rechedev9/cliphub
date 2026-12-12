@@ -798,7 +798,7 @@ func TestBuildFFmpegCommandForCompilationShort(t *testing.T) {
 		"loop=loop=-1:size=1:start=0,setpts=N/24/TB,trim=end_frame=12[gapv0]",
 		"anullsrc=channel_layout=stereo:sample_rate=48000:d=0.500000",
 		"trim=end_frame=96,setpts=PTS-STARTPTS[pv0]",
-		"atrim=duration=4.000000,asetpts=PTS-STARTPTS[pa0]",
+		"atrim=duration=4.000000,asetpts=PTS-STARTPTS,apad=whole_dur=4.000000[pa0]",
 		"concat=n=3:v=1:a=1",
 		"fps=24",
 		"[2:a]volume=1.00[music]",

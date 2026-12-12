@@ -79,14 +79,6 @@ type ShortPackTimingStage struct {
 // job slots, split at the encode boundary. StartMS/EndMS are offsets from the
 // pack collector start; HeldMS is the whole occupancy, and it is always >=
 // EncodeMS because the encode runs inside the slot.
-//
-// PostEncodeMS is the part of the occupancy spent after the encode finished
-// (output probe, publish, quality check, covers). It is the exact upper bound
-// of what releasing the slot right after the encode could hand back to the next
-// queued short; nothing else in this record is a prediction.
-//
-// With no encode span (a reused output) PreEncodeMS and EncodeMS are 0 and the
-// whole occupancy is post-encode work.
 type ShortPackSlotOccupancy struct {
 	StartMS      int64 `json:"start_ms"`
 	EndMS        int64 `json:"end_ms"`

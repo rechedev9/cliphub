@@ -41,18 +41,16 @@ func runFullDemoBranches(ctx context.Context, video, audio func(context.Context)
 	return firstErr
 }
 
-// fullDemoBranchProgress folds the concurrent video and audio branches into one
-// monotonic fraction. Each branch owns half of the range; the stage text follows
-// whichever branch reported last.
 type fullDemoBranchProgress struct {
-	mu        sync.Mutex
-	parent    fullDemoProgress
-	fractions [2]float64
-	reported  float64
+	mu          sync.Mutex
+	parent      fullDemoProgress
+	fractions   [2]float64
+	reported    float64
+	videoWeight float64
 }
 
 func newFullDemoBranchProgress(parent fullDemoProgress) *fullDemoBranchProgress {
-	return &fullDemoBranchProgress{parent: parent}
+	return &fullDemoBranchProgress{parent: parent, videoWeight: .5}
 }
 
 func (p *fullDemoBranchProgress) video() fullDemoProgress { return p.branch(0) }
@@ -66,7 +64,7 @@ func (p *fullDemoBranchProgress) branch(index int) fullDemoProgress {
 		p.mu.Lock()
 		defer p.mu.Unlock()
 		p.fractions[index] = max(p.fractions[index], min(1, max(0, fraction)))
-		p.reported = max(p.reported, (p.fractions[0]+p.fractions[1])/2)
+		p.reported = max(p.reported, p.fractions[0]*p.videoWeight+p.fractions[1]*(1-p.videoWeight))
 		p.parent(stage, p.reported)
 	}
 }
@@ -291,7 +289,16 @@ func runFullDemoItemPoolJobs(ctx context.Context, short ShortEdit, streams fullD
 			onFraction := func(fraction float64) { tracker.set(i, stage, fraction) }
 			duration := float64(item.EndFrame-item.StartFrame) / recapplan.OutputFPS
 			itemCtx := fullDemoTimingScope(ctx, timingStage, i, -1, duration)
-			if err := runFFmpegAtomicWithProgress(itemCtx, command, label, filepath.Join(short.fullDemo.workDir, fmt.Sprintf(pattern+".log", i)), path, duration, onFraction); err != nil {
+			run := func(args []string) error {
+				return runFFmpegAtomicWithProgress(itemCtx, args, label, filepath.Join(short.fullDemo.workDir, fmt.Sprintf(pattern+".log", i)), path, duration, onFraction)
+			}
+			var err error
+			if streams == fullDemoItemVideoOnly {
+				err = runFullDemoVideoFilter(itemCtx, short, item, command, run)
+			} else {
+				err = run(command)
+			}
+			if err != nil {
 				once.Do(func() {
 					firstErr = err
 					cancel()
@@ -325,7 +332,10 @@ func (p *shortPackRenderer) renderFullDemoProgram(ctx context.Context, i int, sh
 	if err := prepareFullDemoTransitions(ctx, short); err != nil {
 		return nil, err
 	}
+	short.fullDemo.videoFingerprint = fullDemoVideoFingerprint(ctx, *short)
 	branches := newFullDemoBranchProgress(progress)
+	prior := short.fullDemo.execution.Previous
+	branches.adjust(prior)
 	program := fullDemoProgramPath(*short)
 	ready := make(chan struct{})
 	var videoErr error
@@ -333,14 +343,26 @@ func (p *shortPackRenderer) renderFullDemoProgram(ctx context.Context, i int, sh
 		defer close(ready)
 		videoErr = func() error {
 			progress := branches.video()
+			if prior.reusableVideo(ctx, short.fullDemo.videoFingerprint) {
+				program = prior.Path
+				short.FFmpegCommand = nil
+				p.copyPreparedCommand(i, short)
+				recordFullDemoVideoMode(ctx, "reuse")
+				progress.report("Vídeo anterior verificado", 1)
+				return nil
+			}
 			if err := prepareFullDemoVideoItems(ctx, short, progress.within(0, .9)); err != nil {
 				return err
 			}
-			// Preparation can rebuild short.FFmpegCommand (Full Demo overlay
-			// consolidation switches the program to a video copy path). The result
-			// clone was taken before preparation, so refresh it before assembly:
-			// otherwise shorts-result.json and reuse validation would report a
-			// legacy re-encode that never ran, including when assembly later fails.
+			if fullDemoProgramUsesItemOverlays(*short) {
+				program = fullDemoConcatListPath(*short)
+				short.FFmpegCommand = nil
+				p.copyPreparedCommand(i, short)
+				recordFullDemoVideoMode(ctx, "direct_concat")
+				progress.report("Vídeo listo para unir", 1)
+				return nil
+			}
+			recordFullDemoVideoMode(ctx, fullDemoReencodeReason(*short))
 			p.copyPreparedCommand(i, short)
 			if err := runFFmpegAtomicWithProgress(fullDemoTimingScope(ctx, "assembly", i, -1, duration), short.FFmpegCommand, "short edit", short.RenderLogPath, program, duration, progress.pass("Ensamblando vídeo completo", .9, 1)); err != nil {
 				return err
@@ -374,6 +396,9 @@ func (p *shortPackRenderer) renderFullDemoProgram(ctx context.Context, i int, sh
 		return err
 	}
 	err := runFullDemoBranches(ctx, video, audio)
+	if err == nil && program == fullDemoConcatListPath(*short) {
+		err = releaseFullDemoItems(*short)
+	}
 	return evidence, err
 }
 

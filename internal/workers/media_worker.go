@@ -1374,40 +1374,15 @@ func (w *StreamRenderWorker) render(
 		}
 	}
 	defer cfg.Progress.Clear(j.ID)
-	rendered := make(map[string]streamRenderedClip, len(plan.Clips))
-	placements := plan.Placements()
-	for i, clip := range plan.Clips {
-		textPaths, err := writeClipOverlayTexts(workDir, clip)
-		if err != nil {
-			return err
-		}
-		killFeed, err := clipKillFeed(runCtx, killFeedRequest{
-			ffmpeg: cfg.FFmpegPath, source: sourcePath, plan: plan, clip: clip, probe: j.Probe,
-		})
-		if err != nil {
-			// A clip without its feed still renders; the warning says why.
-			warnings = append(warnings, fmt.Sprintf("clip %s: kill feed not moved: %v", clip.ID, err))
-		}
-		outPath := filepath.Join(workDir, "parts", clip.ID+".mp4")
-		renderStarted := time.Now()
-		run := func(ctx context.Context, args []string) error {
-			return w.runClipWithProgress(ctx, cfg, streamClipProgress{jobID: j.ID, plan: plan, index: i, placement: placements[clip.ID], args: args})
-		}
-		warning, err := renderStreamClip(runCtx, streamClipRender{run: run, plan: plan, clip: clip,
-			in: streamclips.FFmpegInputs{
-				SourcePath: sourcePath, OutputPath: outPath, MusicPath: musicPath, BannerFontPath: bannerFontPath,
-				KeyDropImagePath: keyDropImagePath, SourceHasAudio: j.Probe.AudioCodec != "", TextOverlayPaths: textPaths,
-				KillFeed: killFeed, SourceWidth: j.Probe.Width, SourceHeight: j.Probe.Height,
-				MusicOffsetSeconds: placements[clip.ID].MusicOffsetSeconds, JoinedPart: placements[clip.ID].Joined, SubtitlesFilter: subs.filters[clip.ID],
-			}})
-		if err != nil {
-			return fmt.Errorf("render clip %s: %w", clip.ID, err)
-		}
-		if warning != "" {
-			warnings = append(warnings, warning)
-		}
-		rendered[clip.ID] = streamRenderedClip{path: outPath, elapsed: time.Since(renderStarted)}
+	rendered, clipWarnings, err := w.renderStreamBatch(runCtx, cfg, streamBatch{
+		jobID: j.ID, plan: plan, probe: j.Probe, workDir: workDir, subtitles: subs.filters,
+		inputs: streamclips.FFmpegInputs{SourcePath: sourcePath, MusicPath: musicPath, BannerFontPath: bannerFontPath, KeyDropImagePath: keyDropImagePath,
+			SourceHasAudio: j.Probe.AudioCodec != "", SourceWidth: j.Probe.Width, SourceHeight: j.Probe.Height, VideoEncoder: studioRenderVideoEncoder(cfg.FFmpegPath)},
+	})
+	if err != nil {
+		return err
 	}
+	warnings = append(warnings, clipWarnings...)
 	outputs := plan.Outputs()
 	for i, output := range outputs {
 		outPath, elapsed, err := w.assembleStreamOutput(runCtx, streamOutputAssembly{
@@ -2443,85 +2418,6 @@ func (w *RenderWorker) writeEditDocument(outDir string, id uuid.UUID, loadout re
 		return err
 	}
 	return writeJSONFile(filepath.Join(outDir, "edit-document.json"), doc)
-}
-
-func probeRenderResult(ctx context.Context, runner commandRunner, ffprobePath string, result *editor.Result) error {
-	// Each short probes an independent file and writes only its own struct, so
-	// the probes run concurrently (bounded) and the per-short writes never race.
-	var (
-		wg       sync.WaitGroup
-		mu       sync.Mutex
-		firstErr error
-	)
-	sem := make(chan struct{}, probeConcurrency)
-	for i := range result.Shorts {
-		short := &result.Shorts[i]
-		path := short.PublishPath
-		role := "publish"
-		if path == "" {
-			path = short.Output
-			role = "short"
-		}
-		if path == "" {
-			continue
-		}
-		wg.Add(1)
-		sem <- struct{}{}
-		go func() {
-			defer wg.Done()
-			defer func() { <-sem }()
-			artifact, err := probeVideoArtifact(ctx, runner, ffprobePath, short.SegmentID, role, path)
-			if err != nil {
-				artifact = recording.RecordingArtifact{
-					SegmentID:  short.SegmentID,
-					Role:       role,
-					Type:       "video",
-					Path:       path,
-					ProbeError: err.Error(),
-				}
-				mu.Lock()
-				if firstErr == nil {
-					firstErr = err
-				}
-				mu.Unlock()
-			}
-			if role == "publish" {
-				short.PublishArtifact = artifact
-			} else {
-				short.OutputArtifact = artifact
-			}
-		}()
-	}
-	wg.Wait()
-	return firstErr
-}
-
-func probeVideoArtifact(ctx context.Context, runner commandRunner, ffprobePath, segmentID, role, path string) (recording.RecordingArtifact, error) {
-	out, err := runner.Run(ctx, ffprobePath,
-		"-v", "error",
-		"-select_streams", "v:0",
-		"-show_entries", "stream=codec_name,width,height,r_frame_rate,duration:format=duration,size",
-		"-of", "json",
-		path,
-	)
-	artifact := recording.RecordingArtifact{
-		SegmentID: segmentID,
-		Role:      role,
-		Type:      "video",
-		Path:      path,
-	}
-	if stat, statErr := os.Stat(path); statErr == nil {
-		artifact.SizeBytes = stat.Size()
-	}
-	if err != nil {
-		artifact.ProbeError = err.Error()
-		return artifact, err
-	}
-	if err := recording.ApplyProbeOutput(&artifact, out); err != nil {
-		artifact.ProbeError = err.Error()
-		return artifact, err
-	}
-	return artifact, nil
 }
 
 func (c RenderWorkerConfig) withDefaults() RenderWorkerConfig {

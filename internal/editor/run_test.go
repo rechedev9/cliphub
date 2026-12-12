@@ -458,6 +458,7 @@ func TestRunSkipExistingReusesRenderedFiles(t *testing.T) {
 		RecordingResultPath: recordingResultPath,
 		OutputDir:           outDir,
 		FFmpegPath:          filepath.Join(dir, "missing-ffmpeg"),
+		FFprobePath:         missingFFprobe(dir),
 		SkipExisting:        true,
 	})
 	if err != nil {

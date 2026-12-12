@@ -134,6 +134,7 @@ func fullDemoVoiceJobs(trackCount int) int {
 }
 
 type fullDemoVoiceInput struct {
+	cached     *LoudnessMeasurement
 	Path       string
 	StorageKey string
 }
@@ -157,9 +158,15 @@ func prepareFullDemoVoiceTracks(ctx context.Context, ffmpeg, workDir string, voi
 	reference.TargetILUFS, reference.TargetTPDBTP = -16, -1.5
 	prepare := func(ctx context.Context, index int, analysisProgress, renderProgress func(float64)) (preparedFullDemoVoice, error) {
 		voice := voices[index]
-		measurement, err := measureLoudness(fullDemoTimingScope(ctx, "voice_analysis", index, -1, voiceDuration), ffmpeg, voice.Path, reference, filepath.Join(workDir, fmt.Sprintf("voice-%d-reference.txt", index)), voiceDuration, analysisProgress)
-		if err != nil {
-			return preparedFullDemoVoice{}, err
+		var measurement LoudnessMeasurement
+		if voice.cached != nil {
+			measurement = *voice.cached
+		} else {
+			measured, err := measureLoudness(fullDemoTimingScope(ctx, "voice_analysis", index, -1, voiceDuration), ffmpeg, voice.Path, reference, filepath.Join(workDir, fmt.Sprintf("voice-%d-reference.txt", index)), voiceDuration, analysisProgress)
+			if err != nil {
+				return preparedFullDemoVoice{}, err
+			}
+			measurement = measured
 		}
 		// Complete the analysis phase explicitly instead of trusting FFmpeg's
 		// last progress record.
@@ -341,9 +348,17 @@ func prepareFullDemoTracks(ctx context.Context, short *ShortEdit, progress fullD
 		return err
 	}
 	options := short.FullDemo.Effective.Options.Audio
+	if options.Voice.Gain == 0 {
+		progress.report("Voces silenciadas", 1)
+		return nil
+	}
+	reference := options.Loudness
+	reference.TargetILUFS, reference.TargetTPDBTP = -16, -1.5
+	filter := loudnessFilter(reference)
 	voices := make([]fullDemoVoiceInput, len(runtime.execution.VoiceTracks))
 	for i, voice := range runtime.execution.VoiceTracks {
-		voices[i] = fullDemoVoiceInput{Path: voice.Path, StorageKey: voice.StorageKey}
+		cached := runtime.execution.Previous.voiceMeasurement(voice, filter)
+		voices[i] = fullDemoVoiceInput{Path: voice.Path, StorageKey: voice.StorageKey, cached: cached}
 	}
 	voiceDuration := 0.0
 	if runtime.recording.Plan.Tickrate > 0 {
@@ -353,9 +368,9 @@ func prepareFullDemoTracks(ctx context.Context, short *ShortEdit, progress fullD
 	if err != nil {
 		return err
 	}
-	for _, voice := range prepared {
+	for i, voice := range prepared {
 		runtime.voicePaths = append(runtime.voicePaths, voice.Path)
-		short.FullDemo.TrackLevels = append(short.FullDemo.TrackLevels, FullDemoTrackLevel{Ref: voice.Ref, Role: "team-voice", Measurement: voice.Measurement, AppliedGainDB: voice.GainDB, Policy: options.Voice.Normalization})
+		short.FullDemo.TrackLevels = append(short.FullDemo.TrackLevels, FullDemoTrackLevel{SourceSHA256: runtime.execution.VoiceTracks[i].SHA256, ReferenceFilter: filter, Ref: voice.Ref, Role: "team-voice", Measurement: voice.Measurement, AppliedGainDB: voice.GainDB, Policy: options.Voice.Normalization})
 	}
 	progress.report("Audio preparado", 1)
 	return nil

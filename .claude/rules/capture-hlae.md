@@ -20,6 +20,8 @@ Capture runs CS2 through HLAE (`zv-recorder`). The history is in `docs/incidents
 
 ## Capture pitfalls
 
+- Capture MP4s use AAC by default. The opt-in `ZV_LOSSLESS_CAPTURE_AUDIO=1` uses ALAC for the intermediate audio only. Both must retain the entire video even with a shorter WAV (`TestMuxPreservesEveryVideoFrame`).
+
 - **Capture tail shortfall tolerance** (under Full Demo audio mastering): do not widen `recording.FullDemoTailPadToleranceFrames` (`internal/recording/full_demo_frames.go`). The incident says why.
 - **Black first-person capture** and **picture frozen after a round end**: decodable delivery and correct frame counts do not prove the picture shows the game. `recording.FrozenPictureWarnings` is the check. Do not swap it for `freezedetect` or `framemd5`; the incident **frozen picture certified as a good capture** says why.
 - **CS2 crashed in the playdemo rewind to tick 0**: after `unplayable_start`, the worker and `zv short` relaunch `zv-recorder` once with `--tick0-demo-copy`. `internal/demostart` writes that copy. The stored demo and its SHA-256 stay the original.

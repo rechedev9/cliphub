@@ -55,13 +55,14 @@ func fullDemoRecoveryCandidateCommand(ffmpeg, input, candidate, filter, encoder,
 // audio candidate in a single stream copy. It is the only command that writes
 // the final output and the only place the complete video is copied.
 func fullDemoFinalMuxCommand(ffmpeg, input, candidate, destination string) []string {
-	return []string{
-		ffmpeg, "-y", "-hide_banner", "-nostats", "-v", "info",
-		"-i", input, "-i", candidate,
+	args := []string{ffmpeg, "-y", "-hide_banner", "-nostats", "-v", "info"}
+	if filepath.Base(input) == "concat-list.txt" {
+		args = append(args, "-f", "concat", "-safe", "0")
+	}
+	return append(args, "-i", input, "-i", candidate,
 		"-map", "0:v:0", "-map", "1:a:0",
 		"-c", "copy",
-		"-movflags", "+faststart", destination,
-	}
+		"-movflags", "+faststart", destination)
 }
 
 // fullDemoAudioCandidatePath reserves a unique audio-only sibling of the final

@@ -93,6 +93,7 @@ func (w *RenderWorker) materializeFullDemoExecution(ctx context.Context, in full
 		}
 	}
 	execution.Subtitles = in.subtitles
+	execution.Previous = w.previousFullDemo(j, snapshot, dir)
 	path := filepath.Join(dir, "full-demo-execution.json")
 	return path, writeJSONFile(path, execution)
 }

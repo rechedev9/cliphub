@@ -1,8 +1,11 @@
 package editor
 
 import (
+	"bytes"
+	"context"
 	"fmt"
 	"math"
+	"os/exec"
 	"regexp"
 	"strconv"
 	"strings"
@@ -131,4 +134,87 @@ func frameRateMatches(raw string, want float64) bool {
 	}
 	v, err := strconv.ParseFloat(raw, 64)
 	return err == nil && math.Abs(v-want) < 0.01
+}
+
+func validateShortDelivery(short ShortEdit, artifact recording.RecordingArtifact, ffprobe string) error {
+	if artifact.SizeBytes <= 0 || artifact.Path == "" {
+		return fmt.Errorf("missing or empty rendered video")
+	}
+	if ffprobe == "" {
+		return nil
+	}
+	if artifact.ProbeError != "" {
+		if _, err := exec.LookPath(ffprobe); err != nil {
+			return nil
+		}
+		return fmt.Errorf("invalid output: %s", artifact.ProbeError)
+	}
+	fps := outputFPS(short)
+	width, height := outputDimensions(short)
+	if artifact.VideoStreams != 1 || artifact.Codec != "h264" || artifact.Width != width || artifact.Height != height || !frameRateMatches(artifact.FrameRate, float64(fps)) {
+		return fmt.Errorf("expected one %dx%d H.264 stream at %d fps, got %d streams, %dx%d %s at %s", width, height, fps, artifact.VideoStreams, artifact.Width, artifact.Height, artifact.Codec, artifact.FrameRate)
+	}
+	if !(artifact.DurationSeconds > 0) || math.IsInf(artifact.DurationSeconds, 0) || artifact.FrameCount <= 0 {
+		return fmt.Errorf("missing video duration or frame count")
+	}
+	if math.Abs(artifact.DurationSeconds*float64(fps)-float64(artifact.FrameCount)) > 1 {
+		return fmt.Errorf("inconsistent frame count %d at %.3f seconds", artifact.FrameCount, artifact.DurationSeconds)
+	}
+	want := shortDeliveryFrames(short, fps)
+	if want > 0 && math.Abs(float64(artifact.FrameCount)-want) > max(2, float64(len(short.Parts))) {
+		return fmt.Errorf("got %d frames, expected %.0f", artifact.FrameCount, want)
+	}
+	if artifact.AudioStreams == 0 && short.SourceArtifact.AudioStreams == 0 && len(short.Parts) == 0 && len(short.VoiceTracks) == 0 && short.MusicPath == "" && short.NarrationAudio == "" {
+		return nil
+	}
+	if artifact.AudioStreams != 1 || artifact.AudioCodec != "aac" || artifact.SampleRate != 48000 || artifact.Channels != 2 {
+		return fmt.Errorf("expected one 48 kHz stereo AAC stream, got %d streams, %s at %d Hz with %d channels", artifact.AudioStreams, artifact.AudioCodec, artifact.SampleRate, artifact.Channels)
+	}
+	if !(artifact.AudioDurationSeconds > 0) || math.Abs(artifact.DurationSeconds-artifact.AudioDurationSeconds) > 2/float64(fps)+1024.0/48000 {
+		return fmt.Errorf("audio duration %.3fs differs from video %.3fs", artifact.AudioDurationSeconds, artifact.DurationSeconds)
+	}
+	return nil
+}
+
+func shortDeliveryFrames(short ShortEdit, fps int) float64 {
+	rate := float64(fps)
+	if len(short.Parts) == 0 {
+		return math.Round(expectedShortDuration(short) * rate)
+	}
+	var cursor float64
+	for _, part := range short.Parts {
+		if part.TimelineStartSeconds > 0 {
+			cursor = max(cursor, math.Round(part.TimelineStartSeconds*rate))
+		} else {
+			cursor += max(0, math.Round(part.GapBeforeSeconds*rate))
+		}
+		_, _, hold := partHoldFilters(part, fps)
+		cursor += math.Round(compilationPartDuration(short, part)*rate) + float64(hold)
+	}
+	return cursor
+}
+
+func decodeShortDelivery(ctx context.Context, short ShortEdit, warn *[]string) (string, error) {
+	var decoded bytes.Buffer
+	run := func(command []string) (string, error) {
+		return runFFmpegOutputProgressTo(ctx, command, "short delivery", short.OutputArtifact.DurationSeconds, nil, &decoded)
+	}
+	output, err := run(short.QualityCommand)
+	if err != nil && ctx.Err() == nil && fullDemoDeliveryDiagnosticSetupError(err) {
+		*warn = append(*warn, fmt.Sprintf("quality check %s: %v", short.SegmentID, err))
+		decoded.Reset()
+		retry, retryErr := run(shortDeliveryCommand(short.QualityCommand[0], short.Output, nil))
+		output, err = joinFullDemoDeliveryLogs(output, retry), retryErr
+	}
+	if err != nil {
+		return output, err
+	}
+	got, err := decodedDeliveryFrames(decoded.String())
+	if err != nil {
+		return output, err
+	}
+	if got != short.OutputArtifact.FrameCount {
+		return output, fmt.Errorf("decoded %d of %d frames", got, short.OutputArtifact.FrameCount)
+	}
+	return output, nil
 }

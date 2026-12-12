@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"image"
 	"os"
 	"path/filepath"
 	"slices"
@@ -178,11 +177,17 @@ func prepareRunInputs(ctx context.Context, cfg Config) (runInputs, error) {
 			return runInputs{}, fmt.Errorf("rhythm json not found: %w", err)
 		}
 	}
+	narrator, err := resolveNarration(cfg)
+	if err != nil {
+		return runInputs{}, err
+	}
 	sourceInputs := []pathguard.Input{{Flag: "recording result", Path: recordingResultPath}}
 	for _, input := range []pathguard.Input{
 		{Flag: "kill plan", Path: killPlanPath},
 		{Flag: "effects script", Path: effectsPath},
 		{Flag: "music", Path: musicPath},
+		{Flag: "narration", Path: cfg.NarrationPath},
+		{Flag: "narration audio", Path: narrator.Audio},
 		{Flag: "rhythm", Path: rhythmPath},
 		{Flag: "lineup catalog", Path: cfg.LineupCatalogPath},
 	} {
@@ -237,9 +242,9 @@ func prepareRunInputs(ctx context.Context, cfg Config) (runInputs, error) {
 
 	// Per-kill killfeed crop measurement extracts source frames with FFmpeg,
 	// so dry runs keep the static crop defaults.
-	var killfeedProbe func(input string, atSeconds float64) (image.Image, error)
+	var killfeedProbe killfeedWindowProbe
 	if !cfg.DryRun {
-		killfeedProbe = ffmpegFrameProbe(commandFFmpeg)
+		killfeedProbe = ffmpegFrameProbe(ctx, commandFFmpeg)
 	}
 	var fullDemoOverlay *demooverlay.Document
 	if path := strings.TrimSpace(cfg.FullDemoOverlayPath); path != "" {
@@ -354,6 +359,14 @@ func prepareRunInputs(ctx context.Context, cfg Config) (runInputs, error) {
 	if err != nil {
 		return runInputs{}, err
 	}
+	if err := ctx.Err(); err != nil {
+		return runInputs{}, err
+	}
+	if narrator.Audio != "" {
+		if err := attachNarration(ctx, &manifest, narrator, cfg.DryRun, commandFFmpeg, ffprobePath); err != nil {
+			return runInputs{}, err
+		}
+	}
 	manifest.Warnings = append(append(append(append(append(metadataWarnings, worldWarnings...), hudWarnings...), radarWarnings...), cardWarnings...), manifest.Warnings...)
 	return runInputs{
 		manifest:          manifest,
@@ -384,6 +397,12 @@ func failResult(path string, result Result, err error) (Result, error) {
 }
 
 func (c Config) validate() error {
+	if c.NarrationAudio != "" && c.NarrationPath != "" {
+		return fmt.Errorf("--narration and --narration-audio cannot be combined")
+	}
+	if c.FullDemoExecutionPath != "" && (c.NarrationAudio != "" || c.NarrationPath != "") {
+		return fmt.Errorf("narration cannot override Full Demo")
+	}
 	if c.RecordingResultPath == "" {
 		return fmt.Errorf("recording result path is required")
 	}
@@ -566,6 +585,7 @@ func resultFromManifest(manifest Manifest, dryRun bool) Result {
 			PromptPath:        short.PromptPath,
 			PublishPath:       short.PublishPath,
 			MusicPath:         short.MusicPath,
+			NarrationSHA256:   short.NarrationSHA256,
 			RhythmPath:        short.RhythmPath,
 			OutputFormat:      short.OutputFormat,
 			KillEffect:        short.KillEffect,

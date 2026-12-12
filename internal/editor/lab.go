@@ -272,6 +272,9 @@ func labCommands(ctx context.Context, short *ShortEdit) (*LabCommands, error) {
 	}
 	commands := &LabCommands{}
 	for i := range short.fullDemo.execution.VoiceTracks {
+		if short.FullDemo.Effective.Options.Audio.Voice.Gain == 0 {
+			break
+		}
 		path := filepath.Join(short.fullDemo.workDir, fmt.Sprintf("voice-%d.wav", i))
 		short.fullDemo.voicePaths = append(short.fullDemo.voicePaths, path)
 		commands.VoicePlaceholders = append(commands.VoicePlaceholders, path)
@@ -290,6 +293,9 @@ func labCommands(ctx context.Context, short *ShortEdit) (*LabCommands, error) {
 		if err != nil {
 			return nil, fmt.Errorf("item %d audio command: %w", i, err)
 		}
+		if gpu := fullDemoCUDACommand(*short, item, video); gpu != nil {
+			video = gpu
+		}
 		commands.ItemVideo = append(commands.ItemVideo, video)
 		commands.ItemAudio = append(commands.ItemAudio, audio)
 	}
@@ -297,7 +303,12 @@ func labCommands(ctx context.Context, short *ShortEdit) (*LabCommands, error) {
 	if err := writeFullDemoItemConcatList(*short, fullDemoConcatListPath(*short), videoPaths); err != nil {
 		return nil, err
 	}
-	commands.ProgramVideo = BuildFFmpegCommand(short.fullDemo.ffmpeg, *short)
+	program := fullDemoProgramPath(*short)
+	if fullDemoProgramUsesItemOverlays(*short) {
+		program = fullDemoConcatListPath(*short)
+	} else {
+		commands.ProgramVideo = BuildFFmpegCommand(short.fullDemo.ffmpeg, *short)
+	}
 	audioList := filepath.Join(short.fullDemo.workDir, "concat-audio-list.txt")
 	if err := writeFullDemoItemConcatList(*short, audioList, audioPaths); err != nil {
 		return nil, err
@@ -310,7 +321,7 @@ func labCommands(ctx context.Context, short *ShortEdit) (*LabCommands, error) {
 	const measured = "<program>"
 	filter := measuredLoudnessFilterText(aacHeadroomTarget(target), measured, measured, measured, measured, measured)
 	commands.FirstMaster = fullDemoNativeCandidateCommand(short.fullDemo.ffmpeg, programAudio, candidate, filter, int64(math.Round(duration*recapplan.SampleRate)), duration)
-	commands.FinalMux = fullDemoFinalMuxCommand(short.fullDemo.ffmpeg, fullDemoProgramPath(*short), candidate, short.Output)
+	commands.FinalMux = fullDemoFinalMuxCommand(short.fullDemo.ffmpeg, program, candidate, short.Output)
 	return commands, nil
 }
 

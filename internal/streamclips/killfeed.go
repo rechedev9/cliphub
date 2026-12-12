@@ -157,7 +157,7 @@ func evenAtLeast2(v int) int { return max(2, v-v%2) }
 // mask, and lays it centered on contentLabel during each window, fading at both ends.
 func killFeedFilter(kf killFeedGraph, contentLabel string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "[kfsrc]crop=%d:%d:%d:%d,scale=%d:%d:flags=lanczos,format=yuva420p[kfcut];",
+	fmt.Fprintf(&b, "[kfsrc]crop@stream_feed=%d:%d:%d:%d,scale=%d:%d:flags=lanczos,format=yuva420p[kfcut];",
 		kf.cropW, kf.cropH, kf.cropX, kf.cropY, kf.width, kf.height)
 	gray := int(math.Round(killFeedOpacity * 255))
 	fmt.Fprintf(&b, "color=c=0x%02X%02X%02X:s=%dx%d:r=%d:d=%s,format=gray,pad=%d:%d:%d:%d:black,gblur=sigma=%s[kfmask];",

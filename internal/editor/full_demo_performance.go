@@ -61,6 +61,9 @@ type FullDemoTimingStage struct {
 // the union of every recorded tool interval; ProcessElapsedSumMS is the sum of
 // every span's elapsed time (serialized process time), never wall time.
 type FullDemoTimingMetrics struct {
+	VideoMode           string                `json:"video_mode,omitempty"`
+	ProcessCount        int                   `json:"process_count,omitempty"`
+	MasterAttempts      int                   `json:"master_attempts,omitempty"`
 	Spans               []FullDemoTimingSpan  `json:"spans"`
 	Stages              []FullDemoTimingStage `json:"stages"`
 	WallMS              int64                 `json:"wall_ms"`
@@ -72,11 +75,14 @@ type fullDemoTimingCollectorKey struct{}
 type fullDemoTimingScopeKey struct{}
 
 type fullDemoTimingCollector struct {
-	mu     sync.Mutex
-	start  time.Time
-	spans  []FullDemoTimingSpan
-	closed bool
-	trunc  bool
+	videoMode string
+	processes int
+	masters   int
+	mu        sync.Mutex
+	start     time.Time
+	spans     []FullDemoTimingSpan
+	closed    bool
+	trunc     bool
 }
 
 // fullDemoTimingAnnotation carries the collector reference plus the current stage
@@ -189,6 +195,10 @@ func (c *fullDemoTimingCollector) append(scope *fullDemoTimingAnnotation, label 
 	if c.closed {
 		return
 	}
+	c.processes++
+	if scope.stage == "audio_candidate_encode" {
+		c.masters++
+	}
 	if len(c.spans) >= fullDemoTimingMaxSpans {
 		c.trunc = true
 		return
@@ -259,6 +269,7 @@ func (c *fullDemoTimingCollector) snapshot() *FullDemoTimingMetrics {
 		return a.Label < b.Label
 	})
 	metrics := &FullDemoTimingMetrics{
+		VideoMode: c.videoMode, ProcessCount: c.processes, MasterAttempts: c.masters,
 		Spans:     spans,
 		Stages:    fullDemoTimingStages(spans),
 		Truncated: c.trunc,

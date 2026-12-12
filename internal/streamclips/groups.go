@@ -2,6 +2,7 @@ package streamclips
 
 import (
 	"fmt"
+	"math"
 	"strings"
 )
 
@@ -88,13 +89,17 @@ func (p EditPlan) Placements() map[string]ClipPlacement {
 	outputs := p.Outputs()
 	placements := make(map[string]ClipPlacement, len(p.Clips))
 	for i, out := range outputs {
-		offset := 0.0
+		var frames int64
 		for _, clip := range out.Clips {
-			placements[clip.ID] = ClipPlacement{Video: i + 1, Videos: len(outputs), MusicOffsetSeconds: offset, Joined: len(out.Clips) > 1}
-			offset += clip.OutputDurationSeconds()
+			placements[clip.ID] = ClipPlacement{Video: i + 1, Videos: len(outputs), MusicOffsetSeconds: float64(frames) / outputFPS, Joined: len(out.Clips) > 1}
+			frames += joinedClipFrames(clip)
 		}
 	}
 	return placements
+}
+
+func joinedClipFrames(clip ClipRange) int64 {
+	return max(1, int64(math.Round(clip.OutputDurationSeconds()*outputFPS)))
 }
 
 func (p EditPlan) validateGroups() error {

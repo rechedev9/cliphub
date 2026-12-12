@@ -50,9 +50,9 @@ func TestRenderStreamClipReportsProgressAcrossClips(t *testing.T) {
 			{ID: "b", StartSeconds: 20, EndSeconds: 30},
 		},
 	}
-	err := w.runClipWithProgress(context.Background(), cfg, streamClipProgress{
-		jobID: jobID, plan: plan, index: 1, placement: plan.Placements()["b"], args: []string{"-i", "in.mp4", "out.mp4"},
-	})
+	progress := w.newStreamBatchProgress(board, jobID, plan)
+	progress.report(0, 1)
+	err := w.runClipWithProgress(context.Background(), cfg, progress, 1, []string{"-i", "in.mp4", "out.mp4"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,9 +82,9 @@ func TestRenderStreamClipCountsAJoinedShortAsOneVideo(t *testing.T) {
 		},
 		Groups: []streamclips.ClipGroup{{ID: "g", ClipIDs: []string{"a", "b"}}},
 	}
-	err := w.runClipWithProgress(context.Background(), StreamRenderWorkerConfig{FFmpegPath: "ffmpeg", Progress: board}, streamClipProgress{
-		jobID: jobID, plan: plan, index: 1, placement: plan.Placements()["b"], args: []string{"-i", "in.mp4", "out.mp4"},
-	})
+	progress := w.newStreamBatchProgress(board, jobID, plan)
+	progress.report(0, 1)
+	err := w.runClipWithProgress(context.Background(), StreamRenderWorkerConfig{FFmpegPath: "ffmpeg", Progress: board}, progress, 1, []string{"-i", "in.mp4", "out.mp4"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -26,20 +26,15 @@ func isSupportedFullDemoOverlaySource(source string) bool {
 // overlays. It is a pure function of the approved short, so the program command
 // and every item command make the same decision even though the program command
 // is built first.
-//
-// The per-item graph reuses appendCompilationProgramVideo unchanged (see
-// fullDemoItemVideoClauses), so effect order and the legacy window clamping are
-// preserved exactly. This gate only rejects combinations that graph cannot
-// express per item: non-image effects, the program-global cover freeze, a
-// missing still, and non-finite windows.
 func fullDemoItemOverlayEligible(short ShortEdit) bool {
 	if short.FullDemo == nil || !isFullDemoNative(short.Preset, short.OutputFormat, len(short.Parts) > 0) {
 		return false
 	}
-	// The cover first-frame freeze is an n-based clause over the whole program;
-	// it has no item-local form, so it must keep the legacy global pass.
 	if short.CoverFirstFrame {
-		return false
+		timeline := short.FullDemo.Effective.Timeline
+		if len(timeline) == 0 || timeline[0].StartFrame != 0 || timeline[0].EndFrame < coverFirstFrameCount || !(short.CoverTimeSeconds >= 0 && short.CoverTimeSeconds+.051 <= float64(timeline[0].EndFrame)/recapplan.OutputFPS) {
+			return false
+		}
 	}
 	for i := range short.Effects {
 		effect := short.Effects[i]
@@ -75,6 +70,9 @@ func fullDemoItemOverlaysInactive(short ShortEdit, item recapplan.TimelineItem) 
 	if !fullDemoItemOverlayEligible(short) || len(short.Effects) == 0 || item.StartFrame < 0 || item.EndFrame <= item.StartFrame {
 		return false
 	}
+	if short.CoverFirstFrame && item.StartFrame == 0 {
+		return false
+	}
 	first := float64(item.StartFrame) / recapplan.OutputFPS
 	last := float64(item.EndFrame-1) / recapplan.OutputFPS
 	for _, effect := range short.Effects {
@@ -101,9 +99,10 @@ func fullDemoItemVideoClauses(short ShortEdit, item recapplan.TimelineItem, vide
 	if fullDemoItemOverlaysInactive(short, item) {
 		return []string{videoBase + ",settb=expr=1/60,setpts=N[vout]"}, "[vout]"
 	}
-	if !fullDemoItemOverlayEligible(short) || len(images) == 0 {
+	if !fullDemoItemOverlayEligible(short) || (len(images) == 0 && !(short.CoverFirstFrame && item.StartFrame == 0)) {
 		return []string{videoBase + "[v]"}, "[v]"
 	}
+	short.CoverFirstFrame = short.CoverFirstFrame && item.StartFrame == 0
 	clauses := []string{videoBase + "[vlocal]"}
 	// Canonical integer clock. settb=expr=1/60 makes every PTS an exact integer
 	// frame count, and setpts=N+StartFrame places item frame N at its global
