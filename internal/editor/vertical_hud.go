@@ -154,6 +154,9 @@ func writeShortASSOverlays(short *ShortEdit) error {
 	if err := writeSubtitles(short); err != nil {
 		return err
 	}
+	if err := writeRedline(short); err != nil {
+		return err
+	}
 	return writeRadarOverlay(short)
 }
 
@@ -162,7 +165,11 @@ func appendShortASSFilters(filters []string, short ShortEdit) []string {
 	if short.VerticalHUDASS != "" {
 		filters = append(filters, customhud.ASSFilter(short.VerticalHUDASS, short.VerticalHUDFontsDir, false))
 	}
-	filters = appendSubtitlesFilter(appendCenteredKillfeedFilter(filters, short), short)
+	filters = appendCenteredKillfeedFilter(filters, short)
+	if short.redlineASS != "" {
+		filters = append(filters, short.redlineASS)
+	}
+	filters = appendSubtitlesFilter(filters, short)
 	if short.NarrationASS != "" {
 		filters = append(filters, customhud.ASSFilter(short.NarrationASS, short.NarrationFontsDir, false))
 	}

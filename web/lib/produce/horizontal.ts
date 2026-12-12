@@ -19,6 +19,7 @@ const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const VARIANT = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 
 const DROPPED_LABEL: Readonly<Record<string, string>> = {
+  impact_sound: 'sonido de impacto',
   vertical_hud: 'HUD vertical',
   centered_killfeed: 'kill feed centrada',
   stats_card: 'tarjeta de estadísticas',

@@ -30,6 +30,8 @@ export type EditRequestBody = {
   subtitles?: boolean;
   subtitles_hidden?: string[];
   native_hud: boolean;
+  capture_120fps?: boolean;
+  impact_sound?: boolean;
   victim_replay?: boolean;
   victim_replay_speed?: number;
   pre_roll_seconds?: number;
@@ -73,6 +75,10 @@ export function buildEditRequest(edit: EditConfig): EditRequestBody {
     native_hud: edit.nativeHud,
     cover_strategy: edit.coverStrategy,
   };
+  if (!edit.fullDemo && !edit.matchRecap) {
+    if (edit.capture120Fps) body.capture_120fps = true;
+    if (edit.impactSound && edit.format === 'short-9x16' && !edit.deathReel) body.impact_sound = true;
+  }
   if (edit.deathReel) body.death_reel = true;
   else if (edit.separateShorts && !edit.matchRecap && !edit.fullDemo) body.separate_shorts = true;
   if (!edit.fullDemo && !edit.matchRecap && !edit.deathReel) {

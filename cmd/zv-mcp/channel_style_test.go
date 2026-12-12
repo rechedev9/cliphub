@@ -71,13 +71,13 @@ func TestChannelStyleToolsAndGenerateWithChannelStyle(t *testing.T) {
 		Name: "save_channel_style",
 		Arguments: map[string]any{
 			"short": map[string]any{
-				"variant":           "clean-pov-60",
-				"kill_effect":       "velocity",
-				"transition":        "whip",
-				"vertical_hud":      true,
+				"variant":            "clean-pov-60",
+				"kill_effect":        "velocity",
+				"transition":         "whip",
+				"vertical_hud":       true,
 				"vertical_hud_theme": "arena",
-				"play_badges":       true,
-				"brand_watermark":   true,
+				"play_badges":        true,
+				"brand_watermark":    true,
 			},
 			"music": map[string]any{
 				"song_id":      "phonk-01",
@@ -137,5 +137,47 @@ func TestChannelStyleToolsAndGenerateWithChannelStyle(t *testing.T) {
 	}
 	if mutedReq.Music != nil || mutedReq.Edit.VerticalHUD || !mutedReq.Edit.NativeHUD {
 		t.Errorf("override failed: music=%+v edit=%+v", mutedReq.Music, mutedReq.Edit)
+	}
+}
+
+func TestCinemaKeepsMusicDecisions(t *testing.T) {
+	for _, preset := range []string{"redline-cinema", "parallax", "parallax-soft", "parallax-max"} {
+		for _, test := range []struct{ music, want string }{{"", "tropa-na-bruma"}, {"none", ""}, {"custom", "custom"}} {
+			look := shortLook{Preset: preset}
+			look.Music = test.music
+			got, err := resolveShortLookWithStyle(context.Background(), nil, look)
+			if err != nil || got.Transition != "cut" || got.KillEffect != "velocity" || got.Music != test.want {
+				t.Fatalf("%+v %v", got, err)
+			}
+		}
+	}
+}
+
+func TestSavedImpactSoundDoesNotBlockLandscape(t *testing.T) {
+	saved := channelstyle.Style{Short: &channelstyle.ShortStyle{ImpactSound: true, Capture120FPS: true}}
+	look := mergeChannelStyleIntoLook(saved, shortLook{shortChoices: shortChoices{Style: channelStyleChoice, Format: "landscape-16x9"}})
+	edit, err := resolveEdit(look.shortChoices)
+	if err != nil || edit.ImpactSound || !edit.Capture120FPS {
+		t.Fatalf("edit %+v: %v", edit, err)
+	}
+}
+
+func TestRedlineLookDefaults(t *testing.T) {
+	got, err := resolveShortLookWithStyle(context.Background(), nil, shortLook{Preset: "redline"})
+	if err != nil || got.Transition != "cut" || got.KillEffect != "velocity" || got.Music != "tropa-na-bruma" {
+		t.Fatalf("%+v %v", got, err)
+	}
+}
+
+func TestPhonkLookDefaults(t *testing.T) {
+	look := shortLook{Preset: "phonk-edit"}
+	got, err := resolveShortLookWithStyle(context.Background(), nil, look)
+	if err != nil || got.Music != "pressao-do-grave" || got.MusicVolume == nil || *got.MusicVolume != 65 || got.KillEffect != "velocity" || got.Transition != "zoom-whip" {
+		t.Fatalf("%+v %v", got, err)
+	}
+	look.Music, look.Transition = "none", "cut"
+	got, err = resolveShortLookWithStyle(context.Background(), nil, look)
+	if err != nil || got.Music != "" || got.MusicVolume != nil || got.Transition != "cut" {
+		t.Fatalf("%+v %v", got, err)
 	}
 }

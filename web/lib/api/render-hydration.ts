@@ -88,6 +88,8 @@ export function parseEffectiveEditConfig(value: unknown): EditConfig | undefined
       parsed.hook = edit.hook;
     }
   }
+  if (edit.capture_120fps === true) parsed.capture120Fps = true;
+  if (edit.impact_sound === true) parsed.impactSound = true;
   if (edit.victim_replay === true) parsed.victimReplay = true;
   if (parsed.victimReplay && isVictimReplaySpeed(edit.victim_replay_speed)) parsed.victimReplaySpeed = edit.victim_replay_speed;
   if (isPreRollSeconds(edit.pre_roll_seconds) && edit.pre_roll_seconds !== DEFAULT_PRE_ROLL_SECONDS) parsed.preRollSeconds = edit.pre_roll_seconds;

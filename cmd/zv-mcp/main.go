@@ -67,6 +67,15 @@ which needs the user's own banner_code (ask for it; without one the banner is re
 It also takes play_badges (a badge for each clutch, ace or multikill), stats_card (a closing 9:16 card with the
 player's K/D, ADR, HS% and ClipHub rating, never an HLTV rating, plus FACEIT level, win rate and best map when FACEIT
 has them) and victim_replay_speed (0.25, 0.5 or 1, with victim_replay).
+For vertical Shorts with local AI depth of field, use preset=parallax (balanced), parallax-soft or parallax-max.
+These use the Redline Cinema defaults. Tell the user the first render downloads about 200 MB on Windows x64.
+Changing intensity can reuse the same footage. Optional capture_120fps improves slow motion.
+For cinematic vertical edits with a title mask, sound bridges and no added camera shake, choose preset=redline-cinema. Defaults to velocity, cut and tropa-na-bruma. Music can be replaced or set to none.
+For a stable crosshair and red comic graphics choose preset=redline, kill_effect=velocity and transition=cut. Defaults to tropa-na-bruma without a saved style. Pass music=none to keep only game audio.
+For a vertical music edit use preset=phonk-edit. Without a saved style it defaults to velocity, zoom-whip and pressao-do-grave. Pass music=none to keep only game audio.
+For vertical Shorts, kill_effect=velocity slows isolated kills then catches up.
+Optional capture_120fps records at 120 fps for smoother slow motion (60 fps export,
+more disk and capture time). impact_sound adds a bass hit without a new capture.
 win_probability (generate_short) and plan_full_demo win_probability (custom HUD) show each team's round-win chance
 after the plant, from Studio's own wp1 model, only while the bomb has 5 s or more left and each side has 2 or more
 alive; in a Short it needs a job parsed with this version, and it hides whenever a fact is missing.

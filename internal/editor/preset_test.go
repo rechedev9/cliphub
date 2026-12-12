@@ -50,7 +50,7 @@ func TestDefaultPresetIsViral60Clean(t *testing.T) {
 }
 
 func TestRegisteredPresets(t *testing.T) {
-	want := []string{PresetViral60Clean, PresetViralAggressive60, PresetCleanPOV60, PresetFullHUD60, PresetGameplayPOV60}
+	want := []string{PresetViral60Clean, PresetViralAggressive60, PresetPhonkEdit, PresetRedline, PresetParallax, PresetParallaxSoft, PresetParallaxMax, PresetRedlineCinema, PresetCleanPOV60, PresetFullHUD60, PresetGameplayPOV60}
 	names := PresetNames()
 	if len(names) != len(want) {
 		t.Fatalf("PresetNames = %v, want %v", names, want)
@@ -97,9 +97,13 @@ func TestPresetHUDModes(t *testing.T) {
 	want := map[string]string{
 		PresetViral60Clean:      "deathnotices",
 		PresetViralAggressive60: "deathnotices",
-		PresetCleanPOV60:        "clean",
-		PresetFullHUD60:         "gameplay",
-		PresetGameplayPOV60:     "gameplay",
+		PresetPhonkEdit:         "deathnotices",
+		PresetParallax:          "deathnotices", PresetParallaxSoft: "deathnotices", PresetParallaxMax: "deathnotices",
+		PresetRedlineCinema: "deathnotices",
+		PresetRedline:       "deathnotices",
+		PresetCleanPOV60:    "clean",
+		PresetFullHUD60:     "gameplay",
+		PresetGameplayPOV60: "gameplay",
 	}
 	valid := map[string]bool{"gameplay": true, "clean": true, "deathnotices": true}
 	for _, name := range PresetNames() {

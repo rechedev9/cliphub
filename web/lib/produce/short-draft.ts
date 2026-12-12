@@ -17,6 +17,7 @@ export type ShortSettings = {
   musicVolume: number;
   gameVolume: number;
   editConfig: EditConfig;
+  phonkDefaults?: Pick<EditConfig, 'killEffect' | 'transition'> & { music: boolean };
 };
 type ShortDraft = ShortSettings & { version: typeof SHORT_DRAFT_VERSION; savedAt: number };
 
@@ -49,6 +50,55 @@ export function defaultShortSettings(plays: Play[], { deathPlays = [], targetSec
   };
 }
 
+const musicPresets = {
+  'phonk-edit': { songId: 'pressao-do-grave', songTitle: 'Pressão do Grave', transition: 'zoom-whip' },
+  'redline-cinema': { songId: 'tropa-na-bruma', songTitle: 'Tropa na Bruma', transition: 'cut' },
+  redline: { songId: 'tropa-na-bruma', songTitle: 'Tropa na Bruma', transition: 'cut' },
+} as const;
+
+export function isParallax(variant: string | null) {
+  return variant === 'parallax' || variant === 'parallax-soft' || variant === 'parallax-max';
+}
+
+function musicPreset(variant: string | null) {
+  if (isParallax(variant)) return musicPresets['redline-cinema'];
+  return variant === 'phonk-edit' || variant === 'redline' || variant === 'redline-cinema' ? musicPresets[variant] : null;
+}
+
+export function shortPresetSettings(current: ShortSettings, variant: string | null): Partial<ShortSettings> {
+  if (current.variant === variant || (isParallax(current.variant) && isParallax(variant))) return { variant };
+  const old = musicPreset(current.variant);
+  const preset = musicPreset(variant);
+  const defaults = current.phonkDefaults;
+  const editConfig = { ...current.editConfig };
+  const patch: Partial<ShortSettings> = { variant };
+  if (old && defaults) {
+    if (editConfig.killEffect === 'velocity') editConfig.killEffect = defaults.killEffect;
+    if (editConfig.transition === old.transition) editConfig.transition = defaults.transition;
+    patch.editConfig = editConfig;
+    patch.phonkDefaults = undefined;
+    if (defaults.music && current.songId === old.songId && current.musicVolume === 65 && current.gameVolume === 70) {
+      Object.assign(patch, {
+        songId: null, songTitle: null, musicDecided: false,
+        musicVolume: MUSIC_VOLUME_DEFAULT_PERCENT, gameVolume: GAME_VOLUME_DEFAULT_PERCENT,
+      });
+    }
+  }
+  if (!preset) return patch;
+  const music = patch.musicDecided === false || (!current.musicDecided && !current.songId);
+  patch.phonkDefaults = { killEffect: editConfig.killEffect, transition: editConfig.transition, music };
+  if (editConfig.killEffect === DEFAULT_EDIT_CONFIG.killEffect || (preset.transition === 'cut' && editConfig.killEffect !== 'clean')) {
+    editConfig.killEffect = 'velocity';
+  }
+  if (preset.transition === 'cut' || editConfig.transition === DEFAULT_EDIT_CONFIG.transition) editConfig.transition = preset.transition;
+  return {
+    ...patch, editConfig,
+    ...(music ? {
+      songId: preset.songId, songTitle: preset.songTitle, musicDecided: true, musicVolume: 65, gameVolume: 70,
+    } : {}),
+  };
+}
+
 function nonemptyString(value: unknown): string | null {
   return typeof value === 'string' && value.trim() !== '' ? value : null;
 }
@@ -72,8 +122,14 @@ export function parseShortDraft(raw: unknown, validPlayIds: ReadonlySet<string>)
     ? { ...draft.editConfig } as Record<string, unknown> : {};
   delete rawEdit.fullDemo;
   const editConfig = constrainEditConfig(coerceEditConfig({ ...rawEdit, format: 'short-9x16' }));
+  const defaults = musicPreset(nonemptyString(draft.variant)) && typeof draft.phonkDefaults === 'object'
+    ? draft.phonkDefaults : null;
+  const previous = coerceEditConfig(defaults ?? {});
   return {
     ...(draft.manualOrder === true ? { manualOrder: true } : {}),
+    ...(defaults ? { phonkDefaults: {
+      killEffect: previous.killEffect, transition: previous.transition, music: 'music' in defaults && defaults.music === true,
+    } } : {}),
     selectedIds, variant: nonemptyString(draft.variant),
     songId: musicDecided && completeSong ? songId : null,
     songTitle: musicDecided && completeSong ? songTitle : null,

@@ -320,7 +320,7 @@ func buildCompiledManifest(result recording.RecordingResult, opts ManifestOption
 	if len(manifest.Shorts) == 0 {
 		manifest.Warnings = append(manifest.Warnings, "segment selection produced no shorts")
 	}
-	return applyEffectsToManifest(manifest, effectsSource, opts.FFmpegPath, opts.KillfeedFrameProbe)
+	return finishShortManifest(manifest, effectsSource, opts)
 }
 
 func expandHookVariants(result recording.RecordingResult, opts ManifestOptions, base ShortEdit, variants []string, coverSheets, qualityChecks bool) []ShortEdit {

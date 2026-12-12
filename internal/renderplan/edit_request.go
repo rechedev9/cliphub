@@ -58,20 +58,22 @@ var HookModes = []string{HookModeNone, HookModeBestKill, HookModeText}
 // one render. Workers snapshot it into the edit document so a render is
 // reproducible without knowing which screen launched it.
 type EditRequest struct {
-	FullDemo    *recapplan.Snapshot `json:"full_demo,omitempty"`
-	Format      string              `json:"format"`
-	KillEffect  string              `json:"killEffect"`
-	Transition  string              `json:"transition"`
-	Intro       bool                `json:"intro"`
-	Outro       bool                `json:"outro"`
-	HookText    bool                `json:"hook_text"`
-	HookMode    string              `json:"hook,omitempty"`
-	HookVariants []string           `json:"hook_variants,omitempty"`
-	KillCounter bool                `json:"kill_counter"`
-	MatchRecap  bool                `json:"match_recap"`
-	VoiceComms  bool                `json:"voice_comms"`
-	VoiceVolume *float64            `json:"voice_volume,omitempty"`
-	NativeHUD   bool                `json:"native_hud"`
+	FullDemo      *recapplan.Snapshot `json:"full_demo,omitempty"`
+	Format        string              `json:"format"`
+	KillEffect    string              `json:"killEffect"`
+	Transition    string              `json:"transition"`
+	Intro         bool                `json:"intro"`
+	Outro         bool                `json:"outro"`
+	HookText      bool                `json:"hook_text"`
+	HookMode      string              `json:"hook,omitempty"`
+	HookVariants  []string            `json:"hook_variants,omitempty"`
+	KillCounter   bool                `json:"kill_counter"`
+	MatchRecap    bool                `json:"match_recap"`
+	VoiceComms    bool                `json:"voice_comms"`
+	VoiceVolume   *float64            `json:"voice_volume,omitempty"`
+	Capture120FPS bool                `json:"capture_120fps,omitempty"`
+	ImpactSound   bool                `json:"impact_sound,omitempty"`
+	NativeHUD     bool                `json:"native_hud"`
 	// VictimReplay replays each play's last kill from the victim, at VictimReplaySpeed.
 	VictimReplay bool `json:"victim_replay,omitempty"`
 	// VictimReplaySpeed is 0.25, 0.5 or 1; 0 keeps DefaultVictimReplaySpeed.
@@ -253,6 +255,12 @@ func (r EditRequest) ValidateRendered() error {
 }
 
 func (r EditRequest) validateFields() error {
+	if r.ImpactSound && r.Format != FormatShort9x16 {
+		return fmt.Errorf("impact_sound requires short-9x16")
+	}
+	if (r.Capture120FPS || r.ImpactSound) && (r.FullDemo != nil || r.MatchRecap) {
+		return fmt.Errorf("capture_120fps and impact_sound require a play edit")
+	}
 	if r.FullDemo != nil {
 		o := r.FullDemo.Document.Options
 		if r.Format != FormatLandscape16x9 || r.KillEffect != KillEffectClean || r.Transition != TransitionCut ||

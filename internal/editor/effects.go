@@ -217,7 +217,7 @@ func ensureKeyDropPlate(manifest *Manifest, ffmpegPath string) error {
 func generatedEditEffects(short ShortEdit) []Effect {
 	var effects []Effect
 	effects = append(effects, generatedKillEffects(short)...)
-	effects = append(effects, generatedTransitionEffects(short)...)
+	effects = append(append(effects, generatedTransitionEffects(short)...), phonkTransitions(short)...)
 	effects = append(append(effects, generatedHookEffect(short)...), generatedPlayerTagEffects(short)...)
 	effects = append(append(effects, generatedKillCounterEffects(short)...), generatedPlayBadgeEffects(short)...)
 	effects = append(effects, generatedKillfeedEffects(short)...)
@@ -529,8 +529,7 @@ func generatedKillfeedEffects(short ShortEdit) []Effect {
 }
 
 func generatedKillEffects(short ShortEdit) []Effect {
-	switch short.KillEffect {
-	case "", KillEffectClean:
+	if short.KillEffect == "" || short.KillEffect == KillEffectClean || (redlinePreset(short.Preset) && short.KillEffect == KillEffectVelocity) {
 		return nil
 	}
 	effects := []Effect{}

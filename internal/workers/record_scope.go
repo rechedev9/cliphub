@@ -23,6 +23,7 @@ type recordRequest struct {
 	segmentIDs           []string
 	portraitSafeKillfeed bool
 	source               planSource
+	capture120FPS        bool
 	victimReplay         bool
 	approval             *recapplan.Snapshot
 	preRollSeconds       int
@@ -44,6 +45,7 @@ func recordRequestFor(payload tasks.RecordDemoPayload, intent renderplan.Generat
 		segmentIDs:           payload.SegmentIDs,
 		portraitSafeKillfeed: payload.PortraitSafeKillfeed,
 		source:               source,
+		capture120FPS:        intent.Edit.Capture120FPS,
 		victimReplay:         intent.Edit.VictimReplay,
 		approval:             intent.Edit.FullDemo,
 		preRollSeconds:       payload.PreRollSeconds,
@@ -140,7 +142,12 @@ func (w *RecordWorker) resolveMissing(ctx context.Context, s *recordScope) error
 	// The encoder is part of the recording identity: it must reach both the recorder
 	// argv and the expected plan, or attempt validation rejects the echoed plan.
 	s.captureEncoder = studioCaptureEncoder(s.cfg.HLAEPath, s.cfg.FFmpegPath)
+	fps := recording.DefaultStreamConfig().FPS
+	if s.req.capture120FPS && s.fullDemo == nil && s.req.source != planSourceRecap {
+		fps = 120
+	}
 	s.expectedStream, err = normalizedRecordingStream(requestedPlan, recording.StreamConfig{
+		FPS:                  fps,
 		HUDMode:              recording.HUDMode(s.cfg.HUDMode),
 		PortraitSafeKillfeed: s.req.portraitSafeKillfeed,
 		Encoder:              s.captureEncoder,

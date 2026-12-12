@@ -69,6 +69,7 @@ const (
 )
 
 type Config struct {
+	ImpactSound           bool
 	FullDemoExecutionPath string
 	RecordingResultPath   string
 	KillPlanPath          string
@@ -209,6 +210,9 @@ type Config struct {
 }
 
 type ManifestOptions struct {
+	phonk               phonkTrack
+	cinemaProbe         func([]ShortPart) []cinemaShot
+	ImpactSound         bool
 	RecordingResultPath string
 	KillPlanPath        string
 	OutputDir           string
@@ -349,6 +353,10 @@ type Manifest struct {
 
 type ShortEdit struct {
 	killfeedProbeMS int64
+	redlineASS      string
+	cinemaMotion    []cinemaShot
+	Phonk           *PhonkMix               `json:"phonk,omitempty"`
+	ImpactSound     bool                    `json:"impact_sound,omitempty"`
 	FullDemo        *FullDemoRenderEvidence `json:"full_demo,omitempty"`
 	fullDemo        *fullDemoRenderContext
 	Index           int `json:"index"`

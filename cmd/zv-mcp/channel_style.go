@@ -62,6 +62,8 @@ type saveShortStyleIn struct {
 	EndCard           *string  `json:"end_card,omitempty"`
 	CoverCard         *string  `json:"cover_card,omitempty"`
 	CoverStrategy     *string  `json:"cover_strategy,omitempty" jsonschema:"generated-gameplay or no-cover"`
+	Capture120FPS     *bool    `json:"capture_120fps,omitempty" jsonschema:"record plays at 120 fps for smoother slow motion; output stays 60 fps; changing this needs a new capture"`
+	ImpactSound       *bool    `json:"impact_sound,omitempty" jsonschema:"add short bass accents to kills in vertical Shorts"`
 	VictimReplay      *bool    `json:"victim_replay,omitempty"`
 	VictimReplaySpeed *float64 `json:"victim_replay_speed,omitempty" jsonschema:"0.25, 0.5 or 1"`
 	VoiceComms        *bool    `json:"voice_comms,omitempty"`
@@ -284,6 +286,8 @@ func mergeShortStyle(cur *channelstyle.ShortStyle, in saveShortStyleIn) *channel
 	if in.CoverStrategy != nil {
 		out.CoverStrategy = *in.CoverStrategy
 	}
+	applyBoolPtr(&out.Capture120FPS, in.Capture120FPS)
+	applyBoolPtr(&out.ImpactSound, in.ImpactSound)
 	applyBoolPtr(&out.VictimReplay, in.VictimReplay)
 	if in.VictimReplaySpeed != nil {
 		out.VictimReplaySpeed = *in.VictimReplaySpeed
@@ -438,6 +442,31 @@ func clearNone(v string) string {
 
 func resolveShortLookWithStyle(ctx context.Context, c *tuiclient.Client, look shortLook) (shortLook, error) {
 	if look.Style == "" {
+		stable := look.Preset == "redline" || look.Preset == "redline-cinema" || look.Preset == "parallax" || look.Preset == "parallax-soft" || look.Preset == "parallax-max"
+		if look.Preset == "phonk-edit" || stable {
+			song, transition := "pressao-do-grave", "zoom-whip"
+			if stable {
+				song, transition = "tropa-na-bruma", "cut"
+			}
+			if look.KillEffect == "" {
+				look.KillEffect = "velocity"
+			}
+			if look.Transition == "" {
+				look.Transition = transition
+			}
+			switch look.Music {
+			case noneChoice:
+				look.Music = ""
+			case "":
+				look.Music = song
+				if look.MusicVolume == nil {
+					look.MusicVolume = new(65)
+				}
+				if look.GameVolume == nil {
+					look.GameVolume = new(70)
+				}
+			}
+		}
 		return look, nil
 	}
 	if look.Style != channelStyleChoice {
@@ -494,6 +523,8 @@ func mergeChannelStyleIntoLook(saved channelstyle.Style, override shortLook) sho
 		if s.CoverStrategy == coverNone {
 			base.Cover = boolPtr(false)
 		}
+		base.Capture120FPS = boolPtr(s.Capture120FPS)
+		base.ImpactSound = boolPtr(s.ImpactSound)
 		base.VictimReplay = boolPtr(s.VictimReplay)
 		if s.VictimReplay && s.VictimReplaySpeed != 0 {
 			spd := s.VictimReplaySpeed
@@ -624,6 +655,12 @@ func overlayShortLook(base, over shortLook) shortLook {
 			base.CoverCard = ""
 		}
 	}
+	if over.Capture120FPS != nil {
+		base.Capture120FPS = over.Capture120FPS
+	}
+	if over.ImpactSound != nil {
+		base.ImpactSound = over.ImpactSound
+	}
 	if over.VictimReplay != nil {
 		base.VictimReplay = over.VictimReplay
 	}
@@ -706,6 +743,9 @@ func overlayShortLook(base, over shortLook) shortLook {
 		}
 		if over.StatsCard == nil {
 			base.StatsCard = nil
+		}
+		if over.ImpactSound == nil {
+			base.ImpactSound = nil
 		}
 		if over.OpeningCard == "" {
 			base.OpeningCard = ""

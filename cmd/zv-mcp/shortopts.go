@@ -42,7 +42,7 @@ var (
 	killEffectOptions = []shortOption{
 		{ID: "punch-in", Label: "Impacto", Description: "Zoom rápido de impacto en cada baja", Default: true},
 		{ID: "clean", Label: "Limpio", Description: "Sin efectos, solo la jugada tal cual"},
-		{ID: "velocity", Label: "Velocidad", Description: "Cambios de velocidad alrededor de cada baja"},
+		{ID: "velocity", Label: "Velocidad", Description: "Cámara lenta y aceleración en bajas aisladas del Short vertical, con zoom y color"},
 		{ID: "freeze-flash", Label: "Congelado", Description: "Imagen congelada con destello en la baja"},
 		{ID: "shake", Label: "Terremoto", Description: "Sacudida de cámara en cada baja"},
 		{ID: "glitch", Label: "Glitch", Description: "Distorsión digital en el momento de la baja"},
@@ -92,6 +92,8 @@ var toggleOptions = []shortToggle{
 	{ID: "voice_comms", Label: "Comms del equipo", Description: "Mezcla las voces del equipo en el audio"},
 	{ID: "subtitles", Label: "Subtítulos", Description: "Escribe lo que dicen las voces del equipo, con el nombre de quien habla y un color por jugador (necesita Comms del equipo)"},
 	{ID: "native_hud", Label: "HUD nativo", Description: "Graba con el HUD original del juego"},
+	{ID: "capture_120fps", Label: "Captura a 120 FPS", Description: "Cámara lenta más fluida, salida a 60 FPS. Requiere más tiempo y espacio"},
+	{ID: "impact_sound", Label: "Sonido de impacto", Description: "Un golpe de graves en las bajas del Short vertical"},
 	{ID: "victim_replay", Label: "Repetición desde la víctima", Description: "Tras cada jugada, la última baja otra vez vista por quien muere, a la velocidad elegida"},
 	{ID: "cover", Label: "Portada", Description: "Genera candidatos de portada desde el gameplay", Default: true},
 	{ID: "brand_watermark", Label: "Marca de agua", Description: "Dibuja el logo del kit de marca en su esquina y con su opacidad (necesita un logo guardado)"},
@@ -158,21 +160,23 @@ type shortOptionsOut struct {
 
 // shortChoices are the optional edit fields of generate_short. Unset fields keep the product defaults.
 type shortChoices struct {
-	Style        string   `json:"style,omitempty" jsonschema:"pass channel to start from the creator's saved channel style (get_channel_style) beneath any explicit options; leave empty for product defaults"`
-	Format       string   `json:"format,omitempty" jsonschema:"output format id from list_short_options; default short-9x16"`
-	KillEffect   string   `json:"kill_effect,omitempty" jsonschema:"kill effect id from list_short_options; default punch-in"`
-	Transition   string   `json:"transition,omitempty" jsonschema:"transition id from list_short_options; default flash"`
-	Music        string   `json:"music,omitempty" jsonschema:"music track id from list_short_options; default no music"`
-	Intro        *bool    `json:"intro,omitempty" jsonschema:"opening card; default false"`
-	Outro        *bool    `json:"outro,omitempty" jsonschema:"closing card; default false"`
-	HookText     *bool    `jsonschema:"automatic hook title; default false" json:"hook_text,omitempty"`
-	Hook         string   `json:"hook,omitempty" jsonschema:"initial hook mode from list_short_options hook: none, best_kill or text"`
-	HookVariants []string `json:"hook_variants,omitempty" jsonschema:"render 2 or 3 distinct hook modes (none, best_kill, text) in one revision for side-by-side comparison; reuses the same capture; not with generate_shorts_batch"`
-	KillCounter  *bool    `json:"kill_counter,omitempty" jsonschema:"kill counter overlay; default false"`
-	VoiceComms   *bool    `json:"voice_comms,omitempty" jsonschema:"mix team voice comms; default false"`
-	NativeHUD    *bool    `json:"native_hud,omitempty" jsonschema:"record with the native game HUD; default false"`
-	VictimReplay *bool    `json:"victim_replay,omitempty" jsonschema:"after each play, replay its last kill from the victim's view; default false"`
-	Cover        *bool    `json:"cover,omitempty" jsonschema:"generate cover candidates; default true"`
+	Style         string   `json:"style,omitempty" jsonschema:"pass channel to start from the creator's saved channel style (get_channel_style) beneath any explicit options; leave empty for product defaults"`
+	Format        string   `json:"format,omitempty" jsonschema:"output format id from list_short_options; default short-9x16"`
+	KillEffect    string   `json:"kill_effect,omitempty" jsonschema:"kill effect id from list_short_options; default punch-in"`
+	Transition    string   `json:"transition,omitempty" jsonschema:"transition id from list_short_options; default flash"`
+	Music         string   `json:"music,omitempty" jsonschema:"music track id from list_short_options; parallax, parallax-soft, parallax-max, redline and redline-cinema default to tropa-na-bruma, phonk-edit to pressao-do-grave unless music=none; otherwise default no music"`
+	Intro         *bool    `json:"intro,omitempty" jsonschema:"opening card; default false"`
+	Outro         *bool    `json:"outro,omitempty" jsonschema:"closing card; default false"`
+	HookText      *bool    `jsonschema:"automatic hook title; default false" json:"hook_text,omitempty"`
+	Hook          string   `json:"hook,omitempty" jsonschema:"initial hook mode from list_short_options hook: none, best_kill or text"`
+	HookVariants  []string `json:"hook_variants,omitempty" jsonschema:"render 2 or 3 distinct hook modes (none, best_kill, text) in one revision for side-by-side comparison; reuses the same capture; not with generate_shorts_batch"`
+	KillCounter   *bool    `json:"kill_counter,omitempty" jsonschema:"kill counter overlay; default false"`
+	VoiceComms    *bool    `json:"voice_comms,omitempty" jsonschema:"mix team voice comms; default false"`
+	NativeHUD     *bool    `json:"native_hud,omitempty" jsonschema:"record with the native game HUD; default false"`
+	Capture120FPS *bool    `json:"capture_120fps,omitempty" jsonschema:"record plays at 120 fps for smoother slow motion; output stays 60 fps; changing this needs a new capture"`
+	ImpactSound   *bool    `json:"impact_sound,omitempty" jsonschema:"add short bass accents to kills in vertical Shorts"`
+	VictimReplay  *bool    `json:"victim_replay,omitempty" jsonschema:"after each play, replay its last kill from the victim's view; default false"`
+	Cover         *bool    `json:"cover,omitempty" jsonschema:"generate cover candidates; default true"`
 	// CenteredKillfeed is rejected outside short-9x16, like the server does.
 	CenteredKillfeed *bool    `json:"centered_killfeed,omitempty" jsonschema:"draw the kill feed centered near the top; short-9x16 only; default true for short-9x16"`
 	MusicVolume      *int     `json:"music_volume,omitempty" jsonschema:"music level in percent, 5 to 100; needs music; default 100"`
@@ -347,6 +351,11 @@ func resolveEdit(c shortChoices) (tuiclient.ShortEdit, error) {
 		return edit, err
 	}
 	edit.VoiceComms, edit.NativeHUD = orDefault(c.VoiceComms, false), orDefault(c.NativeHUD, false)
+	edit.Capture120FPS = orDefault(c.Capture120FPS, false)
+	edit.ImpactSound = orDefault(c.ImpactSound, false)
+	if edit.ImpactSound && edit.Format != "short-9x16" {
+		return edit, errors.New("impact_sound requires short-9x16")
+	}
 	edit.VictimReplay = orDefault(c.VictimReplay, false)
 	edit.CenteredKillfeed = orDefault(c.CenteredKillfeed, edit.Format == "short-9x16")
 	if edit.CenteredKillfeed && edit.Format != "short-9x16" {
@@ -554,6 +563,7 @@ func describeShortRequest(req tuiclient.GenerateRequest) string {
 		name string
 		on   bool
 	}{{"intro", e.Intro}, {"outro", e.Outro}, {"hook_text", e.HookText}, {"kill_counter", e.KillCounter}, {"play_badges", e.PlayBadges}, {"win_probability", e.WinProbability}, {"player_labels", e.PlayerLabels}, {"grenade_trails", e.GrenadeTrails}, {"stats_card", e.StatsCard}, {"centered_killfeed", e.CenteredKillfeed}, {"vertical_hud", e.VerticalHUD}, {"radar", e.Radar},
+		{"captura a 120 FPS", e.Capture120FPS}, {"sonido de impacto", e.ImpactSound},
 		{"voice_comms", e.VoiceComms}, {"native_hud", e.NativeHUD}, {"victim_replay", e.VictimReplay}, {"cover", e.CoverStrategy == coverGenerated},
 		{"brand_watermark", e.BrandWatermark}, {"brand_banner", e.BrandBanner}, {"subscribe_banner", e.SubscribeBanner}} {
 		if x.on {

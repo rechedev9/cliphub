@@ -49,6 +49,18 @@ func TestCaptureNeededAnswersAsTheRecordTaskWould(t *testing.T) {
 	if !needed(recordTaskFor(t, id, []string{"seg-001", "seg-002"})) || !needed(recordTaskWithCaptureProfile(t, id, "gameplay", []string{"seg-001"}, true)) {
 		t.Fatal("a play the capture lacks, or another capture profile: want a capture")
 	}
+	intent := renderplan.GenerateIntent{Variant: editor.PresetViral60Clean, Edit: renderplan.DefaultEditRequest(), SegmentIDs: []string{"seg-001"}, ActiveRunID: uuid.New()}
+	intent.Edit.KillEffect, intent.Edit.ImpactSound = renderplan.KillEffectVelocity, true
+	for _, high := range []bool{false, true} {
+		intent.Edit.Capture120FPS = high
+		generate, err := tasks.NewGenerateRecordDemoTaskWithRecap(id, "", intent.SegmentIDs, false, false, intent)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if needed(generate) != high {
+			t.Fatalf("capture_120fps=%t: wrong capture reuse", high)
+		}
+	}
 	key, err := storedRecordingResult(t, store, id).SegmentClipKey(id, "seg-001")
 	if err != nil {
 		t.Fatal(err)

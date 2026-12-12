@@ -506,6 +506,7 @@ func appendEffectFilters(filters []string, short ShortEdit, singleCrop bool) []s
 	filters = append(filters, gradeFilters(effects, short.DurationSeconds)...)
 	filters = appendMotionCropFilters(filters, effects, short, singleCrop)
 	filters = append(filters, chromaShiftFilters(effects)...)
+	filters = append(filters, phonkFilters(short)...)
 	for _, effect := range effects {
 		if effect.Type != EffectFlash {
 			continue

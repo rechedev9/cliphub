@@ -81,6 +81,7 @@ func parseEditorArgs(args []string, onError flag.ErrorHandling) (editorArgs, err
 		voiceVolume         = fs.Float64("voice-volume", -1, "team-comms gain in [0,1]; <0 keeps the historical 0.85 gain")
 		rhythmPath          = fs.String("rhythm", "", "optional rhythm JSON with segment_sync entries for compiled shorts")
 		outputFormat        = fs.String("output-format", editor.OutputFormatShort9x16, "output format: short-9x16 or landscape-16x9")
+		impactSound         = fs.Bool("impact-sound", false, "add a short bass hit on kills")
 		killEffect          = fs.String("kill-effect", editor.KillEffectPunchIn, "kill effect: clean, punch-in, velocity, freeze-flash, shake, glitch")
 		transition          = fs.String("transition", editor.TransitionFlash, "transition style: cut, flash, whip, dip, glitch, zoom-whip")
 		intro               = fs.Bool("intro", false, "add an intro title overlay")
@@ -236,6 +237,7 @@ func parseEditorArgs(args []string, onError flag.ErrorHandling) (editorArgs, err
 		VoiceDir:              *voiceDir,
 		RhythmPath:            *rhythmPath,
 		OutputFormat:          *outputFormat,
+		ImpactSound:           *impactSound,
 		KillEffect:            *killEffect,
 		Transition:            *transition,
 		Intro:                 *intro,

@@ -73,7 +73,7 @@ func sameCapture(a, b renderplan.GenerateIntent) bool {
 	ca, okA := captureRequestFor(a)
 	cb, okB := captureRequestFor(b)
 	return okA && okB && ca.hudMode == cb.hudMode && ca.useRecapPlan == cb.useRecapPlan && ca.useDeathPlan == cb.useDeathPlan &&
-		ca.portraitSafeKillfeed == cb.portraitSafeKillfeed && ca.victimReplay == cb.victimReplay && ca.preRollSeconds == cb.preRollSeconds &&
+		ca.portraitSafeKillfeed == cb.portraitSafeKillfeed && ca.capture120FPS == cb.capture120FPS && ca.victimReplay == cb.victimReplay && ca.preRollSeconds == cb.preRollSeconds &&
 		slices.Equal(ca.segmentIDs, cb.segmentIDs)
 }
 
@@ -83,6 +83,7 @@ type captureRequest struct {
 	portraitSafeKillfeed bool
 	useRecapPlan         bool
 	useDeathPlan         bool
+	capture120FPS        bool
 	victimReplay         bool
 	preRollSeconds       int
 }
@@ -105,6 +106,7 @@ func captureRequestFor(intent renderplan.GenerateIntent) (captureRequest, bool) 
 		portraitSafeKillfeed: capturePortraitSafeKillfeed(preset.KillfeedSource, intent.Edit),
 		useRecapPlan:         useRecapPlan,
 		useDeathPlan:         !useRecapPlan && intent.Edit.DeathReel,
+		capture120FPS:        intent.Edit.Capture120FPS,
 		victimReplay:         intent.Edit.VictimReplay && !useRecapPlan,
 		preRollSeconds:       intent.Edit.PreRollSeconds,
 	}, true

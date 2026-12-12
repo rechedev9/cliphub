@@ -86,7 +86,7 @@ func musicGameVolumeFilter(short ShortEdit) string {
 	if short.GameVolume != nil && len(short.VoiceTracks) > 0 {
 		return "[gamea]anull[game]"
 	}
-	return fmt.Sprintf("[gamea]volume=%.2f[game]", gameMixVolume(short))
+	return fmt.Sprintf("[gamea]%svolume=%.2f[game]", phonkGameFilter(short), gameMixVolume(short))
 }
 
 func buildMixedFFmpegCommand(ffmpegPath string, short ShortEdit) []string {
@@ -99,9 +99,12 @@ func buildMixedFFmpegCommand(ffmpegPath string, short ShortEdit) []string {
 	if short.SourceArtifact.VideoStreams > 0 && short.SourceArtifact.AudioStreams == 0 && short.DurationSeconds > 0 {
 		bed = fmt.Sprintf("anullsrc=r=48000:cl=stereo:d=%.6f,", short.DurationSeconds)
 	}
+	if hit := impactFilter(short, short.Kills, short.DurationSeconds); hit != "" {
+		bed += hit + ","
+	}
 	if short.MusicPath != "" {
 		command = append(command, "-stream_loop", "-1", "-i", short.MusicPath)
-		bed += fmt.Sprintf("volume=%.2f[game];[1:a]volume=%.2f[music];", gameMixVolume(short), musicMixVolume(short)) + musicBed
+		bed += fmt.Sprintf("%svolume=%.2f[game];[1:a]%svolume=%.2f[music];", phonkGameFilter(short), gameMixVolume(short), phonkMusicFilter(short), musicMixVolume(short)) + musicBed
 	}
 	command = appendBrandImageInputs(command, short)
 	if short.NarrationAudio != "" {
@@ -229,6 +232,9 @@ func coverFirstFrameClauses(short ShortEdit, in string) ([]string, string) {
 
 func appendAudioEncodeArgs(command []string, short ShortEdit) []string {
 	filter := singleClipAudioWindow(short)
+	if hit := impactFilter(short, short.Kills, short.DurationSeconds); hit != "" {
+		filter += hit + ","
+	}
 	if short.AudioNormalize {
 		filter += "loudnorm=I=-16:TP=-1.5:LRA=11"
 	}
@@ -266,14 +272,14 @@ func BuildCompilationFFmpegCommand(ffmpegPath string, short ShortEdit) []string 
 		"-y",
 		"-v", "error",
 	}
-	for _, part := range short.Parts {
+	for i, part := range short.Parts {
 		if part.SourceStartSeconds > 0 {
 			command = append(command, "-ss", fmt.Sprintf("%.3f", part.SourceStartSeconds))
 		}
 		// Input-level trim keeps the concat filtergraph untouched while the
 		// tail-trimmed part durations stay the timeline source of truth.
 		if part.IsHook || (short.TailTrimSeconds > 0 && len(part.Kills) > 0) {
-			command = append(command, "-t", fmt.Sprintf("%.3f", part.DurationSeconds))
+			command = append(command, "-t", fmt.Sprintf("%.3f", part.DurationSeconds+cinemaOverlap(short, i)))
 		}
 		command = append(command, "-i", part.Input)
 	}
@@ -308,6 +314,8 @@ func CompilationFilter(short ShortEdit) string {
 	partShort := short
 	partShort.Effects = nil
 	partShort.Parts = nil
+	partShort.Phonk = nil
+	partShort.redlineASS = ""
 	// The killfeed, the vertical HUD and the subtitles run once on the concatenated timeline, never per part.
 	partShort.KillfeedASS, partShort.VerticalHUDASS, partShort.SubtitlesASS = "", "", ""
 	partShort.NarrationASS = ""
@@ -351,8 +359,17 @@ func CompilationFilter(short ShortEdit) string {
 		videoLabel := fmt.Sprintf("pv%d", i)
 		audioLabel := fmt.Sprintf("pa%d", i)
 		slowIn, slowFlash, slowAudio := slowMotionFilters(part)
+		if !part.IsHook && !isVictimReplayPart(part) && !isSlowMotion(part) {
+			slowIn = velocityFilter(short, part.Kills, partDuration)
+			if hit := impactFilter(short, part.Kills, partDuration); hit != "" {
+				slowAudio = "," + hit
+			}
+		}
 		if short.Transition == TransitionFlash {
 			slowFlash = "" // The transition already flashes into every part.
+		}
+		if cinemaOverlap(short, i-1) > 0 {
+			slowAudio += ",afade=t=in:d=0.135:curve=qsin"
 		}
 		holdV, holdA, holdFrames := partHoldFilters(part, fps)
 		clauses = append(clauses,
@@ -372,7 +389,12 @@ func CompilationFilter(short ShortEdit) string {
 	if len(dings) > 0 {
 		gameOut = "gameraw"
 	}
+	bridges := cinemaBridges(short, gameOut)
+	if len(bridges) > 0 {
+		gameOut = "cinemadry"
+	}
 	clauses = append(clauses, fmt.Sprintf("%sconcat=n=%d:v=1:a=1[catv][%s]", strings.Join(concatLabels, ""), concatCount, gameOut))
+	clauses = append(clauses, bridges...)
 	clauses = append(clauses, dings...)
 	imageInputStart := len(short.Parts)
 	if short.MusicPath != "" {
@@ -382,7 +404,7 @@ func CompilationFilter(short ShortEdit) string {
 	clauses = appendCompilationProgramVideo(clauses, short, "catv", imageInputStart)
 	bed := "[gamea]"
 	if short.MusicPath != "" {
-		bed = fmt.Sprintf("[%d:a]volume=%.2f[music];%s;", len(short.Parts), musicMixVolume(short), musicGameVolumeFilter(short)) + musicBed
+		bed = fmt.Sprintf("[%d:a]%svolume=%.2f[music];%s;", len(short.Parts), phonkMusicFilter(short), musicMixVolume(short), musicGameVolumeFilter(short)) + musicBed
 	}
 	clauses = append(clauses, shortAudioOutput(short, bed, imageInputStart+len(imageEffects(short.Effects))))
 	return strings.Join(clauses, ";")

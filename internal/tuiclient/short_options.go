@@ -34,6 +34,8 @@ type ShortEdit struct {
 	HookVariants  []string `json:"hook_variants,omitempty"`
 	KillCounter   bool     `json:"kill_counter"`
 	VoiceComms    bool     `json:"voice_comms"`
+	Capture120FPS bool     `json:"capture_120fps,omitempty"`
+	ImpactSound   bool     `json:"impact_sound,omitempty"`
 	NativeHUD     bool     `json:"native_hud"`
 	VictimReplay  bool     `json:"victim_replay,omitempty"`
 	CoverStrategy string   `json:"cover_strategy"`

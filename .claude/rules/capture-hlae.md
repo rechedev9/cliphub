@@ -18,6 +18,10 @@ Capture runs CS2 through HLAE (`zv-recorder`). The history is in `docs/incidents
 - A release is refused unless the pin is advancedfx's latest release: `.github/workflows/desktop-release.yml` runs `node --no-warnings desktop/scripts/check-hlae-latest.mjs`. Bump the pin and prove it with a real capture before tagging. [Release](release.md).
 - Exit code 6 / `capture_incompatible` means HLAE against the CS2 build, not a ClipHub regression. Compare `PatchVersion` in `game\csgo\steam.inf` with the AfxHookSource2 changelog of the pinned release before you bisect ClipHub commits.
 
+## Short capture rate
+
+The selected capture rate belongs to the recording identity. A change between 60 and 120 FPS requires new footage, while a change in the edit alone can reuse compatible footage (TestCaptureNeededAnswersAsTheRecordTaskWould in internal/workers). Velocity ramps keep the timeline length (TestVelocityFramesAndImpactSamples in internal/editor).
+
 ## Capture pitfalls
 
 - Capture MP4s use AAC by default. The opt-in `ZV_LOSSLESS_CAPTURE_AUDIO=1` uses ALAC for the intermediate audio only. Both must retain the entire video even with a shorter WAV (`TestMuxPreservesEveryVideoFrame`).

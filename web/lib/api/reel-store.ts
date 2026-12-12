@@ -245,6 +245,8 @@ export function coerceEditConfig(value: unknown): EditConfig {
   }
   const voiceVolume = coerceUnitVolume(raw.voiceVolume);
   if (voiceVolume !== undefined) cfg.voiceVolume = voiceVolume;
+  if (raw.capture120Fps === true) cfg.capture120Fps = true;
+  if (raw.impactSound === true) cfg.impactSound = true;
   if (raw.victimReplay === true) cfg.victimReplay = true;
   if (cfg.victimReplay && isVictimReplaySpeed(raw.victimReplaySpeed)) cfg.victimReplaySpeed = raw.victimReplaySpeed;
   if (isPreRollSeconds(raw.preRollSeconds) && raw.preRollSeconds !== DEFAULT_PRE_ROLL_SECONDS) cfg.preRollSeconds = raw.preRollSeconds;

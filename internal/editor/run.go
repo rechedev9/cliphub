@@ -294,7 +294,13 @@ func prepareRunInputs(ctx context.Context, cfg Config) (runInputs, error) {
 		overlays.PlayerCards = cards
 	}
 
+	track, err := analyzePhonk(ctx, preset, musicPath, commandFFmpeg)
+	if err != nil {
+		return runInputs{}, fmt.Errorf("analyze Phonk Edit music: %w", err)
+	}
 	manifest, err := buildManifest(recordingResult, ManifestOptions{
+		phonk:               track,
+		cinemaProbe:         func(parts []ShortPart) []cinemaShot { return probeCinema(ctx, commandFFmpeg, parts) },
 		RecordingResultPath: recordingResultPath,
 		KillPlanPath:        killPlanPath,
 		OutputDir:           outDir,
@@ -309,6 +315,7 @@ func prepareRunInputs(ctx context.Context, cfg Config) (runInputs, error) {
 		VoiceDir:            cfg.VoiceDir,
 		RhythmPath:          rhythmPath,
 		OutputFormat:        cfg.OutputFormat,
+		ImpactSound:         cfg.ImpactSound,
 		KillEffect:          cfg.KillEffect,
 		Transition:          cfg.Transition,
 		Intro:               cfg.Intro,

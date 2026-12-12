@@ -30,6 +30,10 @@ Studio ships FFmpeg 8.1.2. Some Full Demo and `internal/demooverlay` tests fail 
 - Overlays that cover a whole part or item blend with `overlay=format=yuv420`. `format=auto` converts every frame to RGBA and back, even while the overlay is disabled. Only the single-frame cover card keeps `format=auto`. `TestFullDemoCompilationFilterOverlayWindowGraph`.
 - The editor's NVENC preset is `p4` (`internal/videoencode/h264.go`). On CS2 footage it encodes about a third faster than `p5` at the same bitrate, and the quality difference cannot be seen. `p3` and faster presets lose more quality and spend more bits. Measure SSIM and bitrate before you move it.
 
+## Parallax
+
+The vertical depth pass uses final edit times. Keep the delivery preset in the reuse check even when two intensities have identical intermediate FFmpeg commands (TestParallaxUsesRetimedEventsAndPreservesCuts and TestParallaxIntensitySeparatesOutputsNotCapture in internal/editor). The optional Windows runtime verifies the downloaded archives before extraction (TestInstallRequiresVerifiedArchiveAndConfinedPaths in internal/parallax).
+
 ## Render deadline
 
 A `RenderWorker` render's deadline scales with its program length (a Full Demo's approved timeline, else the captured plays, since a summary has no length cap) and never drops below the configured one; a run its deadline cut fails with `render_timeout`. Do not go back to one fixed deadline for every render. `docs/incidents.md`, **a slow PC's Full Demo render was cut at the fixed deadline**.
