@@ -1,40 +1,32 @@
 ---
 name: post-work-review
-description: Review and fix the staged ClipHub change before each commit, run the checks for what it touches, then record the reviewed tree so .githooks/pre-commit lets the commit through. Use after any code change, before every commit an agent makes in this repo.
+description: Check the staged ClipHub change before each commit and record the checked tree for the pre-commit hook.
 ---
 
 # Post-work review
 
-Run it on the change you are about to commit, after the work is done. Unlike [Diff review](../diff-review/SKILL.md), this skill fixes what it finds. `/code-review high --fix` is separate and runs once before a PR.
+Limit this step to repository rules and checks for the staged files. Leave independent code review to the [PR workflow](../../../AGENTS.md#branch-review).
 
-## 1. Stage the change
+## Check the commit
 
-Stage exactly what the commit will hold. Leave other people's edits and `scratch.txt` unstaged. Review with `git diff --cached`.
+1. Stage only the intended changes. Leave unrelated edits and `scratch.txt` alone. Save the tree ID from `git write-tree`, inspect `git diff --cached` and run `git diff --cached --check`.
+2. Apply the relevant [golden rules](../../../AGENTS.md#golden-rules) for the touched paths, including MCP parity, store contracts, size limits, secrets and changes to rules or incident docs. Skip the separate diff-review pass.
+3. Run only the applicable checks below. Reuse passing results for unchanged inputs. Check that unstaged edits do not mask failures in the staged version.
 
-## 2. Check every item
+- Go changes require `go vet ./...` and tests for the touched packages. Run `go test ./cmd/zv -run 'TestGoFileLength|TestNoComments|TestCommentBaselinesOnlyShrink' -count=1` for Go source changes. Include `TestNoDeadCode` when functions or their callers change.
+- For each affected pnpm package, run its available `typecheck`, `lint` and `test:unit` scripts. Keep static imports together at the top, avoid re-exports and use typed options beyond two parameters. Outside test mocks, reject `any`, assertions except `as const`, non-null assertions, TypeScript suppressions and lint disables.
+- Follow the no-comments rule and lower affected baselines. Changed tests should catch a named regression instead of pinning text or counts.
+- For visible changes, verify Spanish copy with accents and no em or en dashes, check [translation placeholders](../../../web/locales/README.md) and confirm the [throwaway Studio check](../verify-in-studio/SKILL.md). For documentation alone, check changed links and commands.
 
-- Every item of [Diff review](../diff-review/SKILL.md) on the staged diff: MCP parity, the 1000-line cap, dead code, store contracts, no e2e or evidence files, no secrets, rules moving with the code.
-- TypeScript: no `any`, `as` (except `as const`), `!`, `@ts-ignore`, `@ts-expect-error` or lint disables outside test mocks. No re-exports, one block of static imports at the top, and a typed options object for more than two parameters.
-- Comments: none. New code has no comments and a frozen file never gains one (`TestNoComments`, oxlint `cliphub/no-comments`). After you delete comments, lower the baselines as the failure message says.
-- Source UI copy is Spanish with accents. [Desktop translations](../../../web/locales/README.md) preserve placeholders. UI copy uses no em or en dashes. A user-visible change was checked by hand in a throwaway profile ([Verify in Studio](../verify-in-studio/SKILL.md)).
-- Each new or changed test catches a regression you can name. A test that only pins authored text or counts is rewritten to the invariant or deleted.
-- A fix for a production failure adds its incident to `docs/incidents.md` when the rule files point there.
+Fix and stage failures caused by this change, then repeat affected checks on the new tree. Fix a failure outside the change too, in its own commit, and name it in the reply; only a fix too big for the session moves to its own PR, opened right away (the user's rule, 2026-11-27: deferred failures boomerang).
 
-## 3. Run the checks
+## Record the checked tree
 
-Run the checks of each area the diff touches ([Build and check](../../../AGENTS.md#build-and-check)):
-
-- Go: `go vet ./...`, `go test` of the touched packages, and `go test ./cmd/zv -run 'TestGoFileLength|TestNoDeadCode' -count=1` when a Go function is added or removed.
-- A pnpm package (`web`, `desktop`, `landing`, `mcp-apps`, `content`, `tools/hltv-harvester`): each of `typecheck`, `lint` and `test:unit` that the package has.
-
-Fix what the change introduced and stage the fix. Fix a failure outside the change too, in its own commit, and name it in the reply; only a fix too big for the session moves to its own PR, opened right away (the user's rule, 2026-11-27: deferred failures boomerang).
-
-## 4. Record the review
-
-When nothing is left to fix and the staged tree is final:
+After the checks pass, set `checked` to the saved tree ID in Git Bash and run this guard.
 
 ```bash
-git write-tree > "$(git rev-parse --git-path post-work-review)"
+test -n "$checked" && test "$checked" = "$(git write-tree)" &&
+  printf '%s\n' "$checked" > "$(git rev-parse --git-path post-work-review)"
 ```
 
-`.githooks/pre-commit` compares this with the tree being committed and refuses an agent's commit (`CLAUDECODE` set) that does not match. Staging anything afterwards means running this skill again. Say in the reply what the review found and fixed.
+If the index changes, check the new tree before recording it. Report checks run and any gaps.
