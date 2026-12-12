@@ -12,9 +12,11 @@ import { useBrandKit } from '@/lib/studio-query/use-settings';
 
 export function useFullDemoChannelStyle({
   options,
+  radarAvailable,
   onChange,
 }: {
   options: FullDemoOptions | null;
+  radarAvailable: boolean;
   onChange: (next: FullDemoOptions) => void;
 }) {
   const channelStyleQuery = useChannelStyle();
@@ -35,6 +37,7 @@ export function useFullDemoChannelStyle({
       onChange(
         applyChannelStyleToFullDemo({
           options,
+          radarAvailable,
           style: saved,
           customThemes,
           brandKit: brandKitQuery.data,

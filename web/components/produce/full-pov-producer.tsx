@@ -157,7 +157,7 @@ export function FullPovProducer({
   const editRevision = edit?.revision ?? null;
   const draftKey = `cliphub.full-demo.draft.v1:${matchId}`;
   const roundsKey = selectedRounds?.join(',') ?? '';
-  const channelStyle = useFullDemoChannelStyle({ options, onChange: change });
+  const channelStyle = useFullDemoChannelStyle({ options, radarAvailable, onChange: change });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -207,7 +207,13 @@ export function FullPovProducer({
               getBrandKit(controller.signal).catch(() => null),
             ]);
             if (controller.signal.aborted) return;
-            saved = applyChannelStyleToFullDemo({ options: saved, style: savedStyle, customThemes: themes, brandKit: kit });
+            saved = applyChannelStyleToFullDemo({
+              options: saved,
+              radarAvailable: loaded.radar_available === true,
+              style: savedStyle,
+              customThemes: themes,
+              brandKit: kit,
+            });
           }
         }
         const base = focus ? withFullDemoRounds(saved, focus) : saved;
