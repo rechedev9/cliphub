@@ -1,4 +1,6 @@
 import './globals.css';
+import { connection } from 'next/server';
+import { studioLanguage } from '@/lib/studio-language';
 import type { Metadata } from 'next';
 import type { ReactElement, ReactNode } from 'react';
 import { IBM_Plex_Mono, IBM_Plex_Sans, Inter, Saira } from 'next/font/google';
@@ -50,13 +52,14 @@ const TOAST_MOBILE_OFFSET = { bottom: '5.5rem' };
 const DESKTOP_FONT_VARS = `${inter.variable} ${plexMono.variable}`;
 const WEB_FONT_VARS = `${saira.variable} ${plexSans.variable} ${plexMono.variable}`;
 
-export default function RootLayout({ children }: { children: ReactNode }): ReactElement {
+export default async function RootLayout({ children }: { children: ReactNode }): Promise<ReactElement> {
   const edition = currentEdition();
   const isDesktop = edition === 'desktop';
+  if (isDesktop) await connection();
 
   return (
     <html
-      lang="es"
+      lang={studioLanguage()}
       data-edition={edition}
       className={cn(isDesktop ? DESKTOP_FONT_VARS : WEB_FONT_VARS, isDesktop && 'dark')}
       data-window-activity="active"

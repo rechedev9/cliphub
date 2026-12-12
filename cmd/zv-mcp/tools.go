@@ -184,6 +184,9 @@ type generateOut struct {
 
 func registerTools(server *mcp.Server, s *studio) {
 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true}
+	if s.upstream == "" {
+		registerLanguageTool(server, s)
+	}
 	registerFullDemoTools(server, s)
 	registerSavedFullDemoTools(server, s)
 	registerHUDThemeTools(server, s)

@@ -1,0 +1,18 @@
+{
+  "app/(app)/onboarding/layout.tsx::Inicio": ["Home", "Главная", "Início"],
+  "components/matches/library-match-record.tsx::Resumen": ["Overview", "Обзор", "Visão geral"],
+  "components/matches/round-table.tsx::en": ["in", "за", "em"],
+  "components/metrics/match-players-table.tsx::Apertura": ["Opening duel", "Первая дуэль", "Duelo de abertura"],
+  "components/produce/demo-flow.tsx::Lista": ["Ready", "Готово", "Pronta"],
+  "components/stratbook/play-record.tsx::Resumen": ["Overview", "Обзор", "Visão geral"],
+  "components/streams/detected-plays.tsx::Baja": ["Low", "Низкая", "Baixa"],
+  "components/streams/detected-plays.tsx::Media": ["Medium", "Средняя", "Média"],
+  "components/teams/team-record.tsx::Resumen": ["Overview", "Обзор", "Visão geral"],
+  "components/teams/team-veto.tsx::en": ["in", "в", "em"],
+  "lib/analysis/pattern-finder.ts::Baja": ["Falling", "Снижается", "Em queda"],
+  "lib/analysis/scope-chips.ts::Media": ["Half buy", "Частичная закупка", "Meia compra"],
+  "lib/library/match-story.ts:: en {0}": [" at {0}", " на точке {0}", " no ponto {0}"],
+  "lib/libreta/status.ts::Archivo": ["Archive", "Архив", "Arquivo"],
+  "lib/pro-lineups-meta.ts::Baja": ["Falling", "Снижается", "Em queda"],
+  "lib/reports/scout-sections.ts::Resumen": ["Overview", "Обзор", "Visão geral"]
+}

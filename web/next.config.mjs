@@ -50,6 +50,15 @@ export default {
   images: { unoptimized: true },
   outputFileTracingExcludes: { 'next-server': ['**/node_modules/sharp/**', '**/node_modules/@img/**'] },
   webpack(config) {
+    if (process.env.NEXT_PUBLIC_CLIPHUB_EDITION !== 'web') {
+      config.module.rules.push({
+        test: /\.tsx?$/,
+        include: ['components', 'app', 'hooks', 'lib'].map((dir) => join(here, dir)),
+        exclude: /[\\/]app[\\/]api[\\/]|[\\/]api[\\/](?:mock|fixtures)\.ts|[\\/](?:clipmind|locales|\(auth\))[\\/]|studio-language\.ts|language-settings\.tsx/,
+        enforce: 'pre',
+        loader: join(here, 'scripts', 'studio-language.mjs'),
+      });
+    }
     // The algorithms guide is Markdown bundled as text, so no runtime file read.
     config.module.rules.push({ test: /\.md$/, type: 'asset/source' });
     return config;

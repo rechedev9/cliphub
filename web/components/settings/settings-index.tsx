@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { Activity, BarChart2, Bot, ChevronDown, Info, Mic, Radar, RefreshCw, ShieldCheck, Video } from 'lucide-react';
+import { Activity, BarChart2, Bot, ChevronDown, Info, Languages, Mic, Radar, RefreshCw, ShieldCheck, Video } from 'lucide-react';
 import type { CaptureStatus } from '@/lib/api/types';
 import { VOICE_SETTINGS_ANCHOR } from '@/lib/nav-groups';
 import { BRAND_NAME, PRODUCT_NAME } from '@/lib/product-name';
@@ -15,6 +15,7 @@ import { AssistantSettings } from './assistant-settings';
 import { AutopilotSettings } from './autopilot-settings';
 import { SettingsSection } from './settings-section';
 import { SteamAccount } from './steam-account';
+import { LanguageSettings } from './language-settings';
 import { StudioInfo } from './studio-info';
 import { TeamSpeakSettings } from './teamspeak-settings';
 import { TelemetrySettings } from './telemetry-settings';
@@ -24,6 +25,7 @@ export type SettingsIndexEntry = { id: string; label: string };
 
 const DESKTOP_SECTION_IDS = [
   'capture',
+  'language',
   'autopilot',
   'steam',
   'youtube',
@@ -37,6 +39,7 @@ type DesktopSectionId = (typeof DESKTOP_SECTION_IDS)[number];
 
 const HASH_TO_SECTION: Record<string, DesktopSectionId> = {
   capture: 'capture',
+  language: 'language',
   autopilot: 'autopilot',
   steam: 'steam',
   youtube: 'youtube',
@@ -125,6 +128,7 @@ export function DesktopSettings(): ReactNode {
       icon: <Video aria-hidden />,
       badge: <span aria-hidden className={`size-2 shrink-0 rounded-full ${dotClass(readinessTone)}`} />,
     },
+    { id: 'language', label: 'Idioma', icon: <Languages aria-hidden /> },
     { id: 'autopilot', label: 'Piloto automático', icon: <Radar aria-hidden /> },
     { id: 'steam', label: 'Cuenta Steam', icon: <ShieldCheck aria-hidden /> },
     { id: 'youtube', label: 'YouTube', icon: <BarChart2 aria-hidden /> },
@@ -138,6 +142,9 @@ export function DesktopSettings(): ReactNode {
   switch (activeId) {
     case 'capture':
       panel = <DesktopCaptureSettings />;
+      break;
+    case 'language':
+      panel = <LanguageSettings />;
       break;
     case 'autopilot':
       panel = <AutopilotSettings />;

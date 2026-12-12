@@ -1,6 +1,6 @@
 # ClipHub
 
-This monorepo is the single index of ClipHub. The UI is in Spanish. Rules live in `.claude/rules/`
+This monorepo is the single index of ClipHub. The source UI is Spanish. [Desktop languages](web/locales/README.md). Rules live in `.claude/rules/`
 and load on their own when a session touches the paths in their frontmatter; skills (recipes and
 checklists) live in `.claude/skills/`. `CLAUDE.md` imports this file. Keep this file an index:
 details belong in a rule.

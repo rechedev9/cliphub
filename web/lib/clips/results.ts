@@ -1,3 +1,4 @@
+import { studioCount } from '../studio-language.ts';
 import type { StreamJob } from '../api/streams.ts';
 import type { Video } from '../api/types.ts';
 import { prettyMapName } from '../format.ts';
@@ -135,20 +136,20 @@ export type LibrarySummaryCounts = {
   streamsExporting: number;
 };
 
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
+function plural(count: number, one: Parameters<typeof studioCount>[1]): string {
+  return `${count} ${studioCount(count, one)}`;
 }
 
 /** The one line under the Mis vídeos title, e.g. "6 listos, 1 grabándose ahora, 1 demo analizándose." */
 export function librarySummary(counts: LibrarySummaryCounts): string {
   const { ready, recording, working, queued, failed, analysing, streamsDownloading, streamsExporting } = counts;
   const parts: string[] = [];
-  if (ready > 0) parts.push(plural(ready, 'listo', 'listos'));
+  if (ready > 0) parts.push(plural(ready, 'listo'));
   if (recording > 0) parts.push(`${recording} grabándose ahora`);
   if (working > 0) parts.push(`${working} en marcha`);
-  if (analysing > 0) parts.push(`${plural(analysing, 'demo', 'demos')} analizándose`);
-  if (streamsDownloading > 0) parts.push(`${plural(streamsDownloading, 'proyecto de stream', 'proyectos de stream')} descargándose`);
-  if (streamsExporting > 0) parts.push(`${plural(streamsExporting, 'proyecto de stream', 'proyectos de stream')} exportándose`);
+  if (analysing > 0) parts.push(`${plural(analysing, 'demo')} analizándose`);
+  if (streamsDownloading > 0) parts.push(`${plural(streamsDownloading, 'proyecto de stream')} descargándose`);
+  if (streamsExporting > 0) parts.push(`${plural(streamsExporting, 'proyecto de stream')} exportándose`);
   if (queued > 0) parts.push(`${queued} en cola`);
   if (failed > 0) parts.push(`${failed} ${failed === 1 ? 'falló' : 'fallaron'}`);
   return parts.length === 0 ? 'Nada en marcha.' : `${parts.join(', ')}.`;

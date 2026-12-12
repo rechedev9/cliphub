@@ -46,7 +46,7 @@ func main() {
 	}
 }
 
-const serverInstructions = productName + ` turns CS2 demos and streams into edited videos. The usual Short flow:
+const serverInstructions = productName + ` turns CS2 demos and streams into edited videos. Use studio_language to read or change the desktop interface language (es, en, ru, pt) for the next launch. The usual Short flow:
 import_demo, wait_for_demo until ready, get_match to read the players, create_job for one player,
 wait_for_job until "parsed", list_moments, ask the user for the look with list_short_options (or
 choose_short_options for a picker), then generate_short with the chosen segment ids and options.
