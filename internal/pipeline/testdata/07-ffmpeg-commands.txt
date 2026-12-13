@@ -44,7 +44,10 @@
     eq=contrast=1.180:saturation=1.280:gamma=1.020
     fade=t=out:st=14.009:d=0.100:color=white
     format=yuv420p[v]
-    [gamea]loudnorm=I=-16:TP=-1.5:LRA=11[a]
+    [gamea]loudnorm=I=-16:TP=-1.5:LRA=11
+    aresample=48000
+    atrim=end_sample=677600
+    asetpts=N/SR/TB[a]
   -map
   [v]
   -map
@@ -113,7 +116,10 @@
     eq=contrast=1.180:saturation=1.280:gamma=1.020
     fade=t=out:st=11.650:d=0.100:color=white
     format=yuv420p[v]
-    [gamea]loudnorm=I=-16:TP=-1.5:LRA=11[a]
+    [gamea]loudnorm=I=-16:TP=-1.5:LRA=11
+    aresample=48000
+    atrim=end_sample=564000
+    asetpts=N/SR/TB[a]
   -map
   [v]
   -map
@@ -182,7 +188,10 @@
     eq=contrast=1.180:saturation=1.280:gamma=1.020
     fade=t=out:st=12.900:d=0.100:color=white
     format=yuv420p[v]
-    [gamea]loudnorm=I=-16:TP=-1.5:LRA=11[a]
+    [gamea]loudnorm=I=-16:TP=-1.5:LRA=11
+    aresample=48000
+    atrim=end_sample=624000
+    asetpts=N/SR/TB[a]
   -map
   [v]
   -map
