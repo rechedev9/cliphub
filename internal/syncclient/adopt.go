@@ -12,7 +12,7 @@ import (
 // device under another id takes the hub's id; its files follow it.
 func (c *Client) applyPulled(ctx context.Context, changes []store.SyncChange) error {
 	var adopted []store.SyncAdoption
-	err := c.syncLog.ApplyAdopting(ctx, changes, func(a store.SyncAdoption) error {
+	err := c.syncLog.ApplyAdopting(ctx, changes, c.st.link(), func(a store.SyncAdoption) error {
 		adopted = append(adopted, a)
 		files, from, to := c.adoptedFolders(a)
 		if files == nil {

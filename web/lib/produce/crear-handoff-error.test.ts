@@ -8,6 +8,8 @@ test('a demo whose .dem is gone says so and how to bring it back', () => {
   const { description } = crearHandoffError(new LibraryApiError('the library demo file is no longer stored', 409, 'job_demo_missing'));
   assert.match(description, /ya no está en este PC/);
   assert.match(description, /importar/);
+  assert.match(description, /sin borrar la partida/);
+  assert.doesNotMatch(description, /bórrala/i);
 });
 
 test('a shared match explains that it came without its demo', () => {

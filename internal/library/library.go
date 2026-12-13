@@ -133,6 +133,7 @@ type DemoFilter struct {
 
 // DemoFile is the stored file a shared demo gets when its .dem is imported.
 type DemoFile struct {
+	LocalOnly bool
 	Path      string
 	FileName  string
 	SizeBytes int64

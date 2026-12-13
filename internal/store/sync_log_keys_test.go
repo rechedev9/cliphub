@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"testing"
 )
 
@@ -134,11 +135,18 @@ func TestSyncHubLogsAppliedChangesWithoutEchoToTheSender(t *testing.T) {
 	}
 
 	hub, hubLog := newTestSyncLog(t)
-	if err := hubLog.ApplyFrom(ctx, "", pushed.Changes); err == nil {
+	if err := hubLog.ApplyFrom(ctx, "", pushed.Changes, nil); err == nil {
 		t.Fatal("ApplyFrom accepted an empty origin")
 	}
-	if err := hubLog.ApplyFrom(ctx, "phone", pushed.Changes); err != nil {
+	if err := hubLog.ApplyFrom(ctx, "phone", pushed.Changes, nil); err != nil {
 		t.Fatalf("ApplyFrom: %v", err)
+	}
+	var cursor int64
+	if err := hubLog.ApplyFrom(ctx, "laptop", pushed.Changes, &cursor); !errors.Is(err, ErrSyncStale) {
+		t.Fatalf("accepted stale push: %v", err)
+	}
+	if err := hubLog.ApplyFrom(ctx, "phone", nil, &cursor); err != nil {
+		t.Fatalf("own writes blocked a second page: %v", err)
 	}
 	var matches int
 	if err := hub.QueryRowContext(ctx, `SELECT COUNT(*) FROM library_matches`).Scan(&matches); err != nil || matches != 1 {

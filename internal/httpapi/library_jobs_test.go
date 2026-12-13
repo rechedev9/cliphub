@@ -3,7 +3,9 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -172,6 +174,30 @@ func TestLibraryPlayerRoleReadsTheMatchDocuments(t *testing.T) {
 	}
 	if rw := env.do(http.MethodGet, "/api/library/players/76561198000000999/role", nil, ""); rw.Code != http.StatusNotFound {
 		t.Fatalf("role of an unknown player = %d, want 404", rw.Code)
+	}
+}
+
+func TestReimportRestoresSyncedDemoWithoutPath(t *testing.T) {
+	ctx := t.Context()
+	repo := store.NewMemoryLibraryRepository()
+	files := newFakeStorage()
+	queue := &fakeQueue{}
+	h := NewHandlers(newFakeRepo(), files, queue, WithLibrary(repo))
+	data := append(append([]byte{}, demoMagic...), []byte("synced")...)
+	d := library.Demo{SHA256: fmt.Sprintf("%x", sha256.Sum256(data)), FileName: "old.dem", Source: library.SourceFaceit, SourceManual: true, State: library.ParseReady}
+	if created, err := repo.CreateDemo(ctx, &d); err != nil || !created {
+		t.Fatalf("create: %v", err)
+	}
+	if err := repo.SetDemoState(ctx, d.ID, library.ParseReady, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	result, err := h.importLibraryDemo(ctx, bytes.NewReader(data), "new.dem", nil, nil)
+	if err != nil || result.Demo == nil {
+		t.Fatalf("import: %+v %v", result, err)
+	}
+	got := result.Demo
+	if got.ID != d.ID || got.Source != d.Source || !got.SourceManual || got.Path != artifacts.LibraryDemoKey(d.ID) || !bytes.Equal(files.puts[got.Path], data) || len(queue.enqueued) != 0 {
+		t.Fatalf("reimport: %+v, queued %d scans", got, len(queue.enqueued))
 	}
 }
 

@@ -94,6 +94,7 @@ func (h *Handlers) ApplySyncChanges(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		Changes []store.SyncChange `json:"changes"`
+		After   *int64             `json:"after"`
 	}
 	if err := decodeSyncChangesBody(w, r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid sync changes JSON")
@@ -106,7 +107,11 @@ func (h *Handlers) ApplySyncChanges(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "the hub needs a device")
 			return
 		}
-		err = h.syncLog.ApplyFrom(r.Context(), device, req.Changes)
+		err = h.syncLog.ApplyFrom(r.Context(), device, req.Changes, req.After)
+		if errors.Is(err, store.ErrSyncStale) {
+			writeCodedError(w, http.StatusConflict, "sync_stale", "El equipo guardó cambios. Vuelve a sincronizar.")
+			return
+		}
 	} else {
 		err = h.syncLog.Apply(r.Context(), req.Changes)
 	}

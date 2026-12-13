@@ -494,7 +494,8 @@ studio_status auto_approve_starts and auto_approve_deletes report them; only the
 call the tool, and ask only when the result says needs_approval.
 ClipMind (the web edition of ClipHub): clipmind_status says whether Studio is signed in to a ClipMind account, with its workspace and
 the changes waiting; clipmind_sync is Sincronizar ahora and clipmind_disconnect is Desconectar (the library on this PC stays).
-Signing in stays in Studio's Ajustes: never ask the user for a ClipMind password in chat.
+Never ask for a ClipMind password in chat. If sync reports a conflict, preserve both edits and compare them before retrying.
+For job_demo_missing, import_demo with the same .dem restores the file. Never delete the match to restore it.
 Scripts: to combine or filter several read-only calls (a rival's prep, a match review, a job's best moments), call
 search_api for the TypeScript of the studio functions, then run_script with one async arrow function that returns only
 what the answer needs, so the large answers stay out of the conversation. Anything that changes Studio stays a normal call.

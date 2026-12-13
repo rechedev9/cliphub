@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -85,6 +86,7 @@ type ConnectInput struct {
 }
 
 type state struct {
+	Scope         string `json:"scope,omitempty"`
 	ServerURL     string `json:"server_url"`
 	Login         string `json:"login"`
 	DeviceName    string `json:"device_name"`
@@ -122,7 +124,7 @@ func New(cfg Config) (*Client, error) {
 	switch {
 	case err == nil:
 		if err := json.Unmarshal(raw, &c.st); err != nil {
-			return nil, fmt.Errorf("read sync state: %w", err)
+			c.st = state{LastError: "El enlace guardado de ClipMind está dañado. Vuelve a conectar tu cuenta."}
 		}
 	case !errors.Is(err, os.ErrNotExist):
 		return nil, err
@@ -138,7 +140,29 @@ func (c *Client) save() error {
 	if err := os.MkdirAll(filepath.Dir(c.cfg.StatePath), 0o700); err != nil {
 		return err
 	}
-	return os.WriteFile(c.cfg.StatePath, raw, 0o600)
+	f, err := os.CreateTemp(filepath.Dir(c.cfg.StatePath), ".clipmind-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	if _, err = f.Write(raw); err == nil {
+		err = f.Sync()
+	}
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), c.cfg.StatePath)
+}
+
+func (s state) link() store.SyncLink {
+	scope := s.Scope
+	if scope == "" && s.WorkspaceID != "" {
+		scope = fmt.Sprintf("%x", sha256.Sum256([]byte(s.ServerURL+"\x00"+s.WorkspaceID)))
+	}
+	return store.SyncLink{Scope: scope, Pushed: s.PushCursor}
 }
 
 func (c *Client) connected() bool { return c.st.RefreshToken != "" }
@@ -254,6 +278,9 @@ func (c *Client) Connect(ctx context.Context, in ConnectInput) (Status, error) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.syncing {
+		return Status{}, errors.New("Hay una sincronización en curso. Espera a que termine.")
+	}
 	device := c.cfg.DeviceName
 	if device == "" {
 		device = "ClipHub Studio"
@@ -286,12 +313,15 @@ func (c *Client) Connect(ctx context.Context, in ConnectInput) (Status, error) {
 	c.st.WorkspaceID = me.Workspace.ID
 	c.st.WorkspaceName = me.Workspace.Name
 	// A new workspace starts from nothing: send everything this library holds.
-	if prev.WorkspaceID != c.st.WorkspaceID || prev.ServerURL != c.st.ServerURL {
+	if prev.link().Scope != c.st.link().Scope {
+		if err := c.cfg.DB.QueryRowContext(ctx, `SELECT COALESCE(MAX(seq),0) FROM sync_changes`).Scan(&c.st.PushCursor); err != nil {
+			c.st = prev
+			return Status{}, err
+		}
 		if err := c.syncLog.Backfill(ctx); err != nil {
 			c.st = prev
 			return Status{}, fmt.Errorf("prepare the library for sync: %w", err)
 		}
-		c.st.PushCursor, c.st.PullCursor = 0, 0
 	} else {
 		c.st.PushCursor, c.st.PullCursor = prev.PushCursor, prev.PullCursor
 	}
@@ -306,17 +336,17 @@ func (c *Client) Connect(ctx context.Context, in ConnectInput) (Status, error) {
 func (c *Client) Disconnect(ctx context.Context) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.syncing {
+		return errors.New("Hay una sincronización en curso. Espera a que termine.")
+	}
 	if !c.connected() {
 		return nil
 	}
 	if access, err := c.refreshLocked(ctx); err == nil {
 		_ = c.doJSON(ctx, http.MethodPost, "/auth/logout", access, nil, nil)
 	}
-	c.st = state{}
-	if err := os.Remove(c.cfg.StatePath); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-	return nil
+	c.st = state{Scope: c.st.link().Scope, PushCursor: c.st.PushCursor, PullCursor: c.st.PullCursor}
+	return c.save()
 }
 
 // refreshLocked rotates the refresh token and returns a fresh access token.
@@ -410,7 +440,9 @@ func (c *Client) pull(ctx context.Context, access string) error {
 			}
 		}
 		moved := next > c.st.PullCursor
+		c.mu.Lock()
 		c.st.PullCursor = next
+		c.mu.Unlock()
 		if len(batch.Changes) == 0 && !moved {
 			return nil
 		}
@@ -433,11 +465,16 @@ func (c *Client) push(ctx context.Context, access string) error {
 			return nil
 		}
 		if len(batch.Changes) > 0 {
-			if err := c.doJSON(ctx, http.MethodPost, "/api/sync/changes", access, map[string]any{"changes": batch.Changes}, nil); err != nil {
+			if err := c.doJSON(ctx, http.MethodPost, "/api/sync/changes", access, map[string]any{"changes": batch.Changes, "after": c.st.PullCursor}, nil); err != nil {
+				return err
+			}
+			if err := c.syncLog.Acknowledge(ctx, c.st.link(), batch.Changes); err != nil {
 				return err
 			}
 		}
+		c.mu.Lock()
 		c.st.PushCursor = batch.Next
+		c.mu.Unlock()
 		if err := c.save(); err != nil {
 			return err
 		}
@@ -556,6 +593,9 @@ func (c *Client) Run(ctx context.Context, interval time.Duration) {
 
 // syncErrorText is what Ajustes shows; a version mismatch says who has to update.
 func syncErrorText(err error) string {
+	if errors.Is(err, store.ErrSyncConflict) {
+		return "Sincronización pausada por ediciones incompatibles. Conservamos tus cambios en este PC. Revisa ambas versiones antes de volver a sincronizar. (" + err.Error() + ")"
+	}
 	var api *apiError
 	if errors.As(err, &api) {
 		switch api.Code {

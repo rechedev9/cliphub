@@ -16,7 +16,6 @@
   "cmd/zv-mcp/brand_kit.go": 5,
   "cmd/zv-mcp/calls.go": 1,
   "cmd/zv-mcp/clipboard.go": 3,
-  "cmd/zv-mcp/clipmind.go": 4,
   "cmd/zv-mcp/community.go": 2,
   "cmd/zv-mcp/faceit_ranking.go": 1,
   "cmd/zv-mcp/finding_links.go": 13,

@@ -19,7 +19,7 @@ export function crearHandoffError(err: unknown, source?: LibrarySource): CrearHa
   const code = field(err, 'code');
   const status = field(err, 'status');
   if (code === JOB_DEMO_MISSING_CODE) {
-    return { title: TITLE, description: 'El archivo .dem de esta partida ya no está en este PC. Bórrala en Partidas y vuelve a importar el archivo para crear vídeos.' };
+    return { title: TITLE, description: 'El archivo .dem de esta partida ya no está en este PC. Vuelve a importar el mismo archivo sin borrar la partida para conservar el análisis y las notas.' };
   }
   if (code === SHARED_MATCH_CODE) return { title: TITLE, description: withoutDemoReason(source) };
   if (code === SERVICE_UNAVAILABLE_CODE || err instanceof TypeError) {
