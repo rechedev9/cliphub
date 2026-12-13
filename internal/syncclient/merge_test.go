@@ -2,6 +2,7 @@ package syncclient_test
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/rechedev9/cliphub/internal/library"
+	"github.com/rechedev9/cliphub/internal/store"
 	"github.com/rechedev9/cliphub/internal/syncclient"
 )
 
@@ -146,5 +148,78 @@ func TestSyncDoesNotCascadeDeleteUnsentNote(t *testing.T) {
 	checkSync(t, err)
 	if kept.Text != n.Text || pc.client.Status(ctx).Pending == 0 {
 		t.Fatal("unsent note lost")
+	}
+}
+
+func TestSyncOfflineDeleteCannotEraseNewWorkspaceNotes(t *testing.T) {
+	ctx := t.Context()
+	login := syncLogin(t)
+	pc, laptop := newDevice(t, "PC"), newDevice(t, "Laptop")
+	m := pc.addMatch(t, strings.Repeat("cd", 32))
+	pc.join(t, login)
+	laptop.join(t, login)
+	checkSync(t, pc.repos.Library.DeleteDemo(ctx, m.DemoID))
+	const count = 510
+	for i := range count {
+		n := library.Annotation{MatchID: m.ID, Round: 1, Tick: 100 + i, Text: "new note"}
+		checkSync(t, laptop.repos.Library.CreateAnnotation(ctx, &n))
+	}
+	checkSync(t, laptop.client.Sync(ctx))
+	for range 2 {
+		if err := pc.client.Sync(ctx); !errors.Is(err, store.ErrSyncConflict) {
+			t.Fatalf("delete should conflict with new notes, got %v", err)
+		}
+		if st := pc.client.Status(ctx); st.Pending == 0 || st.LastError == "" {
+			t.Fatal("pending deletion was silently acknowledged")
+		}
+	}
+	checkSync(t, laptop.client.Sync(ctx))
+	fresh := newDevice(t, "Fresh")
+	fresh.join(t, login)
+	for _, d := range []*device{laptop, fresh} {
+		if got := len(d.notes(t, m.ID.String())); got != count {
+			t.Fatalf("only %d of %d synced notes survived", got, count)
+		}
+	}
+}
+
+func TestSyncTwinDemoTitle(t *testing.T) {
+	for _, remote := range []string{"", "different"} {
+		t.Run("remote_"+remote, func(t *testing.T) {
+			ctx := t.Context()
+			login := syncLogin(t)
+			pc, laptop := newDevice(t, "PC"), newDevice(t, "Laptop")
+			sha := strings.Repeat("ab", 32)
+			a, b := pc.addMatch(t, sha), laptop.addMatch(t, sha)
+			title := "Review with coach"
+			_, err := pc.repos.Library.UpdateDemo(ctx, a.DemoID, library.DemoPatch{Title: &remote})
+			checkSync(t, err)
+			_, err = laptop.repos.Library.UpdateDemo(ctx, b.DemoID, library.DemoPatch{Title: &title})
+			checkSync(t, err)
+			pc.join(t, login)
+			_, err = laptop.client.Connect(ctx, login)
+			checkSync(t, err)
+			err = laptop.client.Sync(ctx)
+			if remote != "" {
+				if !errors.Is(err, store.ErrSyncConflict) {
+					t.Fatalf("expected conflicting titles, got %v", err)
+				}
+				d, err := laptop.repos.Library.GetDemo(ctx, b.DemoID)
+				checkSync(t, err)
+				if d.Title != title || laptop.client.Status(ctx).Pending == 0 {
+					t.Fatal("conflict lost the local title")
+				}
+				return
+			}
+			checkSync(t, err)
+			checkSync(t, pc.client.Sync(ctx))
+			for _, d := range []*device{pc, laptop} {
+				demo, err := d.repos.Library.GetDemo(ctx, a.DemoID)
+				checkSync(t, err)
+				if demo.Title != title || d.client.Status(ctx).Pending != 0 {
+					t.Fatalf("adopted title = %q", demo.Title)
+				}
+			}
+		})
 	}
 }

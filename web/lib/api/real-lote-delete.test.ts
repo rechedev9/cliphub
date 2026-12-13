@@ -53,13 +53,17 @@ function diskFetch(disk: Disk): { deletes: string[]; restore: () => void } {
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     const method = init?.method ?? 'GET';
-    if (method === 'GET' && url === RENDER_URL) {
+    if (method === 'GET' && (url === RENDER_URL || url.startsWith('/api/demos/batch-status?'))) {
       const edit = {
         format: 'short-9x16', kill_effect: 'punch-in', transition: 'flash', cover_strategy: 'generated-gameplay',
         intro: false, outro: false, hook_text: false, kill_counter: false, separate_shorts: disk.separateShorts,
       };
-      return json({ status: disk.status ?? 'ready', videos: disk.videos, segment_ids: disk.segmentIds, edit });
+      const render = { status: disk.status ?? 'ready', videos: disk.videos, segment_ids: disk.segmentIds, edit };
+      return url === RENDER_URL ? json(render) : json({ items: [{ job_id: JOB, variant: DEFAULT_VARIANT, job: { status: 'done' }, render }] });
     }
+    if (method === 'GET' && url === '/api/demos/jobs') return json({ jobs: [] });
+    if (method === 'GET' && url === '/api/imported-videos') return json({ items: [] });
+    if (method === 'GET' && url.endsWith('/plan')) return json({});
     if (method === 'DELETE' && url.startsWith(prefix)) {
       const name = url.slice(prefix.length);
       deletes.push(name);
@@ -135,6 +139,39 @@ test('Borrar on a Short that is not part of a lote deletes only its video', asyn
 });
 
 const LOTE_TITLE = 'Auto-Shorts: 3 Shorts - Viral';
+
+test('after reload an older Short cannot play or delete the current selection', async () => {
+  const disk: Disk = { videos: ['seg-002'], segmentIds: ['seg-002'], separateShorts: false };
+  const fake = diskFetch(disk);
+  try {
+    const client = new RealApiClient();
+    const old = `${JOB}__seg-001`;
+    const current = `${JOB}__seg-002`;
+    seedIntent(client, { id: old, segmentIds: ['seg-001'], separateShorts: false });
+    seedIntent(client, { id: current, segmentIds: ['seg-002'], separateShorts: false });
+    const cards = await client.listVideos();
+    assert.equal(cards.find((card) => card.id === old)?.downloadUrl, undefined);
+    assert.equal(cards.find((card) => card.id === current)?.downloadUrl, `${RENDER_URL}/videos/seg-002`);
+    await client.deleteVideo(old);
+    assert.deepEqual(fake.deletes, []);
+    assert.deepEqual(disk.videos, ['seg-002']);
+    assert.ok(await client.getVideo(current));
+    await client.deleteVideo(current);
+    assert.deepEqual(fake.deletes, ['seg-002']);
+  } finally { fake.restore(); }
+});
+
+test('deleting a single Short leaves a newer batch with the same selection intact', async () => {
+  const disk: Disk = { videos: [...LOTE], segmentIds: LOTE, separateShorts: true };
+  const fake = diskFetch(disk);
+  try {
+    const client = new RealApiClient();
+    const id = `${JOB}__${LOTE.join('_')}`;
+    seedIntent(client, { id, segmentIds: LOTE, separateShorts: false });
+    await client.deleteVideo(id);
+    assert.deepEqual(fake.deletes, []);
+  } finally { fake.restore(); }
+});
 
 test('Borrar on one Short of a lote deletes only that Short and the card counts the ones left', async () => {
   const disk: Disk = { videos: [...LOTE], segmentIds: LOTE, separateShorts: true };

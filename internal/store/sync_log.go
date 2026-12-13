@@ -297,6 +297,10 @@ func (s *SyncLog) apply(ctx context.Context, in syncApply) error {
 				return adoptErr
 			}
 			if adopted {
+				change, err = mergeAdoptedTitle(ctx, tx, change, adoption)
+				if err != nil {
+					return err
+				}
 				if err := in.adopt(adoption); err != nil {
 					return err
 				}
@@ -304,6 +308,9 @@ func (s *SyncLog) apply(ctx context.Context, in syncApply) error {
 			}
 		}
 		if isSyncClash(err) {
+			if in.link != nil && strings.Contains(err.Error(), "FOREIGN KEY constraint failed") {
+				return fmt.Errorf("%w: %s", ErrSyncConflict, change.Table)
+			}
 			// A hub keeps its own copy of a demo that two devices imported under two ids;
 			// the devices adopt the hub's id on their next pull and push their rows again.
 			skipped++

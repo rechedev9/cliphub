@@ -56,6 +56,26 @@ func fieldDigest(value any) string {
 	return fmt.Sprintf("%x", sha256.Sum256(raw))
 }
 
+func mergeAdoptedTitle(ctx context.Context, tx *sql.Tx, change SyncChange, adoption SyncAdoption) (SyncChange, error) {
+	if adoption.Table != "library_demos" {
+		return change, nil
+	}
+	var local string
+	if err := tx.QueryRowContext(ctx, `SELECT title FROM library_demos WHERE id = ?`, adoption.To).Scan(&local); err != nil {
+		return change, err
+	}
+	remote, _ := change.Row["title"].(string)
+	if local == "" || local == remote {
+		return change, nil
+	}
+	if remote != "" {
+		return change, fmt.Errorf("%w: library_demos.title", ErrSyncConflict)
+	}
+	change.Row = maps.Clone(change.Row)
+	change.Row["title"] = local
+	return change, nil
+}
+
 func (l SyncLink) remember(ctx context.Context, tx *sql.Tx, c SyncChange) error {
 	if c.Op == "delete" {
 		_, err := tx.ExecContext(ctx, `DELETE FROM sync_meta WHERE key = ?`, l.key(c))

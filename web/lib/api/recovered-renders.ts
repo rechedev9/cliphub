@@ -55,6 +55,16 @@ export function recoveredVideoId(jobId: string, variant: string, segmentIds: rea
   return `${jobId}__${reelPlaysSuffix(segmentIds)}`;
 }
 
+export function renderOwnerId(target: { jobId: string; variant: string }, render: RecoveryRender): string | null {
+  const { jobId, variant } = target;
+  const long = variant === RECOVERY_FULL_DEMO_VARIANT;
+  const edit = render.editConfig;
+  if (render.segmentIds?.length && edit && (long ? isLandscapeHighlights(edit) : edit.separateShorts)) {
+    return `${jobId}__${reelPlaysSuffix(render.segmentIds, edit)}`;
+  }
+  return recoveredVideoId(jobId, variant, render.segmentIds);
+}
+
 /** Jobs whose renders are worth one read: they may hold render state and were not read at this status yet. */
 export function recoveryProbes(
   jobs: readonly IndexedJob[],
@@ -81,9 +91,7 @@ export function recoveredVideo(
   // The long-video variant also renders Crear horizontal and the other 16:9 summaries of chosen plays.
   const highlights = long && segmentIds.length > 0 && render.editConfig !== undefined && isLandscapeHighlights(render.editConfig);
   const batch = render.editConfig?.separateShorts === true && !long;
-  const id = (batch && segmentIds.length > 0) || highlights
-    ? `${job.jobId}__${reelPlaysSuffix(segmentIds, render.editConfig)}`
-    : recoveredVideoId(job.jobId, variant, render.segmentIds);
+  const id = renderOwnerId({ jobId: job.jobId, variant }, render);
   if (id === null || knownIds.has(id)) return null;
 
   const full = long && !highlights;
