@@ -213,23 +213,25 @@ func (s *SyncLog) Apply(ctx context.Context, changes []SyncChange) error {
 // ApplyAdopting is Apply on a device pulling from its hub: a demo or match that
 // is here under another id takes the hub's id, and adopt runs inside the
 // transaction for each one, so the caller can copy the files kept by id.
-func (s *SyncLog) ApplyAdopting(ctx context.Context, changes []SyncChange, adopt func(SyncAdoption) error) error {
-	return s.apply(ctx, syncApply{changes: changes, adopt: adopt})
+func (s *SyncLog) ApplyAdopting(ctx context.Context, changes []SyncChange, link SyncLink, adopt func(SyncAdoption) error) error {
+	return s.apply(ctx, syncApply{changes: changes, adopt: adopt, link: &link})
 }
 
 type syncApply struct {
 	origin  string
 	changes []SyncChange
 	adopt   func(SyncAdoption) error
+	link    *SyncLink
+	after   *int64
 }
 
 // ApplyFrom is what a hub runs for a device's push: the changes are applied
 // and logged, tagged with the device, so every other device receives them.
-func (s *SyncLog) ApplyFrom(ctx context.Context, origin string, changes []SyncChange) error {
+func (s *SyncLog) ApplyFrom(ctx context.Context, origin string, changes []SyncChange, after *int64) error {
 	if origin == "" {
 		return fmt.Errorf("sync origin is required")
 	}
-	return s.apply(ctx, syncApply{origin: origin, changes: changes})
+	return s.apply(ctx, syncApply{origin: origin, changes: changes, after: after})
 }
 
 func (s *SyncLog) apply(ctx context.Context, in syncApply) error {
@@ -247,14 +249,30 @@ func (s *SyncLog) apply(ctx context.Context, in syncApply) error {
 		`INSERT INTO sync_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, marker, value); err != nil {
 		return err
 	}
+	if in.after != nil {
+		var stale bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM sync_changes WHERE seq > ? AND origin <> ?)`, *in.after, origin).Scan(&stale); err != nil {
+			return err
+		}
+		if stale {
+			return ErrSyncStale
+		}
+	}
 	heirs, err := teamDocumentHeirs(ctx, tx, in.changes)
 	if err != nil {
 		return err
 	}
 	described := map[string]map[string]syncColumn{}
+	var before int64
+	if in.link != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(seq),0) FROM sync_changes`).Scan(&before); err != nil {
+			return err
+		}
+	}
 	skipped := 0
 	var held []string
-	for _, change := range orderSyncChanges(in.changes) {
+	ordered := orderSyncChanges(in.changes)
+	for i, change := range ordered {
 		if id, ok := deletedTeam(change); ok {
 			holds, err := teamHoldsDocuments(ctx, tx, id)
 			if err != nil {
@@ -263,6 +281,13 @@ func (s *SyncLog) apply(ctx context.Context, in syncApply) error {
 			if holds {
 				held = append(held, id)
 				continue
+			}
+		}
+		remote := change
+		if in.link != nil {
+			change, err = in.link.merge(ctx, tx, remote, before)
+			if err != nil {
+				return err
 			}
 		}
 		err := applySyncChange(ctx, tx, change, described)
@@ -286,6 +311,16 @@ func (s *SyncLog) apply(ctx context.Context, in syncApply) error {
 		}
 		if err != nil {
 			return err
+		}
+		if in.link != nil {
+			if err := in.link.remember(ctx, tx, remote); err != nil {
+				return err
+			}
+			if change.Op == "delete" && (i+1 == len(ordered) || ordered[i+1].Op != "delete") {
+				if err := in.link.checkPendingRows(ctx, tx); err != nil {
+					return err
+				}
+			}
 		}
 	}
 	if err := settleTeamsWithDocuments(ctx, tx, held, heirs); err != nil {

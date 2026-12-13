@@ -34,7 +34,7 @@ func TestSyncedTeamDeleteKeepsTheDocumentsOfThisDevice(t *testing.T) {
 		t.Fatal(err)
 	}
 	// ClipMind is the hub: it applies Studio's pushes and logs them for the other devices.
-	if err := webLog.ApplyFrom(ctx, "studio", first.Changes); err != nil {
+	if err := webLog.ApplyFrom(ctx, "studio", first.Changes, nil); err != nil {
 		t.Fatal(err)
 	}
 	// Documents stay on the device that stored them.
@@ -53,7 +53,7 @@ func TestSyncedTeamDeleteKeepsTheDocumentsOfThisDevice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := webLog.ApplyFrom(ctx, "studio", second.Changes); err != nil {
+	if err := webLog.ApplyFrom(ctx, "studio", second.Changes, nil); err != nil {
 		t.Fatal(err)
 	}
 

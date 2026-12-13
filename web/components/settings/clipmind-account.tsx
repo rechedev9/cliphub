@@ -23,8 +23,6 @@ interface Status {
   syncing: boolean;
 }
 
-const DEFAULT_SERVER = 'https://clipmind.example';
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -85,7 +83,7 @@ export function ClipMindAccount(): ReactNode {
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
-  const [server, setServer] = useState(DEFAULT_SERVER);
+  const [server, setServer] = useState('');
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
 
@@ -94,7 +92,7 @@ export function ClipMindAccount(): ReactNode {
     queryFn: fetchAccountStatus,
     enabled: currentEdition() === 'desktop',
     refetchInterval: (query) =>
-      resolveClipMindAccountPollInterval({ syncing: Boolean(query.state.data?.syncing) }),
+      resolveClipMindAccountPollInterval({ syncing: Boolean(query.state.data?.syncing) }) || (query.state.data?.connected ? 30_000 : false),
   });
 
   const status = accountQuery.data;
@@ -105,8 +103,8 @@ export function ClipMindAccount(): ReactNode {
     const result = await call(path, method, body);
     if (result.status !== undefined) {
       queryClient.setQueryData(studioQueryKeys.clipmind.account, result.status);
-      void queryClient.invalidateQueries({ queryKey: studioQueryKeys.clipmind.account });
     }
+    void queryClient.invalidateQueries({ queryKey: studioQueryKeys.clipmind.account });
     if (result.error !== undefined) setError(result.error);
     setBusy(false);
   }
@@ -128,7 +126,9 @@ export function ClipMindAccount(): ReactNode {
         )
       }
     >
-      {status?.connected === true ? (
+      {status?.lastError ? <p role="alert" className="text-body-sm text-destructive">{status.lastError}</p> : null}
+      {accountQuery.isError ? <p role="alert">No se pudo leer la cuenta de ClipMind.</p> : null}
+      {status !== undefined && (status.connected ? (
         <div className="flex flex-col gap-3">
           <p className="text-body-sm text-fg-1">
             {status.login} <span className="text-fg-3">· {status.workspaceName}</span>
@@ -137,23 +137,18 @@ export function ClipMindAccount(): ReactNode {
             {lastSync(status)}
             {status.pending > 0 ? ` · ${status.pending} cambios por enviar` : null}
           </p>
-          {status.lastError === '' ? null : (
-            <p role="alert" className="text-body-sm text-destructive">
-              {status.lastError}
-            </p>
-          )}
           <div className="flex gap-2">
             <Button type="button" variant="outline" disabled={busy || status.syncing} onClick={() => void act('sync', 'POST')}>
               Sincronizar ahora
             </Button>
-            <Button type="button" variant="outline" disabled={busy} onClick={() => void act('account', 'DELETE')}>
+            <Button type="button" variant="outline" disabled={busy || status.syncing} onClick={() => void act('account', 'DELETE')}>
               Desconectar
             </Button>
           </div>
         </div>
       ) : (
         <form onSubmit={(event) => void connect(event)} className="flex max-w-sm flex-col gap-4">
-          <Field label="Servidor" hint="La dirección de tu ClipMind.">
+          <Field label="Servidor" hint="La dirección del servidor de sincronización de ClipMind.">
             {(control) => <Input {...control} type="url" value={server} onChange={(event) => setServer(event.target.value)} required />}
           </Field>
           <Field label="Usuario o correo" required>
@@ -168,7 +163,7 @@ export function ClipMindAccount(): ReactNode {
             Conectar
           </Button>
         </form>
-      )}
+      ))}
       {error === undefined ? null : (
         <p role="alert" className="text-body-sm text-destructive">
           {error}

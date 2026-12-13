@@ -47,7 +47,7 @@ func registerClipMindTools(server *mcp.Server, s *studio) {
 		})
 	mcp.AddTool(server, &mcp.Tool{Name: "clipmind_sync", Annotations: &mcp.ToolAnnotations{IdempotentHint: true},
 		Description: "Sincronizar ahora: sends this library's changes and match files to the ClipMind account and brings the team's changes down. " +
-			"It fails when Studio is not signed in; ask the user to sign in under Ajustes > Cuenta ClipMind."},
+			"Conflicting edits pause sync and stay pending. Check clipmind_status before retrying. Sign in under Ajustes > Cuenta ClipMind."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, _ empty) (*mcp.CallToolResult, clipMindStatusOut, error) {
 			c, err := s.client(ctx)
 			if err != nil {

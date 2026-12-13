@@ -24,6 +24,10 @@ Studio is local. ClipMind is the web edition of the same analysis. Both build fr
 
 ## Sync with Studio
 
+Studio keeps pending edits across reconnects to the same workspace. A pull merges independent fields against the last shared version. Conflicting edits pause sync with both versions intact. A push checks for newer workspace changes in the write transaction. See `TestSyncMergesReportFieldsAndStopsOnConflictingNotes` and `TestSyncReconnectKeepsEditsAcrossPages` in `internal/syncclient`. A damaged link leaves the local library available (`TestDamagedSyncLinkStartsDisconnected`).
+
+The demo file stays local. Reimporting identical bytes restores a missing copy without deleting the match or its annotations (`TestLibrarySharedDemoContract`).
+
 Studio pulls and pushes the `sync_changes` log of a linked workspace and exchanges match files through `/api/sync/artifacts`. Each side sends a sync contract, a hash of the synced tables' columns. A different hash answers 409, and the schema version only picks the code: `sync_client_outdated` or `sync_server_outdated` (`syncContractOK` in `internal/httpapi/sync_handlers.go`). A change to a synced table's columns therefore stops sync until Studio and ClipMind run the same commit. Ship them together.
 
 ## Servers on the VPS

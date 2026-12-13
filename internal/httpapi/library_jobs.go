@@ -68,18 +68,30 @@ func (h *Handlers) storedSize(key string) int64 {
 // restoreLibraryDemoFile puts srcKey, another copy of the same demo, back under a library demo
 // whose file is gone, and queues the scan again when the demo was not analysed. It never fails the caller.
 func (h *Handlers) restoreLibraryDemoFile(ctx context.Context, d library.Demo, srcKey string) library.Demo {
-	if d.Source.WithoutDemo() || d.Path == "" || srcKey == "" {
+	if d.Source.WithoutDemo() || srcKey == "" {
 		return d
 	}
-	if exists, err := h.storage.Exists(d.Path); err != nil || exists {
+	key := d.Path
+	if key == "" {
+		key = artifacts.LibraryDemoKey(d.ID)
+	}
+	if exists, err := h.storage.Exists(key); err != nil || (exists && d.Path != "") {
 		return d
 	}
 	if exists, err := h.storage.Exists(srcKey); err != nil || !exists {
 		return d
 	}
-	if err := h.placeLibraryDemo(srcKey, d.Path); err != nil {
+	if err := h.placeLibraryDemo(srcKey, key); err != nil {
 		log.Printf("httpapi: restore the file of library demo %s: %v", d.ID, err)
 		return d
+	}
+	if d.Path == "" {
+		attached, err := h.libraryRepo.AttachDemoFile(ctx, d.ID, library.DemoFile{Path: key, LocalOnly: true})
+		if err != nil {
+			log.Printf("httpapi: attach local demo %s: %v", d.ID, err)
+			return d
+		}
+		d = attached
 	}
 	if d.State == library.ParseReady {
 		return d

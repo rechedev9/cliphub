@@ -18,9 +18,12 @@ func (r *MemoryLibraryRepository) AttachDemoFile(ctx context.Context, id uuid.UU
 	if !ok {
 		return library.Demo{}, library.ErrNotFound
 	}
-	d.Path, d.FileName, d.SizeBytes = file.Path, file.FileName, file.SizeBytes
-	d.Source, d.SourceManual = attachedSource(file.Source), false
-	d.UpdatedAt = libraryNow()
+	d.Path = file.Path
+	if !file.LocalOnly {
+		d.FileName, d.SizeBytes = file.FileName, file.SizeBytes
+		d.Source, d.SourceManual = attachedSource(file.Source), false
+		d.UpdatedAt = libraryNow()
+	}
 	r.demos[id] = d
 	return r.demoCopy(d), nil
 }

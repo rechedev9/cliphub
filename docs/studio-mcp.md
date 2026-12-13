@@ -323,7 +323,7 @@ Write:
 | Tool | Orchestrator calls | Approval |
 | --- | --- | --- |
 | `studio_language` | Desktop only. Omit `language` to read the saved preference or pass `es`, `en`, `ru` or `pt` for the next launch. Does not restart Studio. | no |
-| `import_demo` | `POST /api/library/demos` (multipart `tag` fields, then `demo`; the server applies only tags sent before the file, and a duplicate keeps its own tags) | no |
+| `import_demo` | `POST /api/library/demos` (multipart `tag` fields before `demo`). Reimport the identical file for `job_demo_missing` to keep the match, tags and notes. | no |
 | `update_demo` | `PATCH /api/library/demos/{id}` with `source` (not `shared`) and/or the whole `tags` set, or `add_tags` and `remove_tags` for single tags (the Etiqueta button of a Partidas row), and/or `title` (the pencil of a Crear card and Renombrar in a Partidas row: trimmed, one line of at most 80 characters, empty clears it; the file and its videos keep their names) | no |
 | `reanalyze_demo` | `POST /api/library/demos/{id}/analyze`; a demo already queued or parsing is left alone, a shared match answers 409. A match still dated by its import day takes the date the scan reads from the demo, or the start of its FACEIT room | no |
 | `create_job` | `POST /api/library/demos/{id}/jobs` with `target_steamid`; with `reparse` on a reused job, also `POST /api/jobs/{id}/parse` | no |
@@ -378,7 +378,7 @@ Write:
 | `sync_steam_matches` | `POST /api/steam/matches/sync`; `history_not_configured` and `need_known_code` point the user to Ajustes | no |
 | `list_autopilot_matches`, `scan_autopilot_matches`, `dismiss_autopilot_match`, `import_autopilot_match`, `autopilot_settings` | `GET /api/autopilot/matches`, `POST /api/autopilot/scan`, `POST /api/autopilot/matches/{id}/dismiss`, `POST /api/autopilot/matches/{id}/import` (`steam_credentials_required` points to Studio UI; FACEIT checks Downloads or optional `demo_path` and returns `faceit_demo_not_in_downloads` with `room_url` when missing), `GET`/`PUT /api/autopilot/settings`. Never launches CS2 | no |
 | `export_play_gif` | `GET /api/jobs/{id}/moments` (or `/deaths` with `deaths`), `GET /api/jobs/{id}/tactical/status` (and `POST /api/jobs/{id}/tactical` if `none`, polling until `ready`), `GET /api/jobs/{id}/tactical`, `GET /api/jobs/{id}/tactical/rounds/{round}` and `GET /api/maps/{map}/radar`; renders the play's tick tramo as a looping `.gif` at `path` (or a temporary `.gif` when omitted), matching `Ver en 2D` | no |
-| `clipmind_sync` | `POST /api/clipmind/sync` (Sincronizar ahora); `409` when Studio is not signed in | no |
+| `clipmind_sync` | `POST /api/clipmind/sync` (Sincronizar ahora). Conflicting edits stay pending. Check `clipmind_status` and compare both versions before retrying. Sign in under Ajustes > Cuenta ClipMind. | no |
 | `clipmind_disconnect` | `DELETE /api/clipmind/account` (Desconectar): the library on this PC stays | no |
 | `import_share_code` | `POST /api/steam/import` with `code` only: Studio downloads with the Steam session the user started in the UI, else `steam_credentials_required` asks the user to sign in there. Makes a Crear job. `check_only` posts `POST /api/steam/sharecode` instead, as the share code field does: `resolved` when Valve names the demo, `decoded` otherwise, and no job | no |
 | `import_demo_url` | `POST /api/demos/import-url` with `url` (public HTTPS `.dem` or `.dem.zst`, SSRF-guarded) and optional `target_steamid` or `series_id`: downloads the demo and creates a Crear job | no |

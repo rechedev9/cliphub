@@ -35,6 +35,17 @@ func TestLibrarySharedDemoContract(t *testing.T) {
 			if attached.MatchID == nil || *attached.MatchID != m.ID {
 				t.Fatalf("attaching the file lost the match: %+v", attached.MatchID)
 			}
+			note := library.Annotation{MatchID: m.ID, Round: 1, Text: "Keep this"}
+			if err := repo.CreateAnnotation(ctx, &note); err != nil {
+				t.Fatal(err)
+			}
+			local, err := repo.AttachDemoFile(ctx, d.ID, library.DemoFile{LocalOnly: true, Path: "library/local/demo.dem"})
+			if err != nil || local.Path != "library/local/demo.dem" || local.Source != attached.Source || local.SourceManual != attached.SourceManual || local.FileName != attached.FileName || local.SizeBytes != attached.SizeBytes || local.MatchID == nil || *local.MatchID != m.ID || !local.UpdatedAt.Equal(attached.UpdatedAt) {
+				t.Fatalf("restore local file: %+v, %v", local, err)
+			}
+			if kept, err := repo.GetAnnotation(ctx, note.ID); err != nil || kept.Text != note.Text {
+				t.Fatalf("restored note: %+v, %v", kept, err)
+			}
 			again, err := repo.AttachDemoFile(ctx, d.ID, library.DemoFile{Path: "p", FileName: "f.dem", Source: library.SourceShared})
 			if err != nil || again.Source != library.SourceUnknown {
 				t.Fatalf("a file never keeps the shared source: %q, %v", again.Source, err)
