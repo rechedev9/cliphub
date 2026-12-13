@@ -8,8 +8,6 @@ import (
 	"github.com/rechedev9/cliphub/internal/tuiclient"
 )
 
-// clipMindStatusOut is Ajustes > Cuenta ClipMind: whether Studio is linked to
-// an account and what is waiting to sync.
 type clipMindStatusOut struct {
 	Connected     bool   `json:"connected" jsonschema:"whether Studio is signed in to a ClipMind account"`
 	ServerURL     string `json:"server_url,omitempty"`
@@ -28,12 +26,9 @@ func clipMindStatusFrom(s tuiclient.ClipMindStatus) clipMindStatusOut {
 	}
 }
 
-// registerClipMindTools adds Studio's account link. Signing in stays in the UI:
-// a password must not pass through an assistant.
 func registerClipMindTools(server *mcp.Server, s *studio) {
 	mcp.AddTool(server, &mcp.Tool{Name: "clipmind_status", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-		Description: "Ajustes > Cuenta ClipMind: whether Studio is signed in to a ClipMind account (the web edition of ClipHub), " +
-			"its workspace, the last sync and how many local changes wait to be sent. Signing in is done by the user in Studio."},
+		Description: "Reports whether Studio is linked to ClipMind, its workspace, the last sync and how many local changes wait to be sent."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, _ empty) (*mcp.CallToolResult, clipMindStatusOut, error) {
 			c, err := s.client(ctx)
 			if err != nil {
@@ -47,7 +42,7 @@ func registerClipMindTools(server *mcp.Server, s *studio) {
 		})
 	mcp.AddTool(server, &mcp.Tool{Name: "clipmind_sync", Annotations: &mcp.ToolAnnotations{IdempotentHint: true},
 		Description: "Sincronizar ahora: sends this library's changes and match files to the ClipMind account and brings the team's changes down. " +
-			"Conflicting edits pause sync and stay pending. Check clipmind_status before retrying. Sign in under Ajustes > Cuenta ClipMind."},
+			"Requires an existing link. Conflicting edits pause sync and stay pending. Check clipmind_status before retrying."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, _ empty) (*mcp.CallToolResult, clipMindStatusOut, error) {
 			c, err := s.client(ctx)
 			if err != nil {
