@@ -70,7 +70,7 @@ func attachNarration(ctx context.Context, manifest *Manifest, n narration.Track,
 	}
 	need := narrationLeadMS/1000.0 + n.DurationSeconds
 	for _, short := range manifest.Shorts {
-		if duration := narrationVideoDuration(short); duration <= 0 || need > duration+0.001 {
+		if duration := shortProgramDuration(short); duration <= 0 || need > duration+0.001 {
 			return fmt.Errorf("narration needs %.3f s including its lead, Short %s has %.3f s", need, short.SegmentID, duration)
 		}
 	}
@@ -87,7 +87,7 @@ func attachNarration(ctx context.Context, manifest *Manifest, n narration.Track,
 	return nil
 }
 
-func narrationVideoDuration(short ShortEdit) float64 {
+func shortProgramDuration(short ShortEdit) float64 {
 	if len(short.Parts) == 0 {
 		return short.DurationSeconds
 	}
@@ -99,7 +99,7 @@ func writeNarrationCaptions(short *ShortEdit, n narration.Track) error {
 	width, height := outputDimensions(*short)
 	script, err := narration.CaptionsASS(n, narration.CaptionFrame{
 		Width: width, Height: height, Font: mediafont.FamilyName,
-		StartSeconds: narrationLeadMS / 1000.0, VideoSeconds: narrationVideoDuration(*short),
+		StartSeconds: narrationLeadMS / 1000.0, VideoSeconds: shortProgramDuration(*short),
 	})
 	if err != nil {
 		return err
@@ -125,6 +125,18 @@ func writeNarrationCaptions(short *ShortEdit, n narration.Track) error {
 	return nil
 }
 
+func shortNormalizationFilter(short ShortEdit) string {
+	filter := "loudnorm=I=-16:TP=-1.5:LRA=11"
+	if short.NarrationAudio != "" {
+		filter = "loudnorm=I=-14:TP=-1.5:LRA=9"
+	}
+	samples := int64(math.Round(shortProgramDuration(short) * 48000))
+	if samples <= 0 {
+		return filter
+	}
+	return filter + fmt.Sprintf(",aresample=48000,atrim=end_sample=%d,asetpts=N/SR/TB", samples)
+}
+
 func shortAudioOutput(short ShortEdit, bed string, narrationIndex int) string {
 	if short.MusicPath != "" {
 		bed += ","
@@ -135,7 +147,7 @@ func shortAudioOutput(short ShortEdit, bed string, narrationIndex int) string {
 			bed += "aresample=48000,"
 		}
 		if short.AudioNormalize {
-			return bed + "loudnorm=I=-16:TP=-1.5:LRA=11[a]"
+			return bed + shortNormalizationFilter(short) + "[a]"
 		}
 		if short.MusicPath != "" {
 			return strings.TrimSuffix(bed, ",") + "[a]"
@@ -145,6 +157,6 @@ func shortAudioOutput(short ShortEdit, bed string, narrationIndex int) string {
 	return bed + fmt.Sprintf("aresample=48000,aformat=channel_layouts=stereo[bed];"+
 		"[%d:a:0]asetpts=PTS-STARTPTS,aresample=48000,%s,adelay=%d:all=1,aformat=channel_layouts=stereo,apad,asplit=2[voice][key];"+
 		"[bed][key]sidechaincompress=threshold=0.03:ratio=8:attack=15:release=350[ducked];"+
-		"[ducked][voice]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=9[a]",
-		narrationIndex, narrationVoiceChain, narrationLeadMS)
+		"[ducked][voice]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,%s[a]",
+		narrationIndex, narrationVoiceChain, narrationLeadMS, shortNormalizationFilter(short))
 }

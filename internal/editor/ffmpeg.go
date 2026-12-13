@@ -236,7 +236,7 @@ func appendAudioEncodeArgs(command []string, short ShortEdit) []string {
 		filter += hit + ","
 	}
 	if short.AudioNormalize {
-		filter += "loudnorm=I=-16:TP=-1.5:LRA=11"
+		filter += shortNormalizationFilter(short)
 	}
 	if filter != "" {
 		command = append(command, "-af", strings.TrimSuffix(filter, ","))

@@ -35,6 +35,9 @@ func TestShortAudioNormalizesOnlyTheFinalMix(t *testing.T) {
 				if strings.Count(cmd, "loudnorm=") != 1 || strings.Count(cmd, "-c:a aac") != 1 || !strings.Contains(cmd, "-ar 48000 -ac 2") {
 					t.Fatalf("want one stereo 48 kHz master: %s", cmd)
 				}
+				if !strings.Contains(cmd, ",aresample=48000,atrim=end_sample=96000,asetpts=N/SR/TB") {
+					t.Fatalf("normalized audio must end at two seconds: %s", cmd)
+				}
 				if narration == "" {
 					if !strings.Contains(cmd, "loudnorm=I=-16") || strings.Contains(cmd, "sidechaincompress") {
 						t.Fatalf("unexpected non-narrated mix: %s", cmd)
@@ -166,6 +169,33 @@ func TestNarrationAudioRenderedWithDelayedVoiceAndSilentTail(t *testing.T) {
 	}
 	if len(pcm) < 1100*96 || peak(0, 250) > 50 || peak(350, 700) < 1000 || peak(850, 1100) > 50 {
 		t.Fatal("expected a silent lead, audible narration and a silent tail")
+	}
+}
+
+func TestNormalizedCompilationKeepsFractionalSecondTail(t *testing.T) {
+	if testing.Short() {
+		t.Skip("uses FFmpeg")
+	}
+	ffmpeg, ffprobe := ffmpegForEquivalence(t), fullDemoTestFFprobe(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+	defer cancel()
+	dir := t.TempDir()
+	input, duration := fullDemoAudioTestProgram(t, ctx, ffmpeg, dir, 476, "sine=r=48000", "160x90")
+	short := ShortEdit{
+		Output: filepath.Join(dir, "short.mp4"), Preset: PresetViral60Clean,
+		AudioNormalize: true, VideoPreset: "ultrafast", Threads: 2,
+		Parts: []ShortPart{{Input: input, DurationSeconds: duration}},
+	}
+	if err := runFFmpegAtomic(ctx, BuildFFmpegCommand(ffmpeg, short), "normalized Short", "", short.Output); err != nil {
+		t.Fatal(err)
+	}
+	probe := recording.RecordingArtifact{Path: short.Output}
+	recording.ProbeArtifact(ctx, ffprobe, &probe)
+	if err := validateShortDelivery(short, probe, ffprobe); err != nil {
+		t.Fatal(err)
+	}
+	if probe.FrameCount != 476 || math.Abs(probe.AudioDurationSeconds-duration) > 0.001 {
+		t.Fatalf("expected 476 frames with matching audio, got %+v", probe)
 	}
 }
 
