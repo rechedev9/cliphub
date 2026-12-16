@@ -44,6 +44,33 @@ func TestFullDemoLoudnessMeasurements(t *testing.T) {
 	}
 }
 
+func TestFullDemoVoiceLoudnessWithoutGatedLoudnessIsSilent(t *testing.T) {
+	ungated := `{"input_i":"-inf","input_tp":"-51.05","input_lra":"0.00","input_thresh":"-70.00","target_offset":"inf"}`
+	for _, tc := range []struct {
+		name, body, status string
+		invalid            bool
+	}{
+		{"finite", `{"input_i":"-21.50","input_tp":"-5.0","input_lra":"2.1","input_thresh":"-33","target_offset":"0.03"}`, "measured", false},
+		{"ungated with an audible click", ungated, "silent", false},
+		{"ungated with a loud peak", `{"input_i":"-inf","input_tp":"-3"}`, "silent", false},
+		{"NaN", `{"input_i":"NaN","input_tp":"-3"}`, "", true},
+		{"no measurement", "decoder error", "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			measurement, err := parseVoiceLoudnessMeasurement("FFmpeg diagnostics\n" + tc.body)
+			if (err != nil) != tc.invalid {
+				t.Fatalf("measurement error: %v", err)
+			}
+			if !tc.invalid && measurement.Status != tc.status {
+				t.Fatalf("status: %s", measurement.Status)
+			}
+		})
+	}
+	if _, err := parseLoudnessMeasurement("FFmpeg diagnostics\n" + ungated); err == nil {
+		t.Fatal("an ungated program with an audible peak must stay a mastering failure")
+	}
+}
+
 func fullDemoTestFFmpeg(t *testing.T) string {
 	t.Helper()
 	path, err := exec.LookPath("ffmpeg")
