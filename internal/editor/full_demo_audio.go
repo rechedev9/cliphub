@@ -47,8 +47,8 @@ func loudnessFilter(target recapplan.LoudnessOptions) string {
 	return "loudnorm=I=" + decimal(target.TargetILUFS) + ":TP=" + decimal(target.TargetTPDBTP) + ":LRA=" + decimal(target.TargetLRA)
 }
 
-// silentPeakDBTP is the true peak below which a track with no gated loudness
-// counts as silent: a team voice track where nobody spoke still peaks near -70 dBTP.
+// silentPeakDBTP is the true peak below which a program or a decoded AAC with no
+// gated loudness counts as silent; a team voice track with none is always silent.
 const silentPeakDBTP = -60
 
 func inaudiblePeak(value string) bool {
@@ -59,21 +59,43 @@ func inaudiblePeak(value string) bool {
 	return err == nil && !math.IsNaN(peak) && peak < silentPeakDBTP
 }
 
-func parseLoudnessMeasurement(output string) (LoudnessMeasurement, error) {
-	var m LoudnessMeasurement
+func loudnormMeasurementFields(output string) (map[string]string, error) {
 	// FFmpeg writes diagnostics before its single trailing loudnorm JSON block.
 	start, end := strings.LastIndex(output, "{"), strings.LastIndex(output, "}")
 	if start < 0 || end < start || end-start > 16384 {
-		return m, fmt.Errorf("audio_loudness_failed: missing bounded loudnorm measurement")
+		return nil, fmt.Errorf("audio_loudness_failed: missing bounded loudnorm measurement")
 	}
 	var raw map[string]string
 	if err := json.Unmarshal([]byte(output[start:end+1]), &raw); err != nil {
-		return m, fmt.Errorf("decode loudness measurement: %w", err)
+		return nil, fmt.Errorf("decode loudness measurement: %w", err)
+	}
+	return raw, nil
+}
+
+func parseLoudnessMeasurement(output string) (LoudnessMeasurement, error) {
+	raw, err := loudnormMeasurementFields(output)
+	if err != nil {
+		return LoudnessMeasurement{}, err
 	}
 	if raw["input_i"] == "-inf" && inaudiblePeak(raw["input_tp"]) {
-		m.Status = "silent"
-		return m, nil
+		return LoudnessMeasurement{Status: "silent"}, nil
 	}
+	return finiteLoudnessMeasurement(raw)
+}
+
+func parseVoiceLoudnessMeasurement(output string) (LoudnessMeasurement, error) {
+	raw, err := loudnormMeasurementFields(output)
+	if err != nil {
+		return LoudnessMeasurement{}, err
+	}
+	if raw["input_i"] == "-inf" {
+		return LoudnessMeasurement{Status: "silent"}, nil
+	}
+	return finiteLoudnessMeasurement(raw)
+}
+
+func finiteLoudnessMeasurement(raw map[string]string) (LoudnessMeasurement, error) {
+	var m LoudnessMeasurement
 	for _, field := range []struct {
 		key   string
 		value **float64
@@ -91,6 +113,10 @@ func parseLoudnessMeasurement(output string) (LoudnessMeasurement, error) {
 }
 
 func measureLoudness(ctx context.Context, ffmpeg, path string, target recapplan.LoudnessOptions, logPath string, duration float64, onFraction func(float64)) (LoudnessMeasurement, error) {
+	return measureLoudnessWith(ctx, ffmpeg, path, target, logPath, duration, onFraction, parseLoudnessMeasurement)
+}
+
+func measureLoudnessWith(ctx context.Context, ffmpeg, path string, target recapplan.LoudnessOptions, logPath string, duration float64, onFraction func(float64), parse func(string) (LoudnessMeasurement, error)) (LoudnessMeasurement, error) {
 	command := []string{ffmpeg, "-hide_banner", "-nostats", "-v", "info", "-i", path, "-map", "0:a:0", "-vn", "-af", loudnessFilter(target) + ":print_format=json", "-f", "null", "-"}
 	output, err := runFFmpegOutputProgress(ctx, command, "Full Demo audio measurement", duration, onFraction)
 	if logPath != "" {
@@ -101,7 +127,7 @@ func measureLoudness(ctx context.Context, ffmpeg, path string, target recapplan.
 	if err != nil {
 		return LoudnessMeasurement{}, err
 	}
-	return parseLoudnessMeasurement(output)
+	return parse(output)
 }
 
 // fullDemoProgramInputLoudness returns the first program measurement. When the

@@ -73,6 +73,14 @@ Rules that follow from it:
   lack it, so recovery falls back to FFmpeg's native `aac`. Do not bundle it.
   `ffmpeg -encoders` lists `aac_mf` there too: only a trial encode
   (`aacRecoveryProbe`) proves it opens, and a failed real encode also falls back.
+- A team voice track with no gated loudness (`input_i` `-inf`) is silent and
+  mixes at unity gain, whatever its peak. Studio 5.44.1 (2026-12-16) failed a
+  14:53 Full Demo four times with `audio_loudness_failed: non-finite input_i`
+  on a voice track that peaked at -51.05 dBTP, above the -60 dBTP residue
+  bound that the program and decoded-AAC parser keeps (`silentPeakDBTP`).
+  Only `parseVoiceLoudnessMeasurement` drops the bound.
+  `TestFullDemoVoicePrepAcceptsAnUngatedTeamTrackWithAnAudibleClick` and
+  `TestFullDemoVoiceLoudnessWithoutGatedLoudnessIsSilent` pin it.
 
 ### How to diagnose a user's render failure
 
