@@ -1,7 +1,7 @@
 export const APP_NAME = "SocialPro Studio";
 export const DOWNLOAD_URL =
-  "https://github.com/rechedev9/cliphub/releases/download/v5.44.1/ClipHub.Studio.Setup.5.44.1.exe";
-export const RELEASE_VERSION = "v5.44.1";
+  "https://github.com/rechedev9/cliphub/releases/download/v5.44.2/ClipHub.Studio.Setup.5.44.2.exe";
+export const RELEASE_VERSION = "v5.44.2";
 export const INSTALLER_SIZE = "192 MB";
 export const REPO_URL = "https://github.com/rechedev9/cliphub";
 export const SERVICE_CONTACT_URL = "mailto:rechedev@hotmail.com";
