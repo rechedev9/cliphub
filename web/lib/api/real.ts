@@ -12,7 +12,7 @@ import { canHaveRenderState, decideReelReconcile, isDurableAdmissionFailure, job
 import { loadReelIntents, saveReelIntents, videoFromIntent, withAdmissionFailure, DEFAULT_VARIANT, DEFAULT_EDIT_CONFIG, type AdmissionFailure, type ReelIntent } from './reel-store.ts';
 import { buildEditRequest, editConfigsEqual } from './edit-request.ts';
 import { autoShortsTitle, reelIdentity, shouldReuseReelIntent, fullDemoIntentConflict, withAutoShortsCount } from './reel-identity.ts';
-import { applyEffectiveRenderMusic, buildHookVariantOutputs, clearVideoArtifactUrls, hasHookVariants, hydrateVideoFromIntent, type EffectiveRenderMusic } from './render-hydration.ts';
+import { applyEffectiveRenderMusic, buildHookVariantOutputs, clearVideoArtifactUrls, hydrateVideoFromIntent, type EffectiveRenderMusic } from './render-hydration.ts';
 import { dataPlane, type DataPlane } from './dataplane.ts';
 import { uploadForm } from './upload.ts';
 import { parsePublishAssistant, type PublishAssistant } from './publish-assistant.ts';
@@ -26,7 +26,7 @@ import {
   type SeriesSummary,
 } from './jobs-index.ts';
 import { reconcileReels } from './reconcile-batch.ts';
-import { recoveredVideo, recoveryProbes, type RecoveredVideo } from './recovered-renders.ts';
+import { recoveredVideo, recoveryProbes, renderOwnerId, type RecoveredVideo } from './recovered-renders.ts';
 import { importedVideo, importedVideoId, isImportedVideo, parseImportedVideos, type ImportedVideo } from './imported-videos.ts';
 import { ifNoneMatchInit, readConditionalJSON, type ConditionalJSONCache } from './conditional-json.ts';
 import { RecentRead } from './recent-read.ts';
@@ -36,7 +36,7 @@ import { batchItemError, parseRenderView, parseStatusView, type RawRenderView, t
 import { playsSelectionLabel } from '../format.ts';
 import { constrainEditConfig, isLandscapeRecap } from '../reel-brief.ts';
 import { apiFetch } from './edition-fetch.ts';
-import { isLote, loteCardAfterDelete, loteVideoNames } from './auto-shorts.ts';
+import { loteCardAfterDelete, loteVideoNames } from './auto-shorts.ts';
 
 /** Server roster row as returned by /api/demos/{jobId}/roster (steamid64). */
 type RosterPlayer = {
@@ -569,7 +569,7 @@ export class RealApiClient implements ApiClient {
     if (!reel || reel.status !== 'ready') throw new Error('video is not ready for publication');
     const variant = intent ? variantOf(intent) : recovered!.variant;
     const jobId = intent ? intent.jobId : recovered!.jobId;
-    const name = intent ? (await this.resolveArtifactNames(intent, variant))[0] : recovered!.videoName;
+    const name = (await this.currentVideoNames({ jobId, variant, id }))[0];
     if (!name) throw new Error('rendered video artifact is not available');
     const raw = await readJson<unknown>(
       await this.send((dp) => ({
@@ -693,18 +693,12 @@ export class RealApiClient implements ApiClient {
     }
     const intent = this.intents.get(id);
     const recovered = this.recovered.get(id);
-    if (!intent && recovered) {
-      const target = { jobId: recovered.jobId, variant: recovered.variant, id };
-      await this.deleteRenderVideos({ ...target, names: isLote(recovered.video) ? await this.currentLoteNames(target) : [recovered.videoName] });
-      this.recovered.delete(id);
-      return;
-    }
+    const target = intent ? { jobId: intent.jobId, variant: variantOf(intent), id } : recovered && { jobId: recovered.jobId, variant: recovered.variant, id };
+    if (!target) return;
+    const names = await this.currentVideoNames(target);
+    await this.deleteRenderVideos({ ...target, names });
+    this.recovered.delete(id);
     if (!intent) return;
-    const variant = variantOf(intent);
-    const names = isLote(intent)
-      ? await this.currentLoteNames({ jobId: intent.jobId, variant, id })
-      : await this.resolveArtifactNames(intent, variant);
-    await this.deleteRenderVideos({ jobId: intent.jobId, variant, names });
     this.artifactNames.delete(id);
     this.intents.delete(id);
     this.reels.delete(id);
@@ -864,7 +858,8 @@ export class RealApiClient implements ApiClient {
     this.jobGoneTicks.delete(intent.videoId);
     const render = await this.renderForReconcile(intent, job.status, prefetched);
     // Use the editor's real artifact names instead of guessing from segment ids.
-    if (render.videoName) {
+    const owner = renderOwnerId({ jobId: intent.jobId, variant: variantOf(intent) }, render);
+    if (render.videoName && (owner === intent.videoId || !owner || !this.intents.has(owner))) {
       const names: { video: string; videos?: string[]; cover?: string; covers?: string[]; revision?: string; coverVersion?: string } = { video: render.videoName, ...(render.videoNames && render.videoNames.length > 1 ? { videos: render.videoNames } : {}) };
       if (intent.editConfig.fullDemo) names.revision = renderRevisionFromPrefix(render.artifactPrefix, intent.jobId, variantOf(intent));
       if (render.coverNames && render.coverNames.length > 0) {
@@ -876,6 +871,10 @@ export class RealApiClient implements ApiClient {
       }
       if (names.cover) names.coverVersion = render.selectedCovers?.[names.cover]?.updatedAt;
       this.artifactNames.set(intent.videoId, names);
+    } else if (render.videoName) {
+      this.artifactNames.delete(intent.videoId);
+      const previous = this.reels.get(intent.videoId);
+      if (previous) this.reels.set(intent.videoId, clearVideoArtifactUrls(previous));
     }
     // Job/render state would re-derive `record` every tick; the latch holds until an explicit action.
     const latched = this.driveLatch.get(intent.videoId);
@@ -1050,13 +1049,11 @@ export class RealApiClient implements ApiClient {
     }
   }
 
-  private async resolveArtifactNames(intent: ReelIntent, variant: string): Promise<string[]> {
-    if (!hasHookVariants(intent.editConfig)) {
-      const cached = this.artifactNames.get(intent.videoId);
-      if (cached) return [cached.video];
-    }
-    const render = await this.fetchRenderStatus(intent.jobId, variant);
-    return render.videoNames ?? (render.videoName ? [render.videoName] : []);
+  private async currentVideoNames(target: { jobId: string; variant: string; id: string }): Promise<string[]> {
+    const render = await this.fetchRenderStatus(target.jobId, target.variant);
+    if (render.status === 'queued' || render.status === 'rendering') throw new Error('Espera a que termine el render.');
+    if (renderOwnerId(target, render) !== target.id) return [];
+    return render.videoNames ?? [];
   }
 
   /** Job status, failure text/code, and capture progress; null on 404. */

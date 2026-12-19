@@ -482,7 +482,7 @@ Autopilot (Partidas nuevas on Inicio): list_autopilot_matches lists matches disc
 .cliphub package a teammate shared. Storage: storage_usage (also the free disk and, with capture_seconds or
 render_seconds, whether that work fits), list_storage_files,
 rescan_storage_files, reveal_storage_file, delete_storage_file, delete_captures for Full Demo captures and
-set_capture_retention for how many keep theirs.
+set_capture_retention for how many keep theirs. If a demo changed since the scan, rescan and ask the user to confirm the new file.
 generate_short, generate_shorts_batch, render_full_demo, render_stream, render_stream_summary, delete_video, delete_stream,
 delete_stream_video, delete_imported_video, delete_demo, merge_teams, delete_storage_file, delete_captures, set_capture_retention, retry_video, cancel_job, cancel_stream,
 change_video_music, delete_video_version, delete_video_publication, delete_report, delete_team_document, delete_play, delete_lineup, delete_call, delete_pattern, delete_library_series, delete_playlist, delete_voice,

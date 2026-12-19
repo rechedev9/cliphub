@@ -28,11 +28,18 @@ const (
 
 // File is one listed file. Path is absolute; JobID names the Studio job that owns it, if any.
 type File struct {
-	Path    string    `json:"path"`
-	Size    int64     `json:"size_bytes"`
-	ModTime time.Time `json:"modified_at"`
-	Kind    Kind      `json:"kind"`
-	JobID   string    `json:"job_id,omitempty"`
+	identity fs.FileInfo
+	Path     string    `json:"path"`
+	Size     int64     `json:"size_bytes"`
+	ModTime  time.Time `json:"modified_at"`
+	Kind     Kind      `json:"kind"`
+	JobID    string    `json:"job_id,omitempty"`
+}
+
+func (f File) Unchanged() bool {
+	info, err := os.Lstat(f.Path)
+	return err == nil && info.Mode().IsRegular() && f.identity != nil &&
+		info.Size() == f.Size && info.ModTime().Equal(f.ModTime) && os.SameFile(f.identity, info)
 }
 
 // fullDemoVariant is editor.PresetGameplayPOV60, kept here so this package stays a leaf.
@@ -78,7 +85,9 @@ func ScanDemos(roots []string, excluded []string) []File {
 			path := filepath.Join(root, entry.Name())
 			if !entry.IsDir() {
 				if file, ok := demoFile(path, entry); ok {
+					mu.Lock()
 					files = append(files, file)
+					mu.Unlock()
 				}
 				continue
 			}
@@ -229,8 +238,12 @@ func Siblings(videoPath string) []string {
 }
 
 func statFile(path string, kind Kind) (File, bool) {
-	file, _, ok := statFileInfo(path, kind)
-	return file, ok
+	file, info, ok := statFileInfo(path, kind)
+	if !ok || !os.SameFile(info, info) {
+		return File{}, false
+	}
+	file.identity = info
+	return file, true
 }
 
 func statFileInfo(path string, kind Kind) (File, fs.FileInfo, bool) {
