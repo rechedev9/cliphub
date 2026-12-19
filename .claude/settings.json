@@ -23,11 +23,11 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "^(Bash|PowerShell)$",
+        "matcher": "^(Bash|PowerShell|mcp__.*(merge_pull_request|auto_merge).*)$",
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/pr-merge-gate.mjs\"",
+            "command": "input=$(cat); case \"$input\" in *[mM]erge*) printf '%s' \"$input\" | node \"$CLAUDE_PROJECT_DIR/.claude/hooks/pr-merge-gate.mjs\" || exit 2;; esac",
             "timeout": 10
           }
         ]

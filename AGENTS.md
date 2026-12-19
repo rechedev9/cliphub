@@ -103,7 +103,8 @@ it. [ClipMind and the VPS](.claude/rules/clipmind.md).
 Claude reviews and merges its own PRs. `/verify` has already shown that each commit works;
 this step looks for what it breaks.
 
-1. Push the branch, open the PR and run `git fetch origin`.
+1. Push the branch, open the PR and run `git fetch origin`. If the PR fixes a security hole that is
+   already in a release, ask the owner before the first push: the push makes it public.
 2. Start a new subagent, never a fork, and give it only the PR number and this task: run
    `/code-review high <PR number>` with the Skill tool and return the findings. Run from the author
    session, the review can load there and repeat the author's assumptions.
@@ -114,17 +115,25 @@ this step looks for what it breaks.
 5. The repository is public, so never write a security finding on the PR and never pass `--comment`,
    which posts every finding. Tell the owner in the session, and wait for their answer before you
    push the fix when the hole is already in a release.
-
-6. When every finding is fixed or answered and the full checks of [Build and check](#build-and-check)
-   pass on the last commit, record it from the PR's checkout and merge that exact commit:
+6. When every finding is fixed or answered, run `git fetch origin` and bring the branch up to date
+   with `origin/main`. Then pass the full checks of [Build and check](#build-and-check) on the last
+   commit and record it from the PR's checkout:
 
 ```bash
-git rev-parse HEAD > "$(git rev-parse --git-path pr-review)"
+git merge-base --is-ancestor origin/main HEAD &&
+  git rev-parse HEAD >> "$(git rev-parse --git-common-dir)/pr-review"
+```
+
+7. Merge that exact commit in a separate command, because the hook reads the record before the
+   command runs. In a cloud session, where `gh pr` fails, use
+   `gh api -X PUT repos/<owner>/<repo>/pulls/<PR number>/merge -f merge_method=squash -f sha=<commit>`.
+
+```bash
 gh pr merge <PR number> --squash --match-head-commit <that commit, in full>
 ```
 
-One round is enough: later commits may only fix its findings, and a fix that changes the design needs
-a new review. Report the merged commit and what the review found.
+One round is enough: later commits may only fix its findings or bring in `main`, and a fix that
+changes the design needs a new review. Report the merged commit and what the review found.
 
 Ask the owner before you merge, and wait for a yes in the session, when the PR:
 
@@ -149,7 +158,7 @@ Each rule names what enforces it. "Review only" means nothing fails when an agen
 | No new e2e suites, verification scripts, evidence folders or reports; the one test to extend is the `internal/pipeline` golden test. The `cmd/zv/*_e2e_test.go` CLI tests and the smoke and capture-lab scripts under `scripts/` are older than this rule: do not add siblings to them. [Render and the editor](.claude/rules/render-editor.md) | Review only |
 | No CI on pushes or pull requests; the full Go suite runs locally before a PR and a release. [Release](.claude/rules/release.md) | Review only |
 | Before each commit, invoke [`/verify`](.claude/skills/verify/SKILL.md) with the Skill tool to check the staged change, run it when behavior changes and record the tree. | With `CLAUDECODE` set, `.githooks/pre-commit` rejects a missing or mismatched tree ID. The `SessionStart` hook in `.claude/settings.json` sets `core.hooksPath`. |
-| After opening a PR, run [`/code-review`](#pull-request-review) on it once, plus `/security-review` for sensitive areas, and fix or answer every finding before you merge. | `.claude/hooks/pr-merge-gate.mjs` (`PreToolUse` in `.claude/settings.json`) refuses `gh pr merge` in Claude Code unless it pins the recorded commit. That the review ran, and the cases that need the owner, are review only |
+| After opening a PR, run [`/code-review`](#pull-request-review) on it once, plus `/security-review` for sensitive areas, and fix or answer every finding before you merge. | `.claude/hooks/pr-merge-gate.mjs` (`PreToolUse` in `.claude/settings.json`) refuses a merge in Claude Code unless it pins a recorded commit. It stops oversights, not a command built to avoid it. That the review ran, and the cases that need the owner, are review only |
 | A user-visible change is checked by hand in a throwaway Studio profile, never the real `%APPDATA%\cliphub-studio` or the session's `cliphub-studio` MCP; the profile is deleted after. [Verify in Studio](.claude/skills/verify-in-studio/SKILL.md) | Review only |
 | The repository is public: `<user>` and `%APPDATA%`, never tokens, keys, support codes or `agent-session.json` contents | Review only |
 
