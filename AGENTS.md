@@ -105,12 +105,15 @@ this step looks for what it breaks.
 
 1. Push the branch, open the PR and run `git fetch origin`.
 2. Start a new subagent, never a fork, and give it only the PR number and this task: run
-   `/code-review high <PR number> --comment` with the Skill tool and return the findings. Run from
-   the author session, the review can load there and repeat the author's assumptions.
+   `/code-review high <PR number>` with the Skill tool and return the findings. Run from the author
+   session, the review can load there and repeat the author's assumptions.
 3. When the diff touches sign-in, sessions, secrets, the local request guard, workspace sync, the
    updater or the release workflow, run `/security-review` on the branch too.
 4. Check each finding against the code. Fix the confirmed ones in a commit that goes through
-   `/verify`, and answer the others on the PR with the reason.
+   `/verify`, and write on the PR what was found and fixed, or why a finding was dismissed.
+5. The repository is public, so never write a security finding on the PR and never pass `--comment`,
+   which posts every finding. Tell the owner in the session, and wait for their answer before you
+   push the fix when the hole is already in a release.
 
 One round is enough: run the review again only when the fixes change the design. Report the commit
 reviewed and any finding left open. The owner merges.

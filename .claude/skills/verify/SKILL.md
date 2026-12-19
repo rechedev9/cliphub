@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Verify that the staged ClipHub change works, with the checks for the touched files and the real Studio when behavior changes, and record the verified tree for the pre-commit hook. Use before every commit, docs and tests included, or when asked to verify a change.
+description: Verify that the staged ClipHub change works, with the checks for the touched files and a throwaway Studio built from the branch when behavior changes, and record the verified tree for the pre-commit hook. Use before every commit, docs and tests included, or when asked to verify a change.
 ---
 
 # Verify
@@ -23,7 +23,7 @@ Fix and stage failures caused by this change, then repeat affected checks on the
 
 ## Run the change
 
-Passing tests do not show that a feature works. When the change affects what a user sees or the import, capture or render flow, follow [Verify in Studio](../verify-in-studio/SKILL.md): exercise the changed flow and one failure path. For a CLI, MCP or server change, run the affected command, tool or route and read its output. Documentation, tests and refactors without a behavior change skip this section.
+Passing tests do not show that a feature works. When the change affects what a user sees or the import, capture or render flow, follow [Verify in Studio](../verify-in-studio/SKILL.md): exercise the changed flow and one failure path. For a CLI, MCP or server change, run the affected command, tool or route from the branch build and read its output. MCP and orchestrator checks use the branch's `bin\zv-mcp.exe` and Studio on a throwaway profile, as that skill describes, never the session's `cliphub-studio` MCP: it runs the installed version on the real library. Documentation, tests and refactors without a behavior change skip this section.
 
 Run it once on the final state of the change. A later commit repeats it only when it touches the code behind what you checked. If something cannot be run on this PC, report it as not verified; never count it as a pass.
 
