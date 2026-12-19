@@ -229,10 +229,14 @@ func TestKillsAfterTheDeathAreLeftOut(t *testing.T) {
 
 func TestTailStopsBeforeTheNextRound(t *testing.T) {
 	in := testInput(30)
-	in.Round.EndTick = in.Round.Bajas[0].Tick + 60
+	in.Round.EndTick = in.Round.Bajas[0].Tick + 30
 	plan := mustBuild(t, in)
-	if last := plan.Planos[len(plan.Planos)-1]; last.Camera != CameraContraplano || hasNotice(plan, NoticeDeath) {
+	last := plan.Planos[len(plan.Planos)-1]
+	if last.Camera != CameraContraplano || hasNotice(plan, NoticeDeath) {
 		t.Fatalf("last plano = %+v, notices = %+v", last, plan.Notices)
+	}
+	if last.Curve[len(last.Curve)-1].Tick > float64(in.Round.EndTick) || plan.Capture.TickEnd > in.Round.EndTick {
+		t.Fatalf("the video reaches the next round: %+v, capture to %d", last, plan.Capture.TickEnd)
 	}
 }
 
@@ -266,6 +270,14 @@ func TestTrackWithoutTempoUsesTheDefaultGrid(t *testing.T) {
 	plan := mustBuild(t, in)
 	if plan.BPM != DefaultBPM || !hasNotice(plan, NoticeDefaultTempo) {
 		t.Fatalf("bpm = %g, notices = %+v", plan.BPM, plan.Notices)
+	}
+}
+
+func TestTempoAtTheEdgeOfTheRangeIsKept(t *testing.T) {
+	in := testInput(30)
+	in.Options.SongID, in.Track = "song", testTrack(89.998, 31)
+	if plan := mustBuild(t, in); hasNotice(plan, NoticeDefaultTempo) {
+		t.Fatalf("bpm = %g", plan.BPM)
 	}
 }
 

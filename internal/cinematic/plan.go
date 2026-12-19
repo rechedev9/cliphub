@@ -23,6 +23,7 @@ const (
 	tailBeats               = 4
 	slowTailBeats           = 2
 	minTempo, maxTempo      = 90.0, 180.0
+	tempoTolerance          = 1.02
 	impactHalfWidthSeconds  = 0.08
 	impactSpeed             = MinSpeed
 	minMiddleBeatsOfSource  = 0.5
@@ -95,7 +96,7 @@ func (r Round) filmable(bajas []Baja) []Baja {
 }
 
 func beatPeriod(track *Track) (float64, bool) {
-	if track != nil && len(track.BeatTimesSeconds) > 0 && track.BeatPeriodSeconds >= 60/maxTempo && track.BeatPeriodSeconds <= 60/minTempo {
+	if track != nil && len(track.BeatTimesSeconds) > 0 && track.BeatPeriodSeconds*tempoTolerance >= 60/maxTempo && track.BeatPeriodSeconds <= 60/minTempo*tempoTolerance {
 		return track.BeatPeriodSeconds, true
 	}
 	return 60 / DefaultBPM, false
@@ -202,6 +203,10 @@ func tail(group accentGroup, in Input, period float64) []span {
 	if available >= slow {
 		contraplano -= slowTailBeats
 		spans = append(spans, span{camera: CameraPOV, beats: slowTailBeats, from: last, to: last + slow, accent: -1})
+	}
+	if in.Round.EndTick > 0 {
+		room := float64(in.Round.EndTick)/float64(in.TickRate) - group.last
+		contraplano = min(contraplano, max(1, int(room/(period*MinSpeed))))
 	}
 	return append(spans, span{camera: CameraContraplano, beats: contraplano, from: group.last, to: group.last + float64(contraplano)*period*MinSpeed, accent: -1, notice: notice})
 }
@@ -330,6 +335,9 @@ func captureWindow(bajas []Baja, in Input) CaptureWindow {
 	first, last := bajas[0].Tick, bajas[len(bajas)-1].Tick
 	start := max(in.Round.StartTick, first-ticks(captureLeadSeconds))
 	end := last + ticks(captureTailSeconds)
+	if in.Round.EndTick > last {
+		end = min(end, in.Round.EndTick)
+	}
 	window := CaptureWindow{TickStart: start, TickEnd: end, External: []CameraSpan{}}
 	add := func(camera Camera, from, to, baja int) {
 		if to > from {
