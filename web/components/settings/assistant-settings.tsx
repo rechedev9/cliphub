@@ -81,9 +81,9 @@ export function AssistantSettings(): ReactNode {
           <div className="flex flex-wrap gap-2 pt-1">
             <CopyButton
               label="Copiar configuración de Claude Desktop"
-              text={claudeDesktopConfigSnippet(access.mcpPath)}
+              text={claudeDesktopConfigSnippet(access)}
             />
-            <CopyButton label="Copiar comando de Claude Code" text={claudeCodeCommand(access.mcpPath)} />
+            <CopyButton label="Copiar comando de Claude Code" text={claudeCodeCommand(access)} />
           </div>
         ) : null}
       </div>
