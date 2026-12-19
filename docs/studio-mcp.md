@@ -44,12 +44,20 @@ older binaries can still start. Existing commands without the flag keep the full
 the MCP client to use individual tool names for host permissions or existing automation.
 The remote ClipMind server keeps its own catalog.
 
-In compact mode, `search_api` searches the entire Studio catalog. A query returns matching
-read signatures and summarizes actions. Request exact names to get action descriptions and
-JSON input schemas. With no arguments it lists each operation and how to call it.
+With `--compact`, every client gets `search_api`, `run_script`, `read_studio` and `execute_action`.
+Clients that advertise `text/html;profile=mcp-app` in the `mimeTypes` array of the
+`io.modelcontextprotocol/ui` extension also get the interactive tools, waits and their
+dependencies (28 tools in total with the standard Studio catalog). A missing or incompatible
+declaration leaves the four tools. The server checks capabilities independently for each client.
+
+`search_api` searches the entire Studio catalog. A query returns matching read signatures
+and summarizes other operations. Request exact names to get descriptions and JSON input
+schemas for actions and operations marked `read_studio`. With no arguments it lists each
+operation and how to call it.
 
 - Use `run_script` to combine and filter reads. For a complete result, pass the same operation
-  name and arguments to `read_studio`.
+  name and arguments to `read_studio`. Without MCP Apps, use `read_studio` for waits, picker
+  choices and media previews. Ask for the user's choices in chat before starting a render.
 - Use `execute_action` for one action. For example, look up `{"names":["create_job"]}` and
   call `execute_action` with `{"name":"create_job","arguments":{"demo_id":"<demo>","steamid":"<player>"}}`.
   The original handler validates the arguments and asks for approval on the caller's session.

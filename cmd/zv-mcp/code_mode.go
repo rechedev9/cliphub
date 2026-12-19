@@ -62,11 +62,11 @@ func (b *codeBridge) register() {
 	}
 	mcp.AddTool(server, &mcp.Tool{Name: searchAPIName, Annotations: readOnly,
 		Description: description + "Pass query words, or names for exact functions; with neither it lists every function with one line each."},
-		func(ctx context.Context, _ *mcp.CallToolRequest, in searchAPIIn) (*mcp.CallToolResult, any, error) {
+		func(ctx context.Context, req *mcp.CallToolRequest, in searchAPIIn) (*mcp.CallToolResult, any, error) {
 			if err := b.open(ctx); err != nil {
 				return nil, nil, err
 			}
-			text, err := b.search(in)
+			text, err := b.search(in, supportsApps(req.ClientCapabilities()))
 			if err != nil {
 				return nil, nil, err
 			}
@@ -121,6 +121,9 @@ func (b *codeBridge) connect(ctx context.Context) error {
 			b.compact.add(tool)
 		}
 		if reason, ok := refusal(tool); ok {
+			if b.compact != nil && tool.Name != searchAPIName && tool.Name != runScriptName {
+				reason = "check search_api for the call route"
+			}
 			refused[tool.Name] = reason
 			continue
 		}
@@ -178,13 +181,13 @@ func (b *codeBridge) call(ctx context.Context, name string, args map[string]any)
 	return text.String(), nil
 }
 
-func (b *codeBridge) search(in searchAPIIn) (string, error) {
+func (b *codeBridge) search(in searchAPIIn, apps bool) (string, error) {
 	catalog := b.catalog
 	declare := catalog.declare
 	kind := "read-only function"
 	if b.compact != nil {
 		catalog = b.compact.catalog
-		declare = func(tools []declTool) string { return b.compact.describe(b.catalog, tools, len(in.Names) > 0) }
+		declare = func(tools []declTool) string { return b.compact.describe(b.catalog, tools, len(in.Names) > 0, apps) }
 		kind = "operation"
 	}
 	if len(in.Names) > searchNameLimit {
@@ -217,7 +220,7 @@ func (b *codeBridge) search(in searchAPIIn) (string, error) {
 		for _, t := range catalog.Tools {
 			label := t.Name
 			if b.compact != nil {
-				label += " [" + b.compact.route(t.Name) + "]"
+				label += " [" + b.compact.route(t.Name, apps) + "]"
 			}
 			lines = append(lines, label+": "+clip(t.Summary, 110))
 		}

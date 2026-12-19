@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -17,6 +18,12 @@ func compactClient(t *testing.T, server *mcp.Server) *mcp.ClientSession {
 	return connectWith(t, server, nil)
 }
 
+func appsOptions(types any) *mcp.ClientOptions {
+	caps := &mcp.ClientCapabilities{}
+	caps.AddExtension("io.modelcontextprotocol/ui", map[string]any{"mimeTypes": types})
+	return &mcp.ClientOptions{Capabilities: caps}
+}
+
 func TestCompactKeepsAppsAndRoutesEveryOperation(t *testing.T) {
 	server := mcp.NewServer(studioImplementation(), &mcp.ServerOptions{PageSize: 17})
 	registerTools(server, closedStudio(t))
@@ -28,7 +35,8 @@ func TestCompactKeepsAppsAndRoutesEveryOperation(t *testing.T) {
 		}
 		original = append(original, tool)
 	}
-	cs := compactClient(t, server)
+	plain := compactClient(t, server)
+	cs := connectWith(t, server, appsOptions([]string{"text/html", appMIMEType}))
 	visible := map[string]*mcp.Tool{}
 	for tool, err := range cs.Tools(t.Context(), nil) {
 		if err != nil {
@@ -41,8 +49,8 @@ func TestCompactKeepsAppsAndRoutesEveryOperation(t *testing.T) {
 			t.Errorf("missing %s", name)
 		}
 	}
-	if len(visible) >= len(original)/2 {
-		t.Fatal("most tools are still public")
+	if len(visible) != 28 {
+		t.Errorf("unexpected MCP Apps catalog: %d tools", len(visible))
 	}
 	f := codeModeFixture{cs: cs}
 	index, failed := f.text(t, &mcp.CallToolParams{Name: searchAPIName})
@@ -62,6 +70,9 @@ func TestCompactKeepsAppsAndRoutesEveryOperation(t *testing.T) {
 			t.Errorf("missing route %s for %s", route, tool.Name)
 		}
 	}
+	checkPlainCatalog(t, plain, original)
+	checkPlainCatalog(t, connectWith(t, server, appsOptions([]string{"text/html"})), original)
+	checkPlainCatalog(t, connectWith(t, server, appsOptions(appMIMEType)), original)
 	mixed, failed := f.text(t, &mcp.CallToolParams{Name: searchAPIName, Arguments: map[string]any{"names": []string{"list_matches", "create_job", "choose_hud"}}})
 	for _, want := range []string{"list_matches(args:", "create_job [execute_action]", `"demo_id"`, "choose_hud [direct]"} {
 		if failed || !strings.Contains(mixed, want) {
@@ -71,6 +82,73 @@ func TestCompactKeepsAppsAndRoutesEveryOperation(t *testing.T) {
 	guide, err := cs.ReadResource(t.Context(), &mcp.ReadResourceParams{URI: "studio://guide"})
 	if err != nil || len(guide.Contents) != 1 || !strings.Contains(guide.Contents[0].Text, "job_demo_missing") {
 		t.Fatalf("missing guide: %v", err)
+	}
+}
+
+func checkPlainCatalog(t *testing.T, cs *mcp.ClientSession, original []*mcp.Tool) {
+	t.Helper()
+	var names []string
+	for tool, err := range cs.Tools(t.Context(), nil) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		names = append(names, tool.Name)
+	}
+	slices.Sort(names)
+	if !slices.Equal(names, []string{actionName, readName, runScriptName, searchAPIName}) {
+		t.Fatalf("plain catalog: %v", names)
+	}
+	f := codeModeFixture{cs: cs}
+	index, failed := f.text(t, &mcp.CallToolParams{Name: searchAPIName})
+	if failed || strings.Contains(index, "[direct]") {
+		t.Fatal("plain search should route all operations through the four tools")
+	}
+	for _, tool := range original {
+		route := actionName
+		if tool.Annotations != nil && tool.Annotations.ReadOnlyHint {
+			route = runScriptName
+			if strings.HasPrefix(tool.Name, "wait_for_") || strings.HasPrefix(tool.Name, "choose_") || tool.Name == "get_song_audio" || tool.Name == "list_hud_themes" {
+				route = readName
+			}
+		}
+		if !strings.Contains("\n"+index, "\n"+tool.Name+" ["+route+"]") {
+			t.Errorf("missing route %s for %s", route, tool.Name)
+		}
+	}
+}
+
+func TestCompactPickerUsesCallingClientsRoute(t *testing.T) {
+	server := mcp.NewServer(studioImplementation(), nil)
+	registerTools(server, closedStudio(t))
+	plain := compactClient(t, server)
+	apps := connectWith(t, server, appsOptions([]string{appMIMEType}))
+	args := map[string]string{"job_id": "6f1c2a9e-3b7d-4c8a-9e21-5d4b3a2f1e0c"}
+	direct := func() *mcp.CallToolParams {
+		return &mcp.CallToolParams{Name: "choose_hud", Arguments: args}
+	}
+	wrapped := func() *mcp.CallToolParams {
+		return &mcp.CallToolParams{Name: readName, Arguments: map[string]any{"name": "choose_hud", "arguments": args}}
+	}
+	f := codeModeFixture{cs: plain}
+	schema, failed := f.text(t, &mcp.CallToolParams{Name: searchAPIName, Arguments: map[string]any{"names": []string{"choose_hud", "wait_for_job", "generate_short"}}})
+	for _, want := range []string{"choose_hud [read_studio]", "wait_for_job [read_studio]", "generate_short [execute_action]", `"job_id"`, `"segment_ids"`} {
+		if failed || !strings.Contains(schema, want) {
+			t.Fatalf("missing %s", want)
+		}
+	}
+	if r, err := plain.CallTool(t.Context(), direct()); err == nil && !r.IsError {
+		t.Fatal("plain client bypassed read_studio")
+	}
+	a := codeModeFixture{cs: apps}
+	if _, failed := a.text(t, wrapped()); !failed {
+		t.Fatal("interactive client bypassed the picker")
+	}
+	want, failed := a.text(t, direct())
+	if failed || !strings.Contains(want, "plan_full_demo") {
+		t.Fatal(want)
+	}
+	if got, failed := f.text(t, wrapped()); failed || got != want {
+		t.Fatalf("picker fallback lost choices: %s", got)
 	}
 }
 
