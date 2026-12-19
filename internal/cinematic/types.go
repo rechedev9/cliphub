@@ -40,6 +40,7 @@ type Baja struct {
 type Round struct {
 	Number     int
 	StartTick  int
+	EndTick    int
 	DeathTick  int
 	OwnScore   int
 	RivalScore int
@@ -159,6 +160,7 @@ const (
 	NoticeDefaultTempo NoticeCode = "default_tempo"
 	NoticeNoEntry      NoticeCode = "short_entry"
 	NoticeDeath        NoticeCode = "death_after_last"
+	NoticePosthumous   NoticeCode = "kills_after_death"
 )
 
 type Notice struct {

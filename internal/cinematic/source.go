@@ -24,7 +24,8 @@ func (i Intensity) Valid() bool {
 func Rounds(facts recapplan.Facts, plan killplan.Plan) []RoundOption {
 	rounds := []RoundOption{}
 	for _, r := range facts.Rounds {
-		if bajas := roundBajas(r, plan); len(bajas) > 0 {
+		bajas := roundBajas(facts, r, plan)
+		if len(newRound(r, bajas).filmable(bajas)) > 0 {
 			rounds = append(rounds, RoundOption{Round: r.Number, Bajas: len(bajas)})
 		}
 	}
@@ -46,12 +47,9 @@ func InputFor(facts recapplan.Facts, plan killplan.Plan, opts Options) (Input, e
 		if r.Number != opts.Round {
 			continue
 		}
-		round := Round{Number: r.Number, StartTick: r.StartTick, Bajas: roundBajas(r, plan)}
-		if len(round.Bajas) == 0 {
+		round := newRound(r, roundBajas(facts, r, plan))
+		if len(round.filmable(round.Bajas)) == 0 {
 			break
-		}
-		if r.DeathTick != nil {
-			round.DeathTick = *r.DeathTick
 		}
 		round.OwnScore, round.RivalScore, round.ScoreKnown = score(plan.Rounds, r.Number)
 		return Input{DemoSHA256: facts.DemoSHA256, Map: plan.Demo.Map, Player: plan.Target.NameInDemo, TickRate: facts.TickRate, Round: round, Options: opts}, nil
@@ -59,7 +57,25 @@ func InputFor(facts recapplan.Facts, plan killplan.Plan, opts Options) (Input, e
 	return Input{}, fmt.Errorf("round %d: %w", opts.Round, ErrNoBajas)
 }
 
-func roundBajas(r recapplan.RoundFacts, plan killplan.Plan) []Baja {
+func newRound(r recapplan.RoundFacts, bajas []Baja) Round {
+	round := Round{Number: r.Number, StartTick: r.StartTick, EndTick: r.NextStartTick, Bajas: bajas}
+	if r.DeathTick != nil {
+		round.DeathTick = *r.DeathTick
+	}
+	return round
+}
+
+func roundAt(facts recapplan.Facts, tick int) int {
+	number, start := 0, -1
+	for _, r := range facts.Rounds {
+		if r.StartTick <= tick && r.StartTick > start {
+			number, start = r.Number, r.StartTick
+		}
+	}
+	return number
+}
+
+func roundBajas(facts recapplan.Facts, r recapplan.RoundFacts, plan killplan.Plan) []Baja {
 	winner := ""
 	for _, result := range plan.Rounds {
 		if result.Number == r.Number {
@@ -67,11 +83,13 @@ func roundBajas(r recapplan.RoundFacts, plan killplan.Plan) []Baja {
 		}
 	}
 	bajas := []Baja{}
-	for _, k := range r.Kills {
-		if k.Killer.TeamAtKill == k.Victim.TeamAtKill {
-			continue
+	for _, filed := range facts.Rounds {
+		for _, k := range filed.Kills {
+			if k.Killer.TeamAtKill == k.Victim.TeamAtKill || roundAt(facts, k.Tick) != r.Number {
+				continue
+			}
+			bajas = append(bajas, Baja{Tick: k.Tick, Victim: k.Victim.NameInDemo, ClutchVs: k.ClutchVs, ClutchWon: k.ClutchVs > 0 && winner != "" && winner == k.Killer.TeamAtKill})
 		}
-		bajas = append(bajas, Baja{Tick: k.Tick, Victim: k.Victim.NameInDemo, ClutchVs: k.ClutchVs, ClutchWon: k.ClutchVs > 0 && winner != "" && winner == k.Killer.TeamAtKill})
 	}
 	return bajas
 }

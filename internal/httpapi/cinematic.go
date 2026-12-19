@@ -23,7 +23,7 @@ type musicLibrary struct {
 type analysedTrack struct {
 	size     int64
 	modified time.Time
-	track    cinematic.Track
+	track    *cinematic.Track
 }
 
 func (m *musicLibrary) track(ctx context.Context, path, ffmpeg string) (*cinematic.Track, error) {
@@ -34,21 +34,18 @@ func (m *musicLibrary) track(ctx context.Context, path, ffmpeg string) (*cinemat
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if known, ok := m.tracks[path]; ok && known.size == info.Size() && known.modified.Equal(info.ModTime()) {
-		return &known.track, nil
+		return known.track, nil
 	}
 	analysis, err := rhythm.AnalyzeFile(ctx, rhythm.Config{InputPath: path, FFmpegPath: ffmpeg, MinBPM: 90, MaxBPM: 180, MaxBeats: 1024, MaxOnsets: 128})
 	if err != nil {
 		return nil, err
 	}
-	track := cinematic.Track{DurationSeconds: analysis.DurationSeconds, BeatPeriodSeconds: analysis.BeatPeriodSeconds, BeatTimesSeconds: analysis.BeatTimesSeconds}
-	for _, onset := range analysis.StrongOnsets {
-		track.Onsets = append(track.Onsets, cinematic.Onset{TimeSeconds: onset.TimeSeconds, Strength: onset.Strength})
-	}
+	track := cinematic.TrackFrom(analysis)
 	if m.tracks == nil {
 		m.tracks = map[string]analysedTrack{}
 	}
 	m.tracks[path] = analysedTrack{size: info.Size(), modified: info.ModTime(), track: track}
-	return &track, nil
+	return track, nil
 }
 
 func (h *Handlers) GetCinematicPlan(w http.ResponseWriter, r *http.Request) {

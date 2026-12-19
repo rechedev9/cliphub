@@ -210,6 +210,32 @@ func TestDeathAfterTheLastBajaEndsOutsideThePOV(t *testing.T) {
 	}
 }
 
+func TestKillsAfterTheDeathAreLeftOut(t *testing.T) {
+	in := testInput(30, 32, 33)
+	in.Round.DeathTick = in.Round.Bajas[0].Tick + 32
+	plan := mustBuild(t, in)
+	if len(plan.Accents) != 1 || !hasNotice(plan, NoticePosthumous) {
+		t.Fatalf("accents = %+v, notices = %+v", plan.Accents, plan.Notices)
+	}
+	for _, p := range plan.Planos {
+		if p.Camera == CameraPOV && p.Curve[len(p.Curve)-1].Tick > float64(in.Round.DeathTick) {
+			t.Fatalf("POV after the death: %+v", p)
+		}
+	}
+	if title := plan.Cards[1].Title; title != "3K" {
+		t.Fatalf("title = %q, want every baja of the round counted", title)
+	}
+}
+
+func TestTailStopsBeforeTheNextRound(t *testing.T) {
+	in := testInput(30)
+	in.Round.EndTick = in.Round.Bajas[0].Tick + 60
+	plan := mustBuild(t, in)
+	if last := plan.Planos[len(plan.Planos)-1]; last.Camera != CameraContraplano || hasNotice(plan, NoticeDeath) {
+		t.Fatalf("last plano = %+v, notices = %+v", last, plan.Notices)
+	}
+}
+
 func TestMusicPutsAStrongBeatOnTheFirstBaja(t *testing.T) {
 	in := testInput(30, 34)
 	in.Options.SongID, in.Track = "song", testTrack(120, 31)

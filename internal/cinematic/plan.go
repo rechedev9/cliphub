@@ -52,6 +52,8 @@ func Build(in Input) (Plan, error) {
 	}
 	bajas := slices.Clone(in.Round.Bajas)
 	slices.SortStableFunc(bajas, func(a, b Baja) int { return a.Tick - b.Tick })
+	all := bajas
+	bajas = in.Round.filmable(bajas)
 	if len(bajas) == 0 {
 		return Plan{}, ErrNoBajas
 	}
@@ -71,15 +73,25 @@ func Build(in Input) (Plan, error) {
 	if in.Options.SongID != "" && !tempoKnown {
 		plan.Notices = append(plan.Notices, Notice{Code: NoticeDefaultTempo})
 	}
+	if len(bajas) < len(all) {
+		plan.Notices = append(plan.Notices, Notice{Code: NoticePosthumous})
+	}
 	layOut(&plan, spans, groups, period)
 	plan.DurationSeconds = round3(float64(plan.TotalFrames) / OutputFPS)
 	if in.Options.Cards {
-		plan.Cards = cards(plan, in, bajas, period)
+		plan.Cards = cards(plan, in, all, period)
 	}
 	if in.Options.SongID != "" && in.Track != nil {
 		plan.Music = chooseMusic(*in.Track, in.Options.SongID, float64(plan.Accents[0].Frame)/OutputFPS, plan.DurationSeconds)
 	}
 	return plan, nil
+}
+
+func (r Round) filmable(bajas []Baja) []Baja {
+	if r.DeathTick <= 0 {
+		return bajas
+	}
+	return slices.DeleteFunc(slices.Clone(bajas), func(b Baja) bool { return b.Tick > r.DeathTick })
 }
 
 func beatPeriod(track *Track) (float64, bool) {
@@ -170,8 +182,14 @@ func tail(group accentGroup, in Input, period float64) []span {
 	slow := slowTailBeats * period * MinLastSpeed
 	rest := (tailBeats - slowTailBeats) * period
 	available := math.Inf(1)
+	notice := NoticeCode("")
+	if in.Round.EndTick > 0 {
+		available = float64(in.Round.EndTick)/float64(in.TickRate) - last
+	}
 	if in.Round.DeathTick > 0 {
-		available = float64(in.Round.DeathTick)/float64(in.TickRate) - last
+		if death := float64(in.Round.DeathTick)/float64(in.TickRate) - last; death < available {
+			available, notice = death, NoticeDeath
+		}
 	}
 	if available >= slow+rest {
 		return []span{
@@ -185,7 +203,7 @@ func tail(group accentGroup, in Input, period float64) []span {
 		contraplano -= slowTailBeats
 		spans = append(spans, span{camera: CameraPOV, beats: slowTailBeats, from: last, to: last + slow, accent: -1})
 	}
-	return append(spans, span{camera: CameraContraplano, beats: contraplano, from: group.last, to: group.last + float64(contraplano)*period*MinSpeed, accent: -1, notice: NoticeDeath})
+	return append(spans, span{camera: CameraContraplano, beats: contraplano, from: group.last, to: group.last + float64(contraplano)*period*MinSpeed, accent: -1, notice: notice})
 }
 
 func beatsAt(source, speed, period float64) int {

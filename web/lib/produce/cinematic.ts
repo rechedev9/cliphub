@@ -57,6 +57,7 @@ const NOTICE_TEXT = new Map([
   ['default_tempo', 'Sin un tempo claro en la música, los cortes van a 140 BPM.'],
   ['short_entry', 'La primera baja llega muy pronto y no hay tiempo para los planos de entrada.'],
   ['death_after_last', 'El jugador muere poco después de la última baja, así que el final usa un contraplano.'],
+  ['kills_after_death', 'No salen las bajas que hace después de morir, porque ya no hay POV que grabar.'],
 ]);
 
 function record(value: unknown): value is Record<string, unknown> {
