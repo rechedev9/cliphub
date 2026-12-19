@@ -104,10 +104,10 @@ test('builds the Claude snippets with the path escaped for each format', () => {
   // JSON needs every backslash doubled, and reading it back must give the original path.
   assert.ok(desktopSnippet.includes(String.raw`"command": "C:\\Users\\Ana Lopez\\AppData\\Roaming\\cliphub-studio\\mcp\\zv-mcp.exe"`));
   assert.deepEqual(JSON.parse(desktopSnippet), {
-    mcpServers: { 'cliphub-studio': { command: mcpPath } },
+    mcpServers: { 'cliphub-studio': { command: mcpPath, args: ['--compact'] } },
   });
   // A shell command takes the path as typed, quoted because of the space.
-  assert.equal(claudeCodeCommand(mcpPath), `claude mcp add cliphub-studio -- "${mcpPath}"`);
+  assert.equal(claudeCodeCommand(mcpPath), `claude mcp add cliphub-studio -- "${mcpPath}" --compact`);
   assert.ok(!claudeCodeCommand(mcpPath).includes('\\\\'));
 });
 

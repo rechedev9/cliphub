@@ -36,6 +36,28 @@ What a change to the UI or to a tool has to update is in
   before it runs: [Approval](#approval).
 - The user's own assistant subscription pays for the model. Studio adds no API key and no cost.
 
+## Compact catalog
+
+New Claude Desktop and Claude Code configurations copied from Studio pass `--compact`.
+An existing command without the flag still gets the full catalog. Remove the flag and restart
+the MCP client to use individual tool names for host permissions or existing automation.
+The remote ClipMind server keeps its own catalog.
+
+In compact mode, `search_api` searches the entire Studio catalog. A query returns matching
+read signatures and summarizes actions. Request exact names to get action descriptions and
+JSON input schemas. With no arguments it lists each operation and how to call it.
+
+- Use `run_script` to combine and filter reads. For a complete result, pass the same operation
+  name and arguments to `read_studio`.
+- Use `execute_action` for one action. For example, look up `{"names":["create_job"]}` and
+  call `execute_action` with `{"name":"create_job","arguments":{"demo_id":"<demo>","steamid":"<player>"}}`.
+  The original handler validates the arguments and asks for approval on the caller's session.
+  Granting the wrapper permission in the host covers all actions routed through it.
+  Keep per-call confirmation enabled when reviewing each action in the host.
+- Call tools marked `direct` by name. These include Studio status, waits, interactive views and
+  the tools those views call. The complete workflow guide is available at `studio://guide`.
+  Use the routes returned by `search_api` for the operation names in the guide.
+
 ## Architecture
 
 ```
@@ -474,7 +496,9 @@ Scripts (Code Mode), Studio over stdio only:
 
 | Tool | What it does |
 | --- | --- |
-| `search_api` | TypeScript declarations of the functions `run_script` can call: arguments, the shared `Scope` filters declared once, and the shape of each answer from its output schema. `query` declares the 6 best matches and names the rest, `names` declares up to 10 exact functions, and neither lists every function with one line |
+| `execute_action` | Compact only. Routes one action to its Studio handler with the original session, validation and approvals |
+| `read_studio` | Compact only. Returns the complete result of a single read outside the script size limit |
+| `search_api` | Compact mode also indexes direct tools and actions as described in [Compact catalog](#compact-catalog). TypeScript declarations of the functions `run_script` can call: arguments, the shared `Scope` filters declared once, and the shape of each answer from its output schema. `query` declares the 6 best matches and names the rest, `names` declares up to 10 exact functions, and neither lists every function with one line |
 | `run_script` | Runs one JavaScript async arrow function in goja, inside `zv-mcp`, and returns only its result. `studio.<tool>(args)` calls the same handlers through an in-memory MCP session, so validation and errors match a normal call. Only tools with `readOnlyHint` are there; `wait_for_*`, `choose_*` and the script tools themselves throw. Limits: 60 s, 40 calls, 20 KB of code, a 64 KB result and 256 MiB of heap growth; no file, network, console, ArrayBuffer or typed arrays, `repeat`, `padStart` and `padEnd` stop at 16M characters, and every `Array.prototype` method and `Array.from` refuse more than 4M items, since one such native call would land before the heap check. On Windows `zv-mcp` also runs in a job object, so a native call nothing above catches (such as `JSON.stringify` of a huge sparse array) cannot freeze the PC: at 2 GiB committed the job notifies `zv-mcp`, which writes one line to stderr and ends with exit code 3. A hard cap at 3 GiB backs the notice up. The notice comes first because a Go allocation that fails at a hard cap can leave the process hanging for minutes before it exits |
 
 The script tools are not in remote mode: a nested call loses the request's ClipMind key.

@@ -24,8 +24,8 @@ const (
 const refuseNotReadOnly = "it changes Studio or asks the user; call it as a normal tool"
 
 type searchAPIIn struct {
-	Query string   `json:"query,omitempty" jsonschema:"words to look for in tool names and descriptions, such as \"team grenades\"; returns the TypeScript of the best matches"`
-	Names []string `json:"names,omitempty" jsonschema:"exact studio function names to declare, up to 10, instead of query"`
+	Query string   `json:"query,omitempty" jsonschema:"words to look for in tool names and descriptions, such as \"team grenades\""`
+	Names []string `json:"names,omitempty" jsonschema:"exact Studio operation names to look up, up to 10, instead of query"`
 }
 
 type runScriptIn struct {
@@ -44,15 +44,24 @@ type codeBridge struct {
 	session *mcp.ClientSession
 	catalog declCatalog
 	refused map[string]string
+	compact *compactCatalog
 }
 
 func registerCodeTools(server *mcp.Server) {
 	b := &codeBridge{server: server}
+	b.register()
+}
+
+func (b *codeBridge) register() {
+	server := b.server
 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true}
 
+	description := "Find the read-only Studio functions that run_script can call and get their TypeScript declarations: arguments, the shared Scope filters and the shape of what each returns. "
+	if b.compact != nil {
+		description = "Discover Studio reads (run_script), actions (execute_action) and direct tools. Use names for exact action input schemas. "
+	}
 	mcp.AddTool(server, &mcp.Tool{Name: searchAPIName, Annotations: readOnly,
-		Description: "Find the read-only Studio functions that run_script can call and get their TypeScript declarations: arguments, the shared Scope filters and the shape of what each returns. " +
-			"Pass query words, or names for exact functions; with neither it lists every function with one line each."},
+		Description: description + "Pass query words, or names for exact functions; with neither it lists every function with one line each."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in searchAPIIn) (*mcp.CallToolResult, any, error) {
 			if err := b.open(ctx); err != nil {
 				return nil, nil, err
@@ -91,18 +100,25 @@ func (b *codeBridge) open(ctx context.Context) error {
 
 func (b *codeBridge) connect(ctx context.Context) error {
 	serverT, clientT := mcp.NewInMemoryTransports()
-	if _, err := b.server.Connect(context.WithoutCancel(ctx), serverT, nil); err != nil {
+	ss, err := b.server.Connect(context.WithoutCancel(ctx), serverT, nil)
+	if err != nil {
 		return fmt.Errorf("open the script session: %w", err)
 	}
 	cs, err := mcp.NewClient(&mcp.Implementation{Name: runScriptName, Version: version}, nil).Connect(context.WithoutCancel(ctx), clientT, nil)
 	if err != nil {
 		return fmt.Errorf("open the script session: %w", err)
 	}
+	if b.compact != nil {
+		b.compact.internal = ss
+	}
 	var scriptable []*mcp.Tool
 	refused := map[string]string{}
 	for tool, err := range cs.Tools(context.WithoutCancel(ctx), nil) {
 		if err != nil {
 			return fmt.Errorf("list the script tools: %w", err)
+		}
+		if b.compact != nil {
+			b.compact.add(tool)
 		}
 		if reason, ok := refusal(tool); ok {
 			refused[tool.Name] = reason
@@ -163,6 +179,14 @@ func (b *codeBridge) call(ctx context.Context, name string, args map[string]any)
 }
 
 func (b *codeBridge) search(in searchAPIIn) (string, error) {
+	catalog := b.catalog
+	declare := catalog.declare
+	kind := "read-only function"
+	if b.compact != nil {
+		catalog = b.compact.catalog
+		declare = func(tools []declTool) string { return b.compact.describe(b.catalog, tools, len(in.Names) > 0) }
+		kind = "operation"
+	}
 	if len(in.Names) > searchNameLimit {
 		return "", fmt.Errorf("names takes at most %d functions", searchNameLimit)
 	}
@@ -173,7 +197,7 @@ func (b *codeBridge) search(in searchAPIIn) (string, error) {
 		var tools []declTool
 		var unknown []string
 		for _, name := range in.Names {
-			if t, ok := b.catalog.tool(name); ok {
+			if t, ok := catalog.tool(name); ok {
 				tools = append(tools, t)
 				continue
 			}
@@ -182,25 +206,29 @@ func (b *codeBridge) search(in searchAPIIn) (string, error) {
 		if len(tools) == 0 {
 			return strings.Join(unknown, "\n") + "\n", nil
 		}
-		text := b.catalog.declare(tools)
+		text := declare(tools)
 		if len(unknown) > 0 {
 			text += "\n" + strings.Join(unknown, "\n") + "\n"
 		}
 		return text, nil
 	}
 	if strings.TrimSpace(in.Query) == "" {
-		lines := make([]string, 0, len(b.catalog.Tools))
-		for _, t := range b.catalog.Tools {
-			lines = append(lines, t.Name+": "+clip(t.Summary, 110))
+		lines := make([]string, 0, len(catalog.Tools))
+		for _, t := range catalog.Tools {
+			label := t.Name
+			if b.compact != nil {
+				label += " [" + b.compact.route(t.Name) + "]"
+			}
+			lines = append(lines, label+": "+clip(t.Summary, 110))
 		}
 		return strings.Join(lines, "\n") + "\n", nil
 	}
-	ranked := b.rank(in.Query)
+	ranked := catalog.rank(in.Query)
 	if len(ranked) == 0 {
-		return "", fmt.Errorf("no read-only function matches %q; call search_api without query for the full list", clip(in.Query, 60))
+		return "", fmt.Errorf("no %s matches %q; call search_api without query for the full list", kind, clip(in.Query, 60))
 	}
 	shown := ranked[:min(searchExpand, len(ranked))]
-	text := b.catalog.declare(shown)
+	text := declare(shown)
 	if rest := ranked[len(shown):]; len(rest) > 0 {
 		names := make([]string, 0, searchMoreLimit)
 		for _, t := range rest[:min(searchMoreLimit, len(rest))] {
@@ -218,14 +246,14 @@ func (b *codeBridge) unknownName(name string) string {
 	return fmt.Sprintf("%s is not a Studio function", clip(name, 60))
 }
 
-func (b *codeBridge) rank(query string) []declTool {
+func (catalog declCatalog) rank(query string) []declTool {
 	words := strings.FieldsFunc(strings.ToLower(query), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
 	type scored struct {
 		tool  declTool
 		score int
 	}
 	var hits []scored
-	for _, t := range b.catalog.Tools {
+	for _, t := range catalog.Tools {
 		name, summary := strings.ToLower(t.Name), strings.ToLower(t.Summary)
 		score := 0
 		for _, w := range words {

@@ -18,6 +18,7 @@ var version = "dev"
 func main() {
 	// stdout carries the protocol, so diagnostics go to stderr.
 	log.SetOutput(os.Stderr)
+	compact := flag.Bool("compact", false, "show the compact Studio tool catalog over stdio")
 	listen := flag.String("listen", "", "serve a ClipMind workspace over MCP's HTTP transport at this address, instead of Studio over stdio")
 	upstream := flag.String("upstream", os.Getenv("CLIPMIND_URL"), "the ClipMind server, for --listen")
 	flag.Parse()
@@ -30,8 +31,12 @@ func main() {
 		return
 	}
 
+	instructions := serverInstructions
+	if *compact {
+		instructions = compactInstructions
+	}
 	server := mcp.NewServer(studioImplementation(), &mcp.ServerOptions{
-		Instructions: serverInstructions,
+		Instructions: instructions,
 	})
 	server.AddReceivingMiddleware(recoverPanics, pinNegotiatedVersion)
 	s := newStudio()
@@ -40,7 +45,13 @@ func main() {
 	if err := limitProcessMemory(maxProcessMemory); err != nil {
 		log.Printf("zv-mcp: scripts run without the process memory cap: %v", err)
 	}
-	registerCodeTools(server)
+	if *compact {
+		if err := registerCompactTools(ctx, server); err != nil {
+			log.Fatalf("zv-mcp: compact catalog: %v", err)
+		}
+	} else {
+		registerCodeTools(server)
+	}
 	if err := server.Run(ctx, &mcp.StdioTransport{}); err != nil && ctx.Err() == nil {
 		log.Fatalf("zv-mcp: %v", err)
 	}

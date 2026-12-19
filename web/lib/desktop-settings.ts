@@ -128,12 +128,12 @@ export function teamSpeakInstallError(value: unknown): string | null {
 
 /** The Claude Desktop config block that registers the bundled server. */
 export function claudeDesktopConfigSnippet(mcpPath: string): string {
-  return JSON.stringify({ mcpServers: { 'cliphub-studio': { command: mcpPath } } }, null, 2);
+  return JSON.stringify({ mcpServers: { 'cliphub-studio': { command: mcpPath, args: ['--compact'] } } }, null, 2);
 }
 
 /** The Claude Code command that registers the bundled server. */
 export function claudeCodeCommand(mcpPath: string): string {
-  return `claude mcp add cliphub-studio -- "${mcpPath}"`;
+  return `claude mcp add cliphub-studio -- "${mcpPath}" --compact`;
 }
 
 /**
