@@ -43,7 +43,7 @@ func registerCompactTools(ctx context.Context, server *mcp.Server) error {
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, c.invoke)
 	server.AddResource(&mcp.Resource{URI: "studio://guide", Name: "Studio workflows", MIMEType: "text/plain"},
 		func(context.Context, *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
-			return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{URI: "studio://guide", MIMEType: "text/plain", Text: serverInstructions}}}, nil
+			return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{URI: "studio://guide", MIMEType: "text/plain", Text: serverInstructions + cinematicInstructions()}}}, nil
 		})
 	return nil
 }
