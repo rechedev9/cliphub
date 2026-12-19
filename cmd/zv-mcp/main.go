@@ -31,7 +31,7 @@ func main() {
 	}
 
 	server := mcp.NewServer(studioImplementation(), &mcp.ServerOptions{
-		Instructions: serverInstructions,
+		Instructions: serverInstructions + cinematicInstructions(),
 	})
 	server.AddReceivingMiddleware(recoverPanics, pinNegotiatedVersion)
 	s := newStudio()

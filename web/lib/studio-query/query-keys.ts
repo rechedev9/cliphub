@@ -55,6 +55,7 @@ export const studioQueryKeys = {
     recapClips: (jobId: string) => ['demos', 'detail', jobId, 'recap-clips'] as const,
     deathClips: (jobId: string) => ['demos', 'detail', jobId, 'death-clips'] as const,
     faceitScoreboard: (jobId: string) => ['demos', 'detail', jobId, 'faceit-scoreboard'] as const,
+    cinematicPlan: (jobId: string, options: object) => ['demos', 'detail', jobId, 'cinematic-plan', options] as const,
     fullDemoPlan: (jobId: string) => ['demos', 'detail', jobId, 'full-demo-plan'] as const,
     fullDemoCameraCandidates: (jobId: string) => ['demos', 'detail', jobId, 'full-demo-camera'] as const,
     versions: (jobId: string, variant: string) => ['demos', 'detail', jobId, 'versions', variant] as const,

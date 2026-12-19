@@ -27,7 +27,7 @@ var songAudioExts = []string{".m4a", ".mp3", ".ogg", ".opus", ".wav", ".aac"}
 // songs API serving an empty catalog.
 func WithMusicDir(dir string) Option {
 	return func(h *Handlers) {
-		h.musicDir = dir
+		h.music.dir = dir
 	}
 }
 
@@ -57,10 +57,10 @@ type catalogTrack struct {
 // loadMusicCatalog reads <musicDir>/catalog.json. The bool reports whether a
 // usable catalog was found, so callers can fall back to a bare directory scan.
 func (h *Handlers) loadMusicCatalog() ([]catalogTrack, bool) {
-	if h.musicDir == "" {
+	if h.music.dir == "" {
 		return nil, false
 	}
-	raw, err := os.ReadFile(filepath.Join(h.musicDir, "catalog.json"))
+	raw, err := os.ReadFile(filepath.Join(h.music.dir, "catalog.json"))
 	if err != nil {
 		return nil, false
 	}
@@ -70,7 +70,7 @@ func (h *Handlers) loadMusicCatalog() ([]catalogTrack, bool) {
 	if err := json.Unmarshal(raw, &doc); err != nil {
 		// The file exists but is malformed; warn (not silent) and fall back to a
 		// bare directory scan so a broken catalog doesn't hide dropped-in tracks.
-		log.Printf("songs: ignoring malformed %s: %v", filepath.Join(h.musicDir, "catalog.json"), err)
+		log.Printf("songs: ignoring malformed %s: %v", filepath.Join(h.music.dir, "catalog.json"), err)
 		return nil, false
 	}
 	if len(doc.Tracks) == 0 {
@@ -82,11 +82,11 @@ func (h *Handlers) loadMusicCatalog() ([]catalogTrack, bool) {
 // resolveSongFile returns the on-disk path of the first audio file for id, or ""
 // when none exists. id must already match songIDPattern.
 func (h *Handlers) resolveSongFile(id string) string {
-	if h.musicDir == "" || !songIDPattern.MatchString(id) {
+	if h.music.dir == "" || !songIDPattern.MatchString(id) {
 		return ""
 	}
 	for _, ext := range songAudioExts {
-		p := filepath.Join(h.musicDir, id+ext)
+		p := filepath.Join(h.music.dir, id+ext)
 		// #nosec G703 -- id is restricted by songIDPattern to a separator-free artifact token.
 		if info, err := os.Stat(p); err == nil && !info.IsDir() {
 			return p
@@ -128,10 +128,10 @@ func (h *Handlers) ListSongs(w http.ResponseWriter, r *http.Request) {
 // scanSongs lists every audio file in the music directory as a bare song.
 func (h *Handlers) scanSongs() []song {
 	songs := []song{}
-	if h.musicDir == "" {
+	if h.music.dir == "" {
 		return songs
 	}
-	entries, err := os.ReadDir(h.musicDir)
+	entries, err := os.ReadDir(h.music.dir)
 	if err != nil {
 		return songs
 	}

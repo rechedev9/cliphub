@@ -35,8 +35,8 @@ export const PRODUCE_SHORT_CTA = 'Crear Short';
 export const PRODUCE_SUMMARY_TITLE = 'Prepara tu resumen';
 export const PRODUCE_SUMMARY_CTA = 'Crear resumen';
 
-/** The two long videos of one player, by their `?video=` value. */
-export const LONG_VIDEO_KIND_LABEL = { partida: 'Partida entera', resumen: 'Resumen' } as const;
+/** The long videos of one player, by their `?video=` value. */
+export const LONG_VIDEO_KIND_LABEL = { partida: 'Partida entera', resumen: 'Resumen', cinematica: 'Cinemática' } as const;
 export const PRODUCE_SUMMARY_NO_KILLS = {
   title: 'Sin kills para el resumen',
   description: 'Este jugador no hace ninguna kill en la partida, así que el resumen no tendría jugadas. Prepara la partida entera o elige a otro jugador.',

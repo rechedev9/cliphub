@@ -152,7 +152,7 @@ type Handlers struct {
 	streamFFmpeg               string
 	playScans                  streamPlayScans
 	summaries                  streamSummaries
-	musicDir                   string
+	music                      musicLibrary
 	capabilities               Capabilities
 	preflightMu                sync.Mutex
 	preflight                  *capturepreflight.Checker
