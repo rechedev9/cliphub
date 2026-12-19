@@ -104,8 +104,9 @@ Claude reviews every PR before the owner does. `/verify` has already shown that 
 this step looks for what it breaks.
 
 1. Push the branch, open the PR and run `git fetch origin`.
-2. Run `/code-review high <PR number> --comment` with the Skill tool. Pass the PR number: without a
-   target, some models skip commits that are already pushed.
+2. Start a new subagent, never a fork, and give it only the PR number and this task: run
+   `/code-review high <PR number> --comment` with the Skill tool and return the findings. Run from
+   the author session, the review can load there and repeat the author's assumptions.
 3. When the diff touches sign-in, sessions, secrets, the local request guard, workspace sync, the
    updater or the release workflow, run `/security-review` on the branch too.
 4. Check each finding against the code. Fix the confirmed ones in a commit that goes through
