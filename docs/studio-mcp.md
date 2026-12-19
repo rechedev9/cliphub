@@ -39,7 +39,8 @@ What a change to the UI or to a tool has to update is in
 ## Compact catalog
 
 New Claude Desktop and Claude Code configurations copied from Studio pass `--compact`.
-An existing command without the flag still gets the full catalog. Remove the flag and restart
+If Studio cannot replace a previous copy of the server, the snippets omit the flag so that
+older binaries can still start. Existing commands without the flag keep the full catalog. Remove the flag and restart
 the MCP client to use individual tool names for host permissions or existing automation.
 The remote ClipMind server keeps its own catalog.
 

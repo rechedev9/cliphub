@@ -57,6 +57,7 @@ export type StudioAssistantAccess = {
   autoApproveDeletes: boolean;
   /** Absolute path of the stable zv-mcp copy under userData that an assistant launches. */
   mcpPath: string;
+  mcpCompact: boolean;
 };
 
 export type StudioAssistantUpdate = {
@@ -116,6 +117,7 @@ export function parseAssistantAccess(value: unknown): StudioAssistantAccess | nu
     autoApproveStarts: value.autoApproveStarts === true,
     autoApproveDeletes: value.autoApproveDeletes === true,
     mcpPath: value.mcpPath,
+    mcpCompact: value.mcpCompact === true,
   };
 }
 
@@ -127,13 +129,14 @@ export function teamSpeakInstallError(value: unknown): string | null {
 }
 
 /** The Claude Desktop config block that registers the bundled server. */
-export function claudeDesktopConfigSnippet(mcpPath: string): string {
-  return JSON.stringify({ mcpServers: { 'cliphub-studio': { command: mcpPath, args: ['--compact'] } } }, null, 2);
+export function claudeDesktopConfigSnippet({ mcpPath, mcpCompact }: Pick<StudioAssistantAccess, 'mcpPath' | 'mcpCompact'>): string {
+  const server = { command: mcpPath, args: mcpCompact ? ['--compact'] : undefined };
+  return JSON.stringify({ mcpServers: { 'cliphub-studio': server } }, null, 2);
 }
 
 /** The Claude Code command that registers the bundled server. */
-export function claudeCodeCommand(mcpPath: string): string {
-  return `claude mcp add cliphub-studio -- "${mcpPath}" --compact`;
+export function claudeCodeCommand({ mcpPath, mcpCompact }: Pick<StudioAssistantAccess, 'mcpPath' | 'mcpCompact'>): string {
+  return `claude mcp add cliphub-studio -- "${mcpPath}"${mcpCompact ? ' --compact' : ''}`;
 }
 
 /**

@@ -83,14 +83,14 @@ test('rejects a malformed optional assistant operation', () => {
 
 test('reads an assistant access reply and refuses a failure reply', () => {
   const mcpPath = String.raw`C:\Users\Ana\AppData\Roaming\cliphub-studio\mcp\zv-mcp.exe`;
-  assert.deepEqual(parseAssistantAccess({ enabled: true, mcpPath }), { enabled: true, autoApproveStarts: false, autoApproveDeletes: false, mcpPath });
+  assert.deepEqual(parseAssistantAccess({ enabled: true, mcpPath }), { enabled: true, autoApproveStarts: false, autoApproveDeletes: false, mcpCompact: false, mcpPath });
   assert.deepEqual(
-    parseAssistantAccess({ enabled: true, autoApproveStarts: true, autoApproveDeletes: true, mcpPath }),
-    { enabled: true, autoApproveStarts: true, autoApproveDeletes: true, mcpPath },
+    parseAssistantAccess({ enabled: true, autoApproveStarts: true, autoApproveDeletes: true, mcpCompact: true, mcpPath }),
+    { enabled: true, autoApproveStarts: true, autoApproveDeletes: true, mcpCompact: true, mcpPath },
   );
   assert.deepEqual(
     parseAssistantAccess({ enabled: false, autoApproveStarts: 'yes', autoApproveDeletes: 1, mcpPath }),
-    { enabled: false, autoApproveStarts: false, autoApproveDeletes: false, mcpPath },
+    { enabled: false, autoApproveStarts: false, autoApproveDeletes: false, mcpCompact: false, mcpPath },
   );
   assert.equal(parseAssistantAccess({ ok: false, error: 'No se pudo guardar.' }), null);
   assert.equal(parseAssistantAccess({ enabled: 'yes', mcpPath }), null);
@@ -100,15 +100,28 @@ test('reads an assistant access reply and refuses a failure reply', () => {
 
 test('builds the Claude snippets with the path escaped for each format', () => {
   const mcpPath = String.raw`C:\Users\Ana Lopez\AppData\Roaming\cliphub-studio\mcp\zv-mcp.exe`;
-  const desktopSnippet = claudeDesktopConfigSnippet(mcpPath);
+  const launch = { mcpPath, mcpCompact: true };
+  const desktopSnippet = claudeDesktopConfigSnippet(launch);
   // JSON needs every backslash doubled, and reading it back must give the original path.
   assert.ok(desktopSnippet.includes(String.raw`"command": "C:\\Users\\Ana Lopez\\AppData\\Roaming\\cliphub-studio\\mcp\\zv-mcp.exe"`));
   assert.deepEqual(JSON.parse(desktopSnippet), {
     mcpServers: { 'cliphub-studio': { command: mcpPath, args: ['--compact'] } },
   });
   // A shell command takes the path as typed, quoted because of the space.
-  assert.equal(claudeCodeCommand(mcpPath), `claude mcp add cliphub-studio -- "${mcpPath}" --compact`);
-  assert.ok(!claudeCodeCommand(mcpPath).includes('\\\\'));
+  assert.equal(claudeCodeCommand(launch), `claude mcp add cliphub-studio -- "${mcpPath}" --compact`);
+  assert.ok(!claudeCodeCommand(launch).includes('\\\\'));
+});
+
+test('a stale server or older desktop keeps the original launch command', () => {
+  const mcpPath = 'zv-mcp.exe';
+  for (const mcpCompact of [false, undefined, 'true']) {
+    const launch = parseAssistantAccess({ enabled: true, mcpPath, mcpCompact });
+    assert.ok(launch);
+    assert.deepEqual(JSON.parse(claudeDesktopConfigSnippet(launch)), {
+      mcpServers: { 'cliphub-studio': { command: mcpPath } },
+    });
+    assert.equal(claudeCodeCommand(launch), 'claude mcp add cliphub-studio -- "zv-mcp.exe"');
+  }
 });
 
 test('teamSpeakInstallError shows the main process reason or a generic one', () => {

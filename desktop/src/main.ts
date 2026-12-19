@@ -240,11 +240,11 @@ const APP_UPDATE_START_DELAY_MS = 8_000;
 const APP_UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
 // The path an assistant is told to launch; the bundled one only if the stable copy cannot exist.
-let assistantMcpPath = stableMcpExe;
+let assistantMcp = { mcpPath: stableMcpExe, mcpCompact: false };
 
 function refreshStableMcp(): void {
   const stable = syncStableMcp({ source: mcpExe, target: stableMcpExe });
-  assistantMcpPath = stable.path;
+  assistantMcp = { mcpPath: stable.path, mcpCompact: stable.problem === null || stable.path === mcpExe };
   if (stable.problem !== null) logLine(`[agent] ${stable.problem}\n`);
 }
 
@@ -785,7 +785,7 @@ function registerStudioSettingsIPC(): void {
       return handleStartupSettingsAction(request, autopilotRuntime.startupSettings);
     }
     if (request.action === 'assistant-status') {
-      return { ...readAgentAccess(agentAccessFile), mcpPath: assistantMcpPath };
+      return { ...readAgentAccess(agentAccessFile), ...assistantMcp };
     }
     if (request.action === 'assistant-update') {
       const access = nextAgentAccess(readAgentAccess(agentAccessFile), request);
@@ -796,7 +796,7 @@ function registerStudioSettingsIPC(): void {
         logLine(`[agent] could not save assistant access: ${String(error)}\n`);
         return settingsFailure('No se pudo guardar el acceso de asistentes.');
       }
-      return { ...access, mcpPath: assistantMcpPath };
+      return { ...access, ...assistantMcp };
     }
     if (request.action === 'playback-info') {
       const read = readPlaybackInfo(
