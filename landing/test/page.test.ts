@@ -70,7 +70,7 @@ test("the page calls the app Fragor Studio", () => {
   assert.equal(constant("APP_NAME"), "Fragor Studio");
   const file = constant("DOWNLOAD_URL").split("/").at(-1) ?? "";
   assert.ok(html.includes("<code>" + file + "</code>"));
-  const text = html.replaceAll(file, "").replace(/https:\/\/[^"'\s<\\]+|\/brand\/cliphub-mark\.svg/g, "");
+  const text = html.replaceAll(file, "").replace(/https:\/\/[^"'\s<\\]+/g, "");
   assert.doesNotMatch(text, /clip ?hub/i);
 });
 

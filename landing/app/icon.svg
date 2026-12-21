@@ -1,7 +1,3 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" role="img" aria-label="Fragor Studio">
-  <rect width="1000" height="1000" rx="200" fill="#0F1114"/>
-  <g transform="translate(500 500) scale(1.3) translate(-500 -500)">
-    <path d="M685.8 667.3A250 250 0 1 1 685.8 332.7" fill="none" stroke="#F2EFE8" stroke-width="132"/>
-    <path d="M418 352 418 648 700 500Z" fill="#FF5A1F"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Fragor Studio">
+  <rect width="100" height="100" rx="20" fill="#111315"/><g transform="translate(50 50) scale(.72) translate(-54.5 -50)"><path d="M22.4 8L70.4 8L65.6 32L43.6 32L41.6 42L55.6 42L51 65L37 65L31.6 92L5.6 92z" fill="#F4F1EA"/><path d="M77.4 8L96.4 8L91.6 32L72.6 32zM62.6 42L72.6 42L68 65L58 65z" fill="#FF5A1F"/></g>
 </svg>

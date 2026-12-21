@@ -1,4 +1,4 @@
--- ClipHub Studio boot animation: 64x64 pixel art, 48 frames at 24 fps, one seamless loop.
+-- Fragor Studio boot animation: 64x64 pixel art, 48 frames at 24 fps, one seamless loop.
 -- Aseprite.exe -b --script-param out=<folder> --script loading.lua (Steam build: Start-Process -Wait) writes
 -- loading.aseprite and loading-sheet.png, which loading.html inlines as a base64 data URL.
 local p = app.params
@@ -11,28 +11,30 @@ local function hex(h)
 end
 local PAPER, SIGNAL = hex("f2efe8"), hex("ff5a1f")
 
-local K = S / 896
-local function art(v) return (v - 52) * K end
-local CX, CY = art(500), art(500)
-local R_IN, R_OUT = (250 - 66) * K, (250 + 66) * K
-local GAP = math.rad(42)
-
-local function inC(x, y)
-  local dx, dy = x - CX, y - CY
-  local d = math.sqrt(dx * dx + dy * dy)
-  if d < R_IN or d > R_OUT then return false end
-  return math.abs(math.atan(dy, dx)) >= GAP
+local K = S / 120
+local function art(x, y) return { (x + 5) * K, (y + 10) * K } end
+local function lean(x, y) return x + (50 - y) * 0.2 end
+local function shape(points)
+  local out = {}
+  for i, q in ipairs(points) do out[i] = art(lean(q[1], q[2]), q[2]) end
+  return out
 end
+local function bar(x1, x2, y1, y2) return shape { { x1, y1 }, { x2, y1 }, { x2, y2 }, { x1, y2 } } end
 
-local T0 = { { art(418), art(352) }, { art(418), art(648) }, { art(700), art(500) } }
-local function inTri(x, y, shift)
-  local pos, neg = false, false
-  for i = 1, 3 do
-    local a, b = T0[i], T0[i % 3 + 1]
-    local cr = (b[1] - a[1]) * (y - a[2]) - (b[2] - a[2]) * (x - shift - a[1])
-    if cr > 0 then pos = true elseif cr < 0 then neg = true end
+local STEM = shape { { 14, 8 }, { 58, 8 }, { 58, 31 }, { 38, 31 }, { 38, 42 }, { 50, 42 }, { 50, 64 }, { 38, 64 }, { 38, 92 }, { 14, 92 } }
+local SHOTS = {
+  { shape = bar(63, 75, 8, 31), reach = 1 }, { shape = bar(80, 87, 8, 31), reach = 2 }, { shape = bar(92, 96, 8, 31), reach = 4 },
+  { shape = bar(55, 64, 42, 64), reach = 1 }, { shape = bar(69, 74, 42, 64), reach = 2 },
+}
+
+local function inside(poly, x, y)
+  local hit, j = false, #poly
+  for i = 1, #poly do
+    local a, b = poly[i], poly[j]
+    if (a[2] > y) ~= (b[2] > y) and x < (b[1] - a[1]) * (y - a[2]) / (b[2] - a[2]) + a[1] then hit = not hit end
+    j = i
   end
-  return not (pos and neg)
+  return hit
 end
 
 local SS = 4
@@ -46,10 +48,10 @@ local function coverage(x, y, test)
   return hits / (SS * SS)
 end
 
-local cmask = {}
+local stem = {}
 for y = 0, S - 1 do
   for x = 0, S - 1 do
-    if coverage(x, y, inC) >= 0.5 then cmask[y * S + x] = true end
+    if coverage(x, y, function(px, py) return inside(STEM, px, py) end) >= 0.5 then stem[y * S + x] = true end
   end
 end
 
@@ -59,16 +61,20 @@ local layer = spr.layers[1]
 layer.name = "boot"
 for f = 2, N do spr:newEmptyFrame() end
 
-local REACH = 6
 for f = 0, N - 1 do
-  local shift = math.floor(REACH * (1 - math.cos(f / N * 2 * math.pi)) / 2 + 0.5)
-  local tri = function(x, y) return inTri(x, y, shift) end
+  local push = (1 - math.cos(f / N * 2 * math.pi)) / 2
+  local function fired(px, py)
+    for _, shot in ipairs(SHOTS) do
+      if inside(shot.shape, px - math.floor(shot.reach * push + 0.5), py) then return true end
+    end
+    return false
+  end
   local img = Image(S, S, ColorMode.RGB)
   for y = 0, S - 1 do
     for x = 0, S - 1 do
-      if cmask[y * S + x] then
+      if stem[y * S + x] then
         img:drawPixel(x, y, PAPER)
-      elseif coverage(x, y, tri) >= 0.5 then
+      elseif coverage(x, y, fired) >= 0.5 then
         img:drawPixel(x, y, SIGNAL)
       end
     end

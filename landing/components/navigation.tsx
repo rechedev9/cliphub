@@ -8,7 +8,7 @@ import { event } from "@/lib/events";
 export function Wordmark({ en }: Locale) {
   return (
     <a className="brand" href={home(en)} aria-label={APP_NAME}>
-      <img src="/brand/cliphub-mark.svg" width="38" height="38" alt="" />
+      <img src="/brand/fragor-mark.svg" width="38" height="38" alt="" />
       Fragor <span>Studio</span>
     </a>
   );

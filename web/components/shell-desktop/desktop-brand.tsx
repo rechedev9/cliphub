@@ -1,17 +1,16 @@
 import type { ReactElement } from 'react';
 import { cn } from '@/lib/utils';
+import { FRAGOR_VIEW_BOX, FragorPaths } from '@/components/brand/fragor-paths';
 import { PRODUCT_NAME } from '@/lib/product-name';
 
 export function DesktopBrandMark({ className }: { className?: string }): ReactElement {
   return (
     <svg
       aria-hidden
-      viewBox="52 52 896 896"
+      viewBox={FRAGOR_VIEW_BOX}
       className={cn('size-6 shrink-0', className)}
-      fill="none"
     >
-      <path className="stroke-(--sp-ink-1)" strokeWidth="132" d="M685.8 667.3A250 250 0 1 1 685.8 332.7" />
-      <path className="fill-(--sp-brand-pulse)" d="M418 352 418 648 700 500Z" />
+      <FragorPaths ink="fill-(--sp-ink-1)" accent="fill-(--sp-brand-pulse)" />
     </svg>
   );
 }
