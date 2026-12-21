@@ -58,7 +58,7 @@ export function StudioBridgeBar({
       <style>{BRIDGE_CSS}</style>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
         <span style={{ fontSize: 13, fontWeight: 700, color: WIDEPEEK_THEME.textPrimary }}>
-          SocialPro Studio
+          Fragor Studio
         </span>
         <span style={{ fontSize: 11, color: WIDEPEEK_THEME.textMuted }}>
           Opens locally via socialpro:// link with zero telemetry.

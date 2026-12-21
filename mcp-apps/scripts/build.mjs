@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { build } from "esbuild";
 
-const VIEWS = [{ name: "job-progress", title: "Progreso de SocialPro Studio" }];
+const VIEWS = [{ name: "job-progress", title: "Progreso de Fragor Studio" }];
 const root = fileURLToPath(new URL("..", import.meta.url));
 // --check compares instead of writing, so a release can catch a stale embedded view.
 const checkOnly = process.argv.includes("--check");

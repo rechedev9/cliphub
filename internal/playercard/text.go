@@ -23,14 +23,14 @@ type cardText struct {
 }
 
 var spanishCardText = cardText{
-	Lang: "es", Title: "Carta de jugador", Rating: "RATING CLIPHUB", Level: "NIVEL", BestRound: "MEJOR RONDA", StudioMark: "SocialPro Studio",
+	Lang: "es", Title: "Carta de jugador", Rating: "RATING CLIPHUB", Level: "NIVEL", BestRound: "MEJOR RONDA", StudioMark: "Fragor Studio",
 	won: "VICTORIA %d-%d", lost: "DERROTA %d-%d", tied: "EMPATE %d-%d", bestRoundFmt: "R%d (+%d%%)",
 	roles: map[string]string{library.RoleAWP: "AWPER", library.RoleEntry: "ENTRY", library.RoleSupport: "SOPORTE", library.RoleRifler: "RIFLER"},
 	stats: map[string]string{statRating: "RATING CLIPHUB", statKD: "K/D", statADR: "ADR", statKAST: "KAST", statHS: "HS", statEntries: "ENTRADAS", statUtility: "UTILIDAD"},
 }
 
 var englishCardText = cardText{
-	Lang: "en", Title: "Player card", Rating: "CLIPHUB RATING", Level: "LEVEL", BestRound: "BEST ROUND", StudioMark: "SocialPro Studio",
+	Lang: "en", Title: "Player card", Rating: "CLIPHUB RATING", Level: "LEVEL", BestRound: "BEST ROUND", StudioMark: "Fragor Studio",
 	won: "WIN %d-%d", lost: "LOSS %d-%d", tied: "DRAW %d-%d", bestRoundFmt: "R%d (+%d%%)",
 	roles: map[string]string{library.RoleAWP: "AWPER", library.RoleEntry: "ENTRY", library.RoleSupport: "SUPPORT", library.RoleRifler: "RIFLER"},
 	stats: map[string]string{statRating: "CLIPHUB RATING", statKD: "K/D", statADR: "ADR", statKAST: "KAST", statHS: "HS", statEntries: "ENTRIES", statUtility: "UTILITY"},

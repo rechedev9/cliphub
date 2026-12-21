@@ -600,7 +600,7 @@ func syncErrorText(err error) string {
 	if errors.As(err, &api) {
 		switch api.Code {
 		case store.CodeSyncClientOutdated:
-			return "Actualiza ClipHub Studio: el servidor de ClipMind tiene una versión más nueva y la sincronización está en pausa."
+			return "Actualiza Fragor Studio: el servidor de ClipMind tiene una versión más nueva y la sincronización está en pausa."
 		case store.CodeSyncServerOutdated:
 			return "El servidor de ClipMind aún no tiene esta versión de Studio. La sincronización sigue cuando se actualice."
 		}

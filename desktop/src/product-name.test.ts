@@ -8,11 +8,11 @@ import { PRODUCT_NAME } from './product-name.ts';
 
 const DESKTOP_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TEST_FILE = /\.test\.(?:ts|mjs)$/;
-const OLD_NAME = /ClipHub\s+Studio/;
+const OLD_NAME = /(?:ClipHub|SocialPro)\s+Studio/;
 
 const manifest = JSON.parse(fs.readFileSync(path.join(DESKTOP_ROOT, 'package.json'), 'utf8'));
 
-const PINNED = 'it is an internal identifier: changing it empties the profile of current users and breaks auto-update (ADR-001 in docs/shaping/socialpro-studio.md: SocialPro Studio changes the visible brand only)';
+const PINNED = 'it is an internal identifier: changing it empties the profile of current users and breaks auto-update (ADR-001 in docs/shaping/socialpro-studio.md: Fragor Studio changes the visible brand only)';
 
 test('the identifiers that hold user profiles and updates are pinned', () => {
   assert.equal(manifest.name, 'cliphub-studio', `package name names the %APPDATA% profile folder; ${PINNED}`);
@@ -26,7 +26,7 @@ test('shortcuts, the uninstall entry and the app use the product name', () => {
   assert.equal(manifest.build.nsis.uninstallDisplayName, `${PRODUCT_NAME} \${version}`);
 });
 
-test('no visible desktop text carries the old product name', () => {
+test('no visible desktop text carries an old product name', () => {
   const sources = fs.readdirSync(path.join(DESKTOP_ROOT, 'src'), { recursive: true, encoding: 'utf8' })
     .filter((name) => name.endsWith('.ts') && !TEST_FILE.test(name))
     .map((name) => path.join('src', name));

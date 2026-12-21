@@ -30,7 +30,7 @@ test('normalizeApiError marks EditionApiError as non-retryable and editionBlocke
   assert.equal(normalized.retryable, false);
   assert.equal(normalized.offline, false);
   assert.equal(normalized.editionBlocked, true);
-  assert.match(normalized.message, /SocialPro Studio/);
+  assert.match(normalized.message, /Fragor Studio/);
   assert.equal(isNonRetryableError(err), true);
 });
 

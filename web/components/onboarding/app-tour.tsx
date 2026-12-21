@@ -64,7 +64,7 @@ export function AppTour(): ReactElement {
   if (intro && state.open) return (
     <Dialog open onOpenChange={(open) => { if (!open) close(); }}>
       <DialogContent>
-        <DialogTitle>Tu primer Short en SocialPro Studio</DialogTitle>
+        <DialogTitle>Tu primer Short en Fragor Studio</DialogTitle>
         <DialogDescription>Tu demo y el vídeo se quedan en este equipo.</DialogDescription>
         <ol className="grid gap-3 py-3 text-sm text-fg-1">
           {['Importa una demo desde Inicio.', 'Elige al jugador que quieres seguir.', 'Selecciona sus jugadas y prepara el Short.', 'Revisa el resultado en Mis vídeos.'].map((step, i) => (

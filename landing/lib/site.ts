@@ -1,4 +1,4 @@
-export const APP_NAME = "SocialPro Studio";
+export const APP_NAME = "Fragor Studio";
 export const DOWNLOAD_URL =
   "https://github.com/rechedev9/cliphub/releases/download/v5.46.0/ClipHub.Studio.Setup.5.46.0.exe";
 export const RELEASE_VERSION = "v5.46.0";

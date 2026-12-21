@@ -189,7 +189,7 @@ export function Shorts({ en }: Locale) {
                   {en ? "Let's go!" : "¡Vamos!"}
                 </div>
                 {on[3] && (
-                  <img className="stamp" src="/brand/cliphub-mark.svg" width={34} height={34} alt="SocialPro Studio" />
+                  <img className="stamp" src="/brand/cliphub-mark.svg" width={34} height={34} alt="Fragor Studio" />
                 )}
               </div>
             </div>

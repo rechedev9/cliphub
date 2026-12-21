@@ -133,7 +133,7 @@ function resolveUserMessage(args: {
   edition: Edition;
 }): string {
   if (args.editionBlocked) {
-    return 'Esta función solo está disponible en SocialPro Studio de escritorio.';
+    return 'Esta función solo está disponible en Fragor Studio de escritorio.';
   }
   if (args.aborted) {
     return 'La operación se canceló.';

@@ -70,7 +70,7 @@ func TestExportAndLibraryPlayerCardTools(t *testing.T) {
 		"card":{"steamid64":"76561198000000001","name":"donk","map":"de_mirage","kills":24,"deaths":10,"rating":1.62,"best_round":{"round":14,"delta":0.34}},
 		"players":[{"steamid64":"76561198000000001","name":"donk","kills":24,"deaths":10,"adr":112.4,"rating":1.62}],
 		"image":"initials",
-		"studio_mark":"SocialPro Studio"
+		"studio_mark":"Fragor Studio"
 	}`)
 	queries := map[string]string{}
 	mux.HandleFunc("GET /api/jobs/{id}/player-card/png", func(w http.ResponseWriter, r *http.Request) {

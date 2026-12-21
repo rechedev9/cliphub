@@ -280,7 +280,7 @@ func (c *Checker) checkCS2(findings *[]Finding) CS2Check {
 			Code:     "cs2_updated_since_boot",
 			Severity: SeverityWarning,
 			Title:    "CS2 se actualizó desde que abriste Studio",
-			Message:  "Reinicia SocialPro Studio antes de grabar para actualizar HLAE y validar la compatibilidad con esta versión de CS2.",
+			Message:  "Reinicia Fragor Studio antes de grabar para actualizar HLAE y validar la compatibilidad con esta versión de CS2.",
 		})
 	}
 

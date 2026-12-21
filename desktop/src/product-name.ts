@@ -1,1 +1,1 @@
-export const PRODUCT_NAME = 'SocialPro Studio';
+export const PRODUCT_NAME = 'Fragor Studio';

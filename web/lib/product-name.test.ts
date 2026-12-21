@@ -10,7 +10,7 @@ const WEB_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCANNED = ['app', 'components', 'hooks', 'lib', 'types', 'public'];
 const TEXT_FILE = /\.(?:tsx?|jsx?|css|html|svg|json|webmanifest)$/;
 const TEST_FILE = /\.test\.tsx?$/;
-const OLD_NAME = /ClipHub\s+Studio/g;
+const OLD_NAME = /(?:ClipHub|SocialPro)\s+Studio/g;
 
 const ALLOWED: Readonly<Record<string, readonly RegExp[]>> = {
   'lib/api/mock.ts': [/AppData\/Roaming\/ClipHub Studio\/data/g],
@@ -25,7 +25,7 @@ function sourceFiles(directory: string): string[] {
   });
 }
 
-test('the desktop UI never shows the old product name', () => {
+test('the desktop UI never shows an old product name', () => {
   const offenders = SCANNED.flatMap((folder) => sourceFiles(path.join(WEB_ROOT, folder))).flatMap((file) => {
     const name = path.relative(WEB_ROOT, file).replaceAll('\\', '/');
     const text = (ALLOWED[name] ?? []).reduce((rest, allowed) => rest.replace(allowed, ''), fs.readFileSync(file, 'utf8'));
@@ -35,6 +35,6 @@ test('the desktop UI never shows the old product name', () => {
 });
 
 test('the desktop edition takes the new brand and ClipHub Strats keeps its own', () => {
-  assert.equal(brandName('desktop'), 'SocialPro Studio');
+  assert.equal(brandName('desktop'), 'Fragor Studio');
   assert.equal(brandName('web'), 'ClipHub');
 });

@@ -97,7 +97,7 @@ func (h *Handlers) studioCardMark() string {
 	if h.brandKit == nil {
 		return "ClipHub"
 	}
-	return "SocialPro Studio"
+	return "Fragor Studio"
 }
 
 type playerCardRenderParams struct {

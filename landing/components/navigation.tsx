@@ -9,7 +9,7 @@ export function Wordmark({ en }: Locale) {
   return (
     <a className="brand" href={home(en)} aria-label={APP_NAME}>
       <img src="/brand/cliphub-mark.svg" width="38" height="38" alt="" />
-      SocialPro <span>Studio</span>
+      Fragor <span>Studio</span>
     </a>
   );
 }
@@ -138,7 +138,7 @@ export function RequestEdit({ en }: Locale) {
         href={
           SERVICE_CONTACT_URL +
           "?subject=" +
-          encodeURIComponent("SocialPro Studio / " + kind) +
+          encodeURIComponent("Fragor Studio / " + kind) +
           "&body=" +
           encodeURIComponent(request)
         }

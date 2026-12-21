@@ -25,7 +25,7 @@ export const bootCopy = {
     start: 'Arrancando los servicios locales…', prepare: 'Preparando', ready: 'Casi listo…',
     tools: 'Preparando herramientas (solo el primer arranque)…', retry: 'Reintentar', log: 'Registro completo',
     title: `${PRODUCT_NAME} no pudo arrancar`, stopped: `${PRODUCT_NAME} se ha detenido`,
-    hint: 'Si un antivirus ha puesto en cuarentena archivos de SocialPro, restáuralos y vuelve a abrir la app.',
+    hint: 'Si un antivirus ha puesto en cuarentena archivos de Fragor, restáuralos y vuelve a abrir la app.',
     reopen: 'El servicio local se detuvo de forma inesperada. Cierra y vuelve a abrir la app.',
   },
   en: {
@@ -33,7 +33,7 @@ export const bootCopy = {
     start: 'Starting local services…', prepare: 'Preparing', ready: 'Almost ready…',
     tools: 'Preparing tools for first launch…', retry: 'Try again', log: 'Full log',
     title: `${PRODUCT_NAME} could not start`, stopped: `${PRODUCT_NAME} stopped`,
-    hint: 'If antivirus software quarantined SocialPro files, restore them and reopen the app.',
+    hint: 'If antivirus software quarantined Fragor files, restore them and reopen the app.',
     reopen: 'The local service stopped unexpectedly. Close and reopen the app.',
   },
   ru: {
@@ -41,7 +41,7 @@ export const bootCopy = {
     start: 'Запуск локальных служб…', prepare: 'Подготовка', ready: 'Почти готово…',
     tools: 'Подготовка инструментов при первом запуске…', retry: 'Повторить', log: 'Полный журнал',
     title: `Не удалось запустить ${PRODUCT_NAME}`, stopped: `${PRODUCT_NAME} остановлена`,
-    hint: 'Если антивирус поместил файлы SocialPro в карантин, восстановите их и снова откройте приложение.',
+    hint: 'Если антивирус поместил файлы Fragor в карантин, восстановите их и снова откройте приложение.',
     reopen: 'Локальная служба неожиданно остановилась. Закройте и снова откройте приложение.',
   },
   pt: {
@@ -49,7 +49,7 @@ export const bootCopy = {
     start: 'Iniciando serviços locais…', prepare: 'Preparando', ready: 'Quase pronto…',
     tools: 'Preparando ferramentas para o primeiro uso…', retry: 'Tentar novamente', log: 'Registro completo',
     title: `Não foi possível iniciar o ${PRODUCT_NAME}`, stopped: `O ${PRODUCT_NAME} parou`,
-    hint: 'Se o antivírus colocou arquivos do SocialPro em quarentena, restaure-os e abra o aplicativo novamente.',
+    hint: 'Se o antivírus colocou arquivos do Fragor em quarentena, restaure-os e abra o aplicativo novamente.',
     reopen: 'O serviço local parou inesperadamente. Feche e abra o aplicativo novamente.',
   },
 };

@@ -1,6 +1,6 @@
 # DESIGN.md — Spatial Dark Studio
 
-Canonical design system contract for **SocialPro Studio** (desktop) and **SocialPro Cut** ([ADR 0005](docs/adr/)). Applies strictly under `html[data-edition="desktop"]`. ClipMind (`data-edition="web"`) keeps the EDGE skin until its own migration phase.
+Canonical design system contract for **Fragor Studio** (desktop) and **SocialPro Cut** ([ADR 0005](docs/adr/)). Applies strictly under `html[data-edition="desktop"]`. ClipMind (`data-edition="web"`) keeps the EDGE skin until its own migration phase.
 
 ## 1. Visual Identity & Core Principle
 
@@ -25,7 +25,7 @@ Canonical design system contract for **SocialPro Studio** (desktop) and **Social
 | `--sp-ink-2` | `#b7b7c1` | Secondary labels, descriptions, inactive nav items |
 | `--sp-ink-3` | `#9696a2` | Metadata, timestamps, keyboard hint keys |
 | `--sp-cta-bg` / `--sp-cta-fg` | `#ffffff` / `#07080a` | Solid white primary CTA for unambiguous hierarchy |
-| `--sp-brand-pulse` | `#ff5a1f` | SocialPro orange reserved strictly for brand mark, `REC/Grabando`, active render progress, and spatial focus |
+| `--sp-brand-pulse` | `#ff5a1f` | Brand orange reserved strictly for brand mark, `REC/Grabando`, active render progress, and spatial focus |
 | `--sp-success` | `#34d399` | Ready capture state, completed renders |
 | `--sp-warning` | `#fbbf24` | Path warnings, stalled hints, retention alerts |
 | `--sp-danger` | `#f87171` | Destructive actions, failed renders, offline state |

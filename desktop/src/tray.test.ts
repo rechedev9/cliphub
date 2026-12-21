@@ -43,7 +43,7 @@ test('createStudioTrayController wires Spanish menu items and close-to-tray hide
   let hideEnabled = true;
 
   const controller = createStudioTrayController({
-    productName: 'SocialPro Studio',
+    productName: 'Fragor Studio',
     createTray: () => fakeTray.handle,
     openStudio: () => {
       opened += 1;
@@ -62,7 +62,7 @@ test('createStudioTrayController wires Spanish menu items and close-to-tray hide
   });
 
   assert.equal(controller.isActive(), true);
-  assert.equal(fakeTray.state.tooltip, 'SocialPro Studio');
+  assert.equal(fakeTray.state.tooltip, 'Fragor Studio');
   assert.deepEqual(
     fakeTray.state.menu.map((item) => item.label),
     ['Abrir Studio', 'Buscar partidas nuevas', 'Salir'],

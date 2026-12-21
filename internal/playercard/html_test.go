@@ -172,7 +172,7 @@ func TestResumenShowsMatchScoreOpeningsUtilityBestRoundAndBrandKit(t *testing.T)
 	}
 	html := string(page)
 	text := visibleText(page)
-	want := "VICTORIA 13-7 MIRAGE &lt;b&gt;donk&lt;/b&gt; Spirit ENTRY NIVEL 10 3120 ELO 1.62 RATING CLIPHUB K/D 2.40 ADR 112.4 KAST 80% HS 54% ENTRADAS 6 UTILIDAD 214 MEJOR RONDA R14 (&#43;34%) MiCanalCS SocialPro Studio"
+	want := "VICTORIA 13-7 MIRAGE &lt;b&gt;donk&lt;/b&gt; Spirit ENTRY NIVEL 10 3120 ELO 1.62 RATING CLIPHUB K/D 2.40 ADR 112.4 KAST 80% HS 54% ENTRADAS 6 UTILIDAD 214 MEJOR RONDA R14 (&#43;34%) MiCanalCS Fragor Studio"
 	if text != want {
 		t.Fatalf("resumen reads\n%q\nwant\n%q", text, want)
 	}
@@ -193,7 +193,7 @@ func TestResumenShowsMatchScoreOpeningsUtilityBestRoundAndBrandKit(t *testing.T)
 		t.Fatal("resumen did not render 1080x1350 social-4x5 frame")
 	}
 	enText := visibleText(enPage)
-	for _, token := range []string{"WIN 13-7", "ENTRIES 6", "UTILITY 214", "BEST ROUND R14 (&#43;34%)", "SocialPro Studio"} {
+	for _, token := range []string{"WIN 13-7", "ENTRIES 6", "UTILITY 214", "BEST ROUND R14 (&#43;34%)", "Fragor Studio"} {
 		if !strings.Contains(enText, token) {
 			t.Errorf("english resumen missing %q in %q", token, enText)
 		}

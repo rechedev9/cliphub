@@ -1,5 +1,5 @@
 // Command zv-mcp lets an assistant (Claude Desktop, Claude Code, ChatGPT
-// Desktop) drive the running SocialPro Studio over MCP on stdio. It is a thin
+// Desktop) drive the running Fragor Studio over MCP on stdio. It is a thin
 // adapter over the orchestrator HTTP API; see docs/studio-mcp.md.
 package main
 
@@ -99,7 +99,7 @@ generate_short vertical_hud (9:16 only) draws a HUD made for Shorts over a captu
 scoreboard at the top (team names, score, clock, round or bomb) and each side's alive count, read from the demo at
 render time, with the centered kill feed under it; vertical_hud_theme picks the design (list_short_options
 vertical_hud_themes). It is refused with native_hud or the full-hud-60 preset and is not for death reels.
-generate_short radar draws SocialPro Studio's own radar in a corner: the map, every living player and where they look,
+generate_short radar draws Fragor Studio's own radar in a corner: the map, every living player and where they look,
 smokes, molotov fires, flashes, HE grenades, the round's deaths and the bomb, read from the demo at render time;
 radar_position, radar_size and radar_opacity (percent) set it (list_short_options radar_positions, radar_sizes).
 It is refused with native_hud or the full-hud-60 preset, whose capture already shows CS2's radar, which is never

@@ -116,12 +116,12 @@ export const guides = [
     preview: "download",
     es: [
       "Descargar para Windows",
-      "Instala SocialPro Studio en tu PC. Puedes comprobar la versión, el nombre de archivo y la suma SHA-256 en la publicación de GitHub.",
+      "Instala Fragor Studio en tu PC. Puedes comprobar la versión, el nombre de archivo y la suma SHA-256 en la publicación de GitHub.",
       "Si estás en el móvil, copia el enlace y ábrelo en tu ordenador.",
     ],
     en: [
       "Windows download",
-      "Install SocialPro Studio on your PC. Check the version, filename and SHA-256 checksum on the GitHub release.",
+      "Install Fragor Studio on your PC. Check the version, filename and SHA-256 checksum on the GitHub release.",
       "On a phone? Copy the link and open it on your computer.",
     ],
   },

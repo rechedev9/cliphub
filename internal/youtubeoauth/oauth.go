@@ -442,7 +442,7 @@ func (s *Service) handleCallback(w http.ResponseWriter, r *http.Request, flow *p
 	}
 	s.lastError = ""
 	s.mu.Unlock()
-	writeCallbackHTML(w, http.StatusOK, "YouTube conectado", "Ya puedes cerrar esta pestaña y volver a ClipHub Studio.")
+	writeCallbackHTML(w, http.StatusOK, "YouTube conectado", "Ya puedes cerrar esta pestaña y volver a Fragor Studio.")
 }
 
 func (s *Service) finishFlowError(flow *pendingFlow, msg string) {

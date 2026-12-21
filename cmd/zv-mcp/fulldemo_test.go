@@ -262,7 +262,7 @@ func TestApplyFullDemoChoicesClipHubRadar(t *testing.T) {
 	if err != nil || !got.Capture.ClipHubRadar || got.Capture.HUDProfile != customhud.CaptureProfile {
 		t.Fatalf("ClipHub radar not applied with the Focus HUD: %+v %v", got.Capture, err)
 	}
-	if out := describeFullDemoPlan("job", recapplan.Document{Options: got}); !out.ClipHubRadar || !strings.Contains(out.Summary, "radar de SocialPro Studio") {
+	if out := describeFullDemoPlan("job", recapplan.Document{Options: got}); !out.ClipHubRadar || !strings.Contains(out.Summary, "radar de Fragor Studio") {
 		t.Error("the plan summary hides the ClipHub radar")
 	}
 	native, err := applyFullDemoChoices(got, planFullDemoIn{HUD: "native"})

@@ -1,5 +1,7 @@
 # SocialPro Studio: documento de shaping
 
+> Desde el 2026-12-21 la marca visible es **Fragor Studio**. Este documento conserva el nombre que tenía al escribirse. ADR-001 sigue en vigor: cambia la marca visible, no los identificadores, y el esquema `socialpro://` tampoco cambia porque Widepeek lo usa.
+
 | Campo | Valor |
 | :--- | :--- |
 | **Estado** | `Shaped / Ready for Slicing` |

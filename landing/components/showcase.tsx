@@ -64,7 +64,7 @@ export function Gallery({ en }: Locale) {
           <button className="close-sample" aria-label={en ? "Close video" : "Cerrar vídeo"} onClick={() => panel.current?.close()}><X /></button>
         </div>
         <video ref={player} controls muted playsInline preload="none"
-          aria-label={(en ? "Silent video produced in SocialPro Studio · " : "Vídeo sin audio creado con SocialPro Studio · ") + title} />
+          aria-label={(en ? "Silent video produced in Fragor Studio · " : "Vídeo sin audio creado con Fragor Studio · ") + title} />
         <a className="textlink" href={selected.href} onClick={() => panel.current?.close()}>{action}<ArrowRight /></a>
       </dialog>
     </section>

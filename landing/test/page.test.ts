@@ -66,8 +66,8 @@ test("the page names no competitor and no old brand", () => {
   }
 });
 
-test("the page calls the app SocialPro Studio", () => {
-  assert.equal(constant("APP_NAME"), "SocialPro Studio");
+test("the page calls the app Fragor Studio", () => {
+  assert.equal(constant("APP_NAME"), "Fragor Studio");
   const file = constant("DOWNLOAD_URL").split("/").at(-1) ?? "";
   assert.ok(html.includes("<code>" + file + "</code>"));
   const text = html.replaceAll(file, "").replace(/https:\/\/[^"'\s<\\]+|\/brand\/cliphub-mark\.svg/g, "");

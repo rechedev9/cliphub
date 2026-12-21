@@ -264,7 +264,7 @@ function ShortEditor({ own, en, moment, look, busy, setBusy }: EditorProps) {
   const createLabel = en ? "Create Short" : "Crear Short";
   const pause = en ? "Pause" : "Pausar";
   const progress = range.duration ? Math.min(100, 100 * elapsed / range.duration) : 0;
-  const filename = "SocialPro-" + (own ? "clip" : moment.id) + "-" + look.id + "." + extension;
+  const filename = "Fragor-" + (own ? "clip" : moment.id) + "-" + look.id + "." + extension;
 
   return (
     <>

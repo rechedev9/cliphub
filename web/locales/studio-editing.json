@@ -36,7 +36,7 @@
   "components/onboarding/app-tour.tsx::Revisa el resultado en Mis vídeos.": ["Check the result in My videos.", "Проверьте результат в разделе «Мои видео».", "Confira o resultado em Meus vídeos."],
   "components/onboarding/app-tour.tsx::Selecciona sus jugadas y prepara el Short.": ["Select their plays and prepare the Short.", "Выберите моменты игрока и подготовьте Short.", "Selecione as jogadas e prepare o Short."],
   "components/onboarding/app-tour.tsx::Tu demo y el vídeo se quedan en este equipo.": ["Your demo and video stay on this computer.", "Демо и видео остаются на этом компьютере.", "A demo e o vídeo ficam neste computador."],
-  "components/onboarding/app-tour.tsx::Tu primer Short en SocialPro Studio": ["Your first Short in SocialPro Studio", "Ваш первый Short в SocialPro Studio", "Seu primeiro Short no SocialPro Studio"],
+  "components/onboarding/app-tour.tsx::Tu primer Short en Fragor Studio": ["Your first Short in Fragor Studio", "Ваш первый Short в Fragor Studio", "Seu primeiro Short no Fragor Studio"],
   "components/players/player-intro.tsx::. ▲▼ solo cuando la diferencia es fiable.": [". ▲▼ only for reliable differences.", ". ▲▼ только при достоверной разнице.", ". ▲▼ apenas para diferenças confiáveis."],
   "components/players/player-intro.tsx::Poca muestra. La media tiene más peso en las cifras comparadas.": ["Small sample. The average carries more weight in comparisons.", "Малая выборка. При сравнении среднее значение имеет больший вес.", "Amostra pequena. A média tem mais peso na comparação."],
   "components/pro-lineups/pro-lineup-radar.tsx:: puntos cercanos": [" nearby spots", " точек рядом", " pontos próximos"],
