@@ -65,9 +65,9 @@ test('desktop tour: it explains the visible sections only and names the rail ent
   const welcome = chapters[0];
   assert.ok(welcome);
   const copy = [welcome.lead, ...welcome.points.map((point) => point.text)].join(' ');
-  assert.ok(copy.includes('Inicio, Mis vídeos, Demo completa, Short, Clips de stream, Jugadores FACEIT, Análisis y, al pie'), copy);
+  assert.ok(copy.includes('Inicio, Mis vídeos, Demo completa, Short, Clips de stream, Jugadores FACEIT y, al pie'), copy);
   assert.ok(copy.includes('el botón de ayuda (?) de la barra superior'), copy);
-  assert.doesNotMatch(copy, /Partidas|Estadísticas|Preparación|Consejos/);
+  assert.doesNotMatch(copy, /Partidas|Estadísticas|Preparación|Análisis|analista|Consejos/);
 });
 
 test('web tour: ClipMind shows only web-available chapters and web welcome copy', () => {

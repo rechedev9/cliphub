@@ -543,7 +543,6 @@ const DESKTOP_SIDEBAR_ORDER = [
   'Short',
   'Clips de stream',
   'Jugadores FACEIT',
-  'Análisis',
 ] as const;
 
 const WEB_ONLY_SETTINGS_CHAPTER: TourChapter = {
@@ -591,7 +590,7 @@ export function tourChaptersFor(edition: Edition): readonly TourChapter[] {
   return [
     welcomeChapter(
       DESKTOP_SIDEBAR_ORDER.join(', '),
-      'También recorta tus streams en Shorts y abre las herramientas de análisis desde el menú Análisis.',
+      'También recorta tus streams en Shorts.',
       'el botón de ayuda (?) de la barra superior',
     ),
     ...shown,
