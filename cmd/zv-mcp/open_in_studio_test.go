@@ -35,7 +35,8 @@ func fakeWindow(t *testing.T, dir string, ok bool) <-chan string {
 	got := make(chan string, 1)
 	go func() {
 		request := filepath.Join(dir, openRequestFile)
-		for range 100 {
+		deadline := time.Now().Add(openWait)
+		for time.Now().Before(deadline) {
 			raw, err := os.ReadFile(request)
 			if err != nil {
 				time.Sleep(5 * time.Millisecond)
@@ -59,6 +60,7 @@ func fakeWindow(t *testing.T, dir string, ok bool) <-chan string {
 
 func TestOpenInStudioWaitsForTheWindowsAck(t *testing.T) {
 	cs, dir := openStudio(t)
+	openWait = 2 * time.Second
 	got := fakeWindow(t, dir, true)
 	var out openInStudioOut
 	callTool(t, cs, "open_in_studio", map[string]any{"replay_url": testWebOrigin + "/replay?rounds=a%2F3#panel"}, &out)
