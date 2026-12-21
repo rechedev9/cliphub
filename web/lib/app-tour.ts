@@ -1,5 +1,5 @@
 import { FACEIT_PLAYERS_HREF, LONG_VIDEOS_HREF, RESULTS_HREF, SHORTS_HREF } from './clips/routes.ts';
-import type { Edition } from './edition-routes.ts';
+import { isPathAvailable, type Edition } from './edition-routes.ts';
 import { SIDEBAR_GROUPS, sidebarFooterEntriesFor, sidebarGroupsFor } from './nav-groups.ts';
 import { sectionForPath } from './nav.ts';
 import { BRAND_NAME } from './product-name.ts';
@@ -24,7 +24,7 @@ export interface TourChapter {
 const WELCOME_LEAD =
   `${BRAND_NAME} convierte una demo de CS2 en un Short vertical o en una demo completa grabada desde la vista real de un jugador.`;
 
-function welcomeChapter(rail: string, extra: string): TourChapter {
+function welcomeChapter(rail: string, extra: string, guideTrigger = 'el botón «Guía» de la barra superior'): TourChapter {
   return {
     id: 'welcome',
     kicker: BRAND_NAME,
@@ -42,7 +42,31 @@ function welcomeChapter(rail: string, extra: string): TourChapter {
       },
       {
         term: 'Esta guía',
-        text: `Recorre la barra lateral en su orden: ${rail} y, al pie, Almacenamiento y Ajustes. Vuelve a abrirla con el botón «Guía» de la barra superior.`,
+        text: `Recorre la barra lateral en su orden: ${rail} y, al pie, Almacenamiento y Ajustes. Vuelve a abrirla con ${guideTrigger}.`,
+      },
+    ],
+  };
+}
+
+function webWelcomeChapter(rail: string): TourChapter {
+  return {
+    id: 'welcome',
+    kicker: BRAND_NAME,
+    label: `Qué es ${BRAND_NAME}`,
+    title: 'Analiza tus partidas de CS2 con tu equipo',
+    lead: 'Sube el análisis de tus demos desde el navegador para estudiar rondas, estadísticas, patrones, libreta e informes en un espacio compartido.',
+    points: [
+      {
+        term: 'Escaneo en tu navegador',
+        text: 'Tu navegador procesa las demos .dem, .dem.zst y .dem.gz localmente y solo sube el resultado del análisis: el archivo de vídeo o demo no sale de tu equipo.',
+      },
+      {
+        term: 'Espacio compartido',
+        text: 'Todos los miembros de tu espacio ven y editan las mismas partidas, jugadas de la libreta, tácticas e informes.',
+      },
+      {
+        term: 'Esta guía',
+        text: `Recorre las secciones de análisis (${rail}) y, al pie, Importar demos, Mi espacio, Cuenta y Ajustes. Vuelve a abrirla con el botón «Guía» de la barra superior.`,
       },
     ],
   };
@@ -512,17 +536,64 @@ export const TOUR_CHAPTERS: readonly TourChapter[] = [
   },
 ];
 
+const DESKTOP_SIDEBAR_ORDER = [
+  'Inicio',
+  'Mis vídeos',
+  'Demo completa',
+  'Short',
+  'Clips de stream',
+  'Jugadores FACEIT',
+  'Análisis',
+] as const;
+
+const WEB_ONLY_SETTINGS_CHAPTER: TourChapter = {
+  id: 'settings',
+  kicker: 'Ajustes',
+  label: 'Ajustes',
+  title: 'Apariencia y densidad',
+  lead: 'Personaliza el tema claro u oscuro y la densidad de las tablas y paneles en tu navegador.',
+  points: [
+    {
+      term: 'Tema y densidad',
+      text: 'Elige entre tema claro, oscuro o del sistema, y alterna entre densidad cómoda o compacta para pantallas más pequeñas.',
+    },
+    {
+      term: 'Cuenta y espacio',
+      text: 'Gestiona tus claves para asistentes MCP, sesiones activas e invitaciones desde Mi espacio y Cuenta en el pie de la barra lateral.',
+    },
+  ],
+  link: { href: '/settings', label: 'Ir a Ajustes' },
+};
+
 export function tourChaptersFor(edition: Edition): readonly TourChapter[] {
-  if (edition !== 'desktop') return TOUR_CHAPTERS;
   const groups = sidebarGroupsFor(edition);
   const railed = new Set<string>(
     [...groups.flatMap((group) => group.entries), ...sidebarFooterEntriesFor(edition)].map((entry) => entry.href),
   );
+  if (edition === 'web') {
+    const shown = TOUR_CHAPTERS.slice(1)
+      .filter((chapter) => {
+        if (chapter.id === 'capture' || chapter.link === undefined) return false;
+        const path = chapter.link.href.split(/[?#]/)[0] ?? chapter.link.href;
+        if (!isPathAvailable(path, 'web')) return false;
+        const section = sectionForPath(path);
+        return section !== null && railed.has(section.href);
+      })
+      .map((chapter) => (chapter.id === 'settings' ? WEB_ONLY_SETTINGS_CHAPTER : chapter));
+    const rail = groups.map((group) => group.label).join(', ');
+    return [webWelcomeChapter(rail), ...shown];
+  }
   const shown = TOUR_CHAPTERS.slice(1).filter((chapter) => {
     if (chapter.link === undefined) return true;
     const section = sectionForPath(chapter.link.href.split(/[?#]/)[0] ?? chapter.link.href);
     return section !== null && railed.has(section.href);
   });
-  const rail = groups.flatMap((group) => group.entries).map((entry) => entry.label).join(', ');
-  return [welcomeChapter(rail, 'También recorta tus streams en Shorts.'), ...shown];
+  return [
+    welcomeChapter(
+      DESKTOP_SIDEBAR_ORDER.join(', '),
+      'También recorta tus streams en Shorts y abre las herramientas de análisis desde el menú Análisis.',
+      'el botón de ayuda (?) de la barra superior',
+    ),
+    ...shown,
+  ];
 }

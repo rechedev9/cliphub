@@ -6,14 +6,25 @@ import { useVideos } from '@/lib/studio-query/use-videos';
 import { usePathname } from 'next/navigation';
 import type { ReactElement } from 'react';
 import {
+  BookOpen,
+  ChartColumn,
   ChartNoAxesCombined,
+  ChevronRight,
   Clapperboard,
+  Crosshair,
+  FileText,
   Film,
   HardDrive,
   House,
   MonitorPlay,
+  PencilRuler,
+  Play,
+  Search,
   Settings,
+  Shield,
   Smartphone,
+  Swords,
+  Trophy,
   UserSearch,
   type LucideIcon,
 } from 'lucide-react';
@@ -26,8 +37,8 @@ import {
   STREAMS_HREF,
 } from '@/lib/clips/routes';
 import { DropdownMenu } from 'radix-ui';
-import { NAV_SECTIONS, sectionForPath } from '@/lib/nav';
-import { activeEntryId, type SidebarEntryId } from '@/lib/nav-groups';
+import { sectionForPath } from '@/lib/nav';
+import { SIDEBAR_GROUPS, activeEntryId, type SidebarEntryId } from '@/lib/nav-groups';
 import { cn } from '@/lib/utils';
 import { DS_FOCUS_RING } from '@/components/ds/button';
 import { DesktopBrandMark, DesktopWordmark } from './desktop-brand';
@@ -54,6 +65,27 @@ const NAV_GROUPS: ReadonlyArray<readonly NavDestination[]> = [
     { id: 'jugadores-faceit', label: 'Jugadores FACEIT', href: FACEIT_PLAYERS_HREF, icon: UserSearch },
   ],
 ];
+
+const ANALYSIS_ICON: Partial<Record<SidebarEntryId, LucideIcon>> = {
+  partidas: Swords,
+  replay: Play,
+  'buscador-de-patrones': Search,
+  equipos: Shield,
+  jugadores: ChartColumn,
+  ranking: Trophy,
+  libreta: BookOpen,
+  'editor-de-tacticas': PencilRuler,
+  'lineups-pro': Crosshair,
+  informes: FileText,
+};
+
+const ANALYSIS_GROUPS = SIDEBAR_GROUPS
+  .filter((group) => group.id !== 'crear')
+  .map((group) => ({
+    ...group,
+    entries: group.entries.filter((entry) => entry.href !== FACEIT_PLAYERS_HREF),
+  }))
+  .filter((group) => group.entries.length > 0);
 
 const FOOTER_DESTINATIONS: readonly NavDestination[] = [
   { id: 'almacenamiento', label: 'Almacenamiento', href: STORAGE_HREF, icon: HardDrive },
@@ -117,33 +149,76 @@ export function DesktopSidebar({ collapsed, onNavigate }: DesktopSidebarProps): 
             ))}
           </div>
         ))}
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger
-            aria-label="Análisis"
-            title="Análisis"
-            className={cn(
-              'flex min-h-9 items-center gap-2.5 rounded-[var(--sp-radius-control)] px-2.5 text-[13px] font-medium hover:bg-white/5',
-              analyzing ? 'bg-(--sp-surface-elevated) text-(--sp-ink-1)' : 'text-(--sp-ink-2)',
-              DS_FOCUS_RING,
-            )}
-          >
-            <ChartNoAxesCombined aria-hidden className="size-4 shrink-0" />
-            {!collapsed && 'Análisis'}
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content side="right" align="start" sideOffset={10} collisionPadding={12}
-              className="z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-52 overflow-y-auto rounded-xl border border-(--sp-hairline-strong) bg-(--sp-surface-elevated) p-1.5 shadow-xl">
-              {NAV_SECTIONS.filter((entry) => entry.area === 'analyze' && entry.href !== FACEIT_PLAYERS_HREF).map((entry) => (
-                <DropdownMenu.Item key={entry.href} asChild>
-                  <Link href={entry.href} prefetch={false} onClick={onNavigate} aria-current={entry === section ? 'page' : undefined}
-                    className="block rounded-md px-3 py-2 text-[13px] text-(--sp-ink-2) outline-none aria-[current=page]:bg-white/10 focus:bg-white/10 focus:text-(--sp-ink-1)">
-                    {entry.label}
-                  </Link>
-                </DropdownMenu.Item>
-              ))}
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
+        <div className="mt-2 border-t border-(--sp-hairline) pt-2.5">
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger
+              aria-label="Análisis"
+              title="Análisis"
+              className={cn(
+                'relative flex h-9 w-full items-center gap-2.5 rounded-[var(--sp-radius-control)] text-[13px] font-medium transition-colors duration-150 hover:bg-white/5 hover:text-(--sp-ink-1)',
+                collapsed ? 'mx-auto w-9 justify-center px-0' : 'px-2.5',
+                analyzing ? 'bg-(--sp-surface-elevated) text-(--sp-ink-1) shadow-(--sp-rim-light-subtle)' : 'text-(--sp-ink-2)',
+                DS_FOCUS_RING,
+              )}
+            >
+              {analyzing && !collapsed ? (
+                <span aria-hidden className="absolute top-2 bottom-2 left-0 w-0.5 rounded-r bg-(--sp-brand-pulse)" />
+              ) : null}
+              <ChartNoAxesCombined
+                aria-hidden
+                className={cn('size-4 shrink-0 stroke-[1.7]', analyzing ? 'text-(--sp-ink-1)' : 'text-(--sp-ink-3)')}
+              />
+              {collapsed ? (
+                <span className="sr-only">Análisis</span>
+              ) : (
+                <>
+                  <span className="min-w-0 flex-1 truncate text-left">
+                    {analyzing && section ? section.label : 'Análisis'}
+                  </span>
+                  <ChevronRight aria-hidden className="size-3.5 shrink-0 text-(--sp-ink-3)" />
+                </>
+              )}
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content
+                side="right"
+                align="start"
+                sideOffset={10}
+                collisionPadding={12}
+                className="z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-56 overflow-y-auto rounded-[var(--sp-radius-modal)] border border-(--sp-hairline-strong) bg-(--sp-surface-elevated) p-1.5 shadow-xl"
+              >
+                {ANALYSIS_GROUPS.map((group, groupIndex) => (
+                  <DropdownMenu.Group key={group.id} className={cn(groupIndex > 0 && 'mt-1.5 border-t border-(--sp-hairline) pt-1.5')}>
+                    <DropdownMenu.Label className="px-2.5 py-1 text-[11px] font-medium text-(--sp-ink-3)">
+                      {group.label}
+                    </DropdownMenu.Label>
+                    {group.entries.map((entry) => {
+                      const EntryIcon = ANALYSIS_ICON[entry.id];
+                      const isCurrent = entry.href === section?.href;
+                      return (
+                        <DropdownMenu.Item key={entry.href} asChild>
+                          <Link
+                            href={entry.href}
+                            prefetch={false}
+                            onClick={onNavigate}
+                            aria-current={isCurrent ? 'page' : undefined}
+                            className={cn(
+                              'flex items-center gap-2.5 rounded-[var(--sp-radius-control)] px-2.5 py-1.5 text-[13px] outline-none focus:bg-white/10 focus:text-(--sp-ink-1)',
+                              isCurrent ? 'bg-white/10 font-medium text-(--sp-ink-1)' : 'text-(--sp-ink-2)',
+                            )}
+                          >
+                            {EntryIcon ? <EntryIcon aria-hidden className={cn('size-3.5 shrink-0', isCurrent ? 'text-(--sp-ink-1)' : 'text-(--sp-ink-3)')} /> : null}
+                            <span className="truncate">{entry.label}</span>
+                          </Link>
+                        </DropdownMenu.Item>
+                      );
+                    })}
+                  </DropdownMenu.Group>
+                ))}
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
+        </div>
       </nav>
 
       <div className="flex shrink-0 flex-col gap-2 border-t border-(--sp-hairline) px-2 py-2.5">

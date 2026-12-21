@@ -1,14 +1,18 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import Link from 'next/link';
+import { Swords, Upload } from 'lucide-react';
 import type { LibraryTeam } from '@/lib/api/library';
 import type { ProTeamCount } from '@/lib/api/pro-matches';
+import { MATCHES_HREF } from '@/lib/clips/routes';
+import { currentEdition } from '@/lib/edition-routes';
+import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 
 const PUBLIC_VALUE = 'hltv:';
 
-/** A tool opened without a team: one sentence on what it needs and the team select. */
 export function TeamChoice({
   sentence,
   teams,
@@ -19,7 +23,6 @@ export function TeamChoice({
   className,
 }: {
   sentence: string;
-  /** Every library team; null while it loads. */
   teams: readonly LibraryTeam[] | null;
   onPick: (teamId: string) => void;
   publicTeams?: readonly ProTeamCount[];
@@ -30,6 +33,7 @@ export function TeamChoice({
   const withMatches = (teams ?? []).filter((team) => team.match_count > 0);
   const offered = onPickPublic === undefined ? [] : publicTeams;
   const empty = teams !== null && withMatches.length === 0 && offered.length === 0;
+  const web = currentEdition() === 'web';
   const pick = (value: string): void => {
     const hltv = offered.find((team) => `${PUBLIC_VALUE}${team.id}` === value);
     if (hltv !== undefined) onPickPublic?.(hltv);
@@ -40,7 +44,14 @@ export function TeamChoice({
       <p className="measure-read text-body text-fg-2">
         {empty ? 'Aún no hay equipos con partidas analizadas. Importa una demo en Partidas y su equipo aparecerá aquí.' : sentence}
       </p>
-      {empty ? null : (
+      {empty ? (
+        <Button asChild variant="outline" size="sm">
+          <Link href={web ? '/importar' : MATCHES_HREF}>
+            {web ? <Upload aria-hidden /> : <Swords aria-hidden />}
+            {web ? 'Importar demos' : 'Ir a Partidas'}
+          </Link>
+        </Button>
+      ) : (
         <Select value="" onValueChange={pick} disabled={teams === null || disabled}>
           <SelectTrigger aria-label="Equipo" className="h-8 w-64 max-w-full text-body-sm">
             <SelectValue placeholder={teams === null ? 'Cargando equipos' : 'Elige un equipo'} />

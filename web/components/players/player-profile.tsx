@@ -82,6 +82,12 @@ export function PlayerProfile({ player, onUnfollow, unfollowing, onFollow, follo
       </div>
 
       <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+        {onFollow ? (
+          <Button type="button" variant="secondary" size="sm" onClick={onFollow} disabled={unfollowing}>
+            <UserPlus aria-hidden className="size-3.5" />
+            Seguir
+          </Button>
+        ) : null}
         <Button asChild variant="secondary" size="sm" className="flex-1 sm:flex-none">
           <a href={player.profile_url} target="_blank" rel="noreferrer">
             Ver perfil FACEIT
@@ -97,7 +103,7 @@ export function PlayerProfile({ player, onUnfollow, unfollowing, onFollow, follo
             Subir demo descargada
           </Link>
         </Button>
-        {onFollow || onUnfollow ? (
+        {onUnfollow ? (
           <DropdownMenuPrimitive.Root>
             <DropdownMenuPrimitive.Trigger asChild>
               <Button
@@ -116,30 +122,16 @@ export function PlayerProfile({ player, onUnfollow, unfollowing, onFollow, follo
                 sideOffset={6}
                 className="z-50 min-w-48 rounded-[var(--sp-radius-control)] border border-(--sp-hairline-strong) bg-(--sp-surface-elevated) p-1 text-(--sp-ink-1) shadow-(--sp-rim-light) outline-none"
               >
-                {onFollow ? (
-                  <DropdownMenuPrimitive.Item
-                    onSelect={onFollow}
-                    className={cn(
-                      'flex cursor-pointer items-center gap-2 rounded-[4px] px-2.5 py-1.5 text-[13px] text-(--sp-ink-1) outline-none hover:bg-white/10 focus:bg-white/10',
-                      DS_FOCUS_RING,
-                    )}
-                  >
-                    <UserPlus aria-hidden className="size-4 text-(--sp-ink-2)" />
-                    Añadir {player.nickname} a Seguidos
-                  </DropdownMenuPrimitive.Item>
-                ) : null}
-                {onUnfollow ? (
-                  <DropdownMenuPrimitive.Item
-                    onSelect={onUnfollow}
-                    className={cn(
-                      'flex cursor-pointer items-center gap-2 rounded-[4px] px-2.5 py-1.5 text-[13px] text-(--sp-danger) outline-none hover:bg-(--sp-danger)/12 focus:bg-(--sp-danger)/12',
-                      DS_FOCUS_RING,
-                    )}
-                  >
-                    <UserMinus aria-hidden className="size-4" />
-                    Dejar de seguir a {player.nickname}
-                  </DropdownMenuPrimitive.Item>
-                ) : null}
+                <DropdownMenuPrimitive.Item
+                  onSelect={onUnfollow}
+                  className={cn(
+                    'flex cursor-pointer items-center gap-2 rounded-[4px] px-2.5 py-1.5 text-[13px] text-(--sp-danger) outline-none hover:bg-(--sp-danger)/12 focus:bg-(--sp-danger)/12',
+                    DS_FOCUS_RING,
+                  )}
+                >
+                  <UserMinus aria-hidden className="size-4" />
+                  Dejar de seguir a {player.nickname}
+                </DropdownMenuPrimitive.Item>
               </DropdownMenuPrimitive.Content>
             </DropdownMenuPrimitive.Portal>
           </DropdownMenuPrimitive.Root>

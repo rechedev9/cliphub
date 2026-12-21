@@ -23,7 +23,7 @@ import {
 } from '@/lib/api/library';
 import type { LibrarySeries } from '@/lib/api/veto';
 import { listVoiceSummaries, type VoiceSummary } from '@/lib/api/voice';
-import { LONG_VIDEOS_HREF, MATCHES_QUERY, matchHref } from '@/lib/clips/routes';
+import { MATCHES_QUERY, matchHref } from '@/lib/clips/routes';
 import { bulkDeleteSummary, deleteErrorMessage } from '@/lib/delete-error';
 import { formatShortDate, prettyMapName } from '@/lib/format';
 import {
@@ -403,9 +403,11 @@ function MatchLibraryTable({ search }: { search: URLSearchParams }): ReactNode {
   }
 
   const webEdition = currentEdition() === 'web';
-  const frame = (children: ReactNode): ReactNode => (
-    <PartidasFrame importer={webEdition ? <WebImportLink /> : <DemoImport onImported={() => void refreshLibrary()} />}>{children}</PartidasFrame>
-  );
+  const frame = (children: ReactNode, hideWebImporter = false): ReactNode => {
+    let importer: ReactNode = <DemoImport onImported={() => void refreshLibrary()} />;
+    if (webEdition) importer = hideWebImporter ? null : <WebImportLink />;
+    return <PartidasFrame importer={importer}>{children}</PartidasFrame>;
+  };
 
   if (loaded === null) return frame(<LibrarySkeleton />);
 
@@ -426,8 +428,8 @@ function MatchLibraryTable({ search }: { search: URLSearchParams }): ReactNode {
             title="Aún no hay partidas"
             description={
               webEdition
-                ? 'Importa demos de CS2 (.dem) de FACEIT, de matchmaking o de tus scrims. Tu navegador las analiza y tu equipo ve el resultado.'
-                : 'Importa demos de CS2 (.dem o .dem.zst) de FACEIT, de matchmaking o de tus scrims. Las que cargues en Crear también entran aquí.'
+                ? 'Importa demos de CS2 (.dem, .dem.zst o .dem.gz) de FACEIT, de matchmaking o de tus scrims. Tu navegador las analiza y tu equipo ve el resultado.'
+                : 'Importa demos de CS2 (.dem o .dem.zst) de FACEIT, de matchmaking o de tus scrims. Las que cargues en Inicio, Short o Demo completa también entran aquí.'
             }
             preview={
               webEdition
@@ -447,9 +449,9 @@ function MatchLibraryTable({ search }: { search: URLSearchParams }): ReactNode {
                 <WebImportLink />
               ) : (
                 <Button asChild variant="outline" size="sm">
-                  <Link href={LONG_VIDEOS_HREF}>
+                  <Link href="/inicio">
                     <MonitorPlay aria-hidden />
-                    Ir a Crear
+                    Ir a Inicio
                   </Link>
                 </Button>
               )
@@ -459,7 +461,7 @@ function MatchLibraryTable({ search }: { search: URLSearchParams }): ReactNode {
         </div>
       );
     }
-    return frame(empty);
+    return frame(empty, readError === null);
   }
 
   const now = Date.now();

@@ -65,14 +65,19 @@ test('desktop tour: it explains the visible sections only and names the rail ent
   const welcome = chapters[0];
   assert.ok(welcome);
   const copy = [welcome.lead, ...welcome.points.map((point) => point.text)].join(' ');
-  assert.ok(copy.includes('Inicio, Demo completa, Short, Clips de stream, Mis vídeos, Jugadores FACEIT y, al pie'), copy);
-  assert.doesNotMatch(copy, /Partidas|Estadísticas|Preparación|analista|Consejos/);
+  assert.ok(copy.includes('Inicio, Mis vídeos, Demo completa, Short, Clips de stream, Jugadores FACEIT, Análisis y, al pie'), copy);
+  assert.ok(copy.includes('el botón de ayuda (?) de la barra superior'), copy);
+  assert.doesNotMatch(copy, /Partidas|Estadísticas|Preparación|Consejos/);
 });
 
-test('web tour: ClipHub Strats keeps every chapter and its welcome copy', () => {
+test('web tour: ClipMind shows only web-available chapters and web welcome copy', () => {
   const chapters = tourChaptersFor('web');
-  assert.deepEqual(chapters, TOUR_CHAPTERS);
+  assert.deepEqual(chapters.map((chapter) => chapter.id), [
+    'welcome', 'matches', 'replay', 'patterns', 'teams', 'players', 'ranking', 'libreta', 'tactics', 'pro-lineups', 'reports', 'settings',
+  ]);
   const welcome = chapters[0];
-  assert.ok(welcome?.lead.endsWith('analiza demos como un analista de equipo.'));
-  assert.ok(welcome.points.some((point) => point.text.includes('Crear, Partidas, Estadísticas, Preparación y, al pie')));
+  assert.ok(welcome);
+  const copy = [welcome.lead, ...welcome.points.map((point) => point.text)].join(' ');
+  assert.ok(copy.includes('Partidas, Estadísticas, Preparación'), copy);
+  assert.doesNotMatch(copy, /HLAE|No necesitas cuenta|Almacenamiento/);
 });

@@ -220,3 +220,47 @@ html[data-edition="desktop"][data-window-activity="inactive"] .sp-spatial-layer 
 html[data-edition="desktop"] .sp-brand-pulse-dot {
   background-color: var(--sp-brand-pulse);
 }
+
+html[data-edition="desktop"] .text-slash {
+  display: none;
+}
+
+html[data-edition="desktop"] [data-slot="button"] {
+  text-transform: none;
+  letter-spacing: -0.01em;
+  border-radius: var(--sp-radius-control);
+  font-weight: 500;
+}
+
+html[data-edition="desktop"] [data-slot="button"][data-variant="default"],
+html[data-edition="desktop"] [data-slot="button"][data-variant="success"] {
+  background-color: var(--sp-cta-bg);
+  color: var(--sp-cta-fg);
+  border-color: transparent;
+}
+
+html[data-edition="desktop"] [data-slot="button"][data-variant="default"]:hover:not(:disabled),
+html[data-edition="desktop"] [data-slot="button"][data-variant="success"]:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.9);
+}
+
+html[data-edition="desktop"] [data-slot="button"][data-variant="outline"],
+html[data-edition="desktop"] [data-slot="button"][data-variant="outline-primary"],
+html[data-edition="desktop"] [data-slot="button"][data-variant="secondary"] {
+  background-color: var(--sp-surface-elevated);
+  border-color: var(--sp-hairline-strong);
+  color: var(--sp-ink-1);
+}
+
+html[data-edition="desktop"] [data-slot="button"][data-variant="outline"]:hover:not(:disabled),
+html[data-edition="desktop"] [data-slot="button"][data-variant="outline-primary"]:hover:not(:disabled),
+html[data-edition="desktop"] [data-slot="button"][data-variant="secondary"]:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+html[data-edition="desktop"] .studio-panel {
+  border-radius: var(--sp-radius-card);
+  border-color: var(--sp-hairline);
+  background-color: var(--sp-surface-card);
+}

@@ -172,7 +172,7 @@ export default function StreamsPage(): ReactNode {
           type="submit"
           form={STREAM_IMPORT_FORM_ID}
           variant="primary"
-          disabled={submitting}
+          disabled={submitting || sourceUrl.trim() === ''}
           loading={submitting && upload === null}
           loadingText="Importando..."
           className="w-full"

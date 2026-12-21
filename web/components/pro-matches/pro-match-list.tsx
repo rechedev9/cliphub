@@ -157,8 +157,33 @@ export function ProMatchList(): ReactNode {
       ) : null}
       {error ? <p role="alert" className="text-body-sm text-destructive">{error}</p> : null}
       {matches.length === 0 ? (
-        <EmptyState icon={Trophy} title="No hay partidas pro con estos filtros"
-          description={`Prueba con un periodo más largo o quita algún filtro. El servidor de ${BRAND_NAME} añade las partidas de HLTV cada día.`} />
+        <EmptyState
+          icon={Trophy}
+          title="No hay partidas pro con estos filtros"
+          description={`Mostrando los últimos ${query.days} días. Prueba con un periodo más largo o quita algún filtro; el servidor de ${BRAND_NAME} añade las partidas de HLTV cada día.`}
+          actions={
+            <>
+              {query.days < 90 ? (
+                <Button type="button" variant="outline" size="sm" onClick={() => change({ days: 90 })}>
+                  Ver últimos 90 días
+                </Button>
+              ) : null}
+              {query.team !== '' || query.map !== '' || query.event !== '' || rival !== '' ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setRival('');
+                    change({ team: '', map: '', event: '' });
+                  }}
+                >
+                  Quitar filtros
+                </Button>
+              ) : null}
+            </>
+          }
+        />
       ) : (
         groupByDay(matches).map((group) => (
           <section key={group.day} className="flex flex-col gap-2">

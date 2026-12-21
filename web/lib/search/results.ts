@@ -36,12 +36,12 @@ export function foldSearch(text: string): string {
     .join(' ');
 }
 
-type SearchAction = { title: string; keywords: string; subtitle: string; href: string; webHref?: string };
+type SearchAction = { title: string; keywords: string; subtitle: string; webSubtitle?: string; href: string; webHref?: string };
 
 const SEARCH_ACTIONS: readonly SearchAction[] = [
   { title: 'Crear Short', keywords: 'vertical video nuevo', subtitle: '', href: SHORTS_HREF },
   { title: 'Crear demo completa', keywords: 'video largo partida entera nueva', subtitle: '', href: LONG_VIDEOS_HREF },
-  { title: 'Importar demos', keywords: 'cargar subir demo dem', subtitle: 'Desde Partidas', href: '/partidas', webHref: '/importar' },
+  { title: 'Importar demos', keywords: 'cargar subir demo dem', subtitle: 'Desde Partidas', webSubtitle: 'Analizar en el navegador', href: '/partidas', webHref: '/importar' },
   { title: 'Crear clips de stream', keywords: 'stream twitch youtube kick recortar', subtitle: '', href: '/streams' },
   { title: 'Abrir ajustes', keywords: 'configuracion settings steam voz', subtitle: '', href: '/settings' },
 ];
@@ -60,7 +60,8 @@ export function actionRows(query: string, edition: Edition = currentEdition()): 
   return SEARCH_ACTIONS.flatMap((action) => {
     const href = actionHref(action, edition);
     if (!isPathAvailable(href, edition) || !matchesWords(`${action.title} ${action.keywords}`, query)) return [];
-    return [{ key: `action:${action.title}`, group: 'action', title: action.title, subtitle: action.subtitle, href }];
+    const subtitle = edition === 'web' && action.webSubtitle !== undefined ? action.webSubtitle : action.subtitle;
+    return [{ key: `action:${action.title}`, group: 'action', title: action.title, subtitle, href }];
   });
 }
 
