@@ -71,6 +71,7 @@ export function StreamSourcePanel({
         </span>
         <SegmentedControl
           aria-label="Qué vas a importar"
+          fullWidth
           value={sourceKind}
           onValueChange={(next) => onSourceKindChange(next)}
           options={[

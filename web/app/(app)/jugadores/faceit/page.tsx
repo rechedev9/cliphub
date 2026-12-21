@@ -374,7 +374,7 @@ function FaceitPlayersView(): ReactNode {
         />
 
         {shown ? (
-          <Surface level="z2" radius="card" className="min-w-0 overflow-hidden" aria-label={`Perfil de ${shown.nickname}`}>
+          <Surface level="z2" radius="card" className="min-w-0 overflow-hidden lg:sticky lg:top-14" aria-label={`Perfil de ${shown.nickname}`}>
             <PlayerProfile
               player={shown}
               unfollowing={unfollowMutation.isPending}

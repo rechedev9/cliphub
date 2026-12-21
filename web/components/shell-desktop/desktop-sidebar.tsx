@@ -6,7 +6,6 @@ import { useVideos } from '@/lib/studio-query/use-videos';
 import { usePathname } from 'next/navigation';
 import type { ReactElement } from 'react';
 import {
-  ChartNoAxesCombined,
   Clapperboard,
   Film,
   HardDrive,
@@ -25,8 +24,6 @@ import {
   STORAGE_HREF,
   STREAMS_HREF,
 } from '@/lib/clips/routes';
-import { DropdownMenu } from 'radix-ui';
-import { NAV_SECTIONS, sectionForPath } from '@/lib/nav';
 import { activeEntryId, type SidebarEntryId } from '@/lib/nav-groups';
 import { cn } from '@/lib/utils';
 import { DS_FOCUS_RING } from '@/components/ds/button';
@@ -68,8 +65,6 @@ export type DesktopSidebarProps = {
 export function DesktopSidebar({ collapsed, onNavigate }: DesktopSidebarProps): ReactElement {
   const pathname = usePathname();
   const activeId = activeEntryId({ pathname });
-  const section = sectionForPath(pathname);
-  const analyzing = section?.area === 'analyze' && section.href !== FACEIT_PLAYERS_HREF;
 
   return (
     <aside
@@ -117,33 +112,6 @@ export function DesktopSidebar({ collapsed, onNavigate }: DesktopSidebarProps): 
             ))}
           </div>
         ))}
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger
-            aria-label="Análisis"
-            title="Análisis"
-            className={cn(
-              'flex min-h-9 items-center gap-2.5 rounded-[var(--sp-radius-control)] px-2.5 text-[13px] font-medium hover:bg-white/5',
-              analyzing ? 'bg-(--sp-surface-elevated) text-(--sp-ink-1)' : 'text-(--sp-ink-2)',
-              DS_FOCUS_RING,
-            )}
-          >
-            <ChartNoAxesCombined aria-hidden className="size-4 shrink-0" />
-            {!collapsed && 'Análisis'}
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content side="right" align="start" sideOffset={10} collisionPadding={12}
-              className="z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-52 overflow-y-auto rounded-xl border border-(--sp-hairline-strong) bg-(--sp-surface-elevated) p-1.5 shadow-xl">
-              {NAV_SECTIONS.filter((entry) => entry.area === 'analyze' && entry.href !== FACEIT_PLAYERS_HREF).map((entry) => (
-                <DropdownMenu.Item key={entry.href} asChild>
-                  <Link href={entry.href} prefetch={false} onClick={onNavigate} aria-current={entry === section ? 'page' : undefined}
-                    className="block rounded-md px-3 py-2 text-[13px] text-(--sp-ink-2) outline-none aria-[current=page]:bg-white/10 focus:bg-white/10 focus:text-(--sp-ink-1)">
-                    {entry.label}
-                  </Link>
-                </DropdownMenu.Item>
-              ))}
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
       </nav>
 
       <div className="flex shrink-0 flex-col gap-2 border-t border-(--sp-hairline) px-2 py-2.5">

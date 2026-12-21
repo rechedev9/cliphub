@@ -76,7 +76,7 @@ function buildVideoCard(video: Video): RecentCardItem {
   };
 }
 
-export function RecentItemsBand(): ReactElement | null {
+export function RecentItemsBand({ mode = 'recent' }: { mode?: 'recent' | 'onboarding' }): ReactElement | null {
   const activity = useStudioActivity();
   const videosQuery = useRecentVideos(12);
   const draftsQuery = useRecentDrafts(8);
@@ -110,6 +110,7 @@ export function RecentItemsBand(): ReactElement | null {
 
   const loadingInitial = videosQuery.isLoading && draftsQuery.isLoading;
   if (loadingInitial) {
+    if (mode === 'onboarding') return null;
     return (
       <section aria-label="Cargando recientes" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Surface level="z2" className="h-44 animate-pulse" />
@@ -119,9 +120,9 @@ export function RecentItemsBand(): ReactElement | null {
   }
 
   if (items.length === 0) {
-    if (activity.jobs.length > 0) return null;
+    if (mode !== 'onboarding' || activity.jobs.length > 0) return null;
     return (
-      <section aria-labelledby="inicio-onboarding-heading" className="order-last flex flex-col gap-3">
+      <section aria-labelledby="inicio-onboarding-heading" className="flex flex-col gap-3">
         <div id="inicio-onboarding-heading">
           <EmptyState
             icon={<Sparkles />}
@@ -157,6 +158,8 @@ export function RecentItemsBand(): ReactElement | null {
       </section>
     );
   }
+
+  if (mode !== 'recent') return null;
 
   return (
     <section data-resume aria-labelledby="inicio-recent-heading" className="flex flex-col gap-3">

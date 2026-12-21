@@ -124,7 +124,7 @@ test('batch drafts show their output count and surface in local search', () => {
   const results = desktopPaletteEntityRows('lote donk', { drafts: cards, matches: [], streams: [], faceitPlayers: [], videos: [] });
   assert.equal(results[0]?.href, '/shorts/match');
   assert.equal(desktopPaletteLocalRows('borrador')[0]?.href, '/mis-videos?borradores=1');
-  assert.equal(desktopPaletteLocalRows('replay')[0]?.href, '/replay');
+  assert.deepEqual(desktopPaletteLocalRows('replay'), []);
 });
 
 test('summary copies keep their own selection and name, pointing to the same demo', () => {

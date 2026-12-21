@@ -1,4 +1,3 @@
-import { NAV_SECTIONS } from '../nav.ts';
 import { DRAFTS_HREF } from '../clips/routes.ts';
 import type { DraftCard } from '../studio-query/draft-cards.ts';
 import type { FaceitFollowedPlayer } from '../api/faceit.ts';
@@ -94,8 +93,6 @@ const DESKTOP_ACTIONS: readonly DesktopPaletteAction[] = [
 
 const DESKTOP_SECTIONS: readonly { title: string; keywords: string; href: string }[] = [
   { title: 'Borradores', keywords: 'retomar continuar pendientes guardados', href: DRAFTS_HREF },
-  ...NAV_SECTIONS.filter((item) => item.area === 'analyze' && item.href !== FACEIT_PLAYERS_HREF)
-    .map(({ label, href }) => ({ title: label, href, keywords: 'analizar análisis ' + href.slice(1) })),
   { title: 'Inicio', keywords: 'home centro mando importar soltar', href: '/inicio' },
   { title: 'Mis vídeos', keywords: 'visor biblioteca renders', href: RESULTS_HREF },
   { title: 'Demo completa', keywords: 'largo 16:9 pov', href: LONG_VIDEOS_HREF },

@@ -254,13 +254,29 @@ export function PlayList({
           actions={
             <>
               <Button asChild size="sm"><Link href={MATCHES_HREF}><Swords aria-hidden />Elegir partida</Link></Button>
+              <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => setCreating(true)}>
+                <Plus aria-hidden />
+                Nueva jugada
+              </Button>
               <details>
                 <summary className="cursor-pointer py-2 text-body-sm text-fg-2">Otras formas de empezar</summary>
                 <div className="flex flex-wrap gap-2">
-                {fileActions}
-              <Button type="button" variant="outline" size="sm" onClick={onDetect}>
-                Detectar jugadas repetidas
-              </Button>
+                  <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => fileRef.current?.click()}>
+                    <FileUp aria-hidden />
+                    Importar fichero
+                  </Button>
+                  <Button type="button" variant="outline" size="sm" onClick={onDetect}>
+                    Detectar jugadas repetidas
+                  </Button>
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept=".json,application/json"
+                    aria-label="Fichero de la Libreta"
+                    className="sr-only"
+                    tabIndex={-1}
+                    onChange={(event) => void importFile(event)}
+                  />
                 </div>
               </details>
             </>

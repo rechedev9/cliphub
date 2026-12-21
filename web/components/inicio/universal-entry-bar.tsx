@@ -202,7 +202,8 @@ export function UniversalEntryBar({
             <input
               ref={fileInputRef}
               type="file"
-              aria-label="Seleccionar archivo .dem o .mp4"
+              aria-hidden="true"
+              tabIndex={-1}
               accept=".dem,.dem.zst,.zip,.rar,.mp4,.mov,.mkv,.webm"
               multiple
               disabled={busy}
@@ -222,7 +223,7 @@ export function UniversalEntryBar({
 
             <Button
               type="button"
-              variant="secondary"
+              variant={classified.kind === 'empty' ? 'primary' : 'secondary'}
               size="md"
               disabled={busy}
               onClick={() => fileInputRef.current?.click()}

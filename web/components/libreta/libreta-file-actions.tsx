@@ -9,8 +9,7 @@ import { loadErrorMessage } from '@/lib/load-error';
 import { Button } from '@/components/ui/button';
 import { downloadJson } from './play-list';
 
-/** The whole Libreta as one file, out and back in: plays, lineups, role sheets, calls and callout names. */
-export function LibretaFileActions({ onImported }: { onImported: () => void }): ReactNode {
+export function LibretaFileActions({ onImported, canExport = true }: { onImported: () => void; canExport?: boolean }): ReactNode {
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -47,7 +46,14 @@ export function LibretaFileActions({ onImported }: { onImported: () => void }): 
           <FileUp aria-hidden />
           Importar libreta
         </Button>
-        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void exportAll()}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={busy || !canExport}
+          title={canExport ? undefined : 'Añade al menos una jugada, lineup o llamada para exportar'}
+          onClick={() => void exportAll()}
+        >
           <FileDown aria-hidden />
           Exportar libreta
         </Button>
