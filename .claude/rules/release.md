@@ -29,11 +29,12 @@ This file holds the bar a branch clears and the release steps. The checklist tha
 
 ## The one hosted workflow
 
-`.github/workflows/desktop-release.yml` is the only hosted workflow. It runs the checks (Go with `-short`, web and its ClipMind edition build, desktop, landing export, MCP Apps and the embedded view), builds the installer, and publishes only when the checks pass.
+`.github/workflows/desktop-release.yml` is the only workflow. It splits checks across `checks-web` (`ubuntu-latest`: web, ClipMind build, landing export, MCP Apps and capturelab) and `checks-windows` (Go with `-short` and `desktop`), builds the installer in `windows-installer`, and publishes in `publish` (`ubuntu-latest`) only when every job passes.
 
 - There is no CI on pushes or pull requests. Do not add a `pull_request` trigger, a branch `push` trigger or a second workflow.
+- `checks-windows` and `windows-installer` default to the owner's self-hosted Windows runner (`cliphub-release` label). Manual dispatches expose a `runner` input (`self-hosted` or `windows-latest`) as a cloud fallback. Never attach `self-hosted` to a `pull_request` trigger.
 - `dry_run` defaults to true on a manual dispatch: the run builds the installer and does not publish. `publish` runs only on a `v*` tag push or with `dry_run=false`.
-- The `checks` and `windows-installer` jobs run only on `main` and `v*` tags, so dispatch the dry run from `main`.
+- The check and installer jobs run only on `main` and `v*` tags, so dispatch the dry run from `main`.
 
 ## Bundled music
 

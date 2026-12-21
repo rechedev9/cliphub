@@ -13,6 +13,13 @@ on:
         description: Optional release notes. Empty uses the unsigned-installer default.
         required: false
         default: ''
+      runner:
+        description: Windows runner for Go/desktop checks and installer build
+        type: choice
+        default: self-hosted
+        options:
+          - self-hosted
+          - windows-latest
   push:
     tags:
       - 'v*.*.*'
@@ -26,10 +33,79 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  checks:
+  checks-web:
     if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
-    # Studio is a Windows app and ships a Windows FFmpeg, so its editor is tested there.
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      GOTOOLCHAIN: local
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install the workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Cache Next.js build (ClipMind web)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: web/.next/cache
+          key: next-web-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'web/next.config.mjs') }}
+          restore-keys: |
+            next-web-${{ runner.os }}-
+
+      - name: Capture simulator contracts
+        run: node --test scripts/capturelab/*.test.mjs
+
+      - name: Web typecheck, lint, unit
+        run: |
+          pnpm --dir web run typecheck
+          pnpm --dir web run lint
+          pnpm --dir web run test:unit
+
+      - name: ClipMind web edition build
+        # ClipMind ships from the same tag, so its edition must build too.
+        env:
+          NEXT_PUBLIC_CLIPHUB_EDITION: web
+        run: pnpm --dir web run build
+
+      - name: Landing typecheck, lint, static export
+        run: |
+          pnpm --dir landing run typecheck
+          pnpm --dir landing run lint
+          pnpm --dir landing run build
+
+      - name: MCP Apps typecheck, lint, unit, embedded view is current
+        run: |
+          pnpm --dir mcp-apps run typecheck
+          pnpm --dir mcp-apps run lint
+          pnpm --dir mcp-apps run test:unit
+          node mcp-apps/scripts/build.mjs --check
+
+  checks-windows:
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    # Studio is a Windows app and ships a Windows FFmpeg, so its editor and Electron shell are tested on Windows.
+    runs-on: ${{ fromJSON(inputs.runner == 'windows-latest' && '"windows-latest"' || '["self-hosted","Windows","X64","cliphub-release"]') }}
     timeout-minutes: 30
     defaults:
       run:
@@ -62,14 +138,15 @@ jobs:
 
       - name: Install Studio's FFmpeg
         # Studio's own installer and pins (FFmpeg 8.1.2 from our releases, checksummed), so a
-        # fresh install's downloads are proven too. The Go tests find ffmpeg on PATH.
+        # fresh install's downloads are proven too. Reuses RUNNER_TOOL_CACHE on self-hosted runners.
         run: |
           node --input-type=module -e "
             import { appendFileSync } from 'node:fs';
             import { EOL } from 'node:os';
             import { dirname, join } from 'node:path';
             import { provisionRuntimeTools } from './desktop/src/runtime-tools.ts';
-            const env = await provisionRuntimeTools({ toolsDir: join(process.env.RUNNER_TEMP, 'studio-tools'), logLine: (s) => process.stdout.write(s) });
+            const base = process.env.RUNNER_TOOL_CACHE || process.env.RUNNER_TEMP;
+            const env = await provisionRuntimeTools({ toolsDir: join(base, 'studio-tools'), logLine: (s) => process.stdout.write(s) });
             if (!env.ZV_FFMPEG_PATH || !env.ZV_FFPROBE_PATH) throw new Error('Studio FFmpeg was not installed');
             appendFileSync(process.env.GITHUB_PATH, dirname(env.ZV_FFMPEG_PATH) + EOL);
           "
@@ -85,43 +162,15 @@ jobs:
           go test -short ./... -count=1 -timeout 20m
           go run ./cmd/zv check
 
-      - name: Capture simulator contracts
-        run: node --test scripts/capturelab/*.test.mjs
-
-      - name: Web typecheck, lint, unit
-        run: |
-          pnpm --dir web run typecheck
-          pnpm --dir web run lint
-          pnpm --dir web run test:unit
-
       - name: Desktop typecheck, lint, unit
         run: |
           pnpm --dir desktop run typecheck
           pnpm --dir desktop run lint
           pnpm --dir desktop run test:unit
 
-      - name: ClipMind web edition build
-        # ClipMind ships from the same tag, so its edition must build too.
-        env:
-          NEXT_PUBLIC_CLIPHUB_EDITION: web
-        run: pnpm --dir web run build
-
-      - name: Landing typecheck, lint, static export
-        run: |
-          pnpm --dir landing run typecheck
-          pnpm --dir landing run lint
-          pnpm --dir landing run build
-
-      - name: MCP Apps typecheck, lint, unit, embedded view is current
-        run: |
-          pnpm --dir mcp-apps run typecheck
-          pnpm --dir mcp-apps run lint
-          pnpm --dir mcp-apps run test:unit
-          node mcp-apps/scripts/build.mjs --check
-
   windows-installer:
     if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
-    runs-on: windows-latest
+    runs-on: ${{ fromJSON(inputs.runner == 'windows-latest' && '"windows-latest"' || '["self-hosted","Windows","X64","cliphub-release"]') }}
     timeout-minutes: 90
     permissions:
       contents: read
@@ -179,6 +228,14 @@ jobs:
           path: data/music/*.mp3
           key: studio-suno-music-${{ hashFiles('data/music/catalog.json') }}
 
+      - name: Cache Next.js build (Studio desktop)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: web/.next/cache
+          key: next-desktop-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'web/next.config.mjs') }}
+          restore-keys: |
+            next-desktop-${{ runner.os }}-
+
       - name: Fetch bundled music from the pinned music-assets release
         run: node desktop/scripts/seed-bundled-music.mjs
 
@@ -203,7 +260,7 @@ jobs:
             desktop/dist-installer/SHA256SUMS.txt
 
   publish:
-    needs: [checks, windows-installer]
+    needs: [checks-web, checks-windows, windows-installer]
     # A manual run is a dry run unless dry_run is unticked; a tag push always publishes.
     if: github.event_name == 'push' || inputs.dry_run == false
     runs-on: ubuntu-latest
