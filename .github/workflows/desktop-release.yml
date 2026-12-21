@@ -109,7 +109,7 @@ jobs:
     timeout-minutes: 30
     defaults:
       run:
-        shell: bash
+        shell: pwsh
     permissions:
       contents: read
     env:
@@ -141,7 +141,7 @@ jobs:
         # Studio's own installer and pins (FFmpeg 8.1.2 from our releases, checksummed), so a
         # fresh install's downloads are proven too. Reuses RUNNER_TOOL_CACHE on self-hosted runners.
         run: |
-          node --input-type=module -e "
+          $script = @'
             import { appendFileSync } from 'node:fs';
             import { EOL } from 'node:os';
             import { dirname, join } from 'node:path';
@@ -150,24 +150,35 @@ jobs:
             const env = await provisionRuntimeTools({ toolsDir: join(base, 'studio-tools'), logLine: (s) => process.stdout.write(s) });
             if (!env.ZV_FFMPEG_PATH || !env.ZV_FFPROBE_PATH) throw new Error('Studio FFmpeg was not installed');
             appendFileSync(process.env.GITHUB_PATH, dirname(env.ZV_FFMPEG_PATH) + EOL);
-          "
+          '@
+          node --input-type=module -e $script
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Install the workspace dependencies
-        run: pnpm install --frozen-lockfile
+        run: |
+          pnpm install --frozen-lockfile
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Go vet, test, zv check
         # -short skips the slowest FFmpeg renders; the full suite runs locally before a release.
         run: |
-          ffmpeg -hide_banner -version | head -1
+          ffmpeg -hide_banner -version | Select-Object -First 1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           go vet ./...
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           go test -short ./... -count=1 -timeout 20m
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           go run ./cmd/zv check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Desktop typecheck, lint, unit
         run: |
           pnpm --dir desktop run typecheck
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           pnpm --dir desktop run lint
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           pnpm --dir desktop run test:unit
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   windows-installer:
     if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
