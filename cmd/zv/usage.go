@@ -23,7 +23,8 @@ Usage:
   zv full-demo inspect --plan <plan.json> [--format text|json]
   zv full-demo execute --job <uuid> --plan <plan.json> --approve <plan-hash> --allow-safe-tail-trim=true [--dry-run] [--format text|json]
   zv full-demo lab-bundle --job <uuid> [--variant gameplay-pov-60] [--dry-run] [--format text|json]
-  zv transcript measure --library <jobs.db> [--format text|json]
+  zv transcript measure --library <jobs.db> [--reference <reference.json>] [--format text|json]
+  zv transcript reference --library <jobs.db> --whisper <whisper-cli> --model <ggml.bin> --out <reference.json> [--ffmpeg <ffmpeg>] [--match <id>]
   zv utility audit [zv-parser utility-audit flags]
   zv record [zv-recorder flags]
   zv compose final [zv-composer flags]
@@ -157,10 +158,30 @@ const errorsUsage = `usage: zv errors [--obs-dir <dir>] [--tail <n>] [--json] [-
 Summarize the local error journal. --clear truncates it (use between fix-loop runs).
 `
 
-const transcriptUsage = `usage: zv transcript measure --library <jobs.db> [--format text|json]
+const transcriptUsage = `usage: zv transcript measure --library <jobs.db> [--reference <reference.json>] [--format text|json]
+       zv transcript reference --library <jobs.db> --whisper <whisper-cli> --model <ggml.bin> --out <reference.json> [--ffmpeg <ffmpeg>] [--match <id>]
 `
 
-const transcriptMeasureUsage = `usage: zv transcript measure --library <jobs.db> [--format text|json]
+const transcriptReferenceUsage = `usage: zv transcript reference --library <jobs.db> --whisper <whisper-cli> --model <ggml.bin> --out <reference.json> [--ffmpeg <ffmpeg>] [--match <id>]
+
+Development command. Transcribe again, with a second and larger speech model,
+the demo voices of a Studio library that already have a transcripción, so
+"zv transcript measure --reference" can judge the corrector when nobody
+corrected frases by hand. It opens the library read-only and runs on this PC.
+The model gets no CS2 vocabulary: a hint would make it agree with the corrector.
+A demo already in --out is kept, so a stopped run goes on where it was.
+--out holds what the players said: keep it out of the repository.
+
+Flags:
+  --library <jobs.db>       Studio library to read; required
+  --whisper <whisper-cli>   whisper.cpp command line program; required
+  --model <ggml.bin>        whisper.cpp model, for example large-v3; required
+  --out <reference.json>    file to write; required
+  --ffmpeg <ffmpeg>         FFmpeg to decode with (default ffmpeg)
+  --match <id>              only this match; repeat for more
+`
+
+const transcriptMeasureUsage = `usage: zv transcript measure --library <jobs.db> [--reference <reference.json>] [--format text|json]
 
 Development command. Say how far the transcriber's text is from what a person
 corrected, for each transcripción of a Studio library with a corrected or
@@ -169,6 +190,8 @@ It opens the library read-only and writes nothing.
 
 Flags:
   --library <jobs.db>    Studio library to read; required
+  --reference <file>     measure the demos of a "zv transcript reference" file
+                         against that second model instead of a person
   --format <text|json>   output format (default text)
 
 Columns:
@@ -189,6 +212,14 @@ No transcription runs and the corrector does not have to be on.
   vocab_corrected_share  vocab_corrected_words / words
   vocab_fixed            words the corrector wrote that the person kept
   vocab_broken           heard words the person kept that the corrector replaced
+
+With --reference the person is the second model, which also makes mistakes, so
+the shares only compare the text before and after the corrector. A frase is
+then a window of up to 28 s of one player, and a discarded one is a window
+where the second model heard no words. A list follows of what the corrector
+changed: how many times, and how many the second model wrote the new words
+(fixed) or the heard ones (broken) in that window. It agreed with neither, or
+wrote both, in the rest.
 `
 
 const demoUsage = `usage: zv demo parse [zv-parser parse flags] | zv demo players [zv-demo-players flags] | zv demo moments [flags] | zv demo select [flags] | zv demo probe [flags] | zv demo voice [flags]
