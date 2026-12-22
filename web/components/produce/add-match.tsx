@@ -81,6 +81,10 @@ export function ImportWays({
   );
 }
 
+function focusField(node: HTMLElement | null): void {
+  node?.querySelector('input')?.focus();
+}
+
 export function SourceHelp(): ReactNode {
   return (
     <details className="group/source">
@@ -133,9 +137,13 @@ export function AddMatchDialog({
             Otras formas
           </Button>
         )}
-        {shown === IMPORT_PANEL.url ? <DemoUrlDoor format={format} onClose={() => onPanel(IMPORT_PANEL.ways)} /> : null}
+        {shown === IMPORT_PANEL.url ? (
+          <div ref={focusField}>
+            <DemoUrlDoor format={format} onClose={() => onPanel(IMPORT_PANEL.ways)} />
+          </div>
+        ) : null}
         {shown === IMPORT_PANEL.steam ? (
-          <div className="@container/content flex flex-col gap-4">
+          <div ref={focusField} className="@container/content flex flex-col gap-4">
             <ShareCodeDoor format={format} />
             <RecentSteamMatches format={format} />
           </div>

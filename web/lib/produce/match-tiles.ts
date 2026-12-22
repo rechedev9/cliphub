@@ -31,14 +31,21 @@ export type TileFailure = {
   readonly title: string;
   readonly hint: string;
   readonly message: string;
+  readonly retryMessage: string;
   readonly demoUsable: boolean;
 };
 
 export function tileFailure(reason: string | undefined): TileFailure {
   const { kind, message } = parseFailureReason(reason, { job: true });
   const damaged = DAMAGED[kind];
-  if (damaged !== undefined) return { ...damaged, message, demoUsable: false };
-  return { title: jobFailureTitle(reason), hint: 'La demo está bien: vuelve a probar.', message, demoUsable: true };
+  if (damaged !== undefined) return { ...damaged, message, retryMessage: message, demoUsable: false };
+  const title = jobFailureTitle(reason);
+  if (kind === 'generic') {
+    const hint = 'Vuelve a probar. Si se repite, usa otra demo.';
+    return { title, hint, message, retryMessage: message, demoUsable: true };
+  }
+  const retryMessage = parseFailureReason(reason).message;
+  return { title, hint: 'La demo está bien: vuelve a probar.', message, retryMessage, demoUsable: true };
 }
 
 export function draftsByRow(

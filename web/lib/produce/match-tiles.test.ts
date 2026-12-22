@@ -31,6 +31,11 @@ test('a damaged demo never offers to choose the player again, a failed recording
   assert.equal(tileFailure('capture_stalled: no progress').demoUsable, true);
 });
 
+test('an unexplained failure does not vouch for the demo, and a retryable one does not ask to delete it', () => {
+  assert.doesNotMatch(tileFailure('boom').hint, /está bien/);
+  assert.doesNotMatch(tileFailure('steam_not_running: no client').retryMessage, /borra esta partida/);
+});
+
 test('a draft saved on an older job of the same demo stays on its tile', () => {
   const draft: StudioDraftEntry = { kind: 'short', id: 'old', storageKey: 'k', savedAt: 1, href: '/shorts/old' };
   const found = draftsByRow([{ jobIds: ['new', 'old'] }, { jobIds: ['other'] }], [draft]);

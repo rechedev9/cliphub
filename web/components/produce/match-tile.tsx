@@ -5,10 +5,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Ellipsis, Loader2 } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
+import { toast } from 'sonner';
 import type { LibraryDemo } from '@/lib/api/library';
 import { flowHref, produceHref, type ProduceFormat } from '@/lib/clips/routes';
 import { fullChipLabel, HUB_ROW_STAGE } from '@/lib/clips/hub';
-import { deleteErrorMessage } from '@/lib/delete-error';
+import { deleteErrorMessage, deleteFeedbackTone } from '@/lib/delete-error';
 import { matchDateLabel, prettyMapName } from '@/lib/format';
 import { demoHeading } from '@/lib/library/demo-title';
 import { demoDeleteLabel, demoDeletePrompt, type DemoRowGroup } from '@/lib/produce/demo-rows';
@@ -28,7 +29,7 @@ const TILE_CLASS = 'group/tile relative h-48 overflow-hidden rounded-[var(--sp-r
 const HIT_CLASS = cn('flex size-full flex-col justify-between gap-2 text-left focus-visible:-outline-offset-2', DS_FOCUS_RING);
 const MENU_ITEM = 'cursor-pointer rounded-[var(--sp-radius-control)] px-3 py-2 outline-none data-highlighted:bg-white/10';
 
-type MenuAction = { readonly label: string; readonly onSelect: () => void };
+type MenuAction = { readonly key?: string; readonly label: string; readonly onSelect: () => void };
 
 function TileMenu({ name, actions }: { name: string; actions: readonly MenuAction[] }): ReactNode {
   if (actions.length === 0) return null;
@@ -54,7 +55,7 @@ function TileMenu({ name, actions }: { name: string; actions: readonly MenuActio
           className="z-50 rounded-[var(--sp-radius-card)] border border-(--sp-hairline-strong) bg-(--sp-surface-elevated) p-1 text-[13px] text-(--sp-ink-1) shadow-xl"
         >
           {actions.map((action) => (
-            <DropdownMenu.Item key={action.label} className={MENU_ITEM} onSelect={action.onSelect}>
+            <DropdownMenu.Item key={action.key ?? action.label} className={MENU_ITEM} onSelect={action.onSelect}>
               {action.label}
             </DropdownMenu.Item>
           ))}
@@ -132,6 +133,12 @@ function TitleDialog({
   );
 }
 
+function draftKind(draft: StudioDraftEntry): string {
+  if (draft.kind === 'summary') return 'Resumen';
+  if (draft.kind === 'full-demo') return 'Demo completa';
+  return draft.batchSize === undefined ? 'Short' : 'Lote';
+}
+
 function titleAction(demo: LibraryDemo, edit: () => void): MenuAction {
   return { label: demo.title ? 'Cambiar el título' : 'Poner título', onSelect: edit };
 }
@@ -152,7 +159,6 @@ export function MatchTile({ row, format, library, drafts, onTitleSaved, onDelete
   const [deleting, setDeleting] = useState(false);
   const [detail, setDetail] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const teams = library === undefined ? null : libraryRowTeams(library.match);
   const { heading } = demoHeading({ title: library?.demo.title, teams: teams?.title ?? '', fallback: '' });
@@ -176,11 +182,12 @@ export function MatchTile({ row, format, library, drafts, onTitleSaved, onDelete
   };
 
   const confirmDelete = async () => {
-    setDeleteError(null);
     try {
       await onDelete();
     } catch (err) {
-      setDeleteError(deleteErrorMessage(err));
+      const message = deleteErrorMessage(err);
+      if (deleteFeedbackTone(message) === 'notice') toast(message);
+      else toast.error(message);
     }
   };
 
@@ -189,7 +196,11 @@ export function MatchTile({ row, format, library, drafts, onTitleSaved, onDelete
     actions.push({ label: 'Cambiar jugador', onSelect: () => openWithLibrary(true) });
   }
   otherDrafts.forEach((other, index) => {
-    actions.push({ label: other.name || `Otro borrador ${index + 1}`, onSelect: () => router.push(other.href) });
+    actions.push({
+      key: other.storageKey,
+      label: `Otro borrador ${index + 1}: ${other.name || draftKind(other)}`,
+      onSelect: () => router.push(other.href),
+    });
   });
   if (library !== undefined) actions.push(titleAction(library.demo, () => setEditing(true)));
   if (failure !== null) actions.push({ label: 'Qué pasó', onSelect: () => setDetail(true) });
@@ -238,7 +249,7 @@ export function MatchTile({ row, format, library, drafts, onTitleSaved, onDelete
           </span>
           <div role="status" className="relative flex flex-col gap-0.5">
             <span className="text-[13px] font-semibold text-(--sp-danger)">{failure.title}</span>
-            <span className="text-xs text-white">{deleteError ?? failureHint}</span>
+            <span className="text-xs text-white">{failureHint}</span>
           </div>
           <div className="relative flex gap-2">
             {retryable ? (
@@ -252,12 +263,6 @@ export function MatchTile({ row, format, library, drafts, onTitleSaved, onDelete
           </div>
         </div>
       )}
-
-      {failure === null && deleteError !== null ? (
-        <p role="status" className="absolute inset-x-2 top-10 z-10 rounded bg-black/90 px-2 py-1 text-xs text-white">
-          {deleteError}
-        </p>
-      ) : null}
 
       <TileMenu name={mapName} actions={actions} />
 
@@ -277,7 +282,7 @@ export function MatchTile({ row, format, library, drafts, onTitleSaved, onDelete
         <Dialog open onOpenChange={setDetail}>
           <DialogContent>
             <DialogTitle>{failure.title}</DialogTitle>
-            <DialogDescription>{failure.message}</DialogDescription>
+            <DialogDescription>{retryable ? failure.retryMessage : failure.message}</DialogDescription>
           </DialogContent>
         </Dialog>
       ) : null}

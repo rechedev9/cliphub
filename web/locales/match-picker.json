@@ -1,5 +1,4 @@
 {
-  "Bórrala y vuelve a añadirla.": ["Delete it and add it again.", "Удалите её и добавьте снова.", "Exclua-a e adicione novamente."],
   ".dem, .dem.zst, .zip o .rar": [".dem, .dem.zst, .zip or .rar", ".dem, .dem.zst, .zip или .rar", ".dem, .dem.zst, .zip ou .rar"],
   "Abriendo…": ["Opening…", "Открываем…", "Abrindo…"],
   "Añadir partida": ["Add match", "Добавить матч", "Adicionar partida"],
@@ -7,6 +6,7 @@
   "Borrar demo": ["Delete demo", "Удалить демо", "Excluir demo"],
   "Busca por jugador": ["Search by player", "Поиск по игроку", "Busque por jogador"],
   "Buscar partida": ["Search matches", "Поиск матча", "Buscar partida"],
+  "Bórrala y vuelve a añadirla.": ["Delete it and add it again.", "Удалите её и добавьте снова.", "Exclua-a e adicione novamente."],
   "CS2 no puede abrir esta demo": ["CS2 cannot open this demo", "CS2 не может открыть это демо", "O CS2 não consegue abrir esta demo"],
   "Cambiar la partida": ["Change match", "Сменить матч", "Trocar a partida"],
   "Comprobando demos locales…": ["Checking local demos…", "Проверяем локальные демо…", "Verificando demos locais…"],
@@ -24,7 +24,7 @@
   "Ninguna partida coincide": ["No match found", "Ничего не найдено", "Nenhuma partida encontrada"],
   "No se pudieron leer tus demos": ["Your demos could not be read", "Не удалось прочитать ваши демо", "Não foi possível ler suas demos"],
   "Otras formas": ["Other ways", "Другие способы", "Outras formas"],
-  "Otro borrador {0}": ["Another draft {0}", "Другой черновик {0}", "Outro rascunho {0}"],
+  "Otro borrador {0}: {1}": ["Another draft {0}: {1}", "Другой черновик {0}: {1}", "Outro rascunho {0}: {1}"],
   "Pulsa una partida o suelta aquí una demo.": ["Click a match or drop a demo here.", "Нажмите на матч или перетащите сюда демо.", "Clique em uma partida ou solte uma demo aqui."],
   "Se borra {0}. No se puede deshacer.": ["This deletes {0}. It cannot be undone.", "Будет удалено: {0}. Это нельзя отменить.", "Isso exclui {0}. Não é possível desfazer."],
   "Shorts ·": ["Shorts ·", "Shorts ·", "Shorts ·"],
@@ -35,6 +35,7 @@
   "Usa una demo posterior al último parche.": ["Use a demo from after the latest patch.", "Используйте демо, записанное после последнего патча.", "Use uma demo posterior à última atualização."],
   "Ver las {0} partidas": ["Show all {0} matches", "Показать все матчи ({0})", "Ver as {0} partidas"],
   "Ver menos": ["Show less", "Свернуть", "Ver menos"],
+  "Vuelve a probar. Si se repite, usa otra demo.": ["Try again. If it keeps happening, use another demo.", "Попробуйте снова. Если повторится, используйте другое демо.", "Tente novamente. Se repetir, use outra demo."],
   "¿Borrar {0}?": ["Delete {0}?", "Удалить {0}?", "Excluir {0}?"],
   "¿Qué partida?": ["Which match?", "Какой матч?", "Qual partida?"]
 }
