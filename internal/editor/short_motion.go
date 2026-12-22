@@ -18,12 +18,10 @@ func killTimes(kills []KillCue, duration float64) []float64 {
 	return times
 }
 
-func velocityFilter(short ShortEdit, kills []KillCue, duration float64) string {
-	if short.KillEffect != KillEffectVelocity || short.OutputFormat != OutputFormatShort9x16 {
-		return ""
-	}
-	times := killTimes(kills, duration)
-	var shifts []string
+type velocityWindow struct{ at, radius float64 }
+
+func velocityWindows(times []float64, duration float64) []velocityWindow {
+	var windows []velocityWindow
 	for i, t := range times {
 		if i > 0 && t-times[i-1] < 0.65 || i+1 < len(times) && times[i+1]-t < 0.65 {
 			continue
@@ -35,10 +33,20 @@ func velocityFilter(short ShortEdit, kills []KillCue, duration float64) string {
 		if i+1 < len(times) {
 			radius = min(radius, (times[i+1]-t)/2)
 		}
-		if radius < 0.18 {
-			continue
+		if radius >= 0.18 {
+			windows = append(windows, velocityWindow{at: t, radius: radius})
 		}
-		shifts = append(shifts, fmt.Sprintf("(T-%.6f)*pow(max(0,1-abs(T-%.6f)/%.6f),2)", t, t, radius))
+	}
+	return windows
+}
+
+func velocityFilter(short ShortEdit, kills []KillCue, duration float64) string {
+	if short.KillEffect != KillEffectVelocity || short.OutputFormat != OutputFormatShort9x16 {
+		return ""
+	}
+	var shifts []string
+	for _, w := range velocityWindows(killTimes(kills, duration), duration) {
+		shifts = append(shifts, fmt.Sprintf("(T-%.6f)*pow(max(0,1-abs(T-%.6f)/%.6f),2)", w.at, w.at, w.radius))
 	}
 	if len(shifts) == 0 {
 		return ""
