@@ -149,7 +149,7 @@ func cinemaMusic(s ShortEdit) string {
 	if !s.ImpactSound && len(times) > 1 {
 		last := times[len(times)-1]
 		if last-times[len(times)-2] > 1.1 {
-			parts = append(parts, fmt.Sprintf("aeval='val(ch)+if(between(t,%.5f,%.5f),st(0,t-%.5f);0.45*(1-exp(-360*ld(0)))*exp(-11*ld(0))*sin(2*PI*(78*ld(0)-39*ld(0)*ld(0))),0)':c=same", last, last+.45, last))
+			parts = append(parts, "aformat=channel_layouts=stereo", fmt.Sprintf("aeval='val(ch)+if(between(t,%.5f,%.5f),st(0,t-%.5f);0.45*(1-exp(-360*ld(0)))*exp(-11*ld(0))*sin(2*PI*(78*ld(0)-39*ld(0)*ld(0))),0)':c=same", last, last+.45, last))
 		}
 	}
 	parts = append(parts, fmt.Sprintf("afade=t=out:st=%.4f:d=0.16", max(0, s.DurationSeconds-.17)))

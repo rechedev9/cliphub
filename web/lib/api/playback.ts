@@ -1,6 +1,7 @@
 import type { Video } from './types.ts';
 import type { StreamJob, StreamRenderedOutput } from './streams.ts';
 import { pinCoverRevision } from './render-revision.ts';
+import { warningsOfVideo } from '../audio-defects.ts';
 import { isLote } from './auto-shorts.ts';
 import { shortWarnings } from '../picture-defects.ts';
 
@@ -114,7 +115,7 @@ export function demoPlaybackItem(video: Video): MediaPlaybackItem | null {
       ? video.downloadUrl
       : `${immutableBase}/videos/${encodeURIComponent(artifactName)}`,
     review: PLAYBACK_REVIEW.ready,
-    warnings: isLote(video) ? shortWarnings(video.warnings ?? [], segmentName) : video.warnings ?? [],
+    warnings: warningsOfVideo(isLote(video) ? shortWarnings(video.warnings ?? [], segmentName) : video.warnings ?? [], segmentName),
   };
 }
 

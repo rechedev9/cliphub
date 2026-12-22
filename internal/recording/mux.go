@@ -37,6 +37,9 @@ func MuxSegmentClips(ctx context.Context, plan RecordingPlan, artifacts []Record
 		segmentOrder[s.ID] = i
 	}
 	sort.SliceStable(pairs, func(i, j int) bool {
+		if pairs[i].segmentID == pairs[j].segmentID {
+			return takeLess(pairs[i].takeID, pairs[j].takeID)
+		}
 		return segmentOrder[pairs[i].segmentID] < segmentOrder[pairs[j].segmentID]
 	})
 
