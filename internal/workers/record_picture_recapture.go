@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -296,9 +295,7 @@ func mergeAttemptResults(
 			return recording.RecordingResult{}, err
 		}
 		merged.CaptureRevision = finalAttempt.CaptureRevision
-		if len(validAttempt.result.Warnings) > 0 || len(finalAttempt.Warnings) > 0 {
-			merged.Warnings = slices.Concat(validAttempt.result.Warnings, finalAttempt.Warnings)
-		}
+		merged.Warnings = appendMissing(validAttempt.result.Warnings, merged.Warnings)
 		return merged, nil
 	}
 	if hasPrev && recordingProfilesCompatible(prev, finalAttempt) {

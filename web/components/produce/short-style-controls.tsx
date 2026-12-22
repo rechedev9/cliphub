@@ -38,7 +38,7 @@ export function ShortStyleControls({ variant, disabled, onSelect }: {
           </button>
         ))}
       </div>
-      <p className="text-xs text-(--sp-ink-2)">{active[2]} Activa 120 FPS en «Textos y gráficos» si quieres una cámara lenta más fluida.</p>
+      <p className="text-xs text-(--sp-ink-2)">{active[2]} Activa 120 FPS en «Efectos y transiciones» si quieres una cámara lenta más fluida.</p>
       <p className="text-xs text-(--sp-ink-2)">La IA se ejecuta en tu PC. La primera vez descarga unos 200 MB. El render tarda más.</p>
     </fieldset>
   );

@@ -207,9 +207,21 @@ export function SongCatalog({ active, selectedSongId, onChoose, duration }: Song
  * created from the page's main CTA.
  */
 export function SongPickerDialog({ open, onOpenChange, onChoose, selectedSongId, duration }: SongPickerDialogProps) {
+  const opener = useRef<{ control: HTMLElement; section: HTMLElement | null } | null>(null);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent
+        className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl"
+        onOpenAutoFocus={() => {
+          const control = document.activeElement;
+          opener.current = control instanceof HTMLElement ? { control, section: control.closest('section') } : null;
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          const from = opener.current;
+          (from?.control.isConnected ? from.control : from?.section?.querySelector('button'))?.focus();
+        }}
+      >
         <DialogHeader>
           <DialogTitle className="font-[family-name:var(--font-display)] tracking-tight">Elige un tema</DialogTitle>
           <DialogDescription>

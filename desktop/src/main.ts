@@ -44,7 +44,7 @@ import { PINNED_HLAE_TOOL } from './hlae-tool';
 import { fetchLatestHLAERelease } from './hlae-latest';
 import { ProcessSession, type LaunchedProcess } from './process-session';
 import { reportBlockedRetry } from './boot-retry';
-import { reportAgentSessionWriteFailure, reportMusicProvisionFailure } from './boot-failures';
+import { createBootFailures } from './boot-failures';
 import { waitForDesktopServices } from './service-health';
 import { provisionMusicLibrary } from './music-library';
 import { allocateStableServicePorts } from './stable-ports';
@@ -215,6 +215,11 @@ process.on('unhandledRejection', (reason) => {
 const portsFile = path.join(app.getPath('userData'), 'ports.json');
 const agentSessionFile = path.join(app.getPath('userData'), 'agent-session.json');
 const agentAccessFile = path.join(app.getPath('userData'), 'agent-access.json');
+const bootFailures = createBootFailures({
+  issuesFile: path.join(app.getPath('userData'), 'boot-issues.json'),
+  logLine,
+  recordError: (input) => telemetryClient.recordError(input),
+});
 
 /** Last lines of studio.log, HTML-escaped for the error screen. */
 function logTail(maxLines = 40): string {
@@ -245,12 +250,13 @@ let assistantMcp = { mcpPath: stableMcpExe, mcpCompact: false };
 function refreshStableMcp(): void {
   const stable = syncStableMcp({ source: mcpExe, target: stableMcpExe });
   assistantMcp = { mcpPath: stable.path, mcpCompact: stable.problem === null || stable.path === mcpExe };
-  if (stable.problem !== null) logLine(`[agent] ${stable.problem}\n`);
+  bootFailures.mcpCopySynced(stable.problem);
 }
 
 // Runs inside quit and boot cleanup, so a file zv-mcp holds open must not stop them.
 function clearAgentSession(): void {
   activeAgentSession = null;
+  bootFailures.reset();
   try {
     removeAgentSession(agentSessionFile);
   } catch (err) {
@@ -560,12 +566,7 @@ async function runBootAttempt(attempt: BootAttempt): Promise<void> {
     musicDir,
     signal: attempt.controller.signal,
     logLine,
-  }).catch((err: unknown) => {
-    reportMusicProvisionFailure(err, attempt.controller.signal.aborted, {
-      logLine,
-      recordError: (input) => telemetryClient.recordError(input),
-    });
-  });
+  }).catch((err: unknown) => bootFailures.musicProvisionFailed(err, attempt.controller.signal.aborted));
 
   const security = createBootSecurityCapabilities();
   const { orchestrator: orchPort, web: webPort } = await allocateStableServicePorts({
@@ -648,10 +649,7 @@ async function runBootAttempt(attempt: BootAttempt): Promise<void> {
   try {
     writeAgentSession({ sessionFile: agentSessionFile, ...assistantAccess, ...running });
   } catch (err) {
-    reportAgentSessionWriteFailure(err, {
-      logLine,
-      recordError: (input) => telemetryClient.recordError(input),
-    });
+    bootFailures.agentSessionFailed(err);
   }
 
   const watchPostBoot = (child: LaunchedProcess): void => {
@@ -792,6 +790,7 @@ function registerStudioSettingsIPC(): void {
       try {
         if (access.enabled) refreshStableMcp();
         setAgentAccess({ accessFile: agentAccessFile, sessionFile: agentSessionFile, ...access, running: activeAgentSession });
+        bootFailures.agentSessionPublished();
       } catch (error) {
         logLine(`[agent] could not save assistant access: ${String(error)}\n`);
         return settingsFailure('No se pudo guardar el acceso de asistentes.');

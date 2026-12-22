@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -100,6 +101,32 @@ func TestFrozenPictureDetection(t *testing.T) {
 		}
 		if got := FrozenPictureWarnings(ctx, "", artifacts); len(got) != 1 || !strings.Contains(got[0], "ffmpeg not found") {
 			t.Fatalf("warnings without FFmpeg = %q, want the skipped check reported", got)
+		}
+	})
+
+	t.Run("a partly black clip keeps one black defect and is delivered", func(t *testing.T) {
+		const hud = "color=c=white:size=40x20:rate=60:duration=5[hud];[bg][hud]overlay=x=10:y=10"
+		alive := encode("black-until-death", "color=c=black:size=320x180:rate=60:duration=3[b];testsrc2=size=320x180:rate=60:duration=2[g];[b][g]concat[bg];"+hud)
+		blink := encode("black-blink", "testsrc2=size=320x180:rate=60:duration=2[a];color=c=black:size=320x180:rate=60:duration=0.5[b];testsrc2=size=320x180:rate=60:duration=2.5[g];[a][b][g]concat=n=3[bg];"+hud)
+		artifacts := []RecordingArtifact{
+			{SegmentID: "seg-alive", Role: "segment", Type: "video", Path: alive, SizeBytes: 1, DurationSeconds: 5},
+			{SegmentID: "seg-blink", Role: "segment", Type: "video", Path: blink, SizeBytes: 1, DurationSeconds: 5},
+		}
+		report := EvaluatePictureQuality(ctx, ffmpeg, artifacts)
+		if len(report.Invalid) != 0 {
+			t.Fatalf("invalid segments = %+v, want none", report.Invalid)
+		}
+		defects := artifacts[0].PictureDefects
+		if len(defects) != 1 || defects[0].Kind != PictureDefectBlack || defects[0].StartSeconds != 0 || math.Abs(defects[0].Seconds-3) > 0.05 {
+			t.Fatalf("defects = %+v, want one black stretch of 3 s from the start", defects)
+		}
+		if !slices.Contains(report.Warnings, PictureDefectWarnings(artifacts[0])[0]) || !IsPictureDefectWarning(report.Warnings[0]) {
+			t.Fatalf("warnings = %q, want the black stretch", report.Warnings)
+		}
+		for _, defect := range artifacts[1].PictureDefects {
+			if defect.Kind == PictureDefectBlack {
+				t.Fatalf("a half second of black was reported: %+v", defect)
+			}
 		}
 	})
 
