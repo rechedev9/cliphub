@@ -1,3 +1,7 @@
+import { ignoreClosedOutput } from './closed-output';
+
+ignoreClosedOutput([process.stdout, process.stderr]);
+
 // The renderer runs in its own Chromium process and never takes Studio's
 // single-instance lock or starts the web server, capture workers or telemetry.
 const overlayArgument = process.argv.indexOf('--cliphub-render-overlay');
