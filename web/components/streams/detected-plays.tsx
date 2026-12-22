@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Crosshair, Mic, SlidersHorizontal } from 'lucide-react';
 import {
@@ -14,17 +14,18 @@ import { detectionNote, detectionSettingsChanged, scanVoiceSettings, shoutOption
 import { bulkAddLabel, bulkAddPlays, playRowAction, playTimeLabel, topPlayIds } from '@/lib/streams/moments';
 import { nearestScrollTop } from '@/lib/streams/list-scroll';
 import { errorMessage, formatStreamClock } from '@/lib/streams/plan';
-import { createSlotPool } from '@/lib/streams/slot-pool';
 import { playNumbers } from '@/lib/streams/timeline';
 import { isVoiceOnly, orderPlays, playMoment, rankPlays, type PlayOrder } from '@/lib/streams/plays';
 import { MOMENTS_KEY } from '@/lib/streams/moments-keys';
+import { uncheckedWarmup, withoutWarmup } from '@/lib/streams/warmup';
 import { STUDIO_POLL_INTERVALS } from '@/lib/studio-query/activity';
 import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import { useStartStreamPlayScanMutation } from '@/lib/studio-query/use-streams';
 import { useStudioActivity } from '@/components/providers/studio-activity-provider';
 import { cn } from '@/lib/utils';
 import { Kbd } from '@/components/streams/kbd';
-import { useSeen } from '@/components/streams/use-seen';
+import { PlayFrame } from '@/components/streams/play-frame';
+import { useIgnoreWarmup, WarmupSwitch } from '@/components/streams/warmup-switch';
 import { Badge } from '@/components/ds/badge';
 import { Button } from '@/components/ds/button';
 import { ProgressBar } from '@/components/ds/progress-bar';
@@ -33,8 +34,6 @@ import { Switch } from '@/components/ds/switch';
 
 const POLL_MS = 2000;
 const NO_PLAYS: readonly StreamPlay[] = [];
-const THUMB_SLOTS = createSlotPool(3);
-const THUMB_SIZE = { width: 160, height: 90 } as const;
 const ORDER_OPTIONS: readonly { value: PlayOrder; label: string }[] = [
   { value: 'best', label: 'Mejores primero' },
   { value: 'time', label: 'Por tiempo' },
@@ -101,60 +100,16 @@ function DetectionSettings({
   );
 }
 
-function drawCover(canvas: HTMLCanvasElement, video: HTMLVideoElement): boolean {
-  const context = canvas.getContext('2d');
-  const { videoWidth, videoHeight } = video;
-  if (!context || videoWidth <= 0 || videoHeight <= 0) return false;
-  const scale = Math.max(canvas.width / videoWidth, canvas.height / videoHeight);
-  const width = canvas.width / scale;
-  const height = canvas.height / scale;
-  context.drawImage(video, (videoWidth - width) / 2, (videoHeight - height) / 2, width, height, 0, 0, canvas.width, canvas.height);
-  return true;
-}
-
 function PlayThumb({ jobId, play, number }: { jobId: string; play: StreamPlay; number: number }): ReactNode {
-  const { ref, seen } = useSeen<HTMLSpanElement>();
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [phase, setPhase] = useState<'waiting' | 'ready' | 'failed'>('waiting');
-  const [granted, setGranted] = useState(false);
-  const capturing = seen && phase === 'waiting';
-  useEffect(() => {
-    if (!capturing) return;
-    return THUMB_SLOTS.request(() => setGranted(true));
-  }, [capturing]);
-  const finish = (video: HTMLVideoElement, next: 'ready' | 'failed') => {
-    video.removeAttribute('src');
-    video.load();
-    setPhase(next);
-  };
   const Icon = isVoiceOnly(play) ? Mic : Crosshair;
   return (
-    <span ref={ref} className="relative block aspect-video w-20 shrink-0 overflow-hidden rounded-[var(--sp-radius-control)] bg-(--sp-surface-elevated)">
-      <canvas
-        ref={canvasRef}
-        width={THUMB_SIZE.width}
-        height={THUMB_SIZE.height}
-        aria-hidden
-        className={cn('size-full', phase !== 'ready' && 'invisible')}
-      />
-      {capturing && granted ? (
-        <video
-          src={streamsApi.sourceUrl(jobId)}
-          preload="metadata"
-          muted
-          playsInline
-          aria-hidden
-          className="absolute inset-0 size-full opacity-0"
-          onLoadedMetadata={(event) => {
-            event.currentTarget.currentTime = playMoment(play);
-          }}
-          onSeeked={(event) => {
-            const canvas = canvasRef.current;
-            finish(event.currentTarget, canvas && drawCover(canvas, event.currentTarget) ? 'ready' : 'failed');
-          }}
-          onError={(event) => finish(event.currentTarget, 'failed')}
-        />
-      ) : null}
+    <PlayFrame
+      jobId={jobId}
+      seconds={playMoment(play)}
+      width={160}
+      height={90}
+      className="aspect-video w-20 shrink-0 rounded-[var(--sp-radius-control)]"
+    >
       <span
         aria-hidden
         className="absolute bottom-1 left-1 flex h-5 items-center gap-0.5 rounded-[var(--sp-radius-control)] bg-(--sp-surface-shell)/80 px-1 text-[11px] font-semibold tabular-nums text-(--sp-ink-1)"
@@ -162,7 +117,7 @@ function PlayThumb({ jobId, play, number }: { jobId: string; play: StreamPlay; n
         <Icon className="size-3" />
         {number}
       </span>
-    </span>
+    </PlayFrame>
   );
 }
 
@@ -279,7 +234,7 @@ export function StreamDetectedPlays({
   onAdd,
   onWatch,
   onJump,
-  onPlaysShown,
+  onPlaysFound,
 }: {
   jobId: string;
   vod: boolean;
@@ -291,7 +246,7 @@ export function StreamDetectedPlays({
   onAdd: (plays: StreamPlay[]) => void;
   onWatch: (play: StreamPlay) => void;
   onJump: (clip: StreamClipRange) => void;
-  onPlaysShown: (plays: readonly StreamPlay[]) => void;
+  onPlaysFound: (plays: readonly StreamPlay[]) => void;
 }): ReactNode {
   const queryClient = useQueryClient();
   const { windowActive, captureActive } = useStudioActivity();
@@ -300,6 +255,7 @@ export function StreamDetectedPlays({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const voiceSynced = useRef(false);
   const autoStarted = useRef(false);
+  const [ignoreWarmup, setIgnoreWarmup] = useIgnoreWarmup();
 
   const playsQuery = useQuery<StreamPlayScan>({
     queryKey: studioQueryKeys.streams.plays(jobId),
@@ -344,10 +300,11 @@ export function StreamDetectedPlays({
     start();
   });
 
-  const shownPlays = scan?.status === 'done' ? scan.plays : NO_PLAYS;
-  useEffect(() => onPlaysShown(shownPlays), [shownPlays, onPlaysShown]);
+  const foundPlays = scan?.status === 'done' ? scan.plays : NO_PLAYS;
+  const { plays: shownPlays, leftOut } = useMemo(() => withoutWarmup(foundPlays, ignoreWarmup), [foundPlays, ignoreWarmup]);
+  useEffect(() => onPlaysFound(foundPlays), [foundPlays, onPlaysFound]);
 
-  const ranked = orderPlays(scan?.plays ?? [], order);
+  const ranked = orderPlays(shownPlays, order);
   const numbers = playNumbers(ranked);
   const tops = topPlayIds(ranked);
   const open = bulkAddPlays(clips, rankPlays(ranked));
@@ -413,7 +370,20 @@ export function StreamDetectedPlays({
         </div>
       ) : null}
 
-      {scan?.status === 'done' && ranked.length === 0 ? (
+      {scan?.status === 'done' && foundPlays.length > 0 ? (
+        <WarmupSwitch
+          ignore={ignoreWarmup}
+          leftOut={leftOut}
+          unchecked={uncheckedWarmup(foundPlays)}
+          checked={scan.warmup_checked === true}
+          disabled={disabled}
+          rescanning={startScanMutation.isPending}
+          onChange={setIgnoreWarmup}
+          onRescan={start}
+        />
+      ) : null}
+
+      {scan?.status === 'done' && foundPlays.length === 0 ? (
         <p className="text-xs text-(--sp-ink-2)">
           No hemos detectado kills en la kill feed (debe verse arriba a la derecha) ni picos de voz. Puedes marcar tus momentos a mano con «Marcar momento aquí».
         </p>
@@ -467,7 +437,7 @@ export function StreamDetectedPlays({
         </ul>
       ) : null}
 
-      {scan?.status === 'failed' || requestError ? (
+      {scan?.status === 'failed' || scan?.error || requestError ? (
         <div className="flex flex-col gap-2">
           <p role="alert" className="text-xs text-(--sp-danger)">
             {requestError ?? scan?.error ?? 'No pudimos buscar jugadas.'}

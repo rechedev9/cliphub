@@ -172,6 +172,52 @@ func TestRenderStreamSummaryRendersTheChosenPlays(t *testing.T) {
 	}
 }
 
+func TestRenderStreamSummaryIgnoresWarmupPlays(t *testing.T) {
+	f := &fakeStream{scanStarts: 1, warmupPlay: "play-001"}
+	cs := f.connect(t)
+	args := map[string]any{"id": testStreamID, "ignore_warmup": true}
+	var ask streamRenderStartOut
+	callTool(t, cs, "render_stream_summary", args, &ask)
+	if !ask.NeedsApproval || !strings.Contains(ask.Summary, "con 2 jugadas seguidas (de 3 encontradas)") || !strings.Contains(ask.Summary, "1 jugada del calentamiento") {
+		t.Fatalf("summary %+v", ask)
+	}
+	args["approve"] = ask.ApprovalCode
+	callTool(t, cs, "render_stream_summary", args, &streamRenderStartOut{})
+	if f.summaryBody != `{"play_ids":["play-002","play-003"]}` {
+		t.Errorf("summary body %q", f.summaryBody)
+	}
+	toolFails(t, cs, "render_stream_summary", map[string]any{"id": testStreamID, "ignore_warmup": true, "play_ids": []string{"play-001"}}, "from the warmup")
+}
+
+func TestRenderStreamSummaryRefusesIgnoreWarmupOnAnUncheckedScan(t *testing.T) {
+	f := &fakeStream{scanStarts: 1, warmupPlay: "play-001", warmupNotChecked: true}
+	cs := f.connect(t)
+	toolFails(t, cs, "render_stream_summary", map[string]any{"id": testStreamID, "ignore_warmup": true}, "did not check for warmup")
+}
+
+func TestRescanKeepsTheVoiceSettingsOfTheLastSearch(t *testing.T) {
+	f := &fakeStream{scanStarts: 1, savedVoice: `{"enabled":false,"sensitivity":5,"status":"off"}`}
+	cs := f.connect(t)
+	callTool(t, cs, "find_stream_plays", map[string]any{"id": testStreamID, "rescan": true}, &streamPlaysOut{})
+	if want := `{"voice":false,"voice_sensitivity":5}`; strings.TrimSpace(f.scanBody) != want {
+		t.Errorf("rescan sent %s, want %s", f.scanBody, want)
+	}
+	callTool(t, cs, "find_stream_plays", map[string]any{"id": testStreamID, "rescan": true, "voice": true}, &streamPlaysOut{})
+	if want := `{"voice":true,"voice_sensitivity":5}`; strings.TrimSpace(f.scanBody) != want {
+		t.Errorf("rescan with voice sent %s, want %s", f.scanBody, want)
+	}
+}
+
+func TestRenderStreamSummaryNamesThePlaysNotCheckedForWarmup(t *testing.T) {
+	f := &fakeStream{scanStarts: 1, warmupPlay: "play-001", uncheckedPlay: "play-002"}
+	cs := f.connect(t)
+	var ask streamRenderStartOut
+	callTool(t, cs, "render_stream_summary", map[string]any{"id": testStreamID, "ignore_warmup": true}, &ask)
+	if !strings.Contains(ask.Summary, "No se ha podido mirar el calentamiento de 1 jugada: va en el resumen.") {
+		t.Fatalf("summary %q", ask.Summary)
+	}
+}
+
 func TestEditStreamPlanKeepsTheSavedTextOfReturnedMoments(t *testing.T) {
 	long := strings.Repeat("Título largo ", 8)
 	f := &fakeStream{planClips: `[{"id":"clip-1","start_seconds":95,"end_seconds":105,"title":"` + long + `","edit":{"text_overlays":[{"text":"GG‍WP","position_y":0.2}]}},` +

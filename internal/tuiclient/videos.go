@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"path"
 	"strings"
+
+	"github.com/rechedev9/cliphub/internal/editor"
 )
 
 // RenderVideos is GET /api/jobs/{id}/renders/{variant}: the render state plus the
@@ -111,4 +113,14 @@ func (c *Client) GetPublishAssistant(ctx context.Context, id, variant, name stri
 
 func renderPath(id, variant string) string {
 	return "/api/jobs/" + url.PathEscape(id) + "/renders/" + url.PathEscape(variant)
+}
+
+func (c *Client) GetDemoTimes(ctx context.Context, id, variant, name, revision string) (editor.DemoTimes, error) {
+	path := renderPath(id, variant) + "/videos/" + url.PathEscape(name) + "/demo-times"
+	if revision != "" {
+		path += "?revision=" + url.QueryEscape(revision)
+	}
+	var out editor.DemoTimes
+	err := c.getJSON(ctx, path, &out)
+	return out, err
 }

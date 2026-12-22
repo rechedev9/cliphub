@@ -139,11 +139,11 @@ func (w *TimelineRenderWorker) render(ctx context.Context, payload tasks.RenderT
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	workDir := filepath.Join(w.cfg.WorkDir, "editor-"+payload.ProjectID.String())
-	if err := os.MkdirAll(workDir, 0o750); err != nil {
+	workDir, cleanup, err := prepareStageDir(w.cfg.WorkDir, payload.ProjectID, "editor")
+	if err != nil {
 		return fmt.Errorf("create editor work dir: %w", err)
 	}
-	defer os.RemoveAll(workDir)
+	defer cleanup()
 
 	inputs := timelinerender.Inputs{
 		Assets:     map[string]timelinerender.AssetInput{},

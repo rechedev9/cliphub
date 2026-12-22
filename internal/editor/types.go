@@ -349,6 +349,8 @@ type Manifest struct {
 	Warnings          []string    `json:"warnings,omitempty"`
 	fullDemoOverlay   *demooverlay.Document
 	overlayAssetsDir  string
+
+	demoFacts DemoFacts
 }
 
 type ShortEdit struct {
@@ -687,6 +689,7 @@ type ShortResult struct {
 	RenderLogPath      string                      `json:"render_log_path,omitempty"`
 	QualityLogPath     string                      `json:"quality_log_path,omitempty"`
 	Performance        *RenderPerformance          `json:"performance,omitempty"`
+	DemoFacts          *DemoFacts                  `json:"demo_facts,omitempty"`
 }
 
 type PackManifest struct {
