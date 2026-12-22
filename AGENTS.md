@@ -117,9 +117,12 @@ this step looks for what it breaks.
    push the fix when the hole is already in a release.
 6. When every finding is fixed or answered, run `git fetch origin`, bring the branch up to date with
    `origin/main` and pass the full checks of [Build and check](#build-and-check) on the last commit.
-   Reuse a passing result when its inputs did not change. If the full checks already passed and the
-   newer commits of `main` merge cleanly and touch none of the files of the PR, the type checks and
-   the affected tests are enough. The full suite runs on `main` before each release
+   Reuse a passing result when its inputs did not change. A lighter catch-up replaces the full
+   checks when they passed on the PR's current commits, and the newer commits of `main` merge
+   cleanly and touch none of the PR's files, no dependency or toolchain file, and not `content/` or
+   `tools/hltv-harvester/` if the PR touches them. Then run the type checks and the tests of every
+   package that the PR or those commits change, plus `go vet ./...`, `go run ./cmd/zv check` and
+   `TestNoDeadCode` when Go changed. The full suite runs on `main` before each release
    ([Release check](.claude/skills/release-check/SKILL.md)).
 7. Merge that exact commit with `gh pr merge <PR number> --squash --match-head-commit <commit>`. In a
    cloud session, where `gh pr` fails, use
