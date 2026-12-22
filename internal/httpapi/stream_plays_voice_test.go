@@ -45,6 +45,7 @@ func TestVoiceScanTellsAQuietMicFromNoMic(t *testing.T) {
 		{"a mic loud enough", []string{tone, tone}, []string{"Game", "Mic"}, false, false},
 		{"a mic too quiet", []string{tone, quiet}, []string{"Game", "Mic"}, true, true},
 		{"no mic track", []string{tone}, []string{"Game"}, true, false},
+		{"a silent second track that is no mic", []string{tone, quiet}, []string{"Game", "Music"}, true, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			source := filepath.Join(t.TempDir(), "source.mka")

@@ -34,19 +34,19 @@ type renderFingerprintInput struct {
 	Music         renderMusicInput          `json:"music"`
 	Recording     recording.RecordingResult `json:"recording"`
 	KillPlan      killplan.Plan             `json:"kill_plan"`
-	SinglePlay    string                    `json:"single_play_comms,omitempty"`
+	Comms         string                    `json:"comms_version,omitempty"`
 }
 
-const singlePlayCommsVersion = "1"
+const commsVersion = "1"
 
-func singlePlayComms(result recording.RecordingResult, edit renderplan.EditRequest) string {
+func changedComms(result recording.RecordingResult, edit renderplan.EditRequest) string {
 	if !edit.VoiceComms && !edit.Subtitles {
 		return ""
 	}
-	if len(recording.EditorialSegmentIDs(result)) > 1 && !edit.SeparateShorts {
+	if edit.Format != renderplan.FormatLandscape16x9 && len(recording.EditorialSegmentIDs(result)) > 1 && !edit.SeparateShorts {
 		return ""
 	}
-	return singlePlayCommsVersion
+	return commsVersion
 }
 
 func renderInputFingerprint(result recording.RecordingResult, plan *killplan.Plan, variant, musicKey, musicPath string, effectiveMusicVolume float64, gameVolume *float64, edit renderplan.EditRequest) (string, error) {
@@ -78,7 +78,7 @@ func renderInputFingerprint(result recording.RecordingResult, plan *killplan.Pla
 		Music:         music,
 		Recording:     result,
 		KillPlan:      *plan,
-		SinglePlay:    singlePlayComms(result, edit),
+		Comms:         changedComms(result, edit),
 	}
 	b, err := json.Marshal(doc)
 	if err != nil {

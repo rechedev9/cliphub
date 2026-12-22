@@ -8,6 +8,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -204,7 +205,7 @@ func (h *Handlers) scanVoice(run streamPlayScanRun) ([]vodplays.VoicePeak, voice
 	track, mic := vodplays.VoiceTrack(run.probe.AudioTitles, run.probe.AudioStreams)
 	levels, err := h.measureTrack(run, track)
 	if err == nil && track != 0 && !vodplays.VoicedEnough(levels) {
-		out.QuietMic = mic
+		out.QuietMic = mic && track < len(run.probe.AudioTitles) && strings.Contains(strings.ToLower(run.probe.AudioTitles[track]), "mic")
 		track, mic = 0, false
 		levels, err = h.measureTrack(run, track)
 	}

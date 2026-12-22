@@ -209,6 +209,8 @@ func TestOnlyShortsThatLostTheirCommsRenderAgain(t *testing.T) {
 	silent.VoiceComms, silent.Subtitles = false, false
 	comms.VoiceComms = true
 	separate.VoiceComms, separate.SeparateShorts = true, true
+	landscape := comms
+	landscape.Format = renderplan.FormatLandscape16x9
 	for _, tc := range []struct {
 		name   string
 		result recording.RecordingResult
@@ -218,9 +220,10 @@ func TestOnlyShortsThatLostTheirCommsRenderAgain(t *testing.T) {
 		{"one play with voice", one, comms, true},
 		{"separate Shorts with voice", two, separate, true},
 		{"several plays in one Short", two, comms, false},
+		{"several plays in one 16:9 video", two, landscape, true},
 		{"one play without voice", one, silent, false},
 	} {
-		if got := singlePlayComms(tc.result, tc.edit) != ""; got != tc.want {
+		if got := changedComms(tc.result, tc.edit) != ""; got != tc.want {
 			t.Errorf("%s: renders again = %v, want %v", tc.name, got, tc.want)
 		}
 	}
