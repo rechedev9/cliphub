@@ -144,7 +144,7 @@ func TestDataTempDirRemovesWhatACrashLeft(t *testing.T) {
 	if err := files.Put("demos/match.dem", spy); err != nil {
 		t.Fatal(err)
 	}
-	attempt, _, err := filecommit.Attempt(filepath.Join(dataDir, "videos", "compiled.mp4"))
+	attempt, _, err := filecommit.Attempt(filepath.Join(dataDir, "compiled-videos", "compiled.mp4"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,13 +153,13 @@ func TestDataTempDirRemovesWhatACrashLeft(t *testing.T) {
 		write(dataTempDirName, "zv-render-1", "clip.mp4"),
 		write(dataTempDirName, "multipart-1"),
 		write("demos", filepath.Base(partial)),
-		write("videos", filepath.Base(attempt)),
+		write("compiled-videos", filepath.Base(attempt)),
 		write("voice", "match", ".upload-123"),
-		write("videos", ".compile-work-123", "seg-000.mp4"),
+		write("compiled-videos", ".compile-work-123", "seg-000.mp4"),
 	}
 	kept := []string{
 		filepath.Join(dataDir, "demos", "match.dem"),
-		write("videos", "compiled.mp4"),
+		write("compiled-videos", "compiled.mp4"),
 		write("voice", "match", "track.opus"),
 		write(dataDirLeaseFilename),
 	}
@@ -175,7 +175,7 @@ func TestDataTempDirRemovesWhatACrashLeft(t *testing.T) {
 func TestDataTempDirLeavesRecentWritesOfOtherProcesses(t *testing.T) {
 	keepTempEnvironment(t)
 	dataDir := t.TempDir()
-	videos := filepath.Join(dataDir, "videos")
+	videos := filepath.Join(dataDir, "compiled-videos")
 	attempt := writeFile(t, filepath.Join(videos, ".compiled.attempt-1.mp4"))
 	segment := writeFile(t, filepath.Join(videos, ".compile-work-1", "seg-000.mp4"))
 	overlay := writeFile(t, filepath.Join(videos, ".neon-overlay-1", "frame.png"))
@@ -213,6 +213,21 @@ func TestDataTempDirLeavesAFolderWithForeignFiles(t *testing.T) {
 	}
 }
 
+func TestDataTempDirSweepsOnlyTheFoldersStudioWrites(t *testing.T) {
+	keepTempEnvironment(t)
+	dataDir := t.TempDir()
+	theirs := []string{
+		writeFile(t, filepath.Join(dataDir, ".settings.json-2024")),
+		writeFile(t, filepath.Join(dataDir, "backup", ".notes.txt-1")),
+		writeFile(t, filepath.Join(dataDir, "backup", ".compile-work-1", "seg-000.mp4")),
+	}
+	age(t, dataDir)
+	if err := useDataTempDir(dataDir); err != nil {
+		t.Fatal(err)
+	}
+	assertKept(t, theirs...)
+}
+
 func TestDataTempDirNeverEmptiesALink(t *testing.T) {
 	keepTempEnvironment(t)
 	dataDir, elsewhere := t.TempDir(), t.TempDir()
@@ -235,8 +250,8 @@ func TestDataTempDirSweepsADataFolderThatIsALink(t *testing.T) {
 		t.Fatal(err)
 	}
 	leftovers := []string{
-		writeFile(t, filepath.Join(target, "videos", ".compiled.attempt-1.mp4")),
-		writeFile(t, filepath.Join(target, "videos", ".compile-work-1", "seg-000.mp4")),
+		writeFile(t, filepath.Join(target, "compiled-videos", ".compiled.attempt-1.mp4")),
+		writeFile(t, filepath.Join(target, "compiled-videos", ".compile-work-1", "seg-000.mp4")),
 		writeFile(t, filepath.Join(target, dataTempDirName, "zv-render-1", "clip.mp4")),
 	}
 	outside := []string{
@@ -244,8 +259,8 @@ func TestDataTempDirSweepsADataFolderThatIsALink(t *testing.T) {
 		writeFile(t, filepath.Join(elsewhere, ".compile-work-1", "seg-000.mp4")),
 	}
 	linkDir(t, elsewhere, filepath.Join(target, "linked"))
-	linkDir(t, elsewhere, filepath.Join(target, "videos", ".neon-overlay-1"))
-	age(t, filepath.Join(target, "videos", ".compile-work-1"))
+	linkDir(t, elsewhere, filepath.Join(target, "compiled-videos", ".neon-overlay-1"))
+	age(t, filepath.Join(target, "compiled-videos", ".compile-work-1"))
 	for _, path := range []string{leftovers[0], leftovers[2], outside[0], outside[1], filepath.Dir(outside[1])} {
 		old := time.Now().Add(-abandonedAfter - time.Hour)
 		if err := os.Chtimes(path, old, old); err != nil {

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -24,6 +25,11 @@ const (
 var (
 	interruptedWriteFile = regexp.MustCompile(`^\.(upload-\d+|.+\.attempt-\d+(\.[A-Za-z0-9]+)?|.+\.[A-Za-z0-9]+-\d+)$`)
 	interruptedWorkDir   = regexp.MustCompile(`^\.(compile-work|neon-overlay|subscribe-sprite)-\d+$`)
+
+	artifactDirs = []string{
+		"compiled-videos", "demos", "editor-assets", "editor-jobs", "gameassets", "jobs", "library",
+		"mapgeo", "overlay-images", "player-images", "replay-video", "stream-jobs", "voice",
+	}
 )
 
 func useDataTempDir(dataDir string) error {
@@ -97,8 +103,12 @@ func removeInterruptedWrites(root string, cutoff time.Time) error {
 		switch {
 		case err != nil:
 			failed = append(failed, err)
-		case entry.IsDir() && strings.EqualFold(name, dataTempDirName):
-			return fs.SkipDir
+		case name == ".":
+			return nil
+		case !strings.Contains(name, "/") && !(entry.IsDir() && slices.Contains(artifactDirs, strings.ToLower(name))):
+			if entry.IsDir() {
+				return fs.SkipDir
+			}
 		case entry.IsDir() && interruptedWorkDir.MatchString(entry.Name()):
 			if untouchedSince(path, cutoff) {
 				failed = append(failed, os.RemoveAll(path))
