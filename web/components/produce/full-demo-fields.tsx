@@ -6,72 +6,35 @@ import { cn } from '@/lib/utils';
 import { DS_FOCUS_RING } from '@/components/ds/button';
 import { Select } from '@/components/ds/select';
 import { Slider } from '@/components/ds/slider';
-import { Surface } from '@/components/ds/surface';
 import { Switch } from '@/components/ds/switch';
-
-export function FullDemoGroup({
-  title,
-  note,
-  children,
-}: {
-  title: string;
-  note?: string;
-  children: ReactNode;
-}): ReactNode {
-  const headingId = useId();
-  return (
-    <Surface level="z2" radius="card" aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3.5 p-4">
-      <div>
-        <h2 id={headingId} className="text-[15px] font-semibold text-(--sp-ink-1)">
-          {title}
-        </h2>
-        {note ? <p className="mt-1 text-xs leading-relaxed text-(--sp-ink-2)">{note}</p> : null}
-      </div>
-      {children}
-    </Surface>
-  );
-}
 
 export type FullDemoFoldProps = {
   title: string;
-  value?: string;
-  note?: string;
-  nested?: boolean;
+  value: string;
+  note: string;
   children: ReactNode;
 };
 
-export function FullDemoFold({ title, value, note, nested = false, children }: FullDemoFoldProps): ReactNode {
+export function FullDemoFold({ title, value, note, children }: FullDemoFoldProps): ReactNode {
   return (
-    <details
-      className={cn(
-        'group/fold min-w-0',
-        nested
-          ? 'border-t border-(--sp-hairline) pt-1.5'
-          : 'rounded-[var(--sp-radius-card)] border border-(--sp-hairline) bg-(--sp-surface-card) shadow-(--sp-rim-light-subtle)',
-      )}
-    >
+    <details className="group/fold min-w-0 border-t border-(--sp-hairline) pt-1.5">
       <summary
         className={cn(
-          'flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden',
-          nested
-            ? 'min-h-10 rounded-[var(--sp-radius-control)] text-[13px] font-semibold text-(--sp-ink-1)'
-            : 'min-h-12 rounded-[var(--sp-radius-card)] px-4 text-[15px] font-semibold text-(--sp-ink-1)',
+          'flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 rounded-[var(--sp-radius-control)] text-[13px] font-semibold text-(--sp-ink-1) [&::-webkit-details-marker]:hidden',
           DS_FOCUS_RING,
         )}
       >
         <span className="min-w-0 flex-1 truncate">{title}</span>
         <span className="flex shrink-0 items-center gap-2">
-          {value ? (
-            <span className="max-w-44 truncate text-xs font-normal text-(--sp-ink-2)">{value}</span>
-          ) : null}
+          <span className="max-w-44 truncate text-xs font-normal text-(--sp-ink-2)">{value}</span>
           <ChevronRight
             aria-hidden
             className="size-4 text-(--sp-ink-3) transition-transform duration-150 group-open/fold:rotate-90"
           />
         </span>
       </summary>
-      <div className={nested ? 'flex min-w-0 flex-col gap-3 pt-1 pb-1.5' : 'flex min-w-0 flex-col gap-3.5 px-4 pb-4'}>
-        {note ? <p className="text-xs leading-relaxed text-(--sp-ink-2)">{note}</p> : null}
+      <div className="flex min-w-0 flex-col gap-3 pt-1 pb-1.5">
+        <p className="text-xs leading-relaxed text-(--sp-ink-2)">{note}</p>
         {children}
       </div>
     </details>
