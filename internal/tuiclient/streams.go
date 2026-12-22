@@ -131,6 +131,7 @@ type StreamVoiceScan struct {
 	Sensitivity int    `json:"sensitivity"`
 	Status      string `json:"status"`
 	Mix         bool   `json:"mix,omitempty"`
+	QuietMic    bool   `json:"quiet_mic,omitempty"`
 	Peaks       int    `json:"peaks"`
 }
 

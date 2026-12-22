@@ -239,8 +239,9 @@ export type StreamVoiceSettings = { enabled: boolean; sensitivity: number };
 
 export type StreamVoiceScan = StreamVoiceSettings & {
   status: 'off' | 'done' | 'no_audio' | 'no_voice' | 'failed';
-  /** The detection ran on the game mix because no mic track was found. */
+  /** The detection ran on the game mix: no mic track was found, or with quiet_mic it was too quiet to use. */
   mix?: boolean;
+  quiet_mic?: boolean;
   peaks: number;
 };
 
@@ -268,7 +269,7 @@ export type StreamSummary = {
   subtitles_notice?: string;
 };
 
-type StreamImportInput = { title?: string; sourceKind: StreamSourceKind };
+type StreamImportInput = { title?: string; sourceKind?: StreamSourceKind };
 export type StreamFileImportInput = StreamImportInput & { onUploadProgress?: (progress: UploadProgress) => void };
 
 export interface StreamsApiClient {

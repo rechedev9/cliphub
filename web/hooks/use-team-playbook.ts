@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getTeamPlaybook } from '@/lib/api/library';
 import type { TeamPlaybook } from '@/lib/api/playbook';
+import { listFailure, type ListFailure } from '@/lib/list-read';
 import { scopeDateRange, type AnalysisScope } from '@/lib/analysis/scope';
 
-export type TeamPlaybookRead = { playbook: TeamPlaybook | null; failed: boolean; retry: () => void };
+export type TeamPlaybookRead = { playbook: TeamPlaybook | null; failed: ListFailure | null; retry: () => void };
 
 /** The team's playbook on the scope's map and side; idle (null) until both are chosen. */
 export function useTeamPlaybook(options: { teamId: string; scope: AnalysisScope; lineup: readonly string[] }): TeamPlaybookRead {
@@ -14,20 +15,20 @@ export function useTeamPlaybook(options: { teamId: string; scope: AnalysisScope;
   const [now] = useState(() => Date.now());
   const { from, to } = scopeDateRange(scope.period, now);
   const [playbook, setPlaybook] = useState<TeamPlaybook | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<ListFailure | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (map === '' || side === '') return undefined;
     let active = true;
     setPlaybook(null);
-    setFailed(false);
+    setFailed(null);
     getTeamPlaybook(teamId, { map, side, from, to, opponent_ids: opponent === '' ? [] : [opponent], lineup })
       .then((next) => {
         if (active) setPlaybook(next);
       })
-      .catch(() => {
-        if (active) setFailed(true);
+      .catch((error: unknown) => {
+        if (active) setFailed(listFailure(error));
       });
     return () => {
       active = false;

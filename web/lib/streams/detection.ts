@@ -33,6 +33,7 @@ export function detectionNote(voice: StreamVoiceScan | undefined): string | null
     case 'failed':
       return 'No pudimos leer el audio para buscar picos de voz.';
     case 'done':
+      if (voice.quiet_mic) return 'Tu micro suena demasiado bajo en el vídeo y escuchamos el audio del juego con tu voz, así que los picos de voz salen menos precisos.';
       return voice.mix ? 'No encontramos tu micro por separado y escuchamos el audio del juego con tu voz, así que los picos de voz salen menos precisos.' : null;
     default:
       return null;

@@ -55,7 +55,7 @@ export function OptionsPanel({
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            const back = opener.current?.isConnected
+            const back = opener.current?.isConnected && opener.current !== document.body
               ? opener.current
               : document.querySelector<HTMLElement>('[data-options-panel-button]');
             back?.focus();

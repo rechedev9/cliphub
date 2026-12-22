@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -1882,6 +1883,7 @@ func (w *RenderWorker) render(ctx context.Context, j job.Job, variant, musicKey 
 		return err
 	}
 	args, outDir, publishDir := invocation.args, invocation.outDir, invocation.publishDir
+	extras.Warnings = append(extras.Warnings, invocation.warnings...)
 
 	runCtx, cancel := context.WithTimeout(ctx, cfg.renderTimeout(edit.FullDemo, recordingResult.Plan))
 	defer cancel()
@@ -1920,7 +1922,10 @@ func (w *RenderWorker) render(ctx context.Context, j job.Job, variant, musicKey 
 			result.Warnings = append(result.Warnings, "ffprobe quality metadata: "+err.Error())
 		}
 	}
-	result.Warnings = extras.renderWarnings(result)
+	checkCtx, checkCancel := context.WithTimeout(ctx, cfg.renderTimeout(edit.FullDemo, recordingResult.Plan))
+	defer checkCancel()
+	audioCheck := renderAudioCheck{jobID: j.ID, ffmpeg: cfg.FFmpegPath, captured: recordingResult, shorts: result.Shorts}
+	result.Warnings = slices.Concat(extras.renderWarnings(result), audioCheck.warnings(checkCtx))
 	if err := writeJSONFile(resultPath, result); err != nil {
 		return fmt.Errorf("write fingerprinted render result: %w", err)
 	}
@@ -2301,6 +2306,7 @@ type editorInvocation struct {
 	args       []string
 	outDir     string
 	publishDir string
+	warnings   []string
 }
 
 // writeEditorInputs materializes every editor input under workDir (localized
@@ -2391,19 +2397,22 @@ func (w *RenderWorker) writeEditorInputs(ctx context.Context, cfg RenderWorkerCo
 		// Requested music is unavailable; render without it rather than fail.
 		logWorkerError(j.ID, tasks.TypeRenderVariant, fmt.Errorf("music %q not found in %q; rendering without music", in.musicKey, cfg.MusicDir))
 	}
+	var warnings []string
 	if edit.VoiceComms && edit.FullDemo == nil {
 		voiceDir, err := w.prepareVoiceDir(j, workDir)
 		if err != nil {
 			return editorInvocation{}, err
 		}
-		if voiceDir != "" {
+		if voiceDir == "" {
+			warnings = append(warnings, voiceMissingWarning)
+		} else {
 			args = append(args, "--voice-dir", voiceDir)
 			if edit.VoiceVolume != nil {
 				args = append(args, "--voice-volume", strconv.FormatFloat(*edit.VoiceVolume, 'f', -1, 64))
 			}
 		}
 	}
-	return editorInvocation{args: args, outDir: outDir, publishDir: publishDir}, nil
+	return editorInvocation{args: args, outDir: outDir, publishDir: publishDir, warnings: warnings}, nil
 }
 
 func (w *RenderWorker) writeEditDocument(outDir string, id uuid.UUID, loadout renderplan.Loadout, result recording.RecordingResult, edit renderplan.EditRequest, music *renderplan.MusicSnapshot) error {

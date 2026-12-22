@@ -100,3 +100,14 @@ func TestVoiceChangedOnlyForADoneScanWithOtherSettings(t *testing.T) {
 		}
 	}
 }
+
+func TestDescribeVoiceScanNamesWhyItUsedTheGameMix(t *testing.T) {
+	scan := tuiclient.StreamVoiceScan{Enabled: true, Sensitivity: 3, Status: "done", Mix: true}
+	if got := describeVoiceScan(&scan); !strings.Contains(got, "no mic track was found") {
+		t.Errorf("without a mic track: %q", got)
+	}
+	scan.QuietMic = true
+	if got := describeVoiceScan(&scan); strings.Contains(got, "no mic track") || !strings.Contains(got, "too quiet") {
+		t.Errorf("with a quiet mic track: %q", got)
+	}
+}

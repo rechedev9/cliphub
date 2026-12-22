@@ -1,15 +1,13 @@
 'use client';
 
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { BookmarkPlus } from 'lucide-react';
 import {
   createLibraryPlay,
   detectTeamPlays,
   listLibraryMatches,
-  listLibraryTeams,
   type LibraryMatch,
-  type LibraryTeam,
 } from '@/lib/api/library';
 import type { ReportSide, ScoutEvidence } from '@/lib/api/scout';
 import type { DetectedPlay, LibraryPlay, PlayDetection as Detection } from '@/lib/api/stratbook';
@@ -20,6 +18,8 @@ import { evidencePath, rateText } from '@/lib/reports/scout-sections';
 import { playFromDetected, playShapeLabel } from '@/lib/stratbook/plays';
 import { ReportSideSelect } from '@/components/reports/new-report-dialog';
 import { ANY, OptionSelect } from '@/components/teams/team-scout';
+import { LoadErrorState } from '@/components/records/load-error-state';
+import { useTeamList } from '@/hooks/use-team-analysis';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -39,26 +39,13 @@ type Filters = { map: string; side: ReportSide };
 
 /** The rounds a team repeats, grouped by the orchestrator, with a door into the stratbook. */
 export function PlayDetection({ initialTeamId, onSaved }: { initialTeamId?: string; onSaved: () => void }): ReactNode {
-  const [teams, setTeams] = useState<LibraryTeam[] | null>(null);
+  const list = useTeamList();
+  const teams = useMemo(() => list.items?.filter((team) => team.match_count > 0) ?? null, [list.items]);
   const [teamId, setTeamId] = useState(initialTeamId ?? '');
   const [matches, setMatches] = useState<LibraryMatch[]>([]);
   const [filters, setFilters] = useState<Filters>({ map: ANY, side: '' });
   const [result, setResult] = useState<Detection | null | 'failed'>(null);
   const [saving, setSaving] = useState<DetectedPlay | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    listLibraryTeams()
-      .then((list) => {
-        if (active) setTeams(list.filter((team) => team.match_count > 0).sort((a, b) => a.name.localeCompare(b.name, 'es')));
-      })
-      .catch(() => {
-        if (active) setTeams([]);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   useEffect(() => {
     if (teamId === '') return;
@@ -105,10 +92,11 @@ export function PlayDetection({ initialTeamId, onSaved }: { initialTeamId?: stri
       <p className="measure-read text-body-sm text-fg-2">
         Studio agrupa las rondas de un equipo que comparten las granadas (tipo y zona donde caen) y las posiciones de sus jugadores, en el mismo mapa y lado. Las reglas están debajo de los resultados.
       </p>
+      {list.failure === null ? null : <LoadErrorState kind={list.failure} title="No se pudieron leer los equipos" onRetry={list.reload} />}
       <div className="flex flex-wrap items-center gap-2">
-        <Select value={teamId} onValueChange={(next) => setTeamId(next)}>
+        <Select disabled={teams === null} value={teamId} onValueChange={(next) => setTeamId(next)}>
           <SelectTrigger aria-label="Equipo" className="h-9 min-w-48">
-            <SelectValue placeholder={teams === null ? 'Cargando equipos' : 'Elige un equipo'} />
+            <SelectValue placeholder={teams === null && list.failure === null ? 'Cargando equipos' : 'Elige un equipo'} />
           </SelectTrigger>
           <SelectContent>
             {(teams ?? []).map((team) => (
@@ -123,11 +111,10 @@ export function PlayDetection({ initialTeamId, onSaved }: { initialTeamId?: stri
           <ReportSideSelect value={filters.side} onChange={(side) => setFilters({ ...filters, side })} />
         </div>
       </div>
-      {teamId === '' ? (
+      {teamId === '' && list.failure === null ? (
         <p className="text-body-sm text-fg-2">{teams?.length === 0 ? 'Aún no hay equipos con partidas analizadas.' : 'Elige un equipo para buscar sus jugadas repetidas.'}</p>
-      ) : (
-        <DetectionResult result={result} labels={labels} onSave={setSaving} />
-      )}
+      ) : null}
+      {teamId === '' ? null : <DetectionResult result={result} labels={labels} onSave={setSaving} />}
       {saving === null ? null : (
         <SaveDetectedDialog
           play={saving}

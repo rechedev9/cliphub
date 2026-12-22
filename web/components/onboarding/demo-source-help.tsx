@@ -7,7 +7,7 @@ const SOURCES = [
   },
   {
     name: 'Matchmaking y Premier',
-    how: 'Descarga la repetición en CS2, o pega su código de compartir en «Importar desde Steam». No hace falta conectar Steam si ya tienes el archivo.',
+    how: 'Descarga la repetición en CS2, o pega su código de compartir en «Steam». No hace falta conectar Steam si ya tienes el archivo.',
   },
 ] as const;
 

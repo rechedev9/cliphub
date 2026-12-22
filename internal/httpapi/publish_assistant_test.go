@@ -467,6 +467,34 @@ func TestPublishAssistantCacheIsIsolatedByReelFacts(t *testing.T) {
 	}
 }
 
+func TestGetPublishAssistantReadsTheRequestedRevision(t *testing.T) {
+	repo := newFakeRepo()
+	store := newFakeStorage()
+	h := NewHandlers(repo, store, &fakeQueue{}, WithPublishAssistantTrends(&fakePublishAssistantTrends{}))
+	url := addPublishAssistantFixture(t, repo, store, publishAssistantFacts{Player: "newer", Map: "Mirage", KillCount: 2})
+	id := uuid.MustParse(strings.Split(url, "/")[3])
+	revision := uuid.New()
+	put := func(kind renderplan.RenderVariantArtifactKind, segment string, value any) {
+		ref, err := renderplan.NewRenderVariantRevisionArtifactRef(id, "viral-60-clean", revision, kind, segment)
+		if err != nil {
+			t.Fatal(err)
+		}
+		putAssistantJSON(t, store, ref.Key, value)
+	}
+	put(renderplan.RenderVariantArtifactVideo, "compiled-001", "mp4")
+	put(renderplan.RenderVariantArtifactResult, "", editor.Result{Shorts: []editor.ShortResult{{SegmentID: "compiled-001"}}})
+	put(renderplan.RenderVariantArtifactPackManifest, "", editor.PackManifest{Items: []editor.PublishItem{{SegmentID: "compiled-001", Player: "older", Map: "Nuke", KillCount: 3}}})
+
+	rw := httptest.NewRecorder()
+	h.GetPublishAssistant(rw, assistantRequest(http.MethodGet, url+"?revision="+revision.String()))
+	if rw.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rw.Code, rw.Body.String())
+	}
+	if body := rw.Body.String(); !strings.Contains(body, "older") || strings.Contains(body, "newer") {
+		t.Fatalf("assistant facts are not the requested revision's: %s", body)
+	}
+}
+
 func newPublishAssistantFixture(
 	t *testing.T,
 	trends YouTubeTrends,

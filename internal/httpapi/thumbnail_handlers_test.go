@@ -277,6 +277,13 @@ func TestRenderCoverCandidatesPreviewAndSelectPersistsAcrossReload(t *testing.T)
 		t.Fatalf("select response = %+v", selResp)
 	}
 
+	oldReq := httptest.NewRequest(http.MethodPost, "/api/jobs/"+j.ID.String()+"/renders/"+editor.PresetGameplayPOV60+"/covers/select?revision="+uuid.NewString(), strings.NewReader(selBody))
+	oldRW := httptest.NewRecorder()
+	router.ServeHTTP(oldRW, oldReq)
+	if oldRW.Code != http.StatusConflict {
+		t.Fatalf("select on an older revision = %d, body = %s", oldRW.Code, oldRW.Body.String())
+	}
+
 	coverRef, err := renderplan.NewRenderVariantArtifactRefForState(state, renderplan.RenderVariantArtifactCover, "demo-compilation")
 	if err != nil {
 		t.Fatal(err)

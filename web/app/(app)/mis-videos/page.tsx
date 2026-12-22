@@ -38,6 +38,7 @@ import {
 } from '@/lib/clips/visor-queue';
 import { isDemoServiceUnavailable } from '@/lib/demo-parse-flow';
 import { prettyMapName } from '@/lib/format';
+import { contentView, listFailure } from '@/lib/list-read';
 import { BRAND_NAME } from '@/lib/product-name';
 import { draftCards } from '@/lib/studio-query/draft-cards';
 import { useRecentDrafts } from '@/lib/studio-query/use-drafts';
@@ -57,6 +58,7 @@ import { Button } from '@/components/ds/button';
 import { EmptyState } from '@/components/ds/empty-state';
 import { HubLayout } from '@/components/ds/hub-layout';
 import { Surface } from '@/components/ds/surface';
+import { LoadErrorPanel } from '@/components/produce/workspace-status';
 import { useStudioActivity } from '@/components/providers/studio-activity-provider';
 
 const PAGE_TITLE = 'Mis vídeos';
@@ -178,8 +180,8 @@ function ResultsView(): ReactNode {
   }, [activity, matchesQuery, retryLotes, streamsQuery, videosQuery]);
 
   const queryError = matchesQuery.error ?? videosQuery.error ?? streamsQuery.error ?? activity.error;
-  const hasLoadError =
-    matchesQuery.isError || videosQuery.isError || streamsQuery.isError || activity.isOffline;
+  const listsFailed = queryError !== null;
+  const hasLoadError = listsFailed || activity.isOffline;
   const offline = activity.isOffline || (queryError !== null && isDemoServiceUnavailable(queryError));
 
   useWebMCPLibrary({ model, failed: hasLoadError });
@@ -240,23 +242,36 @@ function ResultsView(): ReactNode {
     <ErrorBanner offline={offline} onRetry={onChange} />
   ) : null;
 
-  if (!mounted) {
+  const streamWork = streamActivity(streams);
+  const streamOutputs = streamLibraryCount(streams);
+  const unread = matches === undefined || videos === undefined || streamsQuery.data === undefined;
+  const view = contentView({
+    shown: (model?.clips.length ?? 0) + streamOutputs + streamWork.length > 0,
+    loaded: !unread,
+    failed: listsFailed,
+  });
+
+  if (!mounted || view === 'loading' || (model === null && !listsFailed)) {
     return <ResultsSkeleton />;
   }
 
-  if (model === null) {
-    if (!hasLoadError) return <ResultsSkeleton />;
+  if (view === 'failed' || model === null) {
     return (
       <HubLayout title={PAGE_TITLE} description={PAGE_DESCRIPTION} actions={<NewVideoMenu />}>
-        {errorBanner}
-        {draftShelf}
+        <div className="flex flex-col gap-5">
+          <LoadErrorPanel
+            kind={listFailure(queryError)}
+            title="No se pudieron leer tus vídeos"
+            onRetry={onChange}
+          />
+          {draftShelf}
+        </div>
       </HubLayout>
     );
   }
 
-  const streamWork = streamActivity(streams);
   const analysing = parsingDemoCount(model);
-  const readyCount = outputStateCount(model, OUTPUT_STATE.ready) + streamLibraryCount(streams);
+  const readyCount = outputStateCount(model, OUTPUT_STATE.ready) + streamOutputs;
   const activeTotal =
     outputStateCount(model, OUTPUT_STATE.rec) +
     outputStateCount(model, OUTPUT_STATE.render) +
@@ -281,7 +296,7 @@ function ResultsView(): ReactNode {
       </Badge>
     ) : undefined;
 
-  if (model.clips.length + streamLibraryCount(streams) + streamWork.length === 0) {
+  if (view === 'empty') {
     return (
       <HubLayout
         title={PAGE_TITLE}
@@ -359,6 +374,7 @@ function ResultsView(): ReactNode {
           clips={model.clips}
           streams={streams}
           filter={filter}
+          partial={unread && listsFailed}
           onFilterChange={setFilter}
           onChange={onChange}
           onOpenVisor={openVisor}

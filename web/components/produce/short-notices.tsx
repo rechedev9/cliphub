@@ -8,9 +8,7 @@ import { cn } from '@/lib/utils';
 import { DS_FOCUS_RING } from '@/components/ds/button';
 
 export type ShortNoticesProps = {
-  merged: { preRoll: number; plays: number; stretches: number } | null;
   focus: { rounds: readonly number[]; found: boolean; summary: boolean } | null;
-  autoPov: string | null;
   editDate: string | null;
   horizontal: HorizontalDraft | null;
   needsCapture: boolean | null;
@@ -22,9 +20,7 @@ export type ShortNoticesProps = {
 };
 
 export function ShortNotices({
-  merged,
   focus,
-  autoPov,
   editDate,
   horizontal,
   needsCapture,
@@ -36,22 +32,11 @@ export function ShortNotices({
 }: ShortNoticesProps): ReactNode {
   return (
     <>
-      {merged ? (
-        <p role="status" className="text-xs text-(--sp-ink-2)">
-          Con {merged.preRoll} s antes de cada kill, las jugadas que se solapan se unen. Tus {merged.plays} jugadas
-          quedan en {merged.stretches} {merged.stretches === 1 ? 'tramo' : 'tramos'}.
-        </p>
-      ) : null}
       {focus ? (
         <p role="status" className="text-xs text-(--sp-ink-2)">
           {focus.found
             ? `Llegas desde el análisis: van elegidas las jugadas de ${focus.rounds.length === 1 ? 'la ronda' : 'las rondas'} ${roundListLabel(focus.rounds)}.`
             : `El jugador no hace kills en ${focus.rounds.length === 1 ? 'la ronda' : 'las rondas'} ${roundListLabel(focus.rounds)}: ${focus.summary ? 'van todas sus kills' : 'va la selección automática'}.`}
-        </p>
-      ) : null}
-      {autoPov ? (
-        <p role="status" className="text-xs text-(--sp-ink-2)">
-          {autoPov}
         </p>
       ) : null}
       {editDate !== null ? (
@@ -105,5 +90,14 @@ export function ShortNotices({
         </p>
       ) : null}
     </>
+  );
+}
+
+export function MergedPlaysNote({ preRoll, plays, stretches }: { preRoll: number; plays: number; stretches: number }): ReactNode {
+  return (
+    <span className="mt-1 block">
+      Con {preRoll} s antes de cada kill, las jugadas que se solapan se unen. Tus {plays} jugadas quedan en {stretches}{' '}
+      {stretches === 1 ? 'tramo' : 'tramos'}.
+    </span>
   );
 }

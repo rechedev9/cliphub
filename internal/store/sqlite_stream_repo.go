@@ -153,8 +153,8 @@ func (r *SQLiteStreamJobRepository) SetAcquired(ctx context.Context, id uuid.UUI
 		return fmt.Errorf("marshal probe: %w", err)
 	}
 	res, err := r.db.ExecContext(ctx,
-		`UPDATE stream_jobs SET probe = ?, source_sha256 = ?, source_url = NULL, title = CASE WHEN COALESCE(trim(title), '') = '' THEN ? ELSE title END, status = ?, failure_reason = NULL, failure_code = NULL, updated_at = ? WHERE id = ?`,
-		probeJSON, sha256, discoveredTitle, string(streamclips.StatusReady), time.Now().UTC().UnixNano(), id.String(),
+		`UPDATE stream_jobs SET probe = ?, source_sha256 = ?, source_url = NULL, title = CASE WHEN COALESCE(trim(title), '') = '' THEN ? ELSE title END, source_kind = CASE WHEN COALESCE(source_kind, '') = '' THEN ? ELSE source_kind END, status = ?, failure_reason = NULL, failure_code = NULL, updated_at = ? WHERE id = ?`,
+		probeJSON, sha256, discoveredTitle, string(streamclips.SourceKindOfLength(probe.DurationSeconds)), string(streamclips.StatusReady), time.Now().UTC().UnixNano(), id.String(),
 	)
 	if err != nil {
 		return fmt.Errorf("update stream job acquired: %w", err)
