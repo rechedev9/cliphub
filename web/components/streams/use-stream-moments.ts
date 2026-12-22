@@ -143,6 +143,7 @@ export function useStreamMoments({
     addFullVideo,
     addPlays,
     removeClip,
+    removeClips,
     moveEdge,
     nudgeEdge,
     restoreSuggestedCut,
