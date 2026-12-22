@@ -12,6 +12,7 @@ paths:
   - "internal/customhud/**"
   - "internal/hudthemes/**"
   - "internal/htmlstill/**"
+  - "internal/cinematicrender/**"
   - "internal/radaroverlay/**"
   - "cmd/zv-recorder/**"
 ---
@@ -23,6 +24,10 @@ paths:
 ## FFmpeg 8.1.2
 
 Studio ships FFmpeg 8.1.2. Some Full Demo and `internal/demooverlay` tests fail on FFmpeg 9.x because `-filter_complex_script` was removed. Treat those failures as pre-existing and do not change the shipped command to fix them. `docs/incidents.md`, **Local test environment caveat**.
+
+## Cinemática
+
+`zv-editor cinematic` renders a plan from its two pasada videos (`internal/cinematicrender`); each video starts at the plan's `capture.tick_start`. Each plano is encoded on its own, so memory does not grow with the plan, and one last pass adds the effects, cards and music. The plan's frames are the clock: a render has exactly `total_frames` (`TestRenderKeepsThePlanLength`). The commands are pinned by `TestCinematicPipelineGolden`.
 
 ## Filter graph cost
 
