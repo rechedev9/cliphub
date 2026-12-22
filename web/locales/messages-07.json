@@ -293,6 +293,7 @@
   "Pega el enlace de tu directo": ["Paste your stream link", "Вставьте ссылку на стрим", "Cole o link da sua live"],
   "Vale un directo entero o un clip de Twitch, YouTube o Kick.": ["A full stream or a clip from Twitch, YouTube or Kick works.", "Подойдёт целый стрим или клип с Twitch, YouTube или Kick.", "Vale uma live inteira ou um clipe da Twitch, YouTube ou Kick."],
   "Elegir un vídeo del PC": ["Choose a video from this PC", "Выбрать видео на ПК", "Escolher um vídeo do PC"],
+  "Buscando jugadas": ["Looking for plays", "Ищем моменты", "Procurando jogadas"],
   "Buscando tus jugadas": ["Looking for your plays", "Ищем ваши моменты", "Procurando suas jogadas"],
   "Marcar momentos a mano": ["Mark moments by hand", "Отметить моменты вручную", "Marcar momentos à mão"]
 }

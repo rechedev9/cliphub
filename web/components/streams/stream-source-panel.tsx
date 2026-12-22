@@ -31,6 +31,7 @@ export function StreamSourcePanel({
   const urlError = error?.source === 'url' ? error.message : null;
 
   const drop = (event: DragEvent<HTMLElement>): void => {
+    if (!event.dataTransfer.types.includes('Files')) return;
     event.preventDefault();
     const file = event.dataTransfer.files[0];
     if (file && !submitting) onSubmitFile(file);
@@ -40,7 +41,9 @@ export function StreamSourcePanel({
     <section
       aria-labelledby="stream-source-title"
       className="flex min-w-0 flex-col gap-4 pt-4"
-      onDragOver={(event) => event.preventDefault()}
+      onDragOver={(event) => {
+        if (event.dataTransfer.types.includes('Files')) event.preventDefault();
+      }}
       onDrop={drop}
     >
       <div className="flex flex-col gap-1.5 text-center">

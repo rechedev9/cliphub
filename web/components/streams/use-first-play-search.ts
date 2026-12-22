@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { streamsApi, type StreamJob, type StreamPlayScan } from '@/lib/api/streams';
 import { useStudioActivity } from '@/components/providers/studio-activity-provider';
@@ -11,6 +11,23 @@ import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import { useStartStreamPlayScanMutation } from '@/lib/studio-query/use-streams';
 
 const POLL_MS = 1000;
+const OPENED_PREFIX = 'cliphub.stream-search-done.';
+
+function wasOpened(jobId: string): boolean {
+  try {
+    return window.localStorage.getItem(`${OPENED_PREFIX}${jobId}`) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function rememberOpened(jobId: string): void {
+  try {
+    window.localStorage.setItem(`${OPENED_PREFIX}${jobId}`, '1');
+  } catch {
+    return;
+  }
+}
 
 export type FirstPlaySearch = { searching: boolean; scan: StreamPlayScan | undefined; skip: () => void };
 
@@ -23,7 +40,7 @@ export function useFirstPlaySearch(job: StreamJob | null, clipCount: number | un
 
   const jobId = job?.id ?? '';
   const loaded = job !== null && clipCount !== undefined;
-  const pending = loaded && openedId !== jobId && awaitsFirstSearch(job, clipCount);
+  const pending = loaded && openedId !== jobId && !wasOpened(jobId) && awaitsFirstSearch(job, clipCount);
 
   const query = useQuery<StreamPlayScan>({
     queryKey: studioQueryKeys.streams.plays(jobId),
@@ -46,9 +63,14 @@ export function useFirstPlaySearch(job: StreamJob | null, clipCount: number | un
     );
   }, [pending, scan?.status, jobId, mutate, queryClient]);
 
-  useEffect(() => {
-    if (loaded && (!pending || settled)) setOpenedId(jobId);
-  }, [loaded, pending, settled, jobId]);
+  const open = useCallback(() => {
+    rememberOpened(jobId);
+    setOpenedId(jobId);
+  }, [jobId]);
 
-  return { searching: pending && !settled, scan, skip: () => setOpenedId(jobId) };
+  useEffect(() => {
+    if (loaded && (!pending || settled)) open();
+  }, [loaded, pending, settled, open]);
+
+  return { searching: pending && !settled, scan, skip: open };
 }

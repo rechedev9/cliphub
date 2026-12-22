@@ -188,13 +188,13 @@ func (h *Handlers) streamReviewVideos(r *http.Request, j streamclips.Job) ([]str
 		if err != nil {
 			return nil, err
 		}
+		if scan.Status != playScanDone {
+			scan.Plays = nil
+		}
 		for _, id := range playIDs {
 			if !slices.ContainsFunc(scan.Plays, func(p vodplays.Play) bool { return p.ID == id }) {
 				return nil, fmt.Errorf("%w: unknown play id %q", errReviewScope, id)
 			}
-		}
-		if scan.Status != playScanDone {
-			scan.Plays = nil
 		}
 		plays = scan.Plays
 		if len(playIDs) > 0 {

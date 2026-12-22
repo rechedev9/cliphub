@@ -540,7 +540,7 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
     return (
       <StreamFinding
         stepper={<WorkspaceStepper flow={CREATE_FLOW.stream} step={0} backHref={STREAMS_HREF} backLabel="Tus proyectos" />}
-        heading={search ? 'Buscando tus jugadas' : 'Trayendo el vídeo'}
+        heading={!downloading || job?.source_kind === 'vod' ? 'Buscando tus jugadas' : 'Trayendo el vídeo'}
         title={job?.title?.trim() || 'Stream sin título'}
         view={findingView(
           downloading
