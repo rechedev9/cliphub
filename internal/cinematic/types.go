@@ -1,7 +1,7 @@
 package cinematic
 
 const (
-	RulesVersion = 2
+	RulesVersion = 3
 	PreviewEnv   = "ZV_CINEMATICA_PREVIEW"
 
 	OutputFPS  = 60
