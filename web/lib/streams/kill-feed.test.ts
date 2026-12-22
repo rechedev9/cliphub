@@ -12,3 +12,8 @@ test('the default kill feed position matches the render below the HUD', () => {
   assert.equal(fullFrame, 276 / 1920);
   assert.equal(killFeedDefaultPosition({ variant: 'streamer-fullframe-nocam', gameplayCrop: full, width: 0, height: 0 }), null);
 });
+
+test('the default kill feed position of a 16:9 plan matches the render', () => {
+  const landscape = killFeedDefaultPosition({ variant: 'streamer-landscape-16x9', gameplayCrop: full, width: 1920, height: 1080 });
+  assert.equal(landscape, 155 / 1920);
+});

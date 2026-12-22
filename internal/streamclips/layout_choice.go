@@ -1,5 +1,7 @@
 package streamclips
 
+import "fmt"
+
 const LastLayoutKey = "preferences/stream-layout.json"
 
 type LayoutChoice struct {
@@ -8,14 +10,8 @@ type LayoutChoice struct {
 
 func NewEditPlan(variant string) EditPlan {
 	plan := DefaultEditPlan()
-	layout, ok := VariantByName(variant)
-	if !ok {
-		return plan
-	}
-	plan.Variant = layout.Name
-	plan.GameplayCrop = layout.DefaultGameplayCrop
-	if !layout.FullFrame {
-		plan.FaceCrop = layout.DefaultFaceCrop
+	if _, ok := VariantByName(variant); ok {
+		plan.Variant = variant
 	}
 	return plan
 }
@@ -26,8 +22,11 @@ func RemembersLayout(variant string) bool {
 }
 
 func ValidateLayout(variant string) error {
-	if _, ok := VariantByName(variant); variant != "" && !ok {
+	if variant == "" || RemembersLayout(variant) {
+		return nil
+	}
+	if _, ok := VariantByName(variant); !ok {
 		return unknownVariantError(variant)
 	}
-	return nil
+	return fmt.Errorf("a new stream cannot start with the %q layout; import it without variant and pass the layout to the render", variant)
 }

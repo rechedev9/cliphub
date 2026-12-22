@@ -2,10 +2,14 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -166,6 +170,94 @@ func TestSoloJuegoPlanKeepsAUsableCameraCropForLater(t *testing.T) {
 	studio := openLayoutStudio(t, t.TempDir(), newFakeStreamRepo())
 	id := studio.importLink("https://clips.twitch.tv/SomeSlug", streamclips.VariantStreamerFullframeNoCam)
 	studio.choose(id, streamclips.VariantStreamer4060)
+}
+
+func TestSeededLayoutChangesOnlyTheVariant(t *testing.T) {
+	const link = "https://clips.twitch.tv/SomeSlug"
+	studio := openLayoutStudio(t, t.TempDir(), newFakeStreamRepo())
+	studio.choose(studio.importLink(link, ""), streamclips.VariantStreamerVerticalStack)
+
+	want := streamclips.DefaultEditPlan()
+	for step, id := range map[string]uuid.UUID{
+		"remembered": studio.importLink(link, ""),
+		"named":      studio.importLink(link, streamclips.VariantStreamerVerticalStack),
+	} {
+		got := studio.plan(id)
+		if got.Variant != streamclips.VariantStreamerVerticalStack || got.FaceCrop != want.FaceCrop || got.GameplayCrop != want.GameplayCrop {
+			t.Fatalf("%s: variant = %q face = %+v gameplay = %+v", step, got.Variant, got.FaceCrop, got.GameplayCrop)
+		}
+	}
+}
+
+func TestCreateStreamJobRefusesTheLandscapeLayout(t *testing.T) {
+	repo := newFakeStreamRepo()
+	studio := openLayoutStudio(t, t.TempDir(), repo)
+	link := studio.serve(http.MethodPost, "/api/stream-jobs", "application/json",
+		[]byte(`{"source_url":"https://clips.twitch.tv/SomeSlug","variant":"streamer-landscape-16x9"}`))
+	for name, rw := range map[string]*httptest.ResponseRecorder{"link": link, "upload": studio.upload(`{"variant":"streamer-landscape-16x9"}`)} {
+		if rw.Code != http.StatusBadRequest || !strings.Contains(rw.Body.String(), "a new stream cannot start with") {
+			t.Fatalf("%s: status = %d body=%s", name, rw.Code, rw.Body.String())
+		}
+	}
+	if len(repo.jobs) != 0 {
+		t.Fatalf("jobs = %d, want none", len(repo.jobs))
+	}
+}
+
+type refusingStreamRepo struct{ *fakeStreamRepo }
+
+func (refusingStreamRepo) Create(context.Context, *streamclips.Job) error {
+	return errors.New("database is locked")
+}
+
+type refusingPutStorage struct{ storage.Storage }
+
+func (refusingPutStorage) Put(string, io.Reader) error { return errors.New("disk is full") }
+
+func TestLinkImportLeavesNoFolderWhenTheRowFails(t *testing.T) {
+	root := t.TempDir()
+	store, err := storage.NewLocal(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := NewHandlers(newFakeRepo(), store, &fakeQueue{},
+		WithStreamRepository(refusingStreamRepo{newFakeStreamRepo()}), WithCapabilities(Capabilities{YtdlpEnabled: true}))
+	studio := layoutStudio{t: t, router: Routes(h)}
+	rw := studio.serve(http.MethodPost, "/api/stream-jobs", "application/json", []byte(`{"source_url":"https://clips.twitch.tv/SomeSlug"}`))
+	if rw.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d; body=%s", rw.Code, rw.Body.String())
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("data folder has %d entries, want none", len(entries))
+	}
+}
+
+func TestLinkImportFailsTheRowWhenThePlanCannotBeWritten(t *testing.T) {
+	store, err := storage.NewLocal(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := newFakeStreamRepo()
+	queue := &fakeQueue{}
+	h := NewHandlers(newFakeRepo(), refusingPutStorage{store}, queue,
+		WithStreamRepository(repo), WithCapabilities(Capabilities{YtdlpEnabled: true}))
+	studio := layoutStudio{t: t, router: Routes(h)}
+	rw := studio.serve(http.MethodPost, "/api/stream-jobs", "application/json", []byte(`{"source_url":"https://clips.twitch.tv/SomeSlug"}`))
+	if rw.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d; body=%s", rw.Code, rw.Body.String())
+	}
+	if len(repo.jobs) != 1 {
+		t.Fatalf("jobs = %d, want 1", len(repo.jobs))
+	}
+	for _, j := range repo.jobs {
+		if j.Status != streamclips.StatusFailed {
+			t.Fatalf("status = %q, want failed", j.Status)
+		}
+	}
 }
 
 func TestImportedKickLinkSeedsTheKickBanner(t *testing.T) {

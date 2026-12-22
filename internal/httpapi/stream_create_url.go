@@ -64,12 +64,15 @@ func (h *Handlers) createStreamJobFromURL(w http.ResponseWriter, r *http.Request
 	if urlKind, err := vodfetch.ClassifySource(j.SourceURL); err == nil && (urlKind == vodfetch.SourceKickClip || urlKind == vodfetch.SourceKickVOD) {
 		plan.StreamerBanner.Platform = streamclips.StreamerBannerPlatformKick
 	}
-	if err := h.writeStreamEditPlanArtifact(j.ID, plan); err != nil {
-		internalError(w, "write default stream edit plan", err)
-		return
-	}
 	if err := h.streamRepo.Create(r.Context(), j); err != nil {
 		internalError(w, "create stream job", err)
+		return
+	}
+	if err := h.writeStreamEditPlanArtifact(j.ID, plan); err != nil {
+		if markErr := h.streamRepo.UpdateStatus(r.Context(), j.ID, streamclips.StatusFailed, "write default stream edit plan: "+err.Error()); markErr != nil {
+			err = errors.Join(err, markErr)
+		}
+		internalError(w, "write default stream edit plan", err)
 		return
 	}
 

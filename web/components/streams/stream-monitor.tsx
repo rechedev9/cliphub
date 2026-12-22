@@ -13,6 +13,7 @@ import { StageMonitor } from '@/components/ds/stage-monitor';
 import { CropPicker } from '@/components/streams/crop-picker';
 import { Kbd } from '@/components/streams/kbd';
 import { StreamPreview } from '@/components/streams/stream-preview';
+import { streamVariantMeta } from '@/lib/api/streams';
 import { StreamFrameCanvas, useStreamFrame } from '@/components/streams/stream-frame-session';
 
 const DEFAULT_MONITOR_HEIGHT = 460;
@@ -234,7 +235,7 @@ export function StreamMonitor({
           <div className="flex min-h-0 min-w-0 flex-col items-center self-stretch max-sm:h-[42dvh]">
             <p className="mb-2 text-xs font-semibold text-(--sp-ink-2)">{guides ? 'Zona segura orientativa' : 'Vista del Short'}</p>
             <div data-slot="stream-output-container" className="flex min-h-0 w-full flex-1 items-start justify-center [container-type:size]">
-              <div className="relative aspect-[9/16] w-[min(100cqw,56.25cqh)] shrink-0">
+              <div className={cn('relative shrink-0', streamVariantMeta(preview.variant).landscape ? 'aspect-video w-[min(100cqw,177.78cqh)]' : 'aspect-[9/16] w-[min(100cqw,56.25cqh)]')}>
                 <StreamPreview {...preview} className="size-full" />
                 {guides ? (
                   <svg aria-hidden className="pointer-events-none absolute inset-0 z-10 size-full" viewBox="0 0 90 160" fill="none" stroke="white" strokeWidth=".5">

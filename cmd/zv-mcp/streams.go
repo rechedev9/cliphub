@@ -45,11 +45,11 @@ type listStreamsOut struct {
 }
 
 type importStreamIn struct {
-	URL   string `json:"url,omitempty" jsonschema:"https link to a Twitch, Kick or YouTube VOD or clip; set url or path"`
-	Path  string `json:"path,omitempty" jsonschema:"absolute path of a local .mp4 recording of the stream; set url or path"`
-	Title string `json:"title,omitempty" jsonschema:"optional name for the stream in Studio"`
-	Kind  string `json:"kind,omitempty" jsonschema:"vod for a full broadcast or clip for a short clip; empty lets Studio tell from the link"`
-	Variant string `json:"variant,omitempty" jsonschema:"layout name from list_stream_variants for this stream; empty starts it with the last layout the user chose"`
+	URL     string `json:"url,omitempty" jsonschema:"https link to a Twitch, Kick or YouTube VOD or clip; set url or path"`
+	Path    string `json:"path,omitempty" jsonschema:"absolute path of a local .mp4 recording of the stream; set url or path"`
+	Title   string `json:"title,omitempty" jsonschema:"optional name for the stream in Studio"`
+	Kind    string `json:"kind,omitempty" jsonschema:"vod for a full broadcast or clip for a short clip; empty lets Studio tell from the link"`
+	Variant string `json:"variant,omitempty" jsonschema:"layout name from list_stream_variants for this stream; 16:9 is refused here (pass it to render_stream); empty starts it with the last layout the user chose"`
 }
 
 type streamVariantOut struct {
