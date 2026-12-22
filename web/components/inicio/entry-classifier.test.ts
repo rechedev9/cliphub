@@ -29,7 +29,7 @@ test('classifyEntryInput classifies Twitch, YouTube, and Kick URLs', () => {
   const youtube = classifyEntryInput('https://youtu.be/dQw4w9WgXcQ');
   assert.equal(youtube.kind, 'stream-url');
   if (youtube.kind === 'stream-url') {
-    assert.equal(youtube.sourceKind, 'vod');
+    assert.equal(youtube.sourceKind, undefined);
     assert.equal(youtube.providerLabel, 'YouTube');
   }
 

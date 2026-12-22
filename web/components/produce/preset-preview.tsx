@@ -14,6 +14,10 @@ export function presetHudMode(preset: Preset): string | undefined {
   return preset.hudMode ?? PRESET_HUD[preset.name];
 }
 
+export function presetHasLettering(preset: Preset): boolean {
+  return preset.name.startsWith('parallax') || preset.name.startsWith('redline') || preset.name === 'phonk-edit';
+}
+
 /** The style's example scene on a 90x160 board; `feed` false leaves the kill feed to the caller. */
 export function PresetScene({ preset, feed = true, map = 'de_ancient', centered = false }: { preset: Preset; feed?: boolean; map?: string; centered?: boolean }): ReactNode {
   const aggressive = preset.name === 'viral-aggressive-60';

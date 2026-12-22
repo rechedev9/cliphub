@@ -68,13 +68,12 @@ func (s replaySource) attach(edit ShortEdit, warnings []string) (ShortEdit, []st
 func (s replaySource) appendTo(edit ShortEdit, replay ShortPart) ShortEdit {
 	segment, plan := s.segment, s.result.Plan
 	main := ShortPart{
-		SegmentID:       segment.ID,
-		Input:           edit.Input,
-		SourceArtifact:  edit.SourceArtifact,
-		DurationSeconds: edit.DurationSeconds,
-		TickStart:       segment.TickStart,
-		TickEnd:         segment.TickEnd,
-		// Capture ticks keep the comms aligned with the main part.
+		SegmentID:        segment.ID,
+		Input:            edit.Input,
+		SourceArtifact:   edit.SourceArtifact,
+		DurationSeconds:  edit.DurationSeconds,
+		TickStart:        segment.TickStart,
+		TickEnd:          segment.TickEnd,
 		CaptureTickStart: recording.EffectiveRecordStartTick(segment, plan.Tickrate),
 		CaptureTickEnd:   recording.EffectiveRecordEndTick(segment, plan),
 		Kills:            edit.Kills,

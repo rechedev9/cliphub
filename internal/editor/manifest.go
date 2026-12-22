@@ -340,6 +340,7 @@ func buildManifest(result recording.RecordingResult, opts ManifestOptions) (Mani
 		if opts.CoversEnabled || opts.CoverFirstFrame {
 			edit.CoverTimeSeconds = coverTime
 		}
+		edit = withTeamComms(result, edit, opts.VoiceDir)
 		if opts.VictimReplay {
 			edit, manifest.Warnings = replaySource{result: result, segment: segment, baseDir: baseDir, speed: opts.VictimReplaySpeed}.attach(edit, manifest.Warnings)
 		}

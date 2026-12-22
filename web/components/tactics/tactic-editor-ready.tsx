@@ -15,6 +15,7 @@ import { ComboBar, comboLabeler } from '@/components/playbook/tactic-board';
 import { SkippedNote } from '@/components/playbook/playbook-summary';
 import { ZoneMap } from '@/components/playbook/zone-map';
 import { SlashTitle } from '@/components/records/document-page';
+import { LoadErrorState } from '@/components/records/load-error-state';
 import { TeamScopeFilter, type TeamScopeFilterProps } from '@/components/analysis/team-scope-filter';
 import { Button } from '@/components/ui/button';
 import { Segmented } from '@/components/ui/segmented';
@@ -110,16 +111,8 @@ export function TacticEditorReady({ analysis, teams, onTeam }: { analysis: TeamA
     centre = <p className="py-6 text-body text-fg-2">Este equipo aún no tiene partidas analizadas con las que armar una táctica.</p>;
   } else if (scope.side === '') {
     centre = <ChooseSide map={scope.map} onSide={(side) => control.changeScope({ side })} />;
-  } else if (failed) {
-    centre = (
-      <p role="alert" className="py-6 text-body-sm text-destructive">
-        No se pudo leer el playbook.{' '}
-        <button type="button" className="underline underline-offset-4" onClick={retry}>
-          Vuelve a intentarlo
-        </button>
-        .
-      </p>
-    );
+  } else if (failed !== null) {
+    centre = <LoadErrorState kind={failed} title="No se pudo leer el playbook" onRetry={retry} />;
   } else if (playbook === null || view === null) {
     centre = <Skeleton role="status" aria-label="Leyendo el playbook" className="aspect-square w-full max-w-[44rem]" />;
   } else if (playbook.round_count === 0) {
@@ -152,7 +145,7 @@ export function TacticEditorReady({ analysis, teams, onTeam }: { analysis: TeamA
   }
 
   const ready = playbook !== null && view !== null && labelOf !== null && playbook.round_count > 0;
-  let side: ReactNode;
+  let side: ReactNode = null;
   if (tab === 'repetidas') {
     side =
       scope.map === '' || scope.side === '' ? (
@@ -169,7 +162,7 @@ export function TacticEditorReady({ analysis, teams, onTeam }: { analysis: TeamA
         )}
       </>
     );
-  } else {
+  } else if (failed === null) {
     side = <p className="text-body-sm text-fg-2">Elige un equipo, un mapa y un lado y añade condiciones para armar la táctica.</p>;
   }
 

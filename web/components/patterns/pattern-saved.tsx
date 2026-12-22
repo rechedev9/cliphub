@@ -57,7 +57,7 @@ export function SavedPatterns({ map, teamId, teamName, scope, version, onOpen }:
   const [editing, setEditing] = useState<SavedPattern | null>(null);
   const [list, setList] = useState<SavedPattern[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [removed, setRemoved] = useState(0);
+  const [attempt, setAttempt] = useState(0);
   const [confirming, setConfirming] = useState<SavedPattern | null>(null);
   const [wide, setWide] = useState<SavedPattern | null>(null);
 
@@ -75,7 +75,7 @@ export function SavedPatterns({ map, teamId, teamName, scope, version, onOpen }:
     return () => {
       active = false;
     };
-  }, [map, teamId, reach, scope, version, removed]);
+  }, [map, teamId, reach, scope, version, attempt]);
   const categories = useMemo(() => patternCategories(list ?? []), [list]);
   const shown = (list ?? []).filter((entry) => category === ALL_CATEGORIES || entry.category === category);
 
@@ -83,7 +83,7 @@ export function SavedPatterns({ map, teamId, teamName, scope, version, onOpen }:
     try {
       await deleteSavedPattern(pattern.id);
       setConfirming(null);
-      setRemoved((n) => n + 1);
+      setAttempt((n) => n + 1);
     } catch (error) {
       toast.error(isLibraryOffline(error) ? offlineMessage() : `No se pudo borrar «${pattern.name}».`);
     }
@@ -111,8 +111,15 @@ export function SavedPatterns({ map, teamId, teamName, scope, version, onOpen }:
           onChange={setCategory}
         />
       ) : null}
-      {failed ? <p className="text-body-sm text-fg-2">No se pudieron leer los patrones guardados.</p> : null}
-      {list !== null && list.length === 0 ? <p className="text-body-sm text-fg-2">Todavía no hay patrones guardados en este mapa.</p> : null}
+      {failed ? (
+        <div role="alert" className="flex flex-wrap items-center gap-2">
+          <p className="text-body-sm text-fg-2">No se pudieron leer los patrones guardados.</p>
+          <Button type="button" variant="outline" size="xs" onClick={() => setAttempt((n) => n + 1)}>
+            Reintentar
+          </Button>
+        </div>
+      ) : null}
+      {!failed && list !== null && list.length === 0 ? <p className="text-body-sm text-fg-2">Todavía no hay patrones guardados en este mapa.</p> : null}
       <ul className="flex flex-col gap-1.5">
         {shown.map((pattern) => (
           <li key={pattern.id} className="flex items-start gap-2 rounded-md border border-border bg-surface-1 px-2.5 py-2">
@@ -175,7 +182,7 @@ export function SavedPatterns({ map, teamId, teamName, scope, version, onOpen }:
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);
-            setRemoved((n) => n + 1);
+            setAttempt((n) => n + 1);
           }}
         />
       )}

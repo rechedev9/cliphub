@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Shield, Swords } from 'lucide-react';
-import { isLibraryOffline, listLibraryTeams, type LibraryTeam } from '@/lib/api/library';
+import { listLibraryTeams, type LibraryTeam } from '@/lib/api/library';
 import { MATCHES_HREF } from '@/lib/clips/routes';
 import { formatShortDate } from '@/lib/format';
 import { hubTeamHref } from '@/lib/nav-scope';
@@ -16,6 +16,7 @@ import { FilterBar } from '@/components/records/filter-bar';
 import { useTableView } from '@/components/records/use-table-view';
 import { TableSkeleton } from '@/components/records/table-skeleton';
 import { Button } from '@/components/ui/button';
+import { useListRead } from '@/hooks/use-list-read';
 
 /** The aliases a team is known by besides its own name. */
 function otherAliases(team: LibraryTeam): string[] {
@@ -41,32 +42,14 @@ const COLUMNS: readonly DataTableColumn<LibraryTeam>[] = [
 /** Equipos: every team the library resolved from the clan names of its demos. */
 export function TeamLibrary(): ReactNode {
   const tab = useSearchParams().get('tab');
-  const [teams, setTeams] = useState<LibraryTeam[] | null>(null);
-  const [offline, setOffline] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+  const { items: teams, failure, reload } = useListRead(listLibraryTeams);
   const view = useTableView('equipos', {
     sort: { column: 'matches', direction: 'desc' },
     hidden: [],
     filters: { [SEARCH_FILTER]: FILTER_ANY },
   });
 
-  useEffect(() => {
-    let active = true;
-    listLibraryTeams()
-      .then((list) => {
-        if (!active) return;
-        setTeams(list);
-        setOffline(false);
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        setTeams([]);
-        setOffline(isLibraryOffline(error));
-      });
-    return () => {
-      active = false;
-    };
-  }, [attempt]);
+  if (failure !== null) return <LoadErrorState kind={failure} title="No se pudieron leer los equipos" onRetry={reload} />;
 
   if (teams === null) {
     return (
@@ -75,9 +58,7 @@ export function TeamLibrary(): ReactNode {
   }
 
   if (teams.length === 0) {
-    return offline ? (
-      <LoadErrorState kind="offline" title="No se pudieron leer los equipos" onRetry={() => setAttempt((n) => n + 1)} />
-    ) : (
+    return (
       <EmptyState
         icon={Shield}
         title="Aún no hay equipos"

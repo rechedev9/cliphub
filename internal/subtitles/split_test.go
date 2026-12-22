@@ -57,6 +57,9 @@ func TestSplitBreaksLinesWhereTheSentenceAllows(t *testing.T) {
 		{"a short name shares the first line with 20 characters", "en la ventana y otro", 8, FormatOf(1080, 1920), [][]string{{"en la ventana y otro"}}},
 		{"a short name shares the first line with 42 characters", "dos en B, uno con AWP en la ventana y otro", 14, FormatOf(1920, 1080), [][]string{{"dos en B, uno con AWP en la ventana y otro"}}},
 		{"a long name takes room from the first line", "en la ventana y otro", 14, FormatOf(1080, 1920), [][]string{{"en la ventana", "y otro"}}},
+		{"the first comma loses to a later one that balances the lines", "One under, one under window, he is low, push him now.", 10, FormatOf(1920, 1080), [][]string{{"One under, one under window,", "he is low, push him now."}}},
+		{"without a comma near the middle the lines still balance", "Me ha matado el del AWP desde ventana, está muy lejos", 10, FormatOf(1920, 1080), [][]string{{"Me ha matado el del AWP", "desde ventana, está muy lejos"}}},
+		{"a 9:16 subtítulo keeps the pause however short the second line", "Guys, I need a drop, please", 7, FormatOf(1080, 1920), [][]string{{"Guys, I need a drop,", "please"}}},
 		{"a name longer than the line stands alone", "vamos B", 30, FormatOf(1080, 1920), [][]string{{"", "vamos B"}}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
