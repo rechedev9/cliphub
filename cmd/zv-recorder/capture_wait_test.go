@@ -210,8 +210,8 @@ func TestWaitForWindowsProcessRunAndExitCancellationStopsObservedProcessWhenStat
 
 	err := waitForWindowsProcessRunAndExitWith(ctx, captureWait{
 		image:        "cs2.exe",
-		firstWait:    time.Hour,
-		pollInterval: time.Millisecond,
+		firstWait:    time.Millisecond,
+		pollInterval: time.Hour,
 		closeGrace:   time.Hour,
 		status:       status,
 		terminate: func(image string) error {
