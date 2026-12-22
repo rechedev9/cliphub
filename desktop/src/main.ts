@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, ipcMain, screen, shell, session, type IpcMainInvokeEvent, type Event as ElectronEvent } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, screen, shell, session, type IpcMainInvokeEvent, type Event as ElectronEvent } from 'electron';
 import { randomUUID } from 'node:crypto';
 import * as path from 'node:path';
 import * as fs from 'node:fs';
@@ -37,6 +37,7 @@ import {
 } from './agent-session';
 import { syncStableMcp } from './stable-mcp';
 import { createOrchestratorEnvironment } from './orchestrator-environment';
+import { runCaptureFix, SAVED_CS2_FILE, savedCS2Environment } from './capture-fix';
 import { openTeamSpeakPlugin, TEAMSPEAK_PLUGIN_FILE } from './teamspeak-plugin';
 import { steamEnvironment } from './steam-environment';
 import { provisionRuntimeTools, RUNTIME_TOOL_LABELS } from './runtime-tools';
@@ -131,6 +132,8 @@ const dataDir = path.join(app.getPath('userData'), 'data');
 const musicDir = path.join(dataDir, 'music');
 
 const languageFile = path.join(app.getPath('userData'), 'language.txt');
+const savedCS2File = path.join(app.getPath('userData'), SAVED_CS2_FILE);
+let restartRequested = false;
 const language = readLanguage(languageFile);
 const copy = bootCopy[language];
 // Packaged stdout is invisible; the error screen shows the tail of this log.
@@ -625,7 +628,7 @@ async function runBootAttempt(attempt: BootAttempt): Promise<void> {
       overlayRendererPath: process.execPath,
       overlayRendererApp: app.isPackaged ? undefined : app.getAppPath(),
       securityEnvironment: orchestratorSecurityEnvironment(security),
-      toolEnvironment: toolEnv,
+      toolEnvironment: { ...toolEnv, ...savedCS2Environment(savedCS2File, process.env) },
       steamEnvironment: steamEnvironment(process.env),
       jobHolder: process.platform === 'win32' ? { pid: process.pid, memberPids: [web.pid] } : undefined,
     }),
@@ -765,6 +768,28 @@ function settingsFailure(error: string): { error: string; ok: false } {
   return { error, ok: false };
 }
 
+function captureFixHost(): Parameters<typeof runCaptureFix>[1] {
+  return {
+    savedCS2File,
+    logLine,
+    openSteam: () => shell.openExternal('steam://open/main'),
+    pickCS2: async () => {
+      const win = aliveWindow();
+      if (win === null) return null;
+      const picked = await dialog.showOpenDialog(win, {
+        title: 'cs2.exe',
+        properties: ['openFile'],
+        filters: [{ name: 'cs2.exe', extensions: ['exe'] }],
+      });
+      return picked.canceled ? null : (picked.filePaths[0] ?? null);
+    },
+    restart: () => {
+      restartRequested = true;
+      app.quit();
+    },
+  };
+}
+
 function registerStudioSettingsIPC(): void {
   ipcMain.handle(STUDIO_SETTINGS_CHANNEL, (event, value: unknown): unknown => {
     if (!trustedSettingsSender(event)) return settingsFailure('Solicitud de Ajustes rechazada.');
@@ -811,6 +836,7 @@ function registerStudioSettingsIPC(): void {
       playbackInfoCache = read.cache;
       return read.info;
     }
+    if (request.action === 'capture-fix') return runCaptureFix(request.fix, captureFixHost());
     const teamspeak = { packagePath: resourcePath('bin', TEAMSPEAK_PLUGIN_FILE), exists: fs.existsSync, openPath: (file: string) => shell.openPath(file), logLine };
     if (request.action === 'teamspeak-plugin-install') return openTeamSpeakPlugin(teamspeak);
     const build = app.isPackaged ? 'production' : 'development';
@@ -984,6 +1010,9 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => {
   if (autopilotRuntime?.shouldQuitOnAllClosed() ?? true) app.quit();
+});
+app.on('will-quit', () => {
+  if (restartRequested) app.relaunch();
 });
 app.on('before-quit', () => {
   quitting = true;

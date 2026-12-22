@@ -76,6 +76,7 @@ import { useOptionsPanel } from '@/hooks/use-options-panel';
 import { CreationLayout } from '@/components/ds/creation-layout';
 import { featuredStyles } from '@/lib/produce/short-styles';
 import { ShortActions } from './short-actions';
+import { useCaptureGate } from './capture-gate-slot';
 import { MergedPlaysNote, ShortNotices } from './short-notices';
 import { StylePictures } from './style-pictures';
 import type { VideoKindChoice } from './video-kind-option';
@@ -293,6 +294,7 @@ export function ShortProducer({
     };
   }, [captureSeconds, renderSeconds]);
   const lowSpace = renderSeconds > 0 ? spaceWarning(space) : null;
+  const capture = useCaptureGate({ jobId: matchId, captureNeeded: needsCapture !== false, hideDiskWarning: lowSpace !== null });
 
   function toggleSelect(playId: string): void {
     if (busy) return;
@@ -549,6 +551,7 @@ export function ShortProducer({
             panelOpen={panel.open}
             onCustomize={() => panel.show()}
             onCreate={() => void onCreate()}
+            capture={capture}
           />
         }
       >

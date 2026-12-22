@@ -90,6 +90,7 @@ export interface DesktopSettingsBridge {
   updateAssistantAccess?(update: StudioAssistantUpdate): Promise<unknown>;
   /** Opens the bundled .ts3_plugin package with TeamSpeak 3; optional for an older preload. */
   installTeamSpeakPlugin?(): Promise<unknown>;
+  fixCapture?(fix: 'locate-cs2' | 'open-steam' | 'restart-studio'): Promise<unknown>;
   getStartupSettings?(): Promise<unknown>;
   updateStartupSettings?(update: StudioStartupUpdate): Promise<unknown>;
 }
@@ -160,6 +161,7 @@ function isDesktopSettingsBridge(value: unknown): value is DesktopSettingsBridge
     && (value.getAssistantAccess === undefined || typeof value.getAssistantAccess === 'function')
     && (value.updateAssistantAccess === undefined || typeof value.updateAssistantAccess === 'function')
     && (value.installTeamSpeakPlugin === undefined || typeof value.installTeamSpeakPlugin === 'function')
+    && (value.fixCapture === undefined || typeof value.fixCapture === 'function')
     && (value.getStartupSettings === undefined || typeof value.getStartupSettings === 'function')
     && (value.updateStartupSettings === undefined || typeof value.updateStartupSettings === 'function');
 }

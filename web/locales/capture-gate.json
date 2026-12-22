@@ -1,0 +1,17 @@
+{
+  "Abrir Almacenamiento": ["Open Storage", "Открыть хранилище", "Abrir Armazenamento"],
+  "Abrir Steam": ["Open Steam", "Открыть Steam", "Abrir o Steam"],
+  "Buscar CS2": ["Find CS2", "Найти CS2", "Procurar o CS2"],
+  "CS2 se ha actualizado: reinicia Studio": ["CS2 was updated: restart Studio", "CS2 обновился: перезапустите Studio", "O CS2 foi atualizado: reinicie o Studio"],
+  "Cierra CS2 para poder grabar": ["Close CS2 to record", "Закройте CS2 для записи", "Feche o CS2 para gravar"],
+  "Comprobando este PC…": ["Checking this PC…", "Проверка этого ПК…", "Verificando este PC…"],
+  "El grabador de Studio no está disponible": ["Studio's recorder is not available", "Модуль записи Studio недоступен", "O gravador do Studio não está disponível"],
+  "Falta FFmpeg para guardar la grabación": ["FFmpeg is missing to save the recording", "Нет FFmpeg для сохранения записи", "Falta o FFmpeg para salvar a gravação"],
+  "Falta HLAE, el programa con el que grabo": ["HLAE, the program I record with, is missing", "Нет HLAE, программы для записи", "Falta o HLAE, o programa com que gravo"],
+  "HLAE está incompleto": ["HLAE is incomplete", "HLAE установлен не полностью", "O HLAE está incompleto"],
+  "La demo es de otra versión de CS2": ["The demo is from another CS2 version", "Демка из другой версии CS2", "A demo é de outra versão do CS2"],
+  "No encuentro CS2": ["I can't find CS2", "Не удаётся найти CS2", "Não encontro o CS2"],
+  "No puedo codificar el vídeo": ["I can't encode the video", "Не удаётся закодировать видео", "Não consigo codificar o vídeo"],
+  "Queda poco espacio en disco": ["Disk space is low", "Мало места на диске", "Pouco espaço em disco"],
+  "Steam está cerrado": ["Steam is closed", "Steam закрыт", "O Steam está fechado"]
+}

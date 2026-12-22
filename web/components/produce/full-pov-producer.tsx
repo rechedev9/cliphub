@@ -85,6 +85,7 @@ import { FullDemoActionBar, FullDemoSummary } from './full-demo-summary';
 import type { VideoKindChoice } from './video-kind-option';
 import { useProduceBack } from './use-produce-back';
 import { useJobSubtitles } from './use-job-subtitles';
+import { CaptureGateSlot, useCaptureGate } from './capture-gate-slot';
 
 const CAPTURE_CHECK_DELAY_MS = 1200;
 const LINK_CLASS = cn(
@@ -490,6 +491,7 @@ export function FullPovProducer({
   const roundsLabel = roundCount > 0 ? `${roundCount} ${roundCount === 1 ? 'ronda' : 'rondas'}` : 'Todas las rondas';
   const assetBusy = (value: boolean): void => setBusy(value ? 'asset' : null);
   const lowSpace = spaceWarning(capture?.space ?? (newSpace?.key === workKey ? newSpace.space : null));
+  const captureControl = useCaptureGate({ jobId: matchId, captureNeeded: capture?.needed !== false, hideDiskWarning: lowSpace !== null });
   const editNote = editVariant !== null && capture !== null ? captureNote(capture, roundCount) : null;
   const shownError = error ?? (showMissing && missingFiles ? FULL_DEMO_MISSING_FILES : null);
   let help = editNote ?? 'CS2 se abrirá a pantalla completa para grabar.';
@@ -517,7 +519,7 @@ export function FullPovProducer({
         }
         actions={
           <FullDemoActionBar
-            help={options === null && error !== null ? null : help}
+            help={captureControl.gate.state !== 'ready' || (options === null && error !== null) ? null : help}
             error={shownError}
             back={back}
             cta={
@@ -528,18 +530,20 @@ export function FullPovProducer({
                     Reintentar
                   </Button>
                 ) : (
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="md"
-                    disabled={!ready}
-                    loading={busy === 'create'}
-                    loadingText="Preparando demo completa…"
-                    onClick={() => void create()}
-                    className="shrink-0"
-                  >
-                    {editCtaLabel({ capture, editing: editVariant !== null, fallback: PRODUCE_FULL_CTA })}
-                  </Button>
+                  <CaptureGateSlot control={captureControl}>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="md"
+                      disabled={!ready}
+                      loading={busy === 'create'}
+                      loadingText="Preparando demo completa…"
+                      onClick={() => void create()}
+                      className="shrink-0"
+                    >
+                      {editCtaLabel({ capture, editing: editVariant !== null, fallback: PRODUCE_FULL_CTA })}
+                    </Button>
+                  </CaptureGateSlot>
                 )}
               </>
             }

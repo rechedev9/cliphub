@@ -42,6 +42,10 @@ contextBridge.exposeInMainWorld('cliphubSettings', {
     if (!userIsActive()) return Promise.resolve({ ok: false, error: 'El plugin se instala desde un clic.' });
     return ipcRenderer.invoke(STUDIO_SETTINGS_CHANNEL, { action: 'teamspeak-plugin-install' });
   },
+  fixCapture: (fix: unknown): Promise<unknown> => {
+    if (!userIsActive()) return Promise.resolve({ ok: false, error: 'El arreglo se lanza desde un clic.' });
+    return ipcRenderer.invoke(STUDIO_SETTINGS_CHANNEL, { action: 'capture-fix', fix });
+  },
   getStartupSettings: (): Promise<unknown> => ipcRenderer.invoke(STUDIO_SETTINGS_CHANNEL, { action: 'startup-status' }),
   updateStartupSettings: (update: unknown): Promise<unknown> => {
     if (!userIsActive()) return Promise.resolve({ ok: false, error: 'Los ajustes de inicio se cambian desde un clic.' });
