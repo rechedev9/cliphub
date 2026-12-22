@@ -28,6 +28,7 @@ const (
 
 const (
 	subtitlesFailedWarning  = "Salió sin subtítulos: la transcripción de las voces falló. Transcríbelas de nuevo en Subtítulos y vuelve a crear el vídeo."
+	voiceMissingWarning     = "Salió sin las voces del equipo: la demo no tiene voz de este jugador ni de sus compañeros."
 	subtitlesMissingWarning = "Salió sin subtítulos: no se pudieron transcribir las voces de la demo."
 )
 

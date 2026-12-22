@@ -180,3 +180,48 @@ func TestRenderWithoutItsSubtitlesSaysWhy(t *testing.T) {
 		})
 	}
 }
+
+func TestAShortOfADemoWithoutTeamVoiceSaysSo(t *testing.T) {
+	ready := fixedSubtitles{lookup: subtitles.Ready(subtitles.Track{})}
+	for _, tc := range []struct {
+		name   string
+		tracks int
+		want   bool
+	}{{"no voice", 0, true}, {"with voice", 1, false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newSubtitleRenderFixture(t)
+			f.w.voiceExtract = func(_, _, dir string) (int, error) { return tc.tracks, os.MkdirAll(dir, 0o700) }
+			got := f.render(ready, 5*time.Millisecond)
+			if got.state.Status != renderplan.RenderVariantStatusReady || slices.Contains(got.state.Warnings, voiceMissingWarning) != tc.want {
+				t.Fatalf("render = %s with warnings %q, want the missing voice named: %v", got.state.Status, got.state.Warnings, tc.want)
+			}
+		})
+	}
+}
+
+func TestOnlyShortsThatLostTheirCommsRenderAgain(t *testing.T) {
+	one := recordingResultWithSegment("", "seg-001.mp4")
+	two := recordingResultWithSegment("", "seg-001.mp4")
+	second := two.Plan.Segments[0]
+	second.ID = "seg-002"
+	two.Plan.Segments = append(two.Plan.Segments, second)
+	comms, silent, separate := renderplan.DefaultEditRequest(), renderplan.DefaultEditRequest(), renderplan.DefaultEditRequest()
+	silent.VoiceComms, silent.Subtitles = false, false
+	comms.VoiceComms = true
+	separate.VoiceComms, separate.SeparateShorts = true, true
+	for _, tc := range []struct {
+		name   string
+		result recording.RecordingResult
+		edit   renderplan.EditRequest
+		want   bool
+	}{
+		{"one play with voice", one, comms, true},
+		{"separate Shorts with voice", two, separate, true},
+		{"several plays in one Short", two, comms, false},
+		{"one play without voice", one, silent, false},
+	} {
+		if got := singlePlayComms(tc.result, tc.edit) != ""; got != tc.want {
+			t.Errorf("%s: renders again = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}

@@ -14,7 +14,7 @@ func fullDemoConcatListPath(short ShortEdit) string {
 }
 
 func writeFullDemoConcatList(short ShortEdit) error {
-	if !isFullDemoNative(short.Preset, short.OutputFormat, len(short.Parts) > 0) {
+	if !joinsNativeParts(short) {
 		return nil
 	}
 	list, err := fullDemoConcatList(short)

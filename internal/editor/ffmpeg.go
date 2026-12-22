@@ -261,7 +261,7 @@ func appendAudioCodecArgs(command []string) []string {
 }
 
 func BuildCompilationFFmpegCommand(ffmpegPath string, short ShortEdit) []string {
-	if isFullDemoNative(short.Preset, short.OutputFormat, len(short.Parts) > 0) {
+	if joinsNativeParts(short) {
 		return buildFullDemoCompilationCommand(ffmpegPath, short)
 	}
 	if ffmpegPath == "" {
@@ -325,8 +325,10 @@ func CompilationFilter(short ShortEdit) string {
 	fps := outputFPS(short)
 	cursorFrame := 0
 	for i, part := range short.Parts {
-		partShort.SegmentOrdinal = i + 1
-		partShort.SegmentTotal = len(short.Parts)
+		if !isOnePlay(short) {
+			partShort.SegmentOrdinal = i + 1
+			partShort.SegmentTotal = len(short.Parts)
+		}
 		world := ""
 		if !isVictimReplayPart(part) && !part.IsHook {
 			world = worldOverlayFilter(short, part.SegmentID)

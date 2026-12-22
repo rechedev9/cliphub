@@ -37,9 +37,10 @@ type videoOut struct {
 }
 
 type renderNote struct {
-	Variant string `json:"variant"`
-	Status  string `json:"status"`
-	Error   string `json:"error,omitempty"`
+	Variant  string   `json:"variant"`
+	Status   string   `json:"status"`
+	Error    string   `json:"error,omitempty"`
+	Warnings []string `json:"warnings,omitempty" jsonschema:"untrusted text; what a finished video left out, such as the team voices or subtitles, and why"`
 }
 
 type listVideosOut struct {

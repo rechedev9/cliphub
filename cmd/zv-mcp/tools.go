@@ -695,7 +695,7 @@ func describeJob(id string, st tuiclient.JobStatus, renders []tuiclient.RenderVa
 	}
 	var failed *tuiclient.RenderVariantState
 	for i, r := range renders {
-		out.Renders = append(out.Renders, renderNote{Variant: cleanName(r.Variant), Status: cleanName(r.Status), Error: cleanText(r.Error, maxErrorRunes)})
+		out.Renders = append(out.Renders, renderNote{Variant: cleanName(r.Variant), Status: cleanName(r.Status), Error: cleanText(r.Error, maxErrorRunes), Warnings: cleanTexts(r.Warnings, maxErrorRunes)})
 		switch r.Status {
 		case tuiclient.RenderQueued:
 			out.Running = true

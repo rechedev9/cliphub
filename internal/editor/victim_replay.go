@@ -66,23 +66,10 @@ func (s replaySource) attach(edit ShortEdit, warnings []string) (ShortEdit, []st
 // appendTo turns a single-clip Short into the clip followed by its victim
 // replay, rendered through the compilation path.
 func (s replaySource) appendTo(edit ShortEdit, replay ShortPart) ShortEdit {
-	segment, plan := s.segment, s.result.Plan
-	main := ShortPart{
-		SegmentID:       segment.ID,
-		Input:           edit.Input,
-		SourceArtifact:  edit.SourceArtifact,
-		DurationSeconds: edit.DurationSeconds,
-		TickStart:       segment.TickStart,
-		TickEnd:         segment.TickEnd,
-		// Capture ticks keep the comms aligned with the main part.
-		CaptureTickStart: recording.EffectiveRecordStartTick(segment, plan.Tickrate),
-		CaptureTickEnd:   recording.EffectiveRecordEndTick(segment, plan),
-		Kills:            edit.Kills,
-	}
+	edit = withMainPart(s.result, edit)
 	replay.TimelineStartSeconds = edit.DurationSeconds
-	edit.Parts = []ShortPart{main, replay}
+	edit.Parts = append(edit.Parts, replay)
 	edit.DurationSeconds += replay.DurationSeconds
-	edit.Tickrate = plan.Tickrate
 	return edit
 }
 

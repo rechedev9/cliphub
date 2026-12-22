@@ -43,7 +43,7 @@ func resolveNarration(cfg Config) (narration.Track, error) {
 
 func attachNarration(ctx context.Context, manifest *Manifest, n narration.Track, dryRun bool, ffmpeg, ffprobe string) error {
 	for _, short := range manifest.Shorts {
-		if isFullDemoNative(short.Preset, short.OutputFormat, len(short.Parts) > 0) {
+		if joinsNativeParts(short) {
 			return fmt.Errorf("narration audio cannot override Full Demo")
 		}
 	}
