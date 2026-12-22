@@ -8,8 +8,9 @@ const PARTIAL_MARKER = '.cliphub-move-incomplete';
 const DATABASE_FILE = 'jobs.db';
 export const NEW_FOLDER_NAME = PRODUCT_NAME;
 const LIBRARY_ID_FILE = '.cliphub-library-id';
-const UNCOPIED_ROOT_ENTRIES = ['tmp', '.cliphub.lock', LIBRARY_ID_FILE];
-const SKIPPED_ROOT_ENTRIES = new Set([...UNCOPIED_ROOT_ENTRIES, PARTIAL_MARKER]);
+const UNCOPIED_ROOT_ENTRIES = ['.cliphub.lock', LIBRARY_ID_FILE];
+const STUDIO_TEMP_FOLDER = 'cliphub-tmp';
+const STUDIO_TEMP_MARKER = '.cliphub-temp';
 const BLOCKED_CODES = new Set(['EBUSY', 'EPERM', 'EACCES']);
 const BLOCKED_RETRIES = 20;
 const BLOCKED_RETRY_MS = 250;
@@ -34,9 +35,13 @@ interface CopiedLibrary {
   database: string;
 }
 
-interface Manifest {
-  library: CopiedLibrary;
+export interface LibraryCopy {
   files: CopiedFile[];
+  studioTemp: boolean;
+}
+
+interface Manifest extends LibraryCopy {
+  library: CopiedLibrary;
 }
 
 export interface CopiedFile {
@@ -211,9 +216,10 @@ export async function planMove(options: PlanOptions): Promise<MovePlan> {
     throw new Error(`${target} ya tiene archivos. Elige una carpeta vacía.`);
   }
   assertUsableFolder(paths, target);
-  const bytes = await folderBytes(source, SKIPPED_ROOT_ENTRIES);
+  const skipped = skippedRootEntries(source);
+  const bytes = await folderBytes(source, skipped);
   const freeBytes = (options.freeBytes ?? diskFreeBytes)(nearestExisting(target));
-  const alreadyThere = isPartialCopy(target) ? await folderBytes(target, SKIPPED_ROOT_ENTRIES) : 0;
+  const alreadyThere = isPartialCopy(target) ? await folderBytes(target, skipped) : 0;
   const neededBytes = Math.max(bytes - alreadyThere, 0) + FREE_SPACE_MARGIN_BYTES;
   if (freeBytes < neededBytes) {
     throw new Error(`No hay espacio libre suficiente: hacen falta ${formatBytes(neededBytes)} y quedan ${formatBytes(freeBytes)}.`);
@@ -221,7 +227,7 @@ export async function planMove(options: PlanOptions): Promise<MovePlan> {
   return { source, target, bytes, freeBytes };
 }
 
-export async function copyLibrary(options: CopyOptions): Promise<CopiedFile[]> {
+export async function copyLibrary(options: CopyOptions): Promise<LibraryCopy> {
   const { source, target, bytes } = options.plan;
   const created = !fs.existsSync(target);
   if (!isAbsentOrEmpty(target) && !isPartialCopy(target)) throw new Error(`${target} ya tiene archivos. Elige una carpeta vacía.`);
@@ -237,11 +243,11 @@ export async function copyLibrary(options: CopyOptions): Promise<CopiedFile[]> {
   }
 }
 
-export async function switchDataFolder(paths: DataPaths, plan: MovePlan, copied: readonly CopiedFile[]): Promise<void> {
+export async function switchDataFolder(paths: DataPaths, plan: MovePlan, copied: LibraryCopy): Promise<void> {
   const wasLink = isLink(paths.dataDir);
   const original = wasLink ? plan.source : unusedSibling(paths.dataDir);
   const previousOriginal = readDataLocation(paths.locationFile).original;
-  const manifest: Manifest = { library: stampLibrary(plan.target), files: [...copied] };
+  const manifest: Manifest = { library: stampLibrary(plan.target), ...copied };
   writeJson(nextManifestFile(paths), manifest);
   writeLocation(paths, { folder: plan.target, original, switching: true, previousOriginal });
   try {
@@ -278,7 +284,8 @@ export function deleteOriginalCopy(paths: DataPaths): DeletedOriginal {
       throw new Error(`La biblioteca en uso no es la que se copió desde ${original}; no se borra, porque puede ser la única copia.`);
     }
     for (const copied of manifest.files) removeIfUnchanged(original, copied);
-    for (const name of UNCOPIED_ROOT_ENTRIES) fs.rmSync(path.join(original, name), { recursive: true, force: true });
+    for (const name of UNCOPIED_ROOT_ENTRIES) removeTree(path.join(original, name));
+    if (manifest.studioTemp && isStudioTemp(original)) removeTree(path.join(original, STUDIO_TEMP_FOLDER));
   }
   const leftFiles = removeEmptyFolders(original);
   writeLocation(paths, { ...location, original: null });
@@ -306,8 +313,8 @@ interface CopyEntry {
   identity: string;
 }
 
-async function copyAndVerify(options: CopyOptions, run: CopyRun): Promise<CopiedFile[]> {
-  const { entries, folders } = listLibrary(run.source);
+async function copyAndVerify(options: CopyOptions, run: CopyRun): Promise<LibraryCopy> {
+  const { entries, folders, studioTemp } = listLibrary(run.source);
   const first = new Map<string, string>();
   const digests = new Map<string, string>();
   let doneBytes = 0;
@@ -349,15 +356,26 @@ async function copyAndVerify(options: CopyOptions, run: CopyRun): Promise<Copied
     const info = fs.statSync(path.join(run.source, folder));
     fs.utimesSync(path.join(run.target, folder), info.atime, info.mtime);
   }
-  return entries.map(({ file, size, mtimeMs }) => ({ file, size, mtimeMs }));
+  return { files: entries.map(({ file, size, mtimeMs }) => ({ file, size, mtimeMs })), studioTemp };
 }
 
-function listLibrary(source: string): { entries: CopyEntry[]; folders: string[] } {
+function isStudioTemp(library: string): boolean {
+  const folder = path.join(library, STUDIO_TEMP_FOLDER);
+  if (fs.lstatSync(folder, { throwIfNoEntry: false })?.isDirectory() !== true) return false;
+  return fs.lstatSync(path.join(folder, STUDIO_TEMP_MARKER), { throwIfNoEntry: false })?.isFile() === true;
+}
+
+function skippedRootEntries(library: string): ReadonlySet<string> {
+  return new Set([...UNCOPIED_ROOT_ENTRIES, PARTIAL_MARKER, ...(isStudioTemp(library) ? [STUDIO_TEMP_FOLDER] : [])]);
+}
+
+function listLibrary(source: string): { entries: CopyEntry[]; folders: string[]; studioTemp: boolean } {
+  const skipped = skippedRootEntries(source);
   const entries: CopyEntry[] = [];
   const folders: string[] = [];
   const walk = (relative: string): void => {
     for (const entry of fs.readdirSync(path.join(source, relative), { withFileTypes: true })) {
-      if (relative === '' && SKIPPED_ROOT_ENTRIES.has(entry.name)) continue;
+      if (relative === '' && skipped.has(entry.name)) continue;
       const file = path.join(relative, entry.name);
       if (entry.isDirectory()) {
         folders.push(file);
@@ -374,7 +392,7 @@ function listLibrary(source: string): { entries: CopyEntry[]; folders: string[] 
     }
   };
   walk('');
-  return { entries, folders };
+  return { entries, folders, studioTemp: skipped.has(STUDIO_TEMP_FOLDER) };
 }
 
 interface SameContentOptions {
@@ -398,7 +416,7 @@ function removeExtras(target: string, files: ReadonlySet<string>, folders: Reado
       if (relative === '' && entry.name === PARTIAL_MARKER) continue;
       const file = path.join(relative, entry.name);
       if (entry.isDirectory() && folders.has(file)) walk(file);
-      else if (!entry.isFile() || !files.has(file)) fs.rmSync(path.join(target, file), { recursive: true, force: true });
+      else if (!entry.isFile() || !files.has(file)) removeTree(path.join(target, file));
     }
   };
   walk('');
@@ -552,6 +570,21 @@ function removeLink(link: string): void {
   }
 }
 
+function removeTree(entry: string): void {
+  if (isLink(entry)) {
+    removeLink(entry);
+    return;
+  }
+  const info = fs.lstatSync(entry, { throwIfNoEntry: false });
+  if (info === undefined) return;
+  if (!info.isDirectory()) {
+    fs.unlinkSync(entry);
+    return;
+  }
+  for (const name of fs.readdirSync(entry)) removeTree(path.join(entry, name));
+  fs.rmdirSync(entry);
+}
+
 function removeIfUnchanged(root: string, copied: CopiedFile): void {
   const file = path.join(root, copied.file);
   if (!isWithin(root, file)) return;
@@ -576,7 +609,7 @@ function removeEmptyFolders(folder: string): number {
 function emptyPartialCopy(target: string): void {
   if (!isPartialCopy(target)) return;
   for (const name of fs.readdirSync(target)) {
-    if (name !== PARTIAL_MARKER) fs.rmSync(path.join(target, name), { recursive: true, force: true });
+    if (name !== PARTIAL_MARKER) removeTree(path.join(target, name));
   }
 }
 
@@ -630,7 +663,7 @@ function readManifest(file: string): Manifest {
   const id = textOrNull(fieldOf(library, 'id'));
   const database = textOrNull(fieldOf(library, 'database'));
   if (id === null || database === null || !Array.isArray(files)) throw new Error(`${file} no es válido.`);
-  return { library: { id, database }, files: files.filter(isCopiedFile) };
+  return { library: { id, database }, files: files.filter(isCopiedFile), studioTemp: fieldOf(parsed, 'studioTemp') === true };
 }
 
 function fieldOf(value: unknown, key: string): unknown {

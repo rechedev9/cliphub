@@ -23,7 +23,8 @@ function studio(t: { after(run: () => void): void }): Studio {
   write(path.join(dataDir, 'demos', 'one.dem'), 'demo bytes');
   write(path.join(dataDir, 'jobs', 'one', 'renders', 'video.mp4'), 'video bytes');
   write(path.join(dataDir, 'jobs', 'one', 'manifest.json'), JSON.stringify({ path: path.join(dataDir, 'demos', 'one.dem') }));
-  write(path.join(dataDir, 'tmp', 'scratch'), 'temporary');
+  write(path.join(dataDir, 'cliphub-tmp', '.cliphub-temp'), '');
+  write(path.join(dataDir, 'cliphub-tmp', 'scratch'), 'temporary');
   fs.mkdirSync(path.join(dataDir, 'library'), { recursive: true });
   fs.linkSync(path.join(dataDir, 'demos', 'one.dem'), path.join(dataDir, 'library', 'one.dem'));
   const disk = path.join(root, 'disk');
@@ -69,7 +70,7 @@ test('a move keeps every stored absolute path working and leaves the original un
   assert.equal(read(JSON.parse(stored).path), 'demo bytes');
   assert.equal(read(target, 'jobs', 'one', 'renders', 'video.mp4'), 'video bytes');
   assert.equal(fs.statSync(path.join(target, 'demos', 'one.dem')).ino, fs.statSync(path.join(target, 'library', 'one.dem')).ino);
-  assert.equal(fs.existsSync(path.join(target, 'tmp')), false);
+  assert.equal(fs.existsSync(path.join(target, 'cliphub-tmp')), false);
   const original = readDataLocation(app.paths.locationFile).original ?? '';
   assert.equal(read(original, 'demos', 'one.dem'), 'demo bytes');
   assert.deepEqual(checkDataFolder(app.paths), { missing: null });
@@ -271,14 +272,106 @@ test('a second move that does not finish keeps the first original copy deletable
 
 test('the progress total leaves out what is not copied', async (t) => {
   const app = studio(t);
-  write(path.join(app.paths.dataDir, 'tmp', 'large'), 'x'.repeat(4096));
+  const before = await plan(app, app.disk);
+  write(path.join(app.paths.dataDir, 'cliphub-tmp', 'large'), 'x'.repeat(4096));
   write(path.join(app.paths.dataDir, '.cliphub.lock'), 'lock');
   const movePlan = await plan(app, app.disk);
+  assert.equal(movePlan.bytes, before.bytes);
   let last = { doneBytes: 0, totalBytes: 1 };
 
   await copyLibrary({ plan: movePlan, signal: new AbortController().signal, onProgress: (progress) => { last = progress; } });
 
   assert.equal(last.doneBytes, last.totalBytes);
+});
+
+function link(target: string, at: string): void {
+  fs.symlinkSync(target, at, 'junction');
+}
+
+test('a tmp folder and a cliphub-tmp without the marker file are the user\'s and move with the library', async (t) => {
+  for (const marker of ['absent', 'folder']) {
+    const app = studio(t);
+    const { dataDir, locationFile } = app.paths;
+    fs.rmSync(path.join(dataDir, 'cliphub-tmp'), { recursive: true });
+    const before = await plan(app, app.disk);
+    write(path.join(dataDir, 'tmp', 'notes.txt'), 'mine');
+    write(path.join(dataDir, 'cliphub-tmp', 'clip.mp4'), 'also mine');
+    if (marker === 'folder') fs.mkdirSync(path.join(dataDir, 'cliphub-tmp', '.cliphub-temp'));
+    assert.equal((await plan(app, app.disk)).bytes, before.bytes + 'mine'.length + 'also mine'.length);
+
+    const { target } = await move(app, app.disk);
+    assert.equal(read(target, 'tmp', 'notes.txt'), 'mine');
+    assert.equal(read(target, 'cliphub-tmp', 'clip.mp4'), 'also mine');
+    const original = readDataLocation(locationFile).original ?? '';
+    write(path.join(original, 'cliphub-tmp', '.cliphub-temp', 'later'), '');
+    write(path.join(original, 'tmp', 'later.txt'), 'added after the move');
+
+    assert.deepEqual(deleteOriginalCopy(app.paths), { leftFiles: 2 });
+    assert.equal(read(original, 'tmp', 'later.txt'), 'added after the move');
+    assert.equal(fs.existsSync(path.join(original, 'tmp', 'notes.txt')), false);
+    assert.equal(fs.existsSync(path.join(original, 'cliphub-tmp', 'clip.mp4')), false);
+    assert.equal(read(dataDir, 'tmp', 'notes.txt'), 'mine');
+    assert.equal(read(dataDir, 'cliphub-tmp', 'clip.mp4'), 'also mine');
+  }
+});
+
+test('a marker that appears after the move does not take files Studio never skipped', async (t) => {
+  const app = studio(t);
+  fs.rmSync(path.join(app.paths.dataDir, 'cliphub-tmp', '.cliphub-temp'));
+  await move(app, app.disk);
+  const original = readDataLocation(app.paths.locationFile).original ?? '';
+  write(path.join(original, 'cliphub-tmp', '.cliphub-temp'), '');
+  write(path.join(original, 'cliphub-tmp', 'later.txt'), 'added after the move');
+
+  assert.deepEqual(deleteOriginalCopy(app.paths), { leftFiles: 2 });
+  assert.equal(read(original, 'cliphub-tmp', 'later.txt'), 'added after the move');
+});
+
+test('a cliphub-tmp that is a link refuses the move and what it points to stays', async (t) => {
+  const app = studio(t);
+  const { dataDir } = app.paths;
+  const elsewhere = path.join(app.root, 'elsewhere');
+  write(path.join(elsewhere, '.cliphub-temp'), '');
+  write(path.join(elsewhere, 'theirs.txt'), 'mine');
+  fs.rmSync(path.join(dataDir, 'cliphub-tmp'), { recursive: true });
+  link(elsewhere, path.join(dataDir, 'cliphub-tmp'));
+
+  await assert.rejects(move(app, app.disk), /es un enlace/);
+
+  assert.equal(currentDataFolder(dataDir), dataDir);
+  assert.deepEqual(fs.readdirSync(app.disk), []);
+  assert.equal(read(elsewhere, 'theirs.txt'), 'mine');
+});
+
+test('deleting the original does not follow a link inside the temporary folder of Studio', async (t) => {
+  const app = studio(t);
+  const elsewhere = path.join(app.root, 'elsewhere');
+  write(path.join(elsewhere, 'theirs.txt'), 'mine');
+  link(elsewhere, path.join(app.paths.dataDir, 'cliphub-tmp', 'linked'));
+  await move(app, app.disk);
+  const original = readDataLocation(app.paths.locationFile).original ?? '';
+
+  assert.deepEqual(deleteOriginalCopy(app.paths), { leftFiles: 0 });
+
+  assert.equal(fs.existsSync(original), false);
+  assert.equal(read(elsewhere, 'theirs.txt'), 'mine');
+});
+
+test('clearing a partial copy does not follow a link in it', async (t) => {
+  const app = studio(t);
+  const elsewhere = path.join(app.root, 'elsewhere');
+  write(path.join(elsewhere, 'theirs.txt'), 'mine');
+  const movePlan = await plan(app, app.disk);
+  write(path.join(movePlan.target, '.cliphub-move-incomplete'), '');
+  link(elsewhere, path.join(movePlan.target, 'extra'));
+  await copy(movePlan);
+  assert.equal(fs.existsSync(path.join(movePlan.target, 'extra')), false);
+  await assert.rejects(copy(movePlan, { afterCopy: () => {
+    link(elsewhere, path.join(movePlan.target, 'later'));
+    write(path.join(app.paths.dataDir, 'late.json'), '{}');
+  } }), /ha cambiado/);
+
+  assert.equal(read(elsewhere, 'theirs.txt'), 'mine');
 });
 
 test('a missing disk is reported and never replaced by an empty library', async (t) => {
