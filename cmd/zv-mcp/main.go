@@ -208,6 +208,8 @@ newest HLAE, and a retry before that fails again), capture_picture_invalid (CS2 
 after one automatic recapture of the affected segments; close external overlays like Discord or RivaTuner and retry),
 parse_timeout (the scan or analysis ran out of time twice on a slow PC; close heavy programs and import again),
 demo_incompatible, pov_demo and truncated_demo (the demo itself: use another one).
+A capture that is black or frozen only in part is delivered: recording_warnings (wait_for_job) and list_videos
+picture_defects give the segment, the second inside it and the length. Tell the user, and offer to capture it again.
 list_all_videos lists the videos of every recent job and stream (Mis vídeos) and the Shorts imported from the old cloud
 (delete_imported_video removes one); retry_video renders a failed Short
 again from its last finished version and change_video_music changes a Short's music, both without a new capture.

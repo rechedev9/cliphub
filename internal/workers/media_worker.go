@@ -1803,7 +1803,7 @@ func (w *RenderWorker) render(ctx context.Context, j job.Job, variant, musicKey 
 	inputFingerprint, err := renderInputFingerprint(recordingResult, j.KillPlan, variant, musicKey, musicPath, effectiveMusicVolume, gameVolume, edit)
 	extras := renderExtras{}
 	if err == nil {
-		extras, inputFingerprint, err = w.fingerprintRenderExtras(ctx, renderExtrasInput{job: j, edit: edit, fingerprint: inputFingerprint})
+		extras, inputFingerprint, err = w.fingerprintRenderExtras(ctx, renderExtrasInput{captured: recordingResult, segmentIDs: segmentIDs, job: j, edit: edit, fingerprint: inputFingerprint})
 	}
 	if err != nil {
 		if recording.IsNotReusableMessage(err.Error()) {
