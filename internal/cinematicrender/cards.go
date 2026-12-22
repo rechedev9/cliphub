@@ -26,9 +26,13 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 func cardScript(plan cinematic.Plan, offset int) string {
 	events := strings.Builder{}
 	add := func(style string, from, to int, text string) {
+		fadeIn := 150
+		if from < offset {
+			fadeIn = 0
+		}
 		from, to = max(0, from-offset), to-offset
 		if to > from && text != "" {
-			fmt.Fprintf(&events, "Dialogue: 0,%s,%s,%s,,0,0,0,,{\\fad(150,150)}%s\n", assTime(from), assTime(to), style, assText(text))
+			fmt.Fprintf(&events, "Dialogue: 0,%s,%s,%s,,0,0,0,,{\\fad(%d,150)}%s\n", assTime(from), assTime(to), style, fadeIn, assText(text))
 		}
 	}
 	for _, card := range plan.Cards {

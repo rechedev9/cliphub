@@ -25,8 +25,14 @@ type Sources struct {
 }
 
 type piece struct {
-	from, to float64
-	frames   int
+	from, to   float64
+	start, end float64
+	frames     int
+}
+
+func (p *piece) within(last float64) {
+	p.start = min(p.from, last)
+	p.end = max(p.start+1.0/cinematic.CaptureFPS, min(p.to, last+1.0/cinematic.CaptureFPS))
 }
 
 func pieces(plano cinematic.Plano, captureStart, tickRate int) []piece {
@@ -68,6 +74,10 @@ func planoArgs(plan cinematic.Plan, sources Sources, index int, out string) ([]s
 	if len(parts) == 0 {
 		return nil, fmt.Errorf("plano %d has no footage", index)
 	}
+	lastFrame := float64(plan.Capture.TickEnd-plan.Capture.TickStart)/float64(plan.TickRate) - 1.0/cinematic.CaptureFPS
+	for i := range parts {
+		parts[i].within(lastFrame)
+	}
 	seek := parts[0].from
 	length := parts[len(parts)-1].to - seek + 1
 	input := func(path string) []string {
@@ -82,13 +92,13 @@ func planoArgs(plan cinematic.Plan, sources Sources, index int, out string) ([]s
 	graph := []string{fmt.Sprintf("[%s]split=%d%s", video, len(parts), labels("v", len(parts))), fmt.Sprintf("[0:a]asplit=%d%s", len(parts), labels("a", len(parts)))}
 	joined := ""
 	for i, p := range parts {
-		from, to := number(p.from-seek), number(p.to-seek)
+		from, to := number(p.start-seek), number(p.end-seek)
 		rate := fmt.Sprintf("fps=%d", cinematic.OutputFPS)
 		if p.speed() < blendBelow {
 			rate = fmt.Sprintf("framerate=fps=%d", cinematic.OutputFPS)
 		}
-		graph = append(graph, fmt.Sprintf("[v%d]trim=start=%s:end=%s,setpts=(PTS-STARTPTS)/%s,%s,tpad=stop_mode=clone:stop_duration=1,trim=end_frame=%d,setpts=PTS-STARTPTS,scale=%d:%d,setsar=1,format=yuv420p[pv%d]",
-			i, from, to, number(p.speed()), rate, p.frames, width, height, i))
+		graph = append(graph, fmt.Sprintf("[v%d]trim=start=%s:end=%s,setpts=(PTS-STARTPTS)/%s,%s,tpad=stop_mode=clone:stop=%d,trim=end_frame=%d,setpts=PTS-STARTPTS,scale=%d:%d,setsar=1,format=yuv420p[pv%d]",
+			i, from, to, number(p.speed()), rate, p.frames, p.frames, width, height, i))
 		samples := p.frames * sampleRate / cinematic.OutputFPS
 		graph = append(graph, fmt.Sprintf("[a%d]atrim=start=%s:end=%s,asetpts=PTS-STARTPTS,aresample=%d,aformat=channel_layouts=stereo,%s,apad=whole_len=%d,atrim=end_sample=%d[pa%d]",
 			i, from, to, sampleRate, tempo(p.speed()), samples, samples, i))

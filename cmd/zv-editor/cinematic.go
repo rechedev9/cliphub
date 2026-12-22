@@ -36,6 +36,7 @@ func parseCinematicArgs(args []string, stderr io.Writer) (cinematicrender.Reques
 	fs.StringVar(&request.Music, "music", "", "audio file of the plan's song")
 	fs.StringVar(&request.Out, "out", "", "output MP4")
 	fs.StringVar(&request.FFmpeg, "ffmpeg", "ffmpeg", "path to ffmpeg")
+	fs.StringVar(&request.FFprobe, "ffprobe", "ffprobe", "path to ffprobe")
 	fs.StringVar(&request.Encoder, "encoder", "", "H.264 encoder (default libx264)")
 	fs.IntVar(&preview.FirstFrame, "preview-from", 0, "first frame of a 540p preview")
 	fs.IntVar(&preview.EndFrame, "preview-to", 0, "frame after the last one of a 540p preview")
@@ -52,7 +53,10 @@ func parseCinematicArgs(args []string, stderr io.Writer) (cinematicrender.Reques
 	if err := json.Unmarshal(raw, &request.Plan); err != nil {
 		return request, fmt.Errorf("decode plan: %w", err)
 	}
-	if preview.EndFrame > 0 {
+	if preview.FirstFrame != 0 || preview.EndFrame != 0 {
+		if preview.EndFrame == 0 {
+			preview.EndFrame = request.Plan.TotalFrames
+		}
 		request.Preview = &preview
 	}
 	return request, nil

@@ -7,11 +7,16 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/rechedev9/cliphub/internal/cinematic"
 	"github.com/rechedev9/cliphub/internal/mediafont"
 )
+
+const sourceSlackSeconds = 0.25
+
+var ErrShortSource = errors.New("a pasada video is shorter than its capture")
 
 type Range struct {
 	FirstFrame int
@@ -24,6 +29,7 @@ type Request struct {
 	Music   string
 	Out     string
 	FFmpeg  string
+	FFprobe string
 	Encoder string
 	Preview *Range
 }
@@ -98,7 +104,38 @@ func Commands(r Request, work, fonts string) ([]Command, string, string, error) 
 	return built.commands, built.list, built.ass, err
 }
 
+func (r Request) checkSources(ctx context.Context) error {
+	captured := float64(r.Plan.Capture.TickEnd-r.Plan.Capture.TickStart) / float64(max(1, r.Plan.TickRate))
+	for _, path := range []string{r.Sources.POV, r.Sources.External} {
+		if path == "" {
+			continue
+		}
+		output, err := exec.CommandContext(ctx, r.FFprobe, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration", "-of", "csv=p=0", path).Output()
+		if err != nil {
+			return fmt.Errorf("probe %s: %w", filepath.Base(path), err)
+		}
+		seconds, err := strconv.ParseFloat(strings.TrimSpace(string(output)), 64)
+		if err != nil {
+			return fmt.Errorf("probe %s: no video duration", filepath.Base(path))
+		}
+		if seconds < captured-sourceSlackSeconds {
+			return fmt.Errorf("%w: %s has %.2f s and the plan was captured over %.2f s", ErrShortSource, filepath.Base(path), seconds, captured)
+		}
+	}
+	return nil
+}
+
 func Render(ctx context.Context, r Request) error {
+	if err := r.checkSources(ctx); err != nil {
+		return err
+	}
+	if r.Out != "" {
+		out, err := filepath.Abs(r.Out)
+		if err != nil {
+			return err
+		}
+		r.Out = out
+	}
 	work, err := os.MkdirTemp(filepath.Dir(r.Out), ".cinematic-*")
 	if err != nil {
 		return err

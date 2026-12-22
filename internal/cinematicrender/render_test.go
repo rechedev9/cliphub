@@ -3,7 +3,6 @@ package cinematicrender
 import (
 	"context"
 	"errors"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
@@ -58,6 +57,7 @@ func TestRenderKeepsThePlanLength(t *testing.T) {
 	pasada, music := filepath.Join(dir, "pasada.mp4"), filepath.Join(dir, "music.wav")
 	run("-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=120:duration=3.2", "-f", "lavfi", "-i", "sine=duration=3.2", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", "-shortest", pasada)
 	run("-f", "lavfi", "-i", "sine=frequency=220:duration=4", music)
+	t.Chdir(dir)
 	for name, tc := range map[string]struct {
 		preview *Range
 		frames  string
@@ -66,8 +66,8 @@ func TestRenderKeepsThePlanLength(t *testing.T) {
 		"whole":   {nil, "90", "1920,1080"},
 		"preview": {&Range{FirstFrame: 40, EndFrame: 70}, "30", "960,540"},
 	} {
-		out := filepath.Join(dir, name+".mp4")
-		err := Render(context.Background(), Request{Plan: testPlan(), Sources: Sources{POV: pasada, External: pasada}, Music: music, Out: out, FFmpeg: ffmpeg, Preview: tc.preview})
+		out := name + ".mp4"
+		err := Render(context.Background(), Request{Plan: testPlan(), Sources: Sources{POV: pasada, External: pasada}, Music: music, Out: out, FFmpeg: ffmpeg, FFprobe: ffprobe, Preview: tc.preview})
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -79,7 +79,10 @@ func TestRenderKeepsThePlanLength(t *testing.T) {
 			t.Fatalf("%s video is %q, want %q", name, probe, want)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(dir, "whole.mp4")); err != nil {
-		t.Fatal(err)
+	short := testPlan()
+	short.Capture.TickEnd += 640
+	err := Render(context.Background(), Request{Plan: short, Sources: Sources{POV: pasada, External: pasada}, Music: music, Out: "short.mp4", FFmpeg: ffmpeg, FFprobe: ffprobe})
+	if !errors.Is(err, ErrShortSource) {
+		t.Fatalf("a pasada shorter than its capture: %v", err)
 	}
 }
