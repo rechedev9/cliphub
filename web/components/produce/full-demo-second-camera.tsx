@@ -15,7 +15,7 @@ import {
   type FullDemoDocument,
   type FullDemoOptions,
 } from '@/lib/full-demo-plan';
-import { FULL_DEMO_CAMERA_LABEL, FULL_DEMO_CAMERA_NOTE, cameraSummaryText } from '@/lib/produce/full-demo-brief';
+import { FULL_DEMO_CAMERA_NOTE } from '@/lib/produce/full-demo-brief';
 import {
   cameraEmptyReason,
   cameraOmittedText,
@@ -26,7 +26,7 @@ import {
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ds/badge';
 import { Button, DS_FOCUS_RING } from '@/components/ds/button';
-import { FullDemoFold, FullDemoToggle } from './full-demo-fields';
+import { FullDemoToggle } from './full-demo-fields';
 
 export type FullDemoSecondCameraProps = {
   options: FullDemoOptions;
@@ -55,21 +55,12 @@ export function FullDemoSecondCamera({
   const showReplayLink = currentEdition() !== 'desktop' && libraryMatchId !== null;
   const camera = options.second_camera;
   const enabled = camera?.enabled === true;
-  const max = camera?.max_windows || FULL_DEMO_CAMERA_DEFAULT;
   const status = candidates?.status ?? null;
   const choices = status === 'ready' ? visibleCameraCandidates(candidates?.candidates ?? [], options.rounds) : [];
   const selected = effectiveCameraSelection(choices, camera);
   const allIds = choices.map((choice) => choice.id);
   const atLimit = selected.size >= FULL_DEMO_CAMERA_MAX;
   const isAuto = choices.length > 0 && isAutoCameraSelection({ choices, selected, max: FULL_DEMO_CAMERA_DEFAULT });
-  const foldValue = cameraSummaryText({
-    enabled,
-    max,
-    status,
-    loading,
-    total: choices.length,
-    selectedCount: selected.size,
-  });
 
   function toggleMoment(id: string, checked: boolean): void {
     const next = new Set(selected);
@@ -83,7 +74,7 @@ export function FullDemoSecondCamera({
   }
 
   return (
-    <FullDemoFold title={FULL_DEMO_CAMERA_LABEL} value={foldValue}>
+    <>
       <div className="grid min-w-0 gap-1">
         <FullDemoToggle
           label="Incluir segunda cámara"
@@ -228,6 +219,6 @@ export function FullDemoSecondCamera({
           ) : null}
         </>
       ) : null}
-    </FullDemoFold>
+    </>
   );
 }

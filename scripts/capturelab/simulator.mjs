@@ -37,6 +37,7 @@ export function validateScenario(raw) {
   }
   requireInteger(scenario.start_tick ?? 0, 'scenario.start_tick', 0);
   requireInteger(scenario.tick_step ?? 1, 'scenario.tick_step', 1);
+  requireInteger(scenario.frames_per_tick ?? 1, 'scenario.frames_per_tick', 1);
   requireInteger(scenario.max_frames ?? 10000, 'scenario.max_frames', 1);
   requireInteger(scenario.seek_delay_frames ?? 0, 'scenario.seek_delay_frames', 0);
   requireInteger(scenario.pov_lock_delay_frames ?? 0, 'scenario.pov_lock_delay_frames', 0);
@@ -137,6 +138,8 @@ function evaluateExpectations(summary, scenario) {
 export async function runSimulation(scriptSource, rawScenario) {
   const scenario = validateScenario(rawScenario);
   const callbacks = new Map();
+  const viewCallbacks = new Map();
+  const views = [];
   const events = [];
   const commands = [];
   const openSegments = [];
@@ -277,15 +280,15 @@ export async function runSimulation(scriptSource, rawScenario) {
     return { entities, localController };
   }
 
-  const eventAPI = {
+  const eventAPI = (name, listeners) => ({
     on(id, callback) {
-      if (typeof id !== 'string' || typeof callback !== 'function') throw new Error('invalid clientFrameStageNotify.on call');
-      callbacks.set(id, callback);
+      if (typeof id !== 'string' || typeof callback !== 'function') throw new Error(`invalid ${name}.on call`);
+      listeners.set(id, callback);
     },
-    off(id) { callbacks.delete(id); },
-  };
+    off(id) { listeners.delete(id); },
+  });
   const mirv = {
-    events: { clientFrameStageNotify: eventAPI },
+    events: { clientFrameStageNotify: eventAPI('clientFrameStageNotify', callbacks), cViewRenderSetupView: eventAPI('cViewRenderSetupView', viewCallbacks) },
     exec,
     message(value) { emit('message', value); },
     warning(value) { emit('warning', value); },
@@ -343,6 +346,9 @@ export async function runSimulation(scriptSource, rawScenario) {
   if (callbacks.size !== 1) throw new Error(`recording.js registered ${callbacks.size} frame callbacks, want 1`);
 
   const maxFrames = scenario.max_frames ?? 10000;
+  const framesPerTick = scenario.frames_per_tick ?? 1;
+  const tickRate = 64;
+  const viewClockOffset = 1234.5;
   const tickOverrides = new Map((scenario.tick_overrides ?? []).map(({ frame, tick }) => [frame, tick]));
   for (frame = 1; frame <= maxFrames && !quit; frame++) {
     if (tickOverrides.has(frame)) tick = tickOverrides.get(frame);
@@ -357,6 +363,11 @@ export async function runSimulation(scriptSource, rawScenario) {
       }
     }
     for (const callback of [...callbacks.values()]) callback({ isBefore: scenario.frame_stage === 'render-before', curStage: 12 });
+    const subframe = frame % framesPerTick;
+    for (const callback of scenario.view_hook === false ? [] : [...viewCallbacks.values()]) {
+      const view = callback({ curTime: viewClockOffset + (tick + subframe / framesPerTick) / tickRate });
+      if (openSegments.length > 0) views.push({ tick: tick + subframe / framesPerTick, view: view ?? null });
+    }
     if (pendingSeek) {
       if (pendingSeek.remaining <= 0) {
         tick = pendingSeek.target;
@@ -364,7 +375,7 @@ export async function runSimulation(scriptSource, rawScenario) {
       } else {
         pendingSeek.remaining--;
       }
-    } else if (playing && !paused) {
+    } else if (playing && !paused && subframe === framesPerTick - 1) {
       tick += (scenario.tick_step ?? 1) * (scenario.simulate_timescale && openSegments.length === 0 ? timescale : 1);
     }
     if (playing && scenario.demo_end_tick !== undefined && tick > scenario.demo_end_tick) {
@@ -419,6 +430,7 @@ export async function runSimulation(scriptSource, rawScenario) {
     events,
     final_cvars: Object.fromEntries(cvarValues),
     integrity_failures: integrityFailures,
+    ...(viewCallbacks.size > 0 ? { views } : {}),
   };
   summary.expectation_failures = evaluateExpectations(summary, scenario);
   summary.ok = summary.expectation_failures.length === 0 && summary.integrity_failures.length === 0;

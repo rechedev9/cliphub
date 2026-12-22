@@ -3,14 +3,17 @@
 import { useState, type ReactNode } from 'react';
 import { Download, Eye, GitCompareArrows, Play, TrendingUp } from 'lucide-react';
 import { HOOK_MODE_LABEL, type HookVariantOutput } from '@/lib/api/types';
+import { warningsOfVideo } from '@/lib/audio-defects';
 import { downloadMP4 } from '@/components/clips-hub/output-item';
 import { Badge } from '@/components/ds/badge';
 import { Button } from '@/components/ds/button';
 import { Surface } from '@/components/ds/surface';
+import { AudioDefectList } from '@/components/videos/audio-defect-list';
 
 export type HookVariantsCompareProps = {
   variants: readonly HookVariantOutput[];
   title: string;
+  warnings?: readonly string[];
   compact?: boolean;
 };
 
@@ -27,6 +30,7 @@ function formatViews(value: number | undefined): string {
 export function HookVariantsCompare({
   variants,
   title,
+  warnings = [],
   compact = false,
 }: HookVariantsCompareProps): ReactNode {
   const [playingNames, setPlayingNames] = useState<readonly string[]>(() =>
@@ -82,6 +86,8 @@ export function HookVariantsCompare({
                     aria-label={`${title} · ${label}`}
                   />
                 ) : null}
+
+                <AudioDefectList warnings={warningsOfVideo(warnings, variant.name)} />
 
                 <div className="flex flex-wrap items-center gap-3 rounded-[var(--sp-radius-control)] border border-(--sp-hairline) px-2.5 py-1.5 text-xs text-(--sp-ink-2)">
                   <span className="inline-flex items-center gap-1 tabular-nums">

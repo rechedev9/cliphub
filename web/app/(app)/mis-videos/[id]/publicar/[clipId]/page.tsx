@@ -267,7 +267,7 @@ export default function PublishPage({ params, searchParams }: PublishPageProps):
 
           <AutoShortsList video={video} view={loteView} />
           {hookVariantsWithStats.length >= 2 ? (
-            <HookVariantsCompare variants={hookVariantsWithStats} title={title} />
+            <HookVariantsCompare variants={hookVariantsWithStats} title={title} warnings={video?.warnings} />
           ) : null}
           <PublishGuidancePanel format={isShort ? '9:16' : '16:9'} />
         </div>
