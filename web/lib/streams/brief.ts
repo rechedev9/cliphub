@@ -1,7 +1,6 @@
 import {
-  STREAM_VARIANTS,
+  streamVariantMeta,
   type StreamEditPlan,
-  type StreamVariant,
 } from '../api/streams.ts';
 import { affiliateFamilyLabel, affiliateStyleLabel } from '../api/types.ts';
 import { formatDecimal } from '../format.ts';
@@ -9,14 +8,9 @@ import type { CreativeBriefItem } from '../reel-brief.ts';
 import { formatStreamClock } from './plan.ts';
 import { streamPlanShorts } from './groups.ts';
 
-function variantLabel(variant: StreamVariant): string {
-  return STREAM_VARIANTS.find((entry) => entry.value === variant)?.label ?? variant;
-}
-
 /** The stream production choices used by the persisted render plan. `musicLabel` is the catalog title. */
 export function streamCreativeBrief(plan: StreamEditPlan, musicLabel?: string): CreativeBriefItem[] {
-  const needsFace =
-    STREAM_VARIANTS.find((entry) => entry.value === plan.variant)?.needsFaceCrop ?? false;
+  const { label: variantLabel, needsFaceCrop: needsFace } = streamVariantMeta(plan.variant);
   const musicKey = plan.music?.key?.trim() ?? '';
   const musicVolume = plan.music?.volume;
   const music =
@@ -61,7 +55,7 @@ export function streamCreativeBrief(plan: StreamEditPlan, musicLabel?: string): 
   }
 
   return [
-    { label: 'Formato', value: variantLabel(plan.variant) },
+    { label: 'Formato', value: variantLabel },
     { label: 'Cámara', value: facecam },
     { label: 'Shorts', value: clipSummary },
     { label: 'Banner del streamer', value: banner },

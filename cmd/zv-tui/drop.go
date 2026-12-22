@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/rechedev9/cliphub/internal/tuiclient"
 )
 
 type dropKind int
@@ -73,7 +75,7 @@ func (m *model) dropCmds(paths []string) (cmds []tea.Cmd, skipped int) {
 			}))
 		case dropStream:
 			cmds = append(cmds, runAction("stream uploaded "+filepath.Base(p), func(c context.Context) error {
-				_, err := cl.CreateStreamJobUpload(c, p, "")
+				_, err := cl.CreateStreamJobUpload(c, p, tuiclient.StreamImport{})
 				return err
 			}))
 		default:
