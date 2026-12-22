@@ -57,7 +57,7 @@ type streamPlaysOut struct {
 	Status   string          `json:"status" jsonschema:"idle, running, done or failed"`
 	Percent  int             `json:"percent,omitempty"`
 	Plays    []streamPlayOut `json:"plays"`
-	Total    int             `json:"total" jsonschema:"plays found; raise limit to see more (marked shouts are always listed)"`
+	Total    int             `json:"total" jsonschema:"plays found, so far while running; raise limit to see more (marked shouts are always listed)"`
 	Error    string          `json:"error,omitempty"`
 	Note     string          `json:"note,omitempty"`
 	Duration float64         `json:"plays_seconds,omitempty" jsonschema:"length of every play together, which is about the length of the 16:9 summary"`

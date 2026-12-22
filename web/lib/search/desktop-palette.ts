@@ -2,6 +2,7 @@ import { DRAFTS_HREF } from '../clips/routes.ts';
 import type { DraftCard } from '../studio-query/draft-cards.ts';
 import type { FaceitFollowedPlayer } from '../api/faceit.ts';
 import type { StreamJob } from '../api/streams.ts';
+import { knownStreamKind } from '../streams/list.ts';
 import type { Match, Video } from '../api/types.ts';
 import {
   FACEIT_PLAYERS_HREF,
@@ -199,11 +200,15 @@ export function desktopPaletteEntityRows(query: string, sources: DesktopPaletteS
     const title = stream.title?.trim() || 'Proyecto de stream';
     const searchBlob = `${title} ${stream.source_url ?? ''} ${stream.source_kind ?? ''}`;
     if (!matchesWords(searchBlob, query)) continue;
+    const kind = knownStreamKind(stream);
+    let subtitle = 'Clips de stream';
+    if (kind === 'vod') subtitle = 'VOD de stream';
+    if (kind === 'clip') subtitle = 'Clip de stream';
     streamRows.push({
       key: `stream:${stream.id}`,
       group: 'stream',
       title,
-      subtitle: stream.source_kind === 'vod' ? 'VOD de stream' : 'Clip de stream',
+      subtitle,
       href: streamEditorHref(stream.id),
     });
     if (streamRows.length >= MAX_ITEMS_PER_GROUP) break;
