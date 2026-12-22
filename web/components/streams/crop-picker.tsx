@@ -3,6 +3,7 @@
 import { useCallback, useId, useRef, type ReactNode } from 'react';
 import type { NormalizedRect } from '@/lib/api/streams';
 import { gameplayFrame } from '@/lib/streams/game-framing';
+import { faceCropAt } from '@/lib/streams/plan';
 import { StreamFrameCanvas, useStreamFrame } from '@/components/streams/stream-frame-session';
 
 const MIN_SIZE = 0.08;
@@ -31,11 +32,13 @@ export function CropPicker({
   rect,
   onChange,
   gameplay = false,
+  placed = true,
   disabled = false,
 }: {
   rect: NormalizedRect;
   onChange: (rect: NormalizedRect) => void;
   gameplay?: boolean;
+  placed?: boolean;
   disabled?: boolean;
 }): ReactNode {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -45,6 +48,22 @@ export function CropPicker({
     ? `${frame.sourceWidth} / ${frame.sourceHeight}`
     : null;
   const instructionsId = useId();
+  const focusBoxRef = useRef(false);
+  const focusPlacedBox = useCallback((box: HTMLButtonElement | null) => {
+    if (!box || !focusBoxRef.current) return;
+    focusBoxRef.current = false;
+    box.focus();
+  }, []);
+  const place = (event: React.MouseEvent<HTMLButtonElement>) => {
+    const box = containerRef.current?.getBoundingClientRect();
+    if (!box || box.width <= 0 || box.height <= 0) return;
+    const byKeyboard = event.detail === 0;
+    const point = byKeyboard
+      ? { x: 0.5, y: 0.5 }
+      : { x: (event.clientX - box.left) / box.width, y: (event.clientY - box.top) / box.height };
+    focusBoxRef.current = !placed;
+    onChange(faceCropAt(point, placed ? safeRect : undefined));
+  };
   const safeRect = gameplay && sourceAspectRatio
     ? gameplayFrame({ width: frame.sourceWidth, height: frame.sourceHeight }, rect)
     : clampRect(rect, MIN_SIZE, MIN_SIZE);
@@ -148,7 +167,19 @@ export function CropPicker({
           mode="contain"
           className="pointer-events-none absolute inset-0 h-full w-full object-contain"
         />
-        <button
+        {!gameplay ? (
+          <button
+            type="button"
+            disabled={disabled}
+            tabIndex={placed ? -1 : 0}
+            aria-label="Toca tu cara"
+            data-face-tap
+            onClick={place}
+            className="absolute inset-0 cursor-crosshair focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
+          />
+        ) : null}
+        {placed ? <button
+          ref={focusPlacedBox}
           type="button"
           disabled={disabled}
           aria-label={gameplay ? 'Mover encuadre del juego' : MOVE_LABEL}
@@ -162,8 +193,8 @@ export function CropPicker({
             width: `${safeRect.width * 100}%`,
             height: `${safeRect.height * 100}%`,
           }}
-        />
-        {!gameplay ? <button
+        /> : null}
+        {!gameplay && placed ? <button
           type="button"
           disabled={disabled}
           aria-label={`${RESIZE_LABEL}. X ${Math.round(safeRect.x * 100)} %, Y ${Math.round(safeRect.y * 100)} %, ancho ${Math.round(safeRect.width * 100)} %, alto ${Math.round(safeRect.height * 100)} %.`}

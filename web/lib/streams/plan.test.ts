@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import type { StreamClipRange, StreamEditPlan } from '../api/streams.ts';
 import {
   errorMessage,
+  faceCropAt,
   fitPlanToSourceDuration,
   FULL_SOURCE_MOMENT_MAX_SECONDS,
   streamFailureKind,
@@ -250,4 +251,10 @@ test('a failed job is a render failure only when its source was probed', () => {
   assert.equal(streamFailureKind({ probe: {} }), 'acquire');
   assert.equal(streamFailureKind({ probe: { width: 1920, height: 1080 } }), 'acquire');
   assert.equal(streamFailureKind({ probe: { width: 1920, height: 1080, duration_seconds: 48 } }), 'render');
+});
+
+test('faceCropAt centres the camera on the tap and keeps it inside the video', () => {
+  const size = { x: 0, y: 0, width: 0.4, height: 0.2 };
+  assert.deepEqual(faceCropAt({ x: 0.5, y: 0.5 }, size), { x: 0.3, y: 0.4, width: 0.4, height: 0.2 });
+  assert.deepEqual(faceCropAt({ x: 0, y: 1 }, size), { x: 0, y: 0.8, width: 0.4, height: 0.2 });
 });

@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { streamVariantMeta, type StreamEditPlan, type StreamJob, type StreamVariant } from '@/lib/api/streams';
 import { isKeyDropBannerStyle, type Song } from '@/lib/api/types';
 import { killFeedDefaultPosition } from '@/lib/streams/kill-feed';
@@ -15,7 +15,7 @@ import { StreamKillFeedControls } from '@/components/streams/kill-feed-controls'
 import { StreamMusicCard } from '@/components/streams/music-card';
 import type { StreamBannerActions } from '@/components/streams/stream-banner-actions';
 import { StreamLayoutBar } from '@/components/streams/stream-layout-bar';
-import { StreamLayoutStep } from '@/components/streams/stream-step-panel';
+import { CropPicker } from '@/components/streams/crop-picker';
 import { clipStretch, StreamSubtitlesPanel, type StreamSubtitlesVideo } from '@/components/streams/stream-subtitles-panel';
 
 function GameFraming({
@@ -49,6 +49,14 @@ function GameFraming({
         disabled={busy}
         onChange={(event) => onPlanChange({ ...plan, gameplay_crop: zoomGameplayFrame({ base, frame, zoom: Number(event.target.value) / 100 }) })}
       />
+      <div className="flex aspect-video">
+        <CropPicker
+          gameplay
+          rect={plan.gameplay_crop ?? SOURCE_FRAME}
+          disabled={busy}
+          onChange={(rect) => onPlanChange({ ...plan, gameplay_crop: rect })}
+        />
+      </div>
       <p>El encuadre se aplica a todos los Shorts de este proyecto.</p>
     </div>
   );
@@ -94,11 +102,29 @@ export function StreamLookStep({
   const setKillFeedPosition = (position_y: number) => onPlanChange({ ...plan, kill_feed: { ...killFeed, position_y } });
   const resetKillFeedPosition = () => onPlanChange({ ...plan, kill_feed: { centered: killFeed.centered } });
   const stretches = plan.clips.map(clipStretch);
+  const withoutCamera = plan.variant === 'streamer-fullframe-nocam';
+  const [cameraVariant, setCameraVariant] = useState<StreamVariant>(
+    variantMeta.needsFaceCrop ? plan.variant : 'streamer-vertical-stack-40-60',
+  );
+  const toggleCamera = () => {
+    if (variantMeta.needsFaceCrop) setCameraVariant(plan.variant);
+    setVariant(withoutCamera ? cameraVariant : 'streamer-fullframe-nocam');
+  };
+  let help = 'Un toque coloca la cámara; arrastra el marco o su esquina para ajustarla.';
+  if (!variantMeta.needsFaceCrop) help = 'El Short llevará solo la partida.';
 
   return (
     <>
-      <StreamLayoutBar variant={plan.variant} disabled={busy} onVariantChange={setVariant} />
-      <StreamLayoutStep needsFaceCrop={variantMeta.needsFaceCrop} faceCropReviewed={plan.face_crop_reviewed === true} />
+      <p className="text-xs text-(--sp-ink-2)">{help}</p>
+      {variantMeta.landscape ? null : (
+        <Button variant="secondary" className={withoutCamera ? 'border-(--sp-brand-pulse)' : undefined} aria-pressed={withoutCamera} disabled={busy} onClick={toggleCamera}>
+          No salgo en el vídeo
+        </Button>
+      )}
+      <details className="rounded-[var(--sp-radius-control)] border border-(--sp-hairline) bg-(--sp-surface-card) p-3">
+        <summary className="cursor-pointer select-none font-display text-xs font-semibold text-(--sp-ink-1)">Personalizar</summary>
+        <div className="mt-3 flex flex-col gap-4">
+      {variantMeta.needsFaceCrop ? <StreamLayoutBar faceOnly variant={plan.variant} disabled={busy} onVariantChange={setVariant} /> : null}
       {!variantMeta.needsFaceCrop && !variantMeta.landscape ? <GameFraming plan={plan} busy={busy} onPlanChange={onPlanChange} /> : null}
       {variantMeta.needsFaceCrop && plan.gameplay_crop && (plan.gameplay_crop.width < 1 || plan.gameplay_crop.height < 1) ? (
         <Button size="sm" variant="secondary" disabled={busy} onClick={() => onPlanChange({ ...plan, gameplay_crop: SOURCE_FRAME })}>
@@ -187,6 +213,8 @@ export function StreamLookStep({
             renderKey={renderKey}
             onStale={onSubtitlesStale}
           />
+        </div>
+      </details>
         </div>
       </details>
     </>
