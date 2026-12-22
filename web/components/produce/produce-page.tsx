@@ -315,6 +315,19 @@ export function ProducePage({
       );
     }
 
+    if (shortUnavailable && clipsQuery.isError) {
+      return (
+        <CreationLayout stepper={stepper} banner={pollBanner}>
+          <Surface level="z2" radius="card" role="alert" className="flex flex-col items-start gap-4 px-5 py-6">
+            <h1 className="text-[20px] leading-tight font-semibold text-(--sp-ink-1)">No se pudieron cargar las jugadas.</h1>
+            <Button type="button" variant="primary" size="lg" loading={clipsQuery.isFetching} onClick={() => void clipsQuery.refetch()}>
+              Reintentar
+            </Button>
+          </Surface>
+        </CreationLayout>
+      );
+    }
+
     if (shortUnavailable) {
       const names = multiPov ? (match.povPlayers ?? []).map((player) => player.name) : [match.player ?? ''];
       return (

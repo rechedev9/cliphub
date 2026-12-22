@@ -206,3 +206,13 @@ test('a saved style that lengthens every play still leaves the first pick within
   assert.ok(seconds <= 60, `${seconds} s`);
   assert.ok(styled.length > 0 && styled.length < plain.length);
 });
+
+test('plays the pre-roll joins are picked together and ranked by all their kills', () => {
+  const play = (id: string, round: number, kills: number, at: number, score: number) => ({
+    id, matchId: 'm', kind: 'highlight' as const, round, kills, label: id, score,
+    startSeconds: at - 3, firstKillSeconds: at, endSeconds: at + 20,
+  });
+  const plays = [play('one', 1, 1, 100, 0.1), play('three', 1, 3, 126, 0.9), play('other', 2, 2, 500, 0.5)];
+  const edit = { ...defaults.editConfig, preRollSeconds: 8 as const };
+  assert.deepEqual(bestPlayIds(plays, { edit, targetSeconds: 60 }), ['one', 'three']);
+});

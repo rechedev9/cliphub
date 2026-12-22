@@ -34,6 +34,7 @@
   "Lote de Shorts · {0}": ["Batch of Shorts · {0}", "Серия Shorts · {0}", "Lote de Shorts · {0}"],
   "Mi estilo": ["My style", "Мой стиль", "Meu estilo"],
   "No hay clips de muertes de este jugador en la partida.": ["There are no death clips of this player in the match.", "В этом матче нет клипов со смертями этого игрока.", "Não há clipes de mortes deste jogador na partida."],
+  "No se pudieron cargar las jugadas.": ["The plays could not be loaded.", "Не удалось загрузить моменты.", "Não foi possível carregar as jogadas."],
   "Personalizar": ["Customize", "Настроить", "Personalizar"],
   "Sin cartas": ["No cards", "Без карточек", "Sem cartas"],
   "Sin marca": ["No branding", "Без брендинга", "Sem marca"],

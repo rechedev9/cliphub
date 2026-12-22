@@ -6,6 +6,7 @@ import { HintButton } from './short-actions';
 
 const DEATH_BAR_PERCENT = 50;
 const MAX_KILLS = 5;
+const MANY_PLAYS = 24;
 
 export type ShortHeroProps = {
   title: string;
@@ -44,7 +45,7 @@ function barPercent(play: Play): number {
 
 function PlayBars({ plays }: { plays: readonly Play[] }): ReactNode {
   return (
-    <ol aria-label="Jugadas elegidas" className="flex min-w-0 items-stretch gap-1.5">
+    <ol aria-label="Jugadas elegidas" className={cn('flex min-w-0 items-stretch', plays.length > MANY_PLAYS ? 'gap-px' : 'gap-1.5')}>
       {plays.map((play) => (
         <li key={play.id} className="@container flex max-w-16 min-w-0 flex-1 flex-col gap-1">
           <span className="sr-only">
