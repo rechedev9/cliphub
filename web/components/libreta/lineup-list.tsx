@@ -1,17 +1,17 @@
 'use client';
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Crosshair, Plus, Users } from 'lucide-react';
 import { GRENADE_KIND_LABEL } from '@/lib/analysis/grenade-patterns';
 import type { CountNoun } from '@/lib/records/selection';
 import { TEAM_GRENADE_KINDS } from '@/lib/api/grenades';
-import { isLibraryOffline } from '@/lib/api/library';
 import type { LibretaStatus } from '@/lib/api/libreta';
 import { deleteLibraryLineup, listLibraryLineups, patchLibraryLineup, type LibraryLineup } from '@/lib/api/lineups';
 import { TEAMS_HREF, lineupHref } from '@/lib/clips/routes';
 import { formatShortDate, prettyMapName } from '@/lib/format';
 import { bulkDeleteMessage, bulkStatusMessage } from '@/lib/libreta/bulk';
+import type { ListFailure } from '@/lib/list-read';
 import { settleEach, withoutKeys } from '@/lib/settle-each';
 import type { CalloutLabel } from '@/lib/libreta/callouts';
 import { lineupSpot, practiceBlockReason, techniqueLabel } from '@/lib/libreta/lineups';
@@ -27,6 +27,7 @@ import { TableSkeleton } from '@/components/records/table-skeleton';
 import { PracticeResult, usePracticeLaunch } from '@/components/patterns/practice-launch';
 import { Button } from '@/components/ui/button';
 import { useCalloutNames } from '@/hooks/use-callout-names';
+import { useListRead } from '@/hooks/use-list-read';
 import { LibretaBulkActions } from './bulk-actions';
 import { GrenadeName, TechniqueText } from './lineup-fields';
 import { NewLineupDialog } from './new-lineup-dialog';
@@ -73,39 +74,22 @@ function lineupColumns(calloutLabel: CalloutLabel): DataTableColumn<LibraryLineu
   ];
 }
 
+const readLineups = (): Promise<LibraryLineup[]> => listLibraryLineups({ include_archived: true });
+
 /** The lineups of the Libreta, archived ones included; `reload` reads them again. */
-export function useLibretaLineups(): { lineups: LibraryLineup[] | null; offline: boolean; reload: () => void } {
-  const [lineups, setLineups] = useState<LibraryLineup[] | null>(null);
-  const [offline, setOffline] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let active = true;
-    listLibraryLineups({ include_archived: true })
-      .then((list) => {
-        if (!active) return;
-        setLineups(list);
-        setOffline(false);
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        setLineups([]);
-        setOffline(isLibraryOffline(error));
-      });
-    return () => {
-      active = false;
-    };
-  }, [attempt]);
-  return { lineups, offline, reload: () => setAttempt((n) => n + 1) };
+export function useLibretaLineups(): { lineups: LibraryLineup[] | null; failure: ListFailure | null; reload: () => void } {
+  const { items, failure, reload } = useListRead(readLineups);
+  return { lineups: items, failure, reload };
 }
 
 /** The Lineups tab: grenades saved with where to stand and aim, practised in CS2 a map at a time. */
 export function LineupList({
   lineups,
-  offline,
+  failure,
   onReload,
 }: {
   lineups: LibraryLineup[] | null;
-  offline: boolean;
+  failure: ListFailure | null;
   onReload: () => void;
 }): ReactNode {
   const [message, setMessage] = useState<string | null>(null);
@@ -173,15 +157,14 @@ export function LineupList({
     </p>
   ) : null;
 
+  if (failure !== null) return <LoadErrorState kind={failure} title="No se pudieron leer los lineups" onRetry={onReload} />;
   if (lineups === null) {
     return (
       <TableSkeleton label="Cargando lineups" columns={5} filters={4} />
     );
   }
   if (lineups.length === 0) {
-    return offline ? (
-      <LoadErrorState kind="offline" title="No se pudieron leer los lineups" onRetry={onReload} />
-    ) : (
+    return (
       <>
         {status}
         <EmptyState
