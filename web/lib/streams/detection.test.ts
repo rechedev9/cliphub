@@ -56,6 +56,12 @@ test('a search without a mic of its own says so without editor words', () => {
   assert.doesNotMatch(note, /pista|mezcla|sensibilidad|rango/i);
 });
 
+test('a mic too quiet to use is not reported as missing', () => {
+  const note = detectionNote(scanned({ mix: true, quiet_mic: true })) ?? '';
+  assert.match(note, /micro suena demasiado bajo/);
+  assert.doesNotMatch(note, /no encontramos/i);
+});
+
 test('a search that heard the mic has no note', () => {
   assert.equal(detectionNote(scanned()), null);
   assert.equal(detectionNote(undefined), null);

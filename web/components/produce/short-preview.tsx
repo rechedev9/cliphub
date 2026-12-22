@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ds/button';
 import { Slider } from '@/components/ds/slider';
 import { useBrandKit } from '@/components/clips/brand-kit-editor';
-import { PresetScene, presetHudMode } from './preset-preview';
+import { PresetScene, presetHasLettering, presetHudMode } from './preset-preview';
 
 type Size = { w: number; h: number };
 const RADAR_SHARE: Record<RadarSize, number> = { small: 0.26, medium: 0.32, large: 0.4 };
@@ -244,7 +244,7 @@ function Scene({
           style={filter ? { filter } : undefined}
         >
           <svg width={size.w} height={size.h} viewBox="0 0 90 160" preserveAspectRatio="xMidYMid slice">
-            <g transform={frame.clip === 'b' ? 'translate(90 0) scale(-1 1)' : undefined}>
+            <g transform={frame.clip === 'b' && !presetHasLettering(preset) ? 'translate(90 0) scale(-1 1)' : undefined}>
               <PresetScene preset={preset} map={map} feed={false} />
               <g fill="rgb(11 18 27)">
                 <circle cx="46.5" cy="84" r="2.3" />

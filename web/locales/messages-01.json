@@ -756,7 +756,6 @@
   "Como mucho {0} roles por lado.": ["At most {0} roles per side.", "Максимум {0} ролей на сторону.", "No máximo {0} papéis por lado."],
   "Compacta": ["Compact", "Компактная", "Compacta"],
   "Compacta reduce márgenes, alturas y texto a la vez, y rinde mejor en portátiles y pantallas 1080p.": ["Compact mode reduces margins, heights, and text simultaneously, offering better performance on laptops and 1080p screens.", "Компактный режим уменьшает отступы, высоту и текст одновременно, обеспечивая лучшую производительность на ноутбуках и экранах 1080p.", "Compacto reduz simultaneamente margens, alturas e texto, oferecendo melhor desempenho em notebooks e telas 1080p."],
-  "Compara los estilos": ["Compare styles", "Сравнить стили", "Comparar estilos"],
   "Comparado con el resto de la biblioteca ({0} con rondas en este alcance)": ["Compared to the rest of the library ({0} with rounds in this scope)", "Сравнение с остальной библиотекой ({0} раундов в этом диапазоне)", "Comparado com o restante da biblioteca ({0} com rodadas neste escopo)"],
   "Comparado con {0}": ["Compared to {0}", "Сравнение с {0}", "Comparado com {0}"],
   "Comparando con": ["Comparing with", "Сравнение с", "Comparando com"],

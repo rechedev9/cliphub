@@ -61,7 +61,7 @@ type streamPlaysOut struct {
 	Error    string          `json:"error,omitempty"`
 	Note     string          `json:"note,omitempty"`
 	Duration float64         `json:"plays_seconds,omitempty" jsonschema:"length of every play together, which is about the length of the 16:9 summary"`
-	Voice    string          `json:"voice,omitempty" jsonschema:"what the voice scan did: off, done (with the peaks found and the sensitivity), no_audio or failed"`
+	Voice    string          `json:"voice,omitempty" jsonschema:"what the voice scan did: off, done (with the peaks found and the sensitivity, and whether it had to use the game mix because there is no mic track or the mic track is too quiet), no_audio, no_voice or failed"`
 }
 
 type renderStreamSummaryIn struct {
@@ -447,6 +447,8 @@ func describeVoiceScan(v *tuiclient.StreamVoiceScan) string {
 	switch {
 	case v == nil:
 		return ""
+	case v.Status == "done" && v.QuietMic:
+		return fmt.Sprintf("done: %d voice peaks at sensitivity %d, measured on the game mix because the mic track is too quiet to use (less precise)", v.Peaks, v.Sensitivity)
 	case v.Status == "done" && v.Mix:
 		return fmt.Sprintf("done: %d voice peaks at sensitivity %d, measured on the game mix because no mic track was found (less precise)", v.Peaks, v.Sensitivity)
 	case v.Status == "done":

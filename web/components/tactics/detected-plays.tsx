@@ -8,13 +8,15 @@ import type { DetectedPlay, PlayDetection } from '@/lib/api/stratbook';
 import { evidenceRefs } from '@/lib/analysis/playbook';
 import { replayHref } from '@/lib/analysis/replay-link';
 import { scopeDateRange, type AnalysisScope } from '@/lib/analysis/scope';
+import { listFailure, type ListFailure } from '@/lib/list-read';
 import { rateText } from '@/lib/reports/scout-sections';
 import { playShapeLabel } from '@/lib/stratbook/plays';
+import { LoadErrorState } from '@/components/records/load-error-state';
 import { SaveDetectedDialog } from '@/components/stratbook/play-detection';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 
-type Read = { kind: 'loading' } | { kind: 'ready'; detection: PlayDetection } | { kind: 'failed' };
+type Read = { kind: 'loading' } | { kind: 'ready'; detection: PlayDetection } | { kind: 'failed'; failure: ListFailure };
 
 /**
  * The plays the team repeats on this map and side, found by the same grouping as the Libreta's
@@ -32,6 +34,7 @@ export function DetectedPlays({
   lineup: readonly string[];
 }): ReactNode {
   const [read, setRead] = useState<Read>({ kind: 'loading' });
+  const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState<DetectedPlay | null>(null);
   const [now] = useState(() => Date.now());
   const { map, side, opponent } = scope;
@@ -44,20 +47,16 @@ export function DetectedPlays({
       .then((detection) => {
         if (active) setRead({ kind: 'ready', detection });
       })
-      .catch(() => {
-        if (active) setRead({ kind: 'failed' });
+      .catch((error: unknown) => {
+        if (active) setRead({ kind: 'failed', failure: listFailure(error) });
       });
     return () => {
       active = false;
     };
-  }, [teamId, map, side, from, to, opponent, lineup]);
+  }, [teamId, map, side, from, to, opponent, lineup, attempt]);
 
   if (read.kind === 'failed') {
-    return (
-      <p role="alert" className="text-body-sm text-destructive">
-        No se pudieron buscar las jugadas repetidas. Vuelve a intentarlo.
-      </p>
-    );
+    return <LoadErrorState kind={read.failure} title="No se pudieron buscar las jugadas repetidas" onRetry={() => setAttempt((n) => n + 1)} />;
   }
   if (read.kind === 'loading') {
     return (

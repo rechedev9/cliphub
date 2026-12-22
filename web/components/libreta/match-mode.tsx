@@ -7,10 +7,12 @@ import type { LibraryLineup } from '@/lib/api/lineups';
 import { GRENADE_KIND_LABEL } from '@/lib/analysis/grenade-patterns';
 import { writeClipboardText } from '@/lib/clipboard-write';
 import { LIBRETA_QUERY } from '@/lib/clips/routes';
+import type { ListFailure } from '@/lib/list-read';
 import { setposCommand, techniqueLabel } from '@/lib/libreta/lineups';
 import { Button } from '@/components/ui/button';
 import { Segmented } from '@/components/ui/segmented';
 import { EmptyState } from '@/components/records/empty-state';
+import { LoadErrorState } from '@/components/records/load-error-state';
 import { useLibretaLineups } from './lineup-list';
 import { PlanTable } from './plan-table';
 import { useLibretaPlays } from './play-list';
@@ -34,8 +36,8 @@ export function MatchMode(): ReactNode {
   const map = params.get(LIBRETA_QUERY.map) ?? '';
   const [view, setView] = useState<View>('table');
   const [side, setSide] = useState<Side>(params.get(LIBRETA_QUERY.side) === 'CT' ? 'CT' : 'T');
-  const { plays, reload: reloadPlays } = useLibretaPlays();
-  const { lineups, offline, reload: reloadLineups } = useLibretaLineups();
+  const { plays, failure, reload: reloadPlays } = useLibretaPlays();
+  const lineupRead = useLibretaLineups();
 
   return (
     <div className="flex flex-col gap-3 p-3">
@@ -50,17 +52,17 @@ export function MatchMode(): ReactNode {
           title="Volver a leer la Libreta"
           onClick={() => {
             reloadPlays();
-            reloadLineups();
+            lineupRead.reload();
           }}
         >
           <RefreshCw aria-hidden />
           Actualizar
         </Button>
       </div>
-      {offline ? <p className="text-meta text-fg-2">Studio no responde. Prueba Actualizar en un momento.</p> : null}
       {view === 'table' ? (
         <PlanTable
           plays={plays}
+          failure={failure}
           onReload={reloadPlays}
           compact
           initialMap={map === '' ? undefined : map}
@@ -68,15 +70,20 @@ export function MatchMode(): ReactNode {
           initialTeam={params.get(LIBRETA_QUERY.team) ?? undefined}
         />
       ) : (
-        <LineupCards lineups={(lineups ?? []).filter((l) => l.map === map && l.side === side && l.status !== 'archived')} loading={lineups === null} />
+        <LineupCards
+          lineups={lineupRead.lineups?.filter((l) => l.map === map && l.side === side && l.status !== 'archived') ?? null}
+          failure={lineupRead.failure}
+          onReload={lineupRead.reload}
+        />
       )}
     </div>
   );
 }
 
-function LineupCards({ lineups, loading }: { lineups: LibraryLineup[]; loading: boolean }): ReactNode {
+function LineupCards({ lineups, failure, onReload }: { lineups: LibraryLineup[] | null; failure: ListFailure | null; onReload: () => void }): ReactNode {
   const [copied, setCopied] = useState<string | null>(null);
-  if (loading) return <p className="text-meta text-fg-3">Leyendo la Libreta…</p>;
+  if (failure !== null) return <LoadErrorState kind={failure} title="No se pudieron leer los lineups" onRetry={onReload} />;
+  if (lineups === null) return <p className="text-meta text-fg-3">Leyendo la Libreta…</p>;
   if (lineups.length === 0) {
     return <EmptyState icon={Crosshair} title="Sin lineups de este mapa y lado" description="Guárdalos desde la pestaña Granadas de un equipo o con Nuevo lineup en la Libreta." />;
   }

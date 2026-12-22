@@ -11,9 +11,12 @@ export type WorkspaceStepTarget =
   | { readonly href: string }
   | { readonly onSelect: () => void; readonly busy?: boolean; readonly disabled?: boolean; readonly detail?: string };
 
+export type StepPicture = { readonly art: ReactNode; readonly label: string };
+
 export type WorkspaceStepperProps = {
   flow: CreateFlow;
   step: number;
+  pictures?: readonly (StepPicture | null)[];
   targets?: readonly (WorkspaceStepTarget | null)[];
   backHref?: string;
   backLabel?: string;
@@ -25,6 +28,7 @@ export type WorkspaceStepperProps = {
 export function WorkspaceStepper({
   flow,
   step,
+  pictures,
   targets,
   backHref,
   backLabel,
@@ -52,7 +56,7 @@ export function WorkspaceStepper({
           </Button>
         ) : null}
 
-        <StepList steps={steps} targets={targets} />
+        <StepList steps={steps} targets={targets} pictures={pictures} />
       </div>
 
       {rightSlot ? <div className="flex shrink-0 flex-wrap items-center gap-2">{rightSlot}</div> : null}
@@ -60,9 +64,10 @@ export function WorkspaceStepper({
   );
 }
 
-export function StepList({ steps, targets, interactive }: {
+export function StepList({ steps, targets, pictures, interactive }: {
   steps: readonly CreateStep[];
   targets?: WorkspaceStepperProps['targets'];
+  pictures?: WorkspaceStepperProps['pictures'];
   interactive?: boolean;
 }) {
   return (
@@ -80,6 +85,7 @@ export function StepList({ steps, targets, interactive }: {
             <StepPill
               entry={entry}
               index={index}
+              picture={entry.state === 'done' ? (pictures?.[index] ?? null) : null}
               target={interactive || entry.state === 'done' ? (targets?.[index] ?? null) : null}
             />
           </li>
@@ -92,16 +98,29 @@ export function StepList({ steps, targets, interactive }: {
 function StepPill({
   entry,
   index,
+  picture,
   target,
 }: {
   entry: CreateStep;
   index: number;
+  picture: StepPicture | null;
   target: WorkspaceStepTarget | null;
 }): ReactNode {
   const isCurrent = entry.state === 'current';
   const isDone = entry.state === 'done';
 
-  const pillContent = (
+  const pillContent = picture ? (
+    <span className="inline-flex min-w-0 items-center gap-2">
+      <span aria-hidden className="h-7 w-12 shrink-0 overflow-hidden rounded-[4px] border border-(--sp-hairline-strong)">
+        {picture.art}
+      </span>
+      <span className="text-[13px] font-medium whitespace-nowrap text-(--sp-ink-1)">
+        <span className="sr-only">{entry.label}: </span>
+        {picture.label}
+        <span className="sr-only"> (hecho)</span>
+      </span>
+    </span>
+  ) : (
     <span className="inline-flex items-center gap-1.5">
       <span
         aria-hidden
@@ -129,7 +148,8 @@ function StepPill({
   );
 
   const baseClass = cn(
-    'inline-flex h-7 items-center rounded-[var(--sp-radius-control)] px-2 transition-colors duration-150',
+    'inline-flex items-center rounded-[var(--sp-radius-control)] px-2 transition-colors duration-150',
+    picture ? 'h-9 pl-1' : 'h-7',
     isCurrent && 'border border-(--sp-hairline-strong) bg-(--sp-surface-elevated)',
     target !== null && 'hover:bg-(--sp-surface-elevated) hover:text-(--sp-ink-1)',
     DS_FOCUS_RING,
@@ -138,7 +158,7 @@ function StepPill({
   if (target === null) {
     return <span className={baseClass}>{pillContent}</span>;
   }
-  const title = `Volver al paso ${index + 1}: ${entry.label}`;
+  const title = picture ? 'Cambiar la partida' : `Volver al paso ${index + 1}: ${entry.label}`;
   if ('href' in target) {
     return (
       <Link href={target.href} title={title} className={baseClass}>

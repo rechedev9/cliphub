@@ -23,8 +23,7 @@ import { FULL_DEMO_CAPTURE_VARIANT } from '@/lib/full-demo-plan';
 import {
   MATCH_PLAYS_ANALYZING_DESCRIPTION,
   MATCH_PLAYS_ANALYZING_TITLE,
-  MATCH_PLAYS_EMPTY_DESCRIPTION,
-  MATCH_PLAYS_EMPTY_TITLE,
+  matchPlaysEmptySentence,
 } from '@/lib/match-plays-empty';
 import {
   FLOW_TITLE,
@@ -46,6 +45,8 @@ import {
   type LongVideoKind,
 } from '@/lib/produce/long-video-kind';
 import { isSeriesId } from '@/lib/series-status';
+import { prettyMapName } from '@/lib/format';
+import { MapCover } from '@/components/brand/map-cover';
 import { STUDIO_POLL_INTERVALS } from '@/lib/studio-query/activity';
 import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import { useClips, useDeathClips } from '@/lib/studio-query/use-demos';
@@ -98,7 +99,7 @@ export function ProducePage({
   const router = useRouter();
   const activity = useStudioActivity();
   const recBusy = activity.jobs.some((job) => job.stage === 'recording');
-  const { stepTargets } = useProduceBack({ jobId: id, format, seriesId });
+  const { back, stepTargets } = useProduceBack({ jobId: id, format, seriesId });
   const deathsLoadedRef = useRef(false);
   const deathsSettledRef = useRef(false);
   const [deathPlays, setDeathPlays] = useState<Play[]>([]);
@@ -238,6 +239,7 @@ export function ProducePage({
     <WorkspaceStepper
       flow={flowName}
       step={workflowStep(stage)}
+      pictures={[{ art: <MapCover map={match.map} />, label: prettyMapName(match.map) }]}
       targets={stepTargets}
       backHref={backHref}
       backLabel={backLabel}
@@ -333,25 +335,36 @@ export function ProducePage({
       );
     }
 
-    if (shortUnavailable) {
+    if (shortUnavailable && clipsQuery.isError) {
       return (
-        <WorkspaceSplitLayout
-          stepper={stepper}
-          stage={
-            <EmptyState
-              icon={<SearchX />}
-              title={MATCH_PLAYS_EMPTY_TITLE}
-              description={MATCH_PLAYS_EMPTY_DESCRIPTION}
-              action={<ExitButton href={backHref}>{backLabel}</ExitButton>}
-            />
-          }
-          inspector={
-            <div className="flex flex-col gap-2">
-              <h1 className="text-[18px] font-semibold text-(--sp-ink-1)">{MATCH_PLAYS_EMPTY_TITLE}</h1>
-              <p className="text-xs leading-relaxed text-(--sp-ink-2)">{MATCH_PLAYS_EMPTY_DESCRIPTION}</p>
-            </div>
-          }
-        />
+        <CreationLayout stepper={stepper} banner={pollBanner}>
+          <Surface level="z2" radius="card" role="alert" className="flex flex-col items-start gap-4 px-5 py-6">
+            <h1 className="text-[20px] leading-tight font-semibold text-(--sp-ink-1)">No se pudieron cargar las jugadas.</h1>
+            <Button type="button" variant="primary" size="lg" loading={clipsQuery.isFetching} onClick={() => void clipsQuery.refetch()}>
+              Reintentar
+            </Button>
+          </Surface>
+        </CreationLayout>
+      );
+    }
+
+    if (shortUnavailable) {
+      const names = multiPov ? (match.povPlayers ?? []).map((player) => player.name) : [match.player ?? ''];
+      return (
+        <CreationLayout stepper={stepper} banner={pollBanner}>
+          <Surface level="z2" radius="card" className="flex flex-col items-start gap-4 px-5 py-6">
+            <h1 className="text-[20px] leading-tight font-semibold wrap-anywhere text-(--sp-ink-1)">
+              {matchPlaysEmptySentence(names)}
+            </h1>
+            {'onSelect' in back ? (
+              <Button type="button" variant="primary" size="lg" loading={back.busy === true} onClick={back.onSelect}>
+                Elegir otro jugador
+              </Button>
+            ) : (
+              <ExitButton href={back.href}>{back.label}</ExitButton>
+            )}
+          </Surface>
+        </CreationLayout>
       );
     }
 

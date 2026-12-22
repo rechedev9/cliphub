@@ -7,6 +7,7 @@ import type { LibraryPlay } from '@/lib/api/stratbook';
 import type { TacticalSide } from '@/lib/api/tactical';
 import { playHref } from '@/lib/clips/routes';
 import { prettyMapName } from '@/lib/format';
+import type { ListFailure } from '@/lib/list-read';
 import { STATUS_LABEL, STATUS_TONE, type StatusTone } from '@/lib/libreta/status';
 import { matchModeOpener } from '@/lib/match-mode';
 import { PLAN_ALL_TEAMS, PLAN_NO_TEAM, busiestMap, planColumns } from '@/lib/libreta/plan-table';
@@ -14,6 +15,7 @@ import { playKindLabel } from '@/lib/stratbook/plays';
 import { siteLabel } from '@/lib/tactical-labels';
 import { cn } from '@/lib/utils';
 import { EmptyState } from '@/components/records/empty-state';
+import { LoadErrorState } from '@/components/records/load-error-state';
 import { Button } from '@/components/ui/button';
 import { Segmented } from '@/components/ui/segmented';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -48,6 +50,7 @@ const DOT_CLASS: Record<StatusTone, string> = {
  */
 export function PlanTable({
   plays,
+  failure,
   onReload,
   compact = false,
   initialMap,
@@ -55,6 +58,7 @@ export function PlanTable({
   initialTeam = PLAN_ALL_TEAMS,
 }: {
   plays: LibraryPlay[] | null;
+  failure: ListFailure | null;
   onReload: () => void;
   /** The Modo partida window: no team filter and no create buttons. */
   compact?: boolean;
@@ -71,6 +75,7 @@ export function PlanTable({
   const [tint, setTint] = useState(true);
   const [creating, setCreating] = useState<NewPlayPreset | null>(null);
 
+  if (failure !== null) return <LoadErrorState kind={failure} title="No se pudo leer la Libreta" onRetry={onReload} />;
   if (plays === null) return <Skeleton className="h-64 w-full" />;
   const shownMap = map ?? busiestMap(plays, 'de_mirage');
   const maps = mapChoices(plays.map((play) => play.map));

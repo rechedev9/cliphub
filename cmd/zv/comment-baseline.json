@@ -406,7 +406,7 @@
   "internal/editor/validation.go": 4,
   "internal/editor/vertical_hud.go": 10,
   "internal/editor/vertical_hud_test.go": 2,
-  "internal/editor/victim_replay.go": 14,
+  "internal/editor/victim_replay.go": 13,
   "internal/editor/victim_replay_test.go": 1,
   "internal/editor/win_prob_overlay.go": 7,
   "internal/editor/world_overlay.go": 7,

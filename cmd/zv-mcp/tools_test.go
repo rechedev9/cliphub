@@ -328,3 +328,12 @@ func TestTeamNameFallsBackToStartSide(t *testing.T) {
 		}
 	}
 }
+
+func TestDescribeJobCarriesTheWarningsOfAFinishedVideo(t *testing.T) {
+	out := describeJob("job", tuiclient.JobStatus{Status: statusRecorded}, []tuiclient.RenderVariantState{
+		{Variant: "viral-60-clean", Status: "ready", Warnings: []string{"Salió sin las voces del equipo."}},
+	})
+	if len(out.Renders) != 1 || len(out.Renders[0].Warnings) != 1 || out.Renders[0].Warnings[0] != "Salió sin las voces del equipo." {
+		t.Fatalf("renders = %+v, want the warning of the finished video", out.Renders)
+	}
+}

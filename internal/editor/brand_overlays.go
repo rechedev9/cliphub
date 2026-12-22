@@ -259,10 +259,10 @@ func appendBrandImageInputs(command []string, short ShortEdit) []string {
 	return command
 }
 
-// singleClipImageInputStart is the first brand image input: after the clip and the looped music.
+// singleClipImageInputStart is the first brand image input: after the clip, the looped music and the team voices.
 func singleClipImageInputStart(short ShortEdit) int {
 	if short.MusicPath != "" {
-		return 2
+		return 2 + len(short.VoiceTracks)
 	}
-	return 1
+	return 1 + len(short.VoiceTracks)
 }

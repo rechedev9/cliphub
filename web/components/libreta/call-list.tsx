@@ -1,13 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Megaphone, Plus } from 'lucide-react';
 import { deleteLibraryCall, listLibraryCalls, patchLibraryCall, type LibraryCall } from '@/lib/api/calls';
 import type { CountNoun } from '@/lib/records/selection';
-import { isLibraryOffline } from '@/lib/api/library';
 import type { LibretaStatus } from '@/lib/api/libreta';
 import { formatShortDate } from '@/lib/format';
 import { bulkDeleteMessage, bulkStatusMessage } from '@/lib/libreta/bulk';
+import type { ListFailure } from '@/lib/list-read';
 import { settleEach, withoutKeys } from '@/lib/settle-each';
 import { CALL_FILTER_FIELDS, CALL_SIDE_LABEL, callSearchText, tagOptions } from '@/lib/libreta/calls';
 import { STATUS_LABEL, visibleByStatus } from '@/lib/libreta/status';
@@ -20,6 +20,7 @@ import { FilterBar } from '@/components/records/filter-bar';
 import { useTableView } from '@/components/records/use-table-view';
 import { TableSkeleton } from '@/components/records/table-skeleton';
 import { Button } from '@/components/ui/button';
+import { useListRead } from '@/hooks/use-list-read';
 import { LibretaBulkActions } from './bulk-actions';
 import { CallDialog } from './call-dialog';
 import { STATUS_FILTER_OPTIONS, StatusBadge } from './status-badge';
@@ -77,36 +78,19 @@ function callColumns(onEdit: (call: LibraryCall) => void): DataTableColumn<Libra
   ];
 }
 
+const readCalls = (): Promise<LibraryCall[]> => listLibraryCalls({ include_archived: true });
+
 /** The calls of the Libreta, archived ones included; `reload` reads them again. */
-export function useLibretaCalls(): { calls: LibraryCall[] | null; offline: boolean; reload: () => void } {
-  const [calls, setCalls] = useState<LibraryCall[] | null>(null);
-  const [offline, setOffline] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let active = true;
-    listLibraryCalls({ include_archived: true })
-      .then((list) => {
-        if (!active) return;
-        setCalls(list);
-        setOffline(false);
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        setCalls([]);
-        setOffline(isLibraryOffline(error));
-      });
-    return () => {
-      active = false;
-    };
-  }, [attempt]);
-  return { calls, offline, reload: () => setAttempt((n) => n + 1) };
+export function useLibretaCalls(): { calls: LibraryCall[] | null; failure: ListFailure | null; reload: () => void } {
+  const { items, failure, reload } = useListRead(readCalls);
+  return { calls: items, failure, reload };
 }
 
 /** Which dialog is open: a new call, or the call being edited. */
 type Editing = { kind: 'new' } | { kind: 'edit'; call: LibraryCall } | null;
 
 /** The Llamadas tab: the team's words for the game and what each one asks for. */
-export function CallList({ calls, offline, onReload }: { calls: LibraryCall[] | null; offline: boolean; onReload: () => void }): ReactNode {
+export function CallList({ calls, failure, onReload }: { calls: LibraryCall[] | null; failure: ListFailure | null; onReload: () => void }): ReactNode {
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<Editing>(null);
@@ -159,15 +143,14 @@ export function CallList({ calls, offline, onReload }: { calls: LibraryCall[] | 
     </p>
   ) : null;
 
+  if (failure !== null) return <LoadErrorState kind={failure} title="No se pudieron leer las llamadas" onRetry={onReload} />;
   if (calls === null) {
     return (
       <TableSkeleton label="Cargando llamadas" columns={4} filters={3} />
     );
   }
   if (calls.length === 0) {
-    return offline ? (
-      <LoadErrorState kind="offline" title="No se pudieron leer las llamadas" onRetry={onReload} />
-    ) : (
+    return (
       <>
         {status}
         <EmptyState

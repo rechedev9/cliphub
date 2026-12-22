@@ -1,9 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Clapperboard, FileDown, FileUp, ListVideo, PenLine, Plus, Star } from 'lucide-react';
 import { currentEdition } from '@/lib/edition-routes';
-import { isLibraryOffline } from '@/lib/api/library';
 import { createPlaylist, deletePlaylist, exportPlaylists, importPlaylists, listPlaylists, patchPlaylist, type SavedPlaylist } from '@/lib/api/playlists';
 import { formatShortDate, prettyMapName } from '@/lib/format';
 import type { CountNoun } from '@/lib/records/selection';
@@ -21,6 +20,7 @@ import { FilterBar } from '@/components/records/filter-bar';
 import { TableSkeleton } from '@/components/records/table-skeleton';
 import { useTableView } from '@/components/records/use-table-view';
 import { Button, FOCUS_RING } from '@/components/ui/button';
+import { useListRead, type ListReadState } from '@/hooks/use-list-read';
 import { cn } from '@/lib/utils';
 import { PlaylistDialog, type PlaylistDetails } from './playlist-dialog';
 import { usePlaylistChanges } from './use-saved-playlists';
@@ -102,37 +102,17 @@ function playlistColumns(input: { onStar: (p: SavedPlaylist) => void; onEdit: (p
 }
 
 /** Every saved playlist, read again when one changes in this window. */
-function usePlaylists(): { playlists: SavedPlaylist[] | null; offline: boolean; reload: () => void } {
-  const [playlists, setPlaylists] = useState<SavedPlaylist[] | null>(null);
-  const [offline, setOffline] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const reload = useCallback(() => setAttempt((n) => n + 1), []);
-  usePlaylistChanges(reload);
-  useEffect(() => {
-    let active = true;
-    listPlaylists()
-      .then((list) => {
-        if (!active) return;
-        setPlaylists(list);
-        setOffline(false);
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        setPlaylists((current) => current ?? []);
-        setOffline(isLibraryOffline(error));
-      });
-    return () => {
-      active = false;
-    };
-  }, [attempt]);
-  return { playlists, offline, reload };
+function usePlaylists(): ListReadState<SavedPlaylist> {
+  const list = useListRead(listPlaylists);
+  usePlaylistChanges(list.reload);
+  return list;
 }
 
 type Editing = { kind: 'new' } | { kind: 'edit'; playlist: SavedPlaylist } | null;
 
 /** Replay > Playlists: the team's saved rounds by folder, to open in the Replay or share as a file. */
 export function PlaylistLibrary(): ReactNode {
-  const { playlists, offline, reload } = usePlaylists();
+  const { items: playlists, failure, reload } = usePlaylists();
   const [shelf, setShelf] = useState<PlaylistShelf>(ALL);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState<Editing>(null);
@@ -264,13 +244,9 @@ export function PlaylistLibrary(): ReactNode {
     </p>
   ) : null;
 
+  if (failure !== null) return <LoadErrorState kind={failure} title="No se pudieron leer las playlists" onRetry={reload} />;
   if (playlists === null) return <TableSkeleton label="Cargando playlists" columns={5} filters={2} />;
   if (playlists.length === 0) {
-    if (offline) {
-      return (
-        <LoadErrorState kind="offline" title="No se pudieron leer las playlists" onRetry={reload} />
-      );
-    }
     return (
       <>
         {status}
