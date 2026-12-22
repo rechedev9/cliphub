@@ -11,6 +11,7 @@ import { isVoiceOnly, orderPlays, sameIds, summaryPlayIds } from '@/lib/streams/
 import { playTimeLabel } from '@/lib/streams/moments';
 import { SUMMARY_VIDEO } from '@/lib/streams/subtitles';
 import { summaryBulkChoice, summaryChoiceText, summaryDefaultIds } from '@/lib/streams/summary';
+import { uncheckedWarmup, withoutWarmup } from '@/lib/streams/warmup';
 import { STUDIO_POLL_INTERVALS } from '@/lib/studio-query/activity';
 import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import { useStartStreamSummaryMutation } from '@/lib/studio-query/use-streams';
@@ -21,6 +22,7 @@ import { StageMonitor } from '@/components/ds/stage-monitor';
 import { WorkspaceSplitLayout } from '@/components/ds/workspace-split-layout';
 import { OperationProgress } from '@/components/produce/workspace-status';
 import { clipStretch, StreamSubtitlesPanel } from '@/components/streams/stream-subtitles-panel';
+import { useIgnoreWarmup, WarmupSwitch } from '@/components/streams/warmup-switch';
 
 const POLL_MS = 2000;
 const FAIL_MESSAGE = 'No pudimos crear el resumen. Vuelve a intentarlo.';
@@ -77,17 +79,27 @@ export function SummaryVideo({ src, label }: { src: string; label: string }): Re
 export function StreamSummaryCard({
   jobId,
   title,
-  plays,
+  plays: foundPlays,
+  warmupChecked,
+  rescanning,
+  rescanError,
+  onRescan,
 }: {
   jobId: string;
   title?: string;
   plays: readonly StreamPlay[];
+  warmupChecked: boolean;
+  rescanning: boolean;
+  rescanError: string | null;
+  onRescan: () => void;
 }): ReactNode {
   const queryClient = useQueryClient();
   const { windowActive, captureActive } = useStudioActivity();
   const startSummaryMutation = useStartStreamSummaryMutation();
   const [chosen, setChosen] = useState<ReadonlySet<string> | null>(null);
   const [subtitlesStale, setSubtitlesStale] = useState(false);
+  const [ignoreWarmup, setIgnoreWarmup] = useIgnoreWarmup();
+  const { plays, leftOut } = withoutWarmup(foundPlays, ignoreWarmup);
 
   const summaryQuery = useQuery<StreamSummary>({
     queryKey: studioQueryKeys.streams.summary(jobId),
@@ -238,6 +250,22 @@ export function StreamSummaryCard({
               </Button>
             ) : null}
           </div>
+
+          <WarmupSwitch
+            ignore={ignoreWarmup}
+            leftOut={leftOut}
+            unchecked={uncheckedWarmup(foundPlays)}
+            checked={warmupChecked}
+            disabled={running}
+            rescanning={rescanning}
+            onChange={setIgnoreWarmup}
+            onRescan={onRescan}
+          />
+          {rescanError ? (
+            <p role="alert" className="text-xs text-(--sp-danger)">
+              {rescanError}
+            </p>
+          ) : null}
 
           <ul className="flex max-h-[28rem] flex-col divide-y divide-(--sp-hairline) overflow-y-auto rounded-[var(--sp-radius-control)] border border-(--sp-hairline) bg-(--sp-surface-card) px-2.5">
             {ordered.map((play) => (

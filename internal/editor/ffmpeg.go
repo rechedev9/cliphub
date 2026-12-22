@@ -333,7 +333,7 @@ func CompilationFilter(short ShortEdit) string {
 	concatLabels := []string{}
 	concatCount := 0
 	fps := outputFPS(short)
-	cursorFrame := 0
+	layout := compilationLayout(short)
 	for i, part := range short.Parts {
 		partShort.SegmentOrdinal = i + 1
 		partShort.SegmentTotal = len(short.Parts)
@@ -342,13 +342,7 @@ func CompilationFilter(short ShortEdit) string {
 			world = worldOverlayFilter(short, part.SegmentID)
 		}
 		partDuration := compilationPartDuration(short, part)
-		partFrames := max(1, int(math.Round(partDuration*float64(fps))))
-		gapFrames := int(math.Round(part.GapBeforeSeconds * float64(fps)))
-		partStartFrame := cursorFrame + gapFrames
-		if part.TimelineStartSeconds > 0 {
-			partStartFrame = int(math.Round(part.TimelineStartSeconds * float64(fps)))
-			gapFrames = max(0, partStartFrame-cursorFrame)
-		}
+		partFrames, gapFrames := layout[i].frames, layout[i].gapFrames
 		if gapFrames > 0 {
 			gapV := fmt.Sprintf("gapv%d", i)
 			gapA := fmt.Sprintf("gapa%d", i)
@@ -381,7 +375,7 @@ func CompilationFilter(short ShortEdit) string {
 		if cinemaOverlap(short, i-1) > 0 {
 			slowAudio += ",afade=t=in:d=0.135:curve=qsin"
 		}
-		holdV, holdA, holdFrames := partHoldFilters(part, fps)
+		holdV, holdA, _ := partHoldFilters(part, fps)
 		clauses = append(clauses,
 			fmt.Sprintf("[%d:v]%s%s%s%s,trim=end_frame=%d,setpts=PTS-STARTPTS%s[%s]", i, world, slowIn, VideoFilter(partShort), slowFlash, partFrames, holdV, videoLabel),
 			fmt.Sprintf("[%d:a]aformat=channel_layouts=stereo,aresample=48000%s,atrim=duration=%.6f,asetpts=PTS-STARTPTS,apad=whole_dur=%.6f%s[%s]", i, slowAudio, partDuration, partDuration, holdA, audioLabel),
@@ -392,7 +386,6 @@ func CompilationFilter(short ShortEdit) string {
 		}
 		concatLabels = append(concatLabels, "["+videoLabel+"]["+audioLabel+"]")
 		concatCount++
-		cursorFrame = partStartFrame + partFrames + holdFrames
 	}
 	dings := bellDingMix{in: "gameraw", out: "gamea", rings: spriteRingSeconds(short.Effects, shortSubscribeSource)}.clauses()
 	gameOut := "gamea"
@@ -418,6 +411,25 @@ func CompilationFilter(short ShortEdit) string {
 	}
 	clauses = append(clauses, shortAudioOutput(short, bed, imageInputStart+len(imageEffects(short.Effects))))
 	return strings.Join(clauses, ";")
+}
+
+type compilationSlot struct{ gapFrames, startFrame, frames, holdFrames int }
+
+func compilationLayout(short ShortEdit) []compilationSlot {
+	fps := outputFPS(short)
+	cursor := 0
+	slots := make([]compilationSlot, len(short.Parts))
+	for i, part := range short.Parts {
+		gap := int(math.Round(part.GapBeforeSeconds * float64(fps)))
+		if part.TimelineStartSeconds > 0 {
+			gap = max(0, int(math.Round(part.TimelineStartSeconds*float64(fps)))-cursor)
+		}
+		_, _, hold := partHoldFilters(part, fps)
+		frames := max(1, int(math.Round(compilationPartDuration(short, part)*float64(fps))))
+		slots[i] = compilationSlot{gapFrames: gap, startFrame: cursor + gap, frames: frames, holdFrames: hold}
+		cursor += gap + frames + hold
+	}
+	return slots
 }
 
 func partHoldFilters(part ShortPart, fps int) (string, string, int) {
