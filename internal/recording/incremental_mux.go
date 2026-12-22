@@ -42,10 +42,12 @@ func (m *IncrementalMuxer) MuxFinished(ctx context.Context) []string {
 		return nil
 	}
 	var published []string
+	tried := map[string]bool{}
 	for _, take := range finishedTakePairs(m.plan) {
-		if m.muxed[take.segmentID] {
+		if m.muxed[take.segmentID] || tried[take.segmentID] {
 			continue
 		}
+		tried[take.segmentID] = true
 		out := filepath.Join(m.plan.OutputDir, "segments", take.segmentID+".mp4")
 		if err := muxPair(ctx, m.ffmpegPath, take.videoPath, take.audioPath, out); err != nil {
 			continue
