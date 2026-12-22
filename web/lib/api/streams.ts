@@ -18,7 +18,11 @@ type StreamProbe = {
 /** A crop rectangle normalized to 0..1 of the source frame. */
 export type NormalizedRect = { x: number; y: number; width: number; height: number };
 
-export type StreamVariant = 'streamer-vertical-stack-40-60' | 'streamer-vertical-stack' | 'streamer-fullframe-nocam';
+export type StreamVariant =
+  | 'streamer-vertical-stack-40-60'
+  | 'streamer-vertical-stack'
+  | 'streamer-fullframe-nocam'
+  | 'streamer-landscape-16x9';
 
 /**
  * Layout picker copy. The shares are the output bands in
@@ -40,6 +44,11 @@ export const STREAM_VARIANTS: { value: StreamVariant; label: string; subtitle: s
   },
   { value: 'streamer-fullframe-nocam', label: 'Solo juego', subtitle: 'Partida a pantalla completa', needsFaceCrop: false },
 ];
+
+export function streamVariantMeta(variant: StreamVariant): { label: string; needsFaceCrop: boolean; landscape: boolean } {
+  if (variant === 'streamer-landscape-16x9') return { label: 'Horizontal 16:9', needsFaceCrop: false, landscape: true };
+  return { ...(STREAM_VARIANTS.find((entry) => entry.value === variant) ?? STREAM_VARIANTS[0]), landscape: false };
+}
 
 /** Burned-in text line; times are source seconds from clip start. */
 export type StreamTextOverlay = {

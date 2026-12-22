@@ -15,32 +15,16 @@ import {
   resolveStreamerBannerPosition,
   STREAMER_BANNER_MAX_POSITION,
   STREAMER_BANNER_MIN_POSITION,
+  STREAM_PREVIEW_LAYOUTS,
   type FrameSize,
 } from '@/lib/stream-preview';
-import type { KeyDropBannerStyle } from '@/lib/api/streams';
+import { streamVariantMeta, type KeyDropBannerStyle } from '@/lib/api/streams';
 import { affiliateDisplayLabel, stylesForFamily, type AffiliateFamily } from '@/lib/api/types';
 import { cn } from '@/lib/utils';
 
 const FULL_FRAME: NormalizedRect = { x: 0, y: 0, width: 1, height: 1 };
 const EMPTY_CLIPS: StreamClipRange[] = [];
 const PREVIEW_HEIGHT = 1920;
-
-const PREVIEW_LAYOUTS: Record<
-  StreamVariant,
-  { face?: FrameSize; gameplay: FrameSize }
-> = {
-  'streamer-vertical-stack-40-60': {
-    face: { width: 1080, height: 768 },
-    gameplay: { width: 1080, height: 1152 },
-  },
-  'streamer-vertical-stack': {
-    face: { width: 1080, height: 520 },
-    gameplay: { width: 1080, height: 1400 },
-  },
-  'streamer-fullframe-nocam': {
-    gameplay: { width: 1080, height: 1920 },
-  },
-};
 
 /** One preview band using the same cover-crop geometry as the FFmpeg render. */
 function CroppedFrame({
@@ -131,7 +115,7 @@ export function StreamPreview({
   const dragRef = useRef<{ startClientY: number; startPosition: number } | null>(null);
   const keyDropDragRef = useRef<{ startClientY: number; startPosition: number } | null>(null);
   const gameplay = gameplayCrop ?? FULL_FRAME;
-  const layout = PREVIEW_LAYOUTS[variant];
+  const layout = STREAM_PREVIEW_LAYOUTS[variant];
   const faceLayout = layout.face;
   const facePct = faceLayout
     ? (faceLayout.height * 100) / (faceLayout.height + layout.gameplay.height)
@@ -248,7 +232,8 @@ export function StreamPreview({
     <div
       ref={containerRef}
       className={cn(
-        'relative aspect-[9/16] overflow-hidden border border-stream/45 bg-black shadow-[var(--elev-2)]',
+        'relative overflow-hidden border border-stream/45 bg-black shadow-[var(--elev-2)]',
+        streamVariantMeta(variant).landscape ? 'aspect-video' : 'aspect-[9/16]',
         className ?? 'mx-auto w-full max-w-[220px]',
       )}
       style={{ containerType: 'size' }}

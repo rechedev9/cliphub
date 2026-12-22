@@ -1,6 +1,7 @@
 {
   "Este vídeo se creó antes de que ClipHub guardara los ticks de la demo. Vuelve a generarlo para exportarlos.": ["This video was made before ClipHub saved the demo ticks. Generate it again to export them.", "Это видео создано до того, как ClipHub начал сохранять тики демо. Создайте его заново, чтобы экспортировать их.", "Este vídeo foi criado antes de o ClipHub guardar os ticks da demo. Gere-o novamente para os exportar."],
   "Exportar los tiempos de {0}": ["Export the timing of {0}", "Экспортировать тайминги: {0}", "Exportar os tempos de {0}"],
+  "Horizontal 16:9": ["Landscape 16:9", "Горизонтально 16:9", "Horizontal 16:9"],
   "Mejor kill al inicio": ["Best kill first", "Лучший килл в начале", "Melhor kill no início"],
   "No se pudieron exportar los tiempos de la demo.": ["Could not export the demo timing.", "Не удалось экспортировать тайминги демо.", "Não foi possível exportar os tempos da demo."],
   "No se pudo leer la lista de Shorts. Cierra esta ventana y vuelve a abrirla para reintentar.": ["Failed to read the Shorts list. Close this window and open it again to retry.", "Не удалось прочитать список Shorts. Закройте это окно и откройте его снова, чтобы повторить попытку.", "Falha ao ler a lista de Shorts. Feche esta janela e abra-a novamente para tentar de novo."],
