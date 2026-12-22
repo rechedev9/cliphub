@@ -51,6 +51,10 @@ contextBridge.exposeInMainWorld('cliphubSettings', {
     if (!userIsActive()) return Promise.resolve({ ok: false, error: 'La copia original se borra desde un clic.' });
     return ipcRenderer.invoke(STUDIO_SETTINGS_CHANNEL, { action: 'data-folder-delete-original' });
   },
+  fixCapture: (fix: unknown): Promise<unknown> => {
+    if (!userIsActive()) return Promise.resolve({ ok: false, error: 'failed' });
+    return ipcRenderer.invoke(STUDIO_SETTINGS_CHANNEL, { action: 'capture-fix', fix });
+  },
   getStartupSettings: (): Promise<unknown> => ipcRenderer.invoke(STUDIO_SETTINGS_CHANNEL, { action: 'startup-status' }),
   updateStartupSettings: (update: unknown): Promise<unknown> => {
     if (!userIsActive()) return Promise.resolve({ ok: false, error: 'Los ajustes de inicio se cambian desde un clic.' });

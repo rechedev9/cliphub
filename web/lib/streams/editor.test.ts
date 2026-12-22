@@ -128,7 +128,7 @@ test('actions describe the next step and do not re-export an unchanged result', 
   assert.equal(streamCtaLabel({ ...base, activeStep: 'cuts' }), 'Continuar al aspecto →');
   assert.equal(
     streamCtaLabel({ ...base, activeStep: 'layout', plan: plan({ face_crop_reviewed: false }) }),
-    'Confirmar cámara y continuar →',
+    'Revisar Shorts →',
   );
   assert.equal(streamCtaLabel(base), 'Exportar 2 Shorts →');
   assert.equal(streamCtaLabel({ ...base, hasRender: true }), 'Ver vídeos terminados →');

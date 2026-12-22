@@ -14,7 +14,14 @@ export const STUDIO_SETTINGS_ACTION = {
   dataFolderStatus: 'data-folder-status',
   dataFolderChoose: 'data-folder-choose',
   dataFolderDeleteOriginal: 'data-folder-delete-original',
+  captureFix: 'capture-fix',
 } as const;
+
+export type CaptureFix = 'locate-cs2' | 'open-steam' | 'restart-studio';
+
+function isCaptureFix(value: unknown): value is CaptureFix {
+  return value === 'locate-cs2' || value === 'open-steam' || value === 'restart-studio';
+}
 
 export function isLanguage(value: unknown): value is 'es' | 'en' | 'ru' | 'pt' {
   return value === 'es' || value === 'en' || value === 'ru' || value === 'pt';
@@ -47,7 +54,8 @@ export type StudioSettingsRequest =
   | { action: typeof STUDIO_SETTINGS_ACTION.teamspeakPluginInstall }
   | { action: typeof STUDIO_SETTINGS_ACTION.dataFolderStatus }
   | { action: typeof STUDIO_SETTINGS_ACTION.dataFolderChoose }
-  | { action: typeof STUDIO_SETTINGS_ACTION.dataFolderDeleteOriginal };
+  | { action: typeof STUDIO_SETTINGS_ACTION.dataFolderDeleteOriginal }
+  | { action: typeof STUDIO_SETTINGS_ACTION.captureFix; fix: CaptureFix };
 
 export interface TrustedSettingsSenderInput {
   expectedOrigin: string | null;
@@ -66,6 +74,10 @@ export function parseStudioSettingsRequest(value: unknown): StudioSettingsReques
   if (action === STUDIO_SETTINGS_ACTION.language && isLanguage(value.language)) {
     requireExactKeys(value, ['action', 'language']);
     return { action, language: value.language };
+  }
+  if (action === STUDIO_SETTINGS_ACTION.captureFix && isCaptureFix(value.fix)) {
+    requireExactKeys(value, ['action', 'fix']);
+    return { action, fix: value.fix };
   }
   if (action === STUDIO_SETTINGS_ACTION.appInfo
     || action === STUDIO_SETTINGS_ACTION.playbackInfo

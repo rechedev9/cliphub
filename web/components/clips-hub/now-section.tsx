@@ -10,6 +10,7 @@ import { isHighlightsVideo, OUTPUT_STATE, OUTPUT_TYPE, outputLabel, outputTagLab
 import { CREATE_AGAIN_LABEL, videoKind, type StreamActivity } from '@/lib/clips/results';
 import { ORPHAN_MATCH_SEGMENT, PRODUCE_FORMAT, produceHref } from '@/lib/clips/routes';
 import { deleteErrorMessage } from '@/lib/delete-error';
+import { creatingHref } from '@/lib/produce/creating';
 import { useDeleteVideoMutation, useRetryVideoMutation } from '@/lib/studio-query/use-videos';
 import { cn } from '@/lib/utils';
 import { MapCover } from '@/components/brand/map-cover';
@@ -134,6 +135,11 @@ function ActiveClipActions({ clip, onChange }: { clip: HubClip; onChange: () => 
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
+      {clip.state === OUTPUT_STATE.failed ? null : (
+        <Button asChild size="sm" variant="secondary">
+          <Link href={creatingHref(video.id)}>Ver progreso</Link>
+        </Button>
+      )}
       <CreateAnotherButton clip={clip} />
       {showReopen ? (
         <Button asChild size="sm" variant="secondary">

@@ -4,12 +4,13 @@ import { draftVersion, writeDraft } from '@/lib/studio-query/drafts';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { parseFailureReason } from '@/lib/api/failure-reason';
+import { useRouter } from 'next/navigation';
 import type { Match, Play } from '@/lib/api/types';
 import { checkFullDemoCapture, fetchStorageSpace, listVideoVersions, projectCaptureCheck } from '@/lib/api/video-edit';
-import { PRODUCE_FORMAT, RESULTS_HREF, STORAGE_HREF, seriesHref, type VideoEdit, withoutRoundsParam } from '@/lib/clips/routes';
+import { PRODUCE_FORMAT, STORAGE_HREF, type VideoEdit, withoutRoundsParam } from '@/lib/clips/routes';
+import { fullDemoQueueToast } from '@/lib/produce/full-demo-queue-toast';
+import { creatingHref, rememberCreatingPlan, shortWorkMinutes } from '@/lib/produce/creating';
 import {
   approveFullDemo,
   currentFullDemoOptions,
@@ -52,7 +53,6 @@ import {
   rememberFullDemoBumpers,
   withRememberedBumpers,
 } from '@/lib/produce/full-demo-bumper-memory';
-import { fullDemoQueueToast } from '@/lib/produce/full-demo-queue-toast';
 import { FULL_DEMO_MISSING_FILES, hasMissingFullDemoFiles } from '@/lib/produce/full-demo-requirements';
 import {
   PRODUCE_DRAFT_RESET,
@@ -85,6 +85,7 @@ import { FullDemoActionBar, FullDemoSummary } from './full-demo-summary';
 import type { VideoKindChoice } from './video-kind-option';
 import { useProduceBack } from './use-produce-back';
 import { useJobSubtitles } from './use-job-subtitles';
+import { CaptureGateSlot, useCaptureGate } from './capture-gate-slot';
 
 const CAPTURE_CHECK_DELAY_MS = 1200;
 const LINK_CLASS = cn(
@@ -122,7 +123,6 @@ export function FullPovProducer({
   const router = useRouter();
   const createVideoMutation = useCreateVideoMutation();
   const { back } = useProduceBack({ jobId: matchId, format: PRODUCE_FORMAT.full, seriesId });
-  const doneHref = seriesId ? seriesHref(seriesId, PRODUCE_FORMAT.full) : RESULTS_HREF;
   const [document, setDocument] = useState<FullDemoDocument | null>(null);
   const [options, setOptions] = useState<FullDemoOptions | null>(null);
   const [radarAvailable, setRadarAvailable] = useState(false);
@@ -453,19 +453,12 @@ export function FullPovProducer({
         signal: controller.signal,
       });
       if (controller.signal.aborted) return;
-      if (video.status === 'failed') {
-        toast.error('La demo completa no ha empezado', {
-          description: parseFailureReason(video.failureReason, { fullDemo: true }).message,
-        });
-      } else if (editVariant !== null && capture?.needed === false) {
-        toast('Montaje en cola', {
-          description:
-            'Studio vuelve a montar el vídeo con las capturas guardadas: CS2 no se abre. La versión que ya tienes se queda en Versiones.',
-        });
-      } else {
-        toast('Demo completa en cola', fullDemoQueueToast(recBusy, planned.warnings));
-      }
-      router.push(doneHref);
+      if (planned.warnings?.length) toast('Demo completa en cola', fullDemoQueueToast(recBusy, planned.warnings));
+      rememberCreatingPlan(video.id, {
+        minutes: Math.ceil((estimate?.processing_seconds_at_1x ?? 0) / 60) || shortWorkMinutes(durationSeconds ?? 0),
+        capture: capture?.needed !== false,
+      });
+      router.push(creatingHref(video.id, seriesId));
     } catch (failure) {
       if (!controller.signal.aborted) {
         setError(humanErrorText({ error: failure, lead: 'No se pudo poner el vídeo en cola.', codes: FULL_DEMO_ERROR_CODES }));
@@ -490,6 +483,7 @@ export function FullPovProducer({
   const roundsLabel = roundCount > 0 ? `${roundCount} ${roundCount === 1 ? 'ronda' : 'rondas'}` : 'Todas las rondas';
   const assetBusy = (value: boolean): void => setBusy(value ? 'asset' : null);
   const lowSpace = spaceWarning(capture?.space ?? (newSpace?.key === workKey ? newSpace.space : null));
+  const captureControl = useCaptureGate({ jobId: matchId, captureNeeded: captureState.check?.needed !== false, hideDiskWarning: lowSpace !== null });
   const editNote = editVariant !== null && capture !== null ? captureNote(capture, roundCount) : null;
   const shownError = error ?? (showMissing && missingFiles ? FULL_DEMO_MISSING_FILES : null);
   let help = editNote ?? 'CS2 se abrirá a pantalla completa para grabar.';
@@ -517,7 +511,7 @@ export function FullPovProducer({
         }
         actions={
           <FullDemoActionBar
-            help={options === null && error !== null ? null : help}
+            help={(captureControl.gate.state !== 'ready' && busy === null) || (options === null && error !== null) ? null : help}
             error={shownError}
             back={back}
             cta={
@@ -528,18 +522,20 @@ export function FullPovProducer({
                     Reintentar
                   </Button>
                 ) : (
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="md"
-                    disabled={!ready}
-                    loading={busy === 'create'}
-                    loadingText="Preparando demo completa…"
-                    onClick={() => void create()}
-                    className="shrink-0"
-                  >
-                    {editCtaLabel({ capture, editing: editVariant !== null, fallback: PRODUCE_FULL_CTA })}
-                  </Button>
+                  <CaptureGateSlot control={captureControl}>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="md"
+                      disabled={!ready}
+                      loading={busy === 'create'}
+                      loadingText="Preparando demo completa…"
+                      onClick={() => void create()}
+                      className="shrink-0"
+                    >
+                      {editCtaLabel({ capture, editing: editVariant !== null, fallback: PRODUCE_FULL_CTA })}
+                    </Button>
+                  </CaptureGateSlot>
                 )}
               </>
             }

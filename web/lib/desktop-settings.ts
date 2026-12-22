@@ -99,6 +99,7 @@ export interface DesktopSettingsBridge {
   getDataFolder?(): Promise<unknown>;
   chooseDataFolder?(): Promise<unknown>;
   deleteDataFolderOriginal?(): Promise<unknown>;
+  fixCapture?(fix: 'locate-cs2' | 'open-steam' | 'restart-studio'): Promise<unknown>;
   getStartupSettings?(): Promise<unknown>;
   updateStartupSettings?(update: StudioStartupUpdate): Promise<unknown>;
 }
@@ -199,6 +200,7 @@ function isDesktopSettingsBridge(value: unknown): value is DesktopSettingsBridge
     && (value.getDataFolder === undefined || typeof value.getDataFolder === 'function')
     && (value.chooseDataFolder === undefined || typeof value.chooseDataFolder === 'function')
     && (value.deleteDataFolderOriginal === undefined || typeof value.deleteDataFolderOriginal === 'function')
+    && (value.fixCapture === undefined || typeof value.fixCapture === 'function')
     && (value.getStartupSettings === undefined || typeof value.getStartupSettings === 'function')
     && (value.updateStartupSettings === undefined || typeof value.updateStartupSettings === 'function');
 }

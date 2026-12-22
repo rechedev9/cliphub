@@ -23,6 +23,9 @@ func main() {
 	if len(args) > 0 && args[0] == "lab" {
 		run, args = runLab, args[1:]
 	}
+	if len(args) > 0 && args[0] == "cinematic" {
+		run, args = runCinematic, args[1:]
+	}
 	if err := run(args); err != nil {
 		log.Fatal(err)
 	}

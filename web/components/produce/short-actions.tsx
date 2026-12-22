@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { Button, DS_FOCUS_RING } from '@/components/ds/button';
 import { OptionsPanelButton } from '@/components/ds/options-panel';
+import { CaptureGateSlot, type CaptureGateControl } from './capture-gate-slot';
 
 export function HintButton({ tone = 'neutral', onClick, children }: {
   tone?: 'neutral' | 'warning';
@@ -33,9 +34,10 @@ export type ShortActionsProps = {
   panelOpen: boolean;
   onCustomize: () => void;
   onCreate: () => void;
+  capture: CaptureGateControl;
 };
 
-export function ShortActions({ label, ready, creating, hint, onHint, error, panelOpen, onCustomize, onCreate }: ShortActionsProps): ReactNode {
+export function ShortActions({ label, ready, creating, hint, onHint, error, panelOpen, onCustomize, onCreate, capture }: ShortActionsProps): ReactNode {
   return (
     <div data-slot="produce-actions" className="flex flex-col gap-2.5">
       {error ? (
@@ -51,19 +53,21 @@ export function ShortActions({ label, ready, creating, hint, onHint, error, pane
           {onHint ? <HintButton onClick={onHint}>{hint}</HintButton> : hint}
         </div>
       ) : null}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          variant="primary"
-          size="lg"
-          disabled={!ready}
-          loading={creating}
-          loadingText="Preparando grabación…"
-          onClick={onCreate}
-          className="min-w-40 flex-1"
-        >
-          {label}
-        </Button>
+      <div className="flex flex-wrap items-end gap-2">
+        <CaptureGateSlot control={capture}>
+          <Button
+            type="button"
+            variant="primary"
+            size="lg"
+            disabled={!ready}
+            loading={creating}
+            loadingText="Preparando grabación…"
+            onClick={onCreate}
+            className="min-w-40 flex-1"
+          >
+            {label}
+          </Button>
+        </CaptureGateSlot>
         <OptionsPanelButton size="lg" aria-expanded={panelOpen} onClick={onCustomize} />
       </div>
     </div>

@@ -37,7 +37,7 @@ export function StreamFooter({
       ) : null}
       <div className="flex flex-col gap-0.5">
         <p className="text-sm font-semibold text-(--sp-ink-1)">{countLabel}</p>
-        <p className="text-xs text-(--sp-ink-3)">{summary}</p>
+        {summary ? <p className="text-xs text-(--sp-ink-3)">{summary}</p> : null}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="secondary" onClick={onBack}>

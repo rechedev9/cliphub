@@ -267,7 +267,7 @@ func registerStreamRenderTools(server *mcp.Server, s *studio) {
 	mcp.AddTool(server, &mcp.Tool{Name: "render_stream", Meta: appToolMeta(jobProgressAppURI),
 		Description: "Render a stream's moments (the momentos of Studio) as videos in one layout from list_stream_variants, one MP4 per moment, or per group of moments joined with edit_stream_plan: vertical 9:16 Shorts or 16:9. " +
 			"play_ids from find_stream_plays are added to the moments the user saved in Studio, as the Añadir button does: a play that overlaps a saved moment is skipped. Empty renders the saved moments. " +
-			"A facecam layout needs the facecam crop checked once in Studio first. It encodes for minutes. " +
+			"A facecam layout needs the user's tap on their face in Studio first. It encodes for minutes. " +
 			startApprovalHint + " Follow with wait_for_stream_render, passing the returned variant."},
 		func(ctx context.Context, req *mcp.CallToolRequest, in renderStreamIn) (*mcp.CallToolResult, streamRenderStartOut, error) {
 			if err := checkUUID("id", in.ID); err != nil {
@@ -593,7 +593,7 @@ func streamRenderPlan(doc map[string]json.RawMessage, variant string, variants [
 		return streamRenderRequest{}, fmt.Errorf("unknown variant %q; valid variants: %s", cleanName(variant), strings.Join(names, ", "))
 	}
 	if !variants[idx].FullFrame && !current.Reviewed {
-		return streamRenderRequest{}, errors.New("this layout shows the facecam, and its crop has not been checked yet: ask the user to open the stream in Studio and confirm the facecam crop, " +
+		return streamRenderRequest{}, errors.New("this layout shows the facecam, and the camera has not been placed yet: ask the user to open the stream in Studio and tap their face in the Aspecto step, " +
 			"or pick a layout without facecam from list_stream_variants")
 	}
 	return streamRenderRequest{Variant: variant, PlanUpdatedAt: updatedAt}, nil

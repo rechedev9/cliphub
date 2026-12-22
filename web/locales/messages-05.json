@@ -483,7 +483,6 @@
   "Segundos por ronda con posiciones, leídos en": ["Seconds per round with positions, read in", "Секунд на раунд с позициями, прочитано в", "Segundos por rodada com posições, lidos em"],
   "Segundos por ronda con posiciones, leídos en {0} rondas de {1} con posiciones. Cuenta cada ronda hasta la primera muerte de la ronda, de cualquier jugador.": ["Seconds per round with position data, based on {0} of {1} tracked rounds. Each round counts until the first player dies.", "Секунды за раунд по данным о позициях. Учтено раундов: {0} из {1}. Время считается до первой смерти любого игрока.", "Segundos por rodada com dados de posição, com base em {0} de {1} rodadas rastreadas. Cada rodada conta até a primeira morte de qualquer jogador."],
   "Selecciona el anuncio del sponsor": ["Select the sponsor announcement", "Выберите объявление спонсора", "Selecione o anúncio do patrocinador"],
-  "Selecciona la cámara en el original": ["Select the camera in the original", "Выберите камеру в оригинале", "Selecione a câmera no original"],
   "Selecciona tu clip de apertura": ["Select your opening clip", "Выберите открывающий клип", "Selecione o clipe de abertura"],
   "Selecciona tu clip de cierre": ["Select your closing clip", "Выберите закрывающий клип", "Selecione o clipe de encerramento"],
   "Selecciona un vídeo MP4.": ["Select an MP4 video.", "Выберите видео MP4.", "Selecione um vídeo MP4."],

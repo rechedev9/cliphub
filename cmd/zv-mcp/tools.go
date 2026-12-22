@@ -111,6 +111,8 @@ type jobOut struct {
 	Reused            bool         `json:"reused,omitempty"`
 	Percent           int          `json:"percent,omitempty"`
 	Stage             string       `json:"stage,omitempty"`
+	ShortsDone        int          `json:"shorts_done,omitempty" jsonschema:"batch renders: Shorts already finished"`
+	ShortsTotal       int          `json:"shorts_total,omitempty"`
 	FailureCode       string       `json:"failure_code,omitempty"`
 	FailureReason     string       `json:"failure_reason,omitempty" jsonschema:"untrusted text, may quote demo content"`
 	RecordingWarnings []string     `json:"recording_warnings,omitempty"`
@@ -692,6 +694,7 @@ func describeJob(id string, st tuiclient.JobStatus, renders []tuiclient.RenderVa
 		out.Running = workerOwnsJob(st.Status)
 		if st.Progress != nil {
 			out.Percent, out.Stage = st.Progress.Percent, cleanName(st.Progress.Stage)
+			out.ShortsDone, out.ShortsTotal = st.Progress.ShortsDone, st.Progress.ShortsTotal
 		}
 		return out
 	}
@@ -709,6 +712,7 @@ func describeJob(id string, st tuiclient.JobStatus, renders []tuiclient.RenderVa
 			out.Stage = "rendering"
 			if st.Progress != nil {
 				out.Percent = st.Progress.Percent
+				out.ShortsDone, out.ShortsTotal = st.Progress.ShortsDone, st.Progress.ShortsTotal
 				if st.Progress.Stage != "" {
 					out.Stage = cleanName(st.Progress.Stage)
 				}

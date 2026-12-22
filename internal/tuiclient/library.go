@@ -95,10 +95,12 @@ type GenerateRun struct {
 }
 
 type JobProgress struct {
-	Stage   string `json:"stage,omitempty"`
-	Done    int    `json:"done"`
-	Total   int    `json:"total"`
-	Percent int    `json:"percent"`
+	Stage       string `json:"stage,omitempty"`
+	Done        int    `json:"done"`
+	Total       int    `json:"total"`
+	Percent     int    `json:"percent"`
+	ShortsDone  int    `json:"shorts_done,omitempty"`
+	ShortsTotal int    `json:"shorts_total,omitempty"`
 }
 
 // Healthy reports whether the orchestrator answers /healthz, which needs no token.

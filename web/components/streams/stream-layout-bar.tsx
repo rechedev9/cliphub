@@ -10,14 +10,16 @@ export function StreamLayoutBar({
   variant,
   disabled,
   onVariantChange,
+  faceOnly = false,
 }: {
+  faceOnly?: boolean;
   variant: StreamVariant;
   disabled: boolean;
   onVariantChange: (variant: StreamVariant) => void;
 }): ReactNode {
   return (
-    <div role="group" aria-label="Aspecto del Short" className="flex flex-col gap-2">
-      {STREAM_VARIANTS.map((entry) => {
+    <div role="group" aria-label={faceOnly ? 'Tamaño de la cámara' : 'Aspecto del Short'} className="flex flex-col gap-2">
+      {STREAM_VARIANTS.filter((entry) => !faceOnly || entry.needsFaceCrop).map((entry) => {
         const active = entry.value === variant;
         return (
           <button

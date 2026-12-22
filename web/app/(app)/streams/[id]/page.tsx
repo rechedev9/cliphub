@@ -44,6 +44,7 @@ import { useSaveStreamEditPlanMutation, useStartStreamRenderMutation } from '@/l
 import { CREATE_FLOW } from '@/lib/produce/create-flow';
 import { STREAMS_HREF } from '@/lib/clips/routes';
 import { findingView } from '@/lib/streams/finding';
+import { markPicksPending } from '@/lib/streams/pick';
 import { streamDocumentTitle, streamTitle } from '@/lib/streams/title';
 import { useStudioActivity } from '@/components/providers/studio-activity-provider';
 import { useDocumentTitle, useRouteTitle } from '@/components/shell/route-title';
@@ -97,6 +98,7 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
   const [error, setError] = useState<string | null>(null);
   const [failure, setFailure] = useState<StreamFailure | null>(null);
   const [saving, setSaving] = useState(false);
+  const [startByHand, setStartByHand] = useState(false);
   const [autosave, setAutosave] = useState<StreamAutosaveState>('saved');
 
   const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -148,6 +150,7 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
         const startingPlan = firstOpen
           ? withFullSourceMoment({ plan: fittedPlan, durationSeconds: duration, title: streamTitle(j) })
           : fittedPlan;
+        if (firstOpen) markPicksPending(window.localStorage, j.id);
         const editorPlan = withDefaultStreamTitle(startingPlan, j.title, nextStage === 'editing');
         setPlan(editorPlan);
         setStage(nextStage);
@@ -316,7 +319,7 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
     const needsFaceCrop =
       STREAM_VARIANTS.find((variant) => variant.value === fittedPlan.variant)?.needsFaceCrop ?? false;
     if (needsFaceCrop && fittedPlan.face_crop_reviewed !== true) {
-      setError('Ajusta y confirma el encuadre de tu cámara en «Ajustar aspecto» antes de exportar.');
+      setError('Toca tu cara antes de exportar.');
       return;
     }
     if (!STREAMER_NICK_RE.test(fittedPlan.streamer_banner?.nick?.trim() ?? '')) {
@@ -551,7 +554,14 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
         durationSeconds={job?.probe?.duration_seconds ?? 0}
         actions={
           downloading ? null : (
-            <Button type="button" variant="secondary" onClick={firstSearch.skip}>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setStartByHand(true);
+                firstSearch.skip();
+              }}
+            >
               Marcar momentos a mano
             </Button>
           )
@@ -626,6 +636,7 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
       autosave={autosave}
       onCreate={() => void createShorts()}
       onBack={goBack}
+      startByHand={startByHand}
     />
   );
 }
