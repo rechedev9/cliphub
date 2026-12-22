@@ -73,13 +73,17 @@ export function useCaptureGate({
   };
 }
 
-function Detail({ warning, onFix }: { readonly warning: CaptureWarning; readonly onFix: (fix: CaptureFix) => void }): ReactNode {
+function Detail({ warning, fixing, onFix }: {
+  readonly warning: CaptureWarning;
+  readonly fixing: boolean;
+  readonly onFix: (fix: CaptureFix) => void;
+}): ReactNode {
   return (
     <details className="min-w-0 text-xs text-(--sp-ink-2)">
       <summary className={cn('cursor-pointer truncate text-(--sp-warning)', DS_FOCUS_RING)}>{warning.sentence}</summary>
       <p className="pt-1 leading-relaxed wrap-anywhere">{warning.detail}</p>
       {warning.code === 'cs2_updated_since_boot' ? (
-        <Button type="button" variant="secondary" size="sm" onClick={() => onFix('restart-studio')}>
+        <Button type="button" variant="secondary" size="sm" loading={fixing} onClick={() => onFix('restart-studio')}>
           {FIX_LABELS['restart-studio']}
         </Button>
       ) : null}
@@ -110,7 +114,7 @@ export function CaptureGateSlot({
   return (
     <div className="flex min-w-40 flex-1 flex-col gap-1.5">
       {gate.warnings.map((warning) => (
-        <Detail key={warning.code} warning={warning} onFix={onFix} />
+        <Detail key={warning.code} warning={warning} fixing={fixing} onFix={onFix} />
       ))}
       {gate.state === 'ready' ? (
         <div className="flex justify-end">{children}</div>
