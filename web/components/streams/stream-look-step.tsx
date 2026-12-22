@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { STREAM_VARIANTS, type StreamEditPlan, type StreamJob, type StreamVariant } from '@/lib/api/streams';
+import { streamVariantMeta, type StreamEditPlan, type StreamJob, type StreamVariant } from '@/lib/api/streams';
 import { isKeyDropBannerStyle, type Song } from '@/lib/api/types';
 import { killFeedDefaultPosition } from '@/lib/streams/kill-feed';
 import { STREAMER_NICK_RE } from '@/lib/streams/plan';
@@ -75,7 +75,7 @@ export function StreamLookStep({
   busy: boolean;
   onPlanChange: (plan: StreamEditPlan) => void;
 }): ReactNode {
-  const variantMeta = STREAM_VARIANTS.find((v) => v.value === plan.variant) ?? STREAM_VARIANTS[0];
+  const variantMeta = streamVariantMeta(plan.variant);
   const setVariant = (variant: StreamVariant) => onPlanChange({ ...plan, variant });
   const setMusicKey = (key: string) => onPlanChange({ ...plan, music: key ? { key, volume: plan.music?.volume } : {} });
   const setMusicVolume = (volume: number) => onPlanChange({ ...plan, music: { key: plan.music?.key, volume } });
@@ -99,7 +99,7 @@ export function StreamLookStep({
     <>
       <StreamLayoutBar variant={plan.variant} disabled={busy} onVariantChange={setVariant} />
       <StreamLayoutStep needsFaceCrop={variantMeta.needsFaceCrop} faceCropReviewed={plan.face_crop_reviewed === true} />
-      {!variantMeta.needsFaceCrop ? <GameFraming plan={plan} busy={busy} onPlanChange={onPlanChange} /> : null}
+      {!variantMeta.needsFaceCrop && !variantMeta.landscape ? <GameFraming plan={plan} busy={busy} onPlanChange={onPlanChange} /> : null}
       {variantMeta.needsFaceCrop && plan.gameplay_crop && (plan.gameplay_crop.width < 1 || plan.gameplay_crop.height < 1) ? (
         <Button size="sm" variant="secondary" disabled={busy} onClick={() => onPlanChange({ ...plan, gameplay_crop: SOURCE_FRAME })}>
           Restablecer encuadre del juego

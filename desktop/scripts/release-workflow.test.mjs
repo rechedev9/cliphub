@@ -21,15 +21,16 @@ const jobs = Object.fromEntries(
     .map((block) => [block.trim().split(':')[0], block]),
 );
 
-test('desktop release workflow is the unsigned windows-latest publisher', () => {
+test('desktop release workflow is the unsigned Windows publisher', () => {
   const required = [
     ['name: Desktop release', 'keep the single hosted pipeline name stable'],
-    ['runs-on: windows-latest', 'NSIS packaging only works on Windows'],
-    ['workflow_dispatch:', 'next unsigned cut must be triggerable without a local PC'],
+    ['"windows-latest"', 'cloud fallback must remain Windows for NSIS packaging'],
+    ['["self-hosted","Windows","X64","cliphub-release"]', 'self-hosted runner must target Windows X64'],
+    ['workflow_dispatch:', 'next unsigned cut must be triggerable manually'],
     ["- 'v*.*.*'", 'pushing a matching version tag must cut the same release'],
     ['CSC_IDENTITY_AUTO_DISCOVERY: \'false\'', 'CI must stay unsigned'],
     ['go-version-file: go.mod', 'CI must install the go.mod toolchain for the NSIS rebuild'],
-    ['GOTOOLCHAIN: local', 'windows-latest must rebuild zv with the installed 1.26.10, not auto-download'],
+    ['GOTOOLCHAIN: local', 'Windows runner must rebuild zv with the installed 1.26.10, not auto-download'],
     ['node desktop/scripts/seed-bundled-music.mjs', 'CI must fetch the gitignored Suno audio from the pinned music release'],
     ['pnpm --dir desktop run dist', 'must reuse the existing dist entrypoint'],
     ['FACEIT_API_KEY: ${{ secrets.FACEIT_API_KEY }}', 'CI must embed FACEIT in zv-orchestrator.exe'],
@@ -45,6 +46,7 @@ test('desktop release workflow is the unsigned windows-latest publisher', () => 
   }
 
   const forbidden = [
+    ['pull_request', 'self-hosted release workflow must never run on pull requests'],
     ['signtool', 'must not add Authenticode signing'],
     ['authenticode', 'must not add Authenticode signing'],
     ['electron-builder --publish', 'must not invent a second publish path'],
@@ -63,38 +65,49 @@ test('desktop release workflow is the unsigned windows-latest publisher', () => 
 });
 
 test('desktop release workflow checks, builds on windows and publishes in a separate job', () => {
-  assert.deepEqual(Object.keys(jobs), ['checks', 'windows-installer', 'publish']);
+  assert.deepEqual(Object.keys(jobs), ['checks-web', 'checks-windows', 'windows-installer', 'publish']);
 });
 
 test('a release publishes only after the checks pass', () => {
-  const checks = jobs.checks;
-  assert.match(checks, /contents: read/);
-  assert.doesNotMatch(checks, /contents: write/);
-  for (const command of ['go vet ./...', 'go test -short ./...', 'go run ./cmd/zv check']) {
-    assert.ok(checks.includes(command), `checks must run ${command}`);
+  const checksWeb = jobs['checks-web'];
+  const checksWindows = jobs['checks-windows'];
+  for (const [name, job] of [
+    ['checks-web', checksWeb],
+    ['checks-windows', checksWindows],
+  ]) {
+    assert.match(job, /contents: read/, `${name} must request read-only contents`);
+    assert.doesNotMatch(job, /contents: write/, `${name} must not request write contents`);
+    assert.ok(
+      job.includes("if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')"),
+      `${name} must only run on main or v* tags`,
+    );
   }
-  const scripts = {
+  for (const command of ['go vet ./...', 'go test -short ./...', 'go run ./cmd/zv check']) {
+    assert.ok(checksWindows.includes(command), `checks-windows must run ${command}`);
+  }
+  const webScripts = {
     web: ['typecheck', 'lint', 'test:unit', 'build'],
-    desktop: ['typecheck', 'lint', 'test:unit'],
     landing: ['typecheck', 'lint', 'build'],
     'mcp-apps': ['typecheck', 'lint', 'test:unit'],
   };
-  for (const [pkg, names] of Object.entries(scripts)) {
+  for (const [pkg, names] of Object.entries(webScripts)) {
     for (const script of names) {
-      assert.ok(checks.includes(`pnpm --dir ${pkg} run ${script}`), `checks must run ${pkg} ${script}`);
+      assert.ok(checksWeb.includes(`pnpm --dir ${pkg} run ${script}`), `checks-web must run ${pkg} ${script}`);
     }
   }
-  assert.ok(checks.includes('NEXT_PUBLIC_CLIPHUB_EDITION: web'), 'checks must build the ClipMind web edition');
-  assert.ok(checks.includes('mcp-apps/scripts/build.mjs --check'), 'checks must catch a stale embedded MCP App');
-  assert.match(jobs.publish, /needs: \[checks, windows-installer\]/);
+  for (const script of ['typecheck', 'lint', 'test:unit']) {
+    assert.ok(checksWindows.includes(`pnpm --dir desktop run ${script}`), `checks-windows must run desktop ${script}`);
+  }
+  assert.ok(checksWeb.includes('NEXT_PUBLIC_CLIPHUB_EDITION: web'), 'checks-web must build the ClipMind web edition');
+  assert.ok(checksWeb.includes('mcp-apps/scripts/build.mjs --check'), 'checks-web must catch a stale embedded MCP App');
+  assert.match(jobs.publish, /needs: \[checks-web, checks-windows, windows-installer\]/);
 });
 
-// An Ubuntu mirror outage blocked 5.19.0 twice, and its FFmpeg 6.1 was not the 8.1.2 Studio ships.
 test('the checks test the editor on Windows with the FFmpeg Studio installs', () => {
-  const checks = jobs.checks;
-  assert.match(checks, /runs-on: windows-latest/);
-  assert.ok(checks.includes('provisionRuntimeTools'), 'checks must install FFmpeg with Studio\'s pinned runtime tools');
-  assert.ok(checks.includes('GITHUB_PATH'), 'the Go tests find ffmpeg and ffprobe on PATH');
+  const checksWindows = jobs['checks-windows'];
+  assert.match(checksWindows, /runs-on:.*windows-latest.*self-hosted.*Windows/);
+  assert.ok(checksWindows.includes('provisionRuntimeTools'), 'checks-windows must install FFmpeg with Studio\'s pinned runtime tools');
+  assert.ok(checksWindows.includes('GITHUB_PATH'), 'the Go tests find ffmpeg and ffprobe on PATH');
   assert.doesNotMatch(workflow, /apt-get|choco |winget /, 'no tool may come from a package mirror');
 });
 

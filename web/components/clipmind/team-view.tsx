@@ -172,7 +172,7 @@ export function TeamView(): ReactNode {
           <Field label="Nuevo espacio" className="max-w-xs">
             {(control) => <Input {...control} value={newName} maxLength={80} onChange={(event) => setNewName(event.target.value)} required />}
           </Field>
-          <Button type="submit" variant="outline" disabled={busy} loading={isPending('create')}>
+          <Button type="submit" variant="outline" disabled={busy || newName.trim() === ''} loading={isPending('create')}>
             Crear
           </Button>
         </form>
@@ -252,7 +252,7 @@ export function TeamView(): ReactNode {
               <Field label="Correo" className="max-w-xs">
                 {(control) => <Input {...control} type="email" value={invite} onChange={(event) => setInvite(event.target.value)} required />}
               </Field>
-              <Button type="submit" variant="outline" disabled={busy} loading={isPending('invite')}>
+              <Button type="submit" variant="outline" disabled={busy || invite.trim() === ''} loading={isPending('invite')}>
                 Enviar invitación
               </Button>
             </form>
@@ -306,30 +306,38 @@ export function TeamView(): ReactNode {
                 <Field label="Nombre" className="max-w-xs">
                   {(control) => <Input {...control} value={rename} maxLength={80} onChange={(event) => setRename(event.target.value)} required />}
                 </Field>
-                <Button type="submit" variant="outline" disabled={busy || rename.trim() === workspace.name} loading={isPending('rename')}>
+                <Button type="submit" variant="outline" disabled={busy || rename.trim() === '' || rename.trim() === workspace.name} loading={isPending('rename')}>
                   Renombrar
                 </Button>
               </form>
-              <div>
-                <ConfirmDialog
-                  title={`¿Borrar ${workspace.name}?`}
-                  description="Se borran todas sus partidas y análisis para todos los miembros. No se puede deshacer."
-                  confirmLabel="Borrar el espacio"
-                  pendingLabel="Borrando…"
-                  onConfirm={() =>
-                    run({
-                      action: 'delete',
-                      call: () => cm(`workspaces/${workspace.id}`, { method: 'DELETE', parse: isDone }),
-                      done: `${workspace.name} borrado.`,
-                      after: () => router.refresh(),
-                    })
-                  }
-                  trigger={
-                    <Button type="button" variant="destructive" disabled={busy}>
-                      Borrar el espacio
-                    </Button>
-                  }
-                />
+              <div className="mt-2 flex flex-col gap-3 rounded-md border border-destructive/35 bg-destructive/5 p-4">
+                <div className="flex flex-col gap-1">
+                  <h3 className="text-body-sm font-semibold text-fg-1">Zona peligrosa</h3>
+                  <p className="text-body-sm text-fg-2">
+                    Borrar este espacio elimina sus partidas, libreta e informes para todos los miembros. Esta acción no se puede deshacer.
+                  </p>
+                </div>
+                <div>
+                  <ConfirmDialog
+                    title={`¿Borrar ${workspace.name}?`}
+                    description="Se borran todas sus partidas y análisis para todos los miembros. No se puede deshacer."
+                    confirmLabel="Borrar el espacio"
+                    pendingLabel="Borrando…"
+                    onConfirm={() =>
+                      run({
+                        action: 'delete',
+                        call: () => cm(`workspaces/${workspace.id}`, { method: 'DELETE', parse: isDone }),
+                        done: `${workspace.name} borrado.`,
+                        after: () => router.refresh(),
+                      })
+                    }
+                    trigger={
+                      <Button type="button" variant="destructive" disabled={busy}>
+                        Borrar el espacio
+                      </Button>
+                    }
+                  />
+                </div>
               </div>
             </div>
           ) : null}

@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { streamsApi, type StreamEditPlan, type StreamJob, type StreamRenderState } from '@/lib/api/streams';
+import { streamVariantMeta, streamsApi, type StreamEditPlan, type StreamJob, type StreamRenderState } from '@/lib/api/streams';
 import type { StreamShort } from '@/lib/streams/groups';
 import { formatStreamClock } from '@/lib/streams/plan';
 import { StageMonitor } from '@/components/ds/stage-monitor';
@@ -19,6 +19,7 @@ export function StreamResultsStep({
   hasRender,
   stale,
   variantLabel,
+  landscape,
   selectedClipId,
   onSelect,
   onPreviewOpenChange,
@@ -31,12 +32,13 @@ export function StreamResultsStep({
   hasRender: boolean;
   stale: boolean;
   variantLabel: string;
+  landscape: boolean;
   selectedClipId: string | undefined;
   onSelect: (clipId: string) => void;
   onPreviewOpenChange?: (open: boolean) => void;
 }): ReactNode {
   if (stage === 'rendering') {
-    return <StreamRenderStage shorts={shorts} renderState={renderState} variantLabel={variantLabel} />;
+    return <StreamRenderStage shorts={shorts} renderState={renderState} variantLabel={variantLabel} landscape={landscape} />;
   }
   if (renderedPlan && hasRender) {
     return (
@@ -69,12 +71,13 @@ export function StreamResultVideo({
   posterUrl?: string;
   previewDialogOpen?: boolean;
 }): ReactNode {
+  const { landscape } = streamVariantMeta(renderedPlan.variant);
   return (
     <StageMonitor
-      aspect="9:16"
+      aspect={landscape ? '16:9' : '9:16'}
       interactiveTilt={false}
       title={title}
-      subtitle={`${formatStreamClock(video.duration_seconds ?? 0)} · 1080 × 1920`}
+      subtitle={`${formatStreamClock(video.duration_seconds ?? 0)} · ${landscape ? '1920 × 1080' : '1080 × 1920'}`}
       className="mx-auto w-full max-w-sm"
     >
       {previewDialogOpen ? (

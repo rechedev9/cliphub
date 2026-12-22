@@ -18,10 +18,14 @@ export function LanguageSettings(): ReactElement {
   const active = studioLanguage();
   const [selected, setSelected] = useState<Language>(active);
   const [ready, setReady] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     const bridge = getDesktopSettingsBridge();
-    if (!bridge?.setLanguage) return;
+    if (!bridge?.setLanguage) {
+      setUnavailable(true);
+      return;
+    }
     let live = true;
     void bridge.getAppInfo().then((info) => {
       if (live) setSelected(parseLanguage(info.language));
@@ -43,6 +47,16 @@ export function LanguageSettings(): ReactElement {
     }
   }
 
+  const needsRestart = selected !== active;
+  let statusText: string | null = null;
+  if (failed) {
+    statusText = studioText('No se pudo guardar el idioma.', 'Could not save the language.', 'Не удалось сохранить язык.', 'Não foi possível salvar o idioma.');
+  } else if (unavailable) {
+    statusText = studioText('El cambio de idioma está disponible desde la app de escritorio.', 'Language switching is available from the desktop app.', 'Смена языка доступна в настольном приложении.', 'A troca de idioma está disponível no app para desktop.');
+  } else if (needsRestart) {
+    statusText = restart[selected];
+  }
+
   return (
     <SettingsSection id="language" title={studioText('Idioma', 'Language', 'Язык', 'Idioma')}
       description={studioText('Idioma de {0} en este PC.', '{0} language on this PC.', 'Язык {0} на этом компьютере.', 'Idioma do {0} neste PC.', PRODUCT_NAME)}>
@@ -52,9 +66,11 @@ export function LanguageSettings(): ReactElement {
           <ToggleGroupItem key={code} value={code} lang={code}>{name}</ToggleGroupItem>
         ))}
       </ToggleGroup>
-      <p role="status" lang={failed ? active : selected} className="text-body-sm text-fg-2">
-        {failed ? studioText('No se pudo guardar el idioma.', 'Could not save the language.', 'Не удалось сохранить язык.', 'Não foi possível salvar o idioma.') : restart[selected]}
-      </p>
+      {statusText ? (
+        <p role="status" lang={failed || unavailable ? active : selected} className="text-body-sm text-fg-2">
+          {statusText}
+        </p>
+      ) : null}
     </SettingsSection>
   );
 }

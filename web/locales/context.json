@@ -3,6 +3,7 @@
   "components/matches/library-match-record.tsx::Resumen": ["Overview", "Обзор", "Visão geral"],
   "components/matches/round-table.tsx::en": ["in", "за", "em"],
   "components/metrics/match-players-table.tsx::Apertura": ["Opening duel", "Первая дуэль", "Duelo de abertura"],
+  "components/produce/cinematic-planner.tsx::Media": ["Medium", "Средняя", "Média"],
   "components/produce/demo-flow.tsx::Lista": ["Ready", "Готово", "Pronta"],
   "components/stratbook/play-record.tsx::Resumen": ["Overview", "Обзор", "Visão geral"],
   "components/streams/detected-plays.tsx::Baja": ["Low", "Низкая", "Baixa"],

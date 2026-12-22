@@ -71,7 +71,10 @@
     setpts=PTS-STARTPTS+14.859/TB[img1]
     [vimg0][img1]overlay=x=0:y=0:format=yuv420:eof_action=pass:repeatlast=0:enable='between(t\,14.859\,17.859)'[vimages]
     [vimages]format=yuv420p[v]
-    [gamea]loudnorm=I=-16:TP=-1.5:LRA=11[a]
+    [gamea]loudnorm=I=-16:TP=-1.5:LRA=11
+    aresample=48000
+    atrim=end_sample=857600
+    asetpts=N/SR/TB[a]
   -map
   [v]
   -map

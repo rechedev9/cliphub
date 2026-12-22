@@ -43,6 +43,7 @@ import { HubLayout } from '@/components/ds/hub-layout';
 import { SectionHeader } from '@/components/ds/section-header';
 import { SegmentedControl, type SegmentedOption } from '@/components/ds/segmented-control';
 import { Surface } from '@/components/ds/surface';
+import { Switch } from '@/components/ds/switch';
 
 const ARCHIVO: CountNoun = { one: 'archivo', many: 'archivos', feminine: false };
 const GROUP_PREVIEW_ROWS = 6;
@@ -154,7 +155,6 @@ export function StorageFilesScreen({ children }: { children?: ReactNode }): Reac
           studioDemosBytes={studioDemosTotal}
           studioDemosCount={files.studioDemos.length}
           capturesBytes={capturesTotal}
-          scanning={scanning}
         />
 
         <div className="flex flex-wrap gap-x-6 gap-y-1 text-[13px] text-(--sp-ink-2)">
@@ -250,7 +250,6 @@ function StorageBreakdownCard({
   studioDemosBytes,
   studioDemosCount,
   capturesBytes,
-  scanning,
 }: {
   demosBytes: number;
   demosCount: number;
@@ -260,7 +259,6 @@ function StorageBreakdownCard({
   studioDemosBytes: number;
   studioDemosCount: number;
   capturesBytes: number;
-  scanning: boolean;
 }): ReactNode {
   const total = demosBytes + videosBytes + studioDemosBytes + capturesBytes;
   const pct = (bytes: number): number => (total > 0 ? Math.max(bytes > 0 ? 2 : 0, (bytes / total) * 100) : 0);
@@ -305,7 +303,6 @@ function StorageBreakdownCard({
             {demosPending && total === 0 ? 'Calculando…' : formatBytes(total)}
           </p>
         </div>
-        {scanning ? <Badge tone="neutral">Escaneando discos</Badge> : null}
       </div>
 
       <div
@@ -445,10 +442,16 @@ function ReadyBody({
 
   return (
     <div className="flex flex-col gap-6">
-      <label className="flex items-center gap-2 text-[13px] text-(--sp-ink-2)">
-        <input type="checkbox" checked={largest} onChange={(event) => setLargest(event.target.checked)} />
-        Archivos más grandes primero en cada grupo
-      </label>
+      <div className="flex items-center gap-2.5 text-[13px] text-(--sp-ink-2)">
+        <Switch
+          checked={largest}
+          onCheckedChange={setLargest}
+          aria-labelledby="storage-sort-largest-label"
+        />
+        <span id="storage-sort-largest-label" className="cursor-pointer select-none" onClick={() => setLargest((prev) => !prev)}>
+          Archivos más grandes primero en cada grupo
+        </span>
+      </div>
       {showDemos ? (
         <Surface level="z2" radius="card" className="flex flex-col gap-4 p-5">
           <SectionHeader

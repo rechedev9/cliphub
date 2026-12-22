@@ -806,7 +806,7 @@ func TestBuildFFmpegCommandForCompilationShort(t *testing.T) {
 		"overlay=x=W-w-34:y=1010:format=yuv420:eof_action=pass:repeatlast=0:enable='between(t\\,0.000\\,1.500)'[vimages]",
 		"[vimages]format=yuv420p[v]",
 		"amix=inputs=2:duration=first:dropout_transition=0:normalize=0",
-		"loudnorm=I=-16:TP=-1.5:LRA=11[a]",
+		"loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,atrim=end_sample=360000,asetpts=N/SR/TB[a]",
 	} {
 		if !strings.Contains(filter, want) {
 			t.Fatalf("compilation filter missing %q:\n%s", want, filter)

@@ -14,6 +14,7 @@ export type SegmentedControlProps<T extends string> = {
   options: readonly SegmentedOption<T>[];
   'aria-label': string;
   size?: 'sm' | 'md';
+  fullWidth?: boolean;
   className?: string;
 };
 
@@ -23,6 +24,7 @@ export function SegmentedControl<T extends string>({
   options,
   'aria-label': ariaLabel,
   size = 'md',
+  fullWidth = false,
   className,
 }: SegmentedControlProps<T>): ReactElement {
   return (
@@ -31,7 +33,8 @@ export function SegmentedControl<T extends string>({
       aria-label={ariaLabel}
       data-slot="ds-segmented"
       className={cn(
-        'inline-flex items-center gap-0.5 rounded-[var(--sp-radius-control)] border border-(--sp-hairline) bg-(--sp-surface-shell) p-0.5',
+        'items-center gap-0.5 rounded-[var(--sp-radius-control)] border border-(--sp-hairline) bg-(--sp-surface-shell) p-0.5',
+        fullWidth ? 'flex w-full' : 'inline-flex',
         className,
       )}
     >
@@ -47,6 +50,7 @@ export function SegmentedControl<T extends string>({
             onClick={() => onValueChange(option.value)}
             className={cn(
               'inline-flex items-center justify-center gap-1.5 rounded-[calc(var(--sp-radius-control)-2px)] font-medium whitespace-nowrap transition-colors duration-150',
+              fullWidth && 'flex-1',
               size === 'sm' ? 'h-6 px-2.5 text-xs' : 'h-7 px-3 text-[13px]',
               selected
                 ? 'bg-(--sp-surface-elevated) text-(--sp-ink-1) shadow-(--sp-rim-light-subtle)'

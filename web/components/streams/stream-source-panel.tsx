@@ -16,7 +16,7 @@ export type StreamImportError = { source: 'url' | 'file'; message: string };
 const KIND_COPY: Record<StreamSourceKind, { placeholder: string; result: string }> = {
   clip: {
     placeholder: 'Pega el enlace de un clip de Twitch, YouTube o Kick',
-    result: 'Un vídeo corto: lo pasas a vertical, ajustas la cámara y lo exportas como un Short.',
+    result: 'Un vídeo corto: lo pasas a vertical, eliges el aspecto y lo exportas como un Short.',
   },
   vod: {
     placeholder: 'Pega el enlace del VOD de Twitch, YouTube o Kick',
@@ -71,6 +71,7 @@ export function StreamSourcePanel({
         </span>
         <SegmentedControl
           aria-label="Qué vas a importar"
+          fullWidth
           value={sourceKind}
           onValueChange={(next) => onSourceKindChange(next)}
           options={[

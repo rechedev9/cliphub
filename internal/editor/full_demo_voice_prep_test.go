@@ -3,12 +3,15 @@ package editor
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -114,6 +117,40 @@ func TestFullDemoVoicePrepAcceptsANearSilentTeamTrack(t *testing.T) {
 	}
 	if prepared[0].Measurement.Status != "silent" || prepared[0].GainDB != 0 {
 		t.Fatalf("near-silent team voice = %s at %v dB, want silent at unity gain", prepared[0].Measurement.Status, prepared[0].GainDB)
+	}
+}
+
+func TestFullDemoVoicePrepAcceptsAnUngatedTeamTrackWithAnAudibleClick(t *testing.T) {
+	mediaTest(t)
+	ffmpeg := fullDemoTestFFmpeg(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	dir := t.TempDir()
+	source := filepath.Join(dir, "team-voice.opus")
+	command := []string{ffmpeg, "-y", "-v", "error", "-f", "lavfi", "-i", "aevalsrc='if(lt(t\\,0.003)\\,0.003*sin(2*PI*1000*t)\\,0)':s=48000:d=3", "-ac", "1", "-c:a", "libopus", "-b:a", "32k", source}
+	if _, err := runFFmpegOutput(ctx, command, "voice fixture"); err != nil {
+		t.Fatal(err)
+	}
+	probe := []string{ffmpeg, "-hide_banner", "-nostats", "-v", "info", "-i", source, "-map", "0:a:0", "-vn", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-"}
+	output, err := runFFmpegOutput(ctx, probe, "voice fixture probe")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var raw map[string]string
+	if err := json.Unmarshal([]byte(output[strings.LastIndex(output, "{"):strings.LastIndex(output, "}")+1]), &raw); err != nil {
+		t.Fatal(err)
+	}
+	peak, err := strconv.ParseFloat(raw["input_tp"], 64)
+	if raw["input_i"] != "-inf" || err != nil || peak < silentPeakDBTP {
+		t.Fatalf("fixture input_i=%s input_tp=%s, want no gated loudness with a peak at or above %d dBTP", raw["input_i"], raw["input_tp"], silentPeakDBTP)
+	}
+	inputs := []fullDemoVoiceInput{{Path: source, StorageKey: "team/voice-0"}}
+	prepared, err := prepareFullDemoVoiceTracks(ctx, ffmpeg, dir, inputs, recapplan.DefaultOptions().Audio, 3, nil, 1)
+	if err != nil {
+		t.Fatalf("ungated team voice failed the render: %v", err)
+	}
+	if prepared[0].Measurement.Status != "silent" || prepared[0].GainDB != 0 {
+		t.Fatalf("ungated team voice = %s at %v dB, want silent at unity gain", prepared[0].Measurement.Status, prepared[0].GainDB)
 	}
 }
 

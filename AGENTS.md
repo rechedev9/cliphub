@@ -98,21 +98,40 @@ it. [ClipMind and the VPS](.claude/rules/clipmind.md).
 - A few Full Demo editor tests depend on the FFmpeg version; Studio ships FFmpeg 8.1.2.
   [Render and the editor](.claude/rules/render-editor.md).
 
-## Branch review
+## Pull request review
 
-After the final commit, read the shared `~/.agents/skills/autoreview/SKILL.md`. From the branch
-checkout, fetch the PR base and run the independent review. For a different base, replace
-`main` in both commands.
+Claude reviews and merges its own PRs. `/verify` has already shown that each commit works;
+this step looks for what it breaks.
 
-```powershell
-git fetch origin main
-if ($LASTEXITCODE -ne 0) { throw "Could not refresh the PR base" }
-python "$HOME/.agents/skills/autoreview/scripts/autoreview" --engine codex --codex-speed default --mode branch --base origin/main --max-priority P2 --source-context-file AGENTS.md
-```
+1. Push the branch, open the PR and run `git fetch origin`. If the PR fixes a security hole that is
+   already in a release, ask the owner before the first push: the push makes it public.
+2. Start a new subagent, never a fork, and give it only the PR number and this task: run
+   `/code-review high <PR number>` with the Skill tool and return the findings. Run from the author
+   session, the review can load there and repeat the author's assumptions.
+3. When the diff touches sign-in, sessions, secrets, the local request guard, workspace sync, the
+   updater or the release workflow, run `/security-review` on the branch too.
+4. Check each finding against the code. Fix the confirmed ones in a commit that goes through
+   `/verify`, and write on the PR what was found and fixed, or why a finding was dismissed.
+5. The repository is public, so never write a security finding on the PR and never pass `--comment`,
+   which posts every finding. Tell the owner in the session, and wait for their answer before you
+   push the fix when the hole is already in a release.
+6. When every finding is fixed or answered, run `git fetch origin`, bring the branch up to date with
+   `origin/main` and pass the full checks of [Build and check](#build-and-check) on the last commit.
+   Reuse a passing result when its inputs did not change.
+7. Merge that exact commit with `gh pr merge <PR number> --squash --match-head-commit <commit>`. In a
+   cloud session, where `gh pr` fails, use
+   `gh api -X PUT repos/<owner>/<repo>/pulls/<PR number>/merge -f merge_method=squash -f sha=<commit>`.
 
-Check findings against the code, fix confirmed defects and rerun affected checks. Each fix
-commit follows the usual staged checks. Report the range actually reviewed and any remaining
-findings or gaps. Only `scoped-clean` clears the reviewed range at the requested priorities.
+One round is enough: later commits may only fix its findings or bring in `main`, and a fix that
+changes the design needs a new review. Report the merged commit and what the review found.
+
+Ask the owner before you merge, and wait for a yes in the session, when the PR:
+
+- changes or deletes stored data in a migration;
+- fixes a security hole that is already in a release;
+- loosens this section, `/verify`, the hooks or the permissions in `.claude/`.
+
+Publishing a release or pushing a tag always needs the owner's yes too.
 
 ## Golden rules
 
@@ -128,8 +147,8 @@ Each rule names what enforces it. "Review only" means nothing fails when an agen
 | A store method lands in SQLite and memory with a shared contract test. [SQLite store](.claude/rules/store-sqlite.md) | Contract tests in `internal/store` |
 | No new e2e suites, verification scripts, evidence folders or reports; the one test to extend is the `internal/pipeline` golden test. The `cmd/zv/*_e2e_test.go` CLI tests and the smoke and capture-lab scripts under `scripts/` are older than this rule: do not add siblings to them. [Render and the editor](.claude/rules/render-editor.md) | Review only |
 | No CI on pushes or pull requests; the full Go suite runs locally before a PR and a release. [Release](.claude/rules/release.md) | Review only |
-| Before each commit, invoke [`/post-work-review`](.claude/skills/post-work-review/SKILL.md) with the Skill tool to check the staged files and record the tree. | With `CLAUDECODE` set, `.githooks/pre-commit` rejects a missing or mismatched tree ID. The `SessionStart` hook in `.claude/settings.json` sets `core.hooksPath`. |
-| Before opening a PR, run [Autoreview](#branch-review) once on the committed branch for bugs, regressions and security issues through P2. | Review only |
+| Before each commit, invoke [`/verify`](.claude/skills/verify/SKILL.md) with the Skill tool to check the staged change, run it when behavior changes and record the tree. | With `CLAUDECODE` set, `.githooks/pre-commit` rejects a missing or mismatched tree ID. The `SessionStart` hook in `.claude/settings.json` sets `core.hooksPath`. |
+| After opening a PR, run [`/code-review`](#pull-request-review) on it once, plus `/security-review` for sensitive areas, and fix or answer every finding before you merge. | Review only |
 | A user-visible change is checked by hand in a throwaway Studio profile, never the real `%APPDATA%\cliphub-studio` or the session's `cliphub-studio` MCP; the profile is deleted after. [Verify in Studio](.claude/skills/verify-in-studio/SKILL.md) | Review only |
 | The repository is public: `<user>` and `%APPDATA%`, never tokens, keys, support codes or `agent-session.json` contents | Review only |
 
@@ -154,8 +173,7 @@ Each rule names what enforces it. "Review only" means nothing fails when an agen
 - [Split a file](.claude/skills/split-file/SKILL.md): a file nears 1000 lines, or `TestGoFileLength` or `max-lines` fails.
 - [Update pipeline goldens](.claude/skills/update-golden/SKILL.md): `go test ./internal/pipeline` fails on a golden diff.
 - [Verify in Studio](.claude/skills/verify-in-studio/SKILL.md): run Studio from source and check a change by hand.
-- [Diff review](.claude/skills/diff-review/SKILL.md): review a branch, diff or PR. Read-only.
-- [Post-work review](.claude/skills/post-work-review/SKILL.md): run the applicable checks and record the staged tree for `.githooks/pre-commit`.
+- [Verify](.claude/skills/verify/SKILL.md): before each commit, run the applicable checks, try the change and record the staged tree for `.githooks/pre-commit`.
 - [Release check](.claude/skills/release-check/SKILL.md): full checks and a dry-run release workflow before a tag. It does not publish.
 
 ### Docs
@@ -189,6 +207,6 @@ Keep both in step with the PR body sections and with what `studio_status` return
 - When agents repeat a mistake, add a test or lint first. Write a rule only for what a check cannot catch.
 - A correction for a rule already in the Golden rules table, marked "Review only", is a repeat: turn it into a check in the same change. Drop a row once its mistake can no longer be written.
 - A rule states the invariant and names the test, linter or `docs/incidents.md` section behind it. It does not copy counts, lists or messages from the code.
-- A rule changes in the same PR as the code it describes. [Diff review](.claude/skills/diff-review/SKILL.md) checks it, and [Release check](.claude/skills/release-check/SKILL.md) rereads the rules before each release.
+- A rule changes in the same PR as the code it describes. [Verify](.claude/skills/verify/SKILL.md) checks it, and [Release check](.claude/skills/release-check/SKILL.md) rereads the rules before each release.
 - Each fact lives in one file; the others link to it.
 - A spec of a shipped feature is deleted once it ships; its still-true invariants move into the rule for that area.

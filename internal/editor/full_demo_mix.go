@@ -162,7 +162,7 @@ func prepareFullDemoVoiceTracks(ctx context.Context, ffmpeg, workDir string, voi
 		if voice.cached != nil {
 			measurement = *voice.cached
 		} else {
-			measured, err := measureLoudness(fullDemoTimingScope(ctx, "voice_analysis", index, -1, voiceDuration), ffmpeg, voice.Path, reference, filepath.Join(workDir, fmt.Sprintf("voice-%d-reference.txt", index)), voiceDuration, analysisProgress)
+			measured, err := measureLoudnessWith(fullDemoTimingScope(ctx, "voice_analysis", index, -1, voiceDuration), ffmpeg, voice.Path, reference, filepath.Join(workDir, fmt.Sprintf("voice-%d-reference.txt", index)), voiceDuration, analysisProgress, parseVoiceLoudnessMeasurement)
 			if err != nil {
 				return preparedFullDemoVoice{}, err
 			}

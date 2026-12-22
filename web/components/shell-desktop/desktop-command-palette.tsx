@@ -183,7 +183,7 @@ function PaletteDialog({ onClose }: { onClose: () => void }): ReactElement {
               setActive(0);
             }}
             onKeyDown={onKeyDown}
-            placeholder="Buscar acciones, borradores, demos, análisis…"
+            placeholder="Buscar acciones, borradores, vídeos o demos…"
             aria-label="Buscar en Studio"
             className="h-7 w-full min-w-0 bg-transparent text-[13px] text-(--sp-ink-1) placeholder:text-(--sp-ink-3) focus:outline-none"
           />

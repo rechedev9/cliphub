@@ -250,10 +250,10 @@ function DesktopCaptureSettings(): ReactNode {
           const found = Boolean(state?.accessible);
           const configured = Boolean(state?.configured);
           let badgeTone: 'success' | 'warning' | 'danger' = 'danger';
-          let badgeLabel = 'No encontrada';
+          let badgeLabel = 'No encontrado';
           if (found) {
             badgeTone = 'success';
-            badgeLabel = state?.source === 'env' ? 'Configurada' : 'Detectada';
+            badgeLabel = state?.source === 'env' ? 'Configurado' : 'Detectado';
           } else if (configured) {
             badgeTone = 'warning';
             badgeLabel = 'Falta';
@@ -265,7 +265,7 @@ function DesktopCaptureSettings(): ReactNode {
                 <Badge tone={badgeTone}>{badgeLabel}</Badge>
               </div>
               <p className="text-xs leading-relaxed text-(--sp-ink-2)">
-                {found ? 'Lista para usar.' : tool.help}
+                {found ? 'Listo para usar.' : tool.help}
               </p>
             </Surface>
           );
