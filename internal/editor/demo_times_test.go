@@ -202,3 +202,31 @@ func TestDemoTimesFollowTheFullDemoTimeline(t *testing.T) {
 		t.Fatalf("stretches = %q, want %q", got, want)
 	}
 }
+
+func TestDemoTimesNameEachPlayerOfASummary(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	recorded := testRecordingResult(dir)
+	recorded.Plan.Segments[1].Observe = &killplan.Target{SteamID64: "76561198000000002", NameInDemo: "teammate"}
+	result, err := Run(context.Background(), Config{
+		RecordingResultPath: writeRecordingResult(t, dir, recorded),
+		OutputDir:           filepath.Join(dir, "shorts"),
+		FFmpegPath:          filepath.Join(dir, "missing-ffmpeg"),
+		DryRun:              true,
+		CompileSegments:     true,
+	})
+	if err != nil {
+		t.Fatalf("Run dry-run error = %v", err)
+	}
+	times, err := BuildDemoTimes(result.Shorts[0], DemoFacts{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"play 0.000-8.000 r0 14157-14669 MartinezSa",
+		"play 8.000-11.433 r0 22186-22406 teammate",
+	}
+	if got := demoRows(times); !reflect.DeepEqual(got, want) {
+		t.Fatalf("stretches = %q, want %q", got, want)
+	}
+}
