@@ -160,7 +160,7 @@ export class RealApiClient implements ApiClient {
   private readonly seriesMatches = new Map<string, RosterMatch>();
   private readonly redrivenRevisions = new Map<string, RedrivenRevision>();
   private readonly driveLatch = new Map<string, { failureReason: string; retryAction: ReelAction }>();
-  private readonly asked = new Set<string>();
+  private readonly asked = new Map<string, number>();
   private readonly beatReads = new Map<string, Promise<unknown>>();
   private jobsListCache: ConditionalJSONCache<IndexedJob[]> | null = null;
   private readonly jobsRead = new RecentRead(() => this.fetchJobs(), { keepMs: 1000 });
@@ -569,7 +569,7 @@ export class RealApiClient implements ApiClient {
     if (!name) throw new Error('rendered video artifact is not available');
     const raw = await readJson<unknown>(
       await this.send((dp) => ({
-        url: dp.publishAssistantUrl(jobId, variant, name),
+        url: `${dp.publishAssistantUrl(jobId, variant, name)}${reel.artifactRevision ? `&revision=${reel.artifactRevision}` : ''}`,
         init: { cache: 'no-store' },
       })),
     );
@@ -719,6 +719,10 @@ export class RealApiClient implements ApiClient {
     const lote = intent ? { jobId: intent.jobId, variant: variantOf(intent) } : recovered;
     if (!lote) return;
     const names = await this.currentLoteNames({ jobId: lote.jobId, variant: lote.variant, id });
+    const card = this.reels.get(id) ?? recovered?.video;
+    if (names.length === 0 && card?.status === 'ready' && card.artifactRevision) {
+      throw new Error('Este Short es de un lote anterior. Borra la tarjeta entera en Mis vídeos.');
+    }
     const left = names.filter((other) => other !== name);
     const first = left[0];
     if (left.length === names.length) return;
@@ -816,7 +820,7 @@ export class RealApiClient implements ApiClient {
 
   /** An explicit user action grants a fresh automatic re-drive and lifts any latch. */
   private forgetDriveState(videoId: string): void {
-    this.asked.add(videoId);
+    this.asked.set(videoId, Date.now());
     this.captures.userActed(videoId);
     this.redrivenRevisions.delete(videoId);
     this.driveLatch.delete(videoId);
@@ -864,7 +868,7 @@ export class RealApiClient implements ApiClient {
     }
     this.jobGoneTicks.delete(intent.videoId);
     const current = await this.renderForReconcile(intent, job.status, prefetched);
-    const own = this.asked.has(intent.videoId) ? null : await this.ownRenders.find(intent, current);
+    const own = await this.ownRenders.find(intent, { current, since: this.asked.get(intent.videoId) });
     const render = own ?? current;
     if (own) {
       this.driveLatch.delete(intent.videoId);

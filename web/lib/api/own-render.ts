@@ -45,7 +45,7 @@ function versionRender(intent: ReelIntent, version: VideoVersion): RenderView {
     status: 'ready',
     videoName,
     videoNames: version.videos,
-    coverNames: videoName === undefined || editConfig?.coverStrategy === 'no-cover' ? [] : [videoName],
+    coverNames: editConfig?.coverStrategy === 'no-cover' ? [] : version.videos,
     artifactPrefix: `jobs/${intent.jobId}/renders/${variant}/revisions/${version.revision}`,
     segmentIds: version.segmentIds,
     editConfig,
@@ -56,13 +56,16 @@ function versionRender(intent: ReelIntent, version: VideoVersion): RenderView {
 export class OwnRenders {
   private readonly missed = new Map<string, string>();
 
-  async find(intent: ReelIntent, current: RenderView): Promise<RenderView | null> {
-    if (current.status === 'ready' && matchesIntent(intent, current)) return null;
-    const seen = `${current.status} ${current.artifactPrefix ?? ''}`;
+  async find(intent: ReelIntent, { current, since = 0 }: { current: RenderView; since?: number }): Promise<RenderView | null> {
+    if (matchesIntent(intent, current)) return null;
+    const seen = `${since} ${current.status} ${current.artifactPrefix ?? ''}`;
     if (this.missed.get(intent.videoId) === seen) return null;
     try {
       const versions = await listVideoVersions({ jobId: intent.jobId, variant: intent.variant ?? DEFAULT_VARIANT });
-      const own = versions.map((version) => versionRender(intent, version)).find((render) => matchesIntent(intent, render));
+      const own = versions
+        .filter((version) => Date.parse(version.createdAt) >= since)
+        .map((version) => versionRender(intent, version))
+        .find((render) => matchesIntent(intent, render));
       if (own) return own;
       this.missed.set(intent.videoId, seen);
       return null;
@@ -87,6 +90,7 @@ function errorCode(error: unknown): unknown {
 export async function deleteSupersededRender(target: RenderTarget, video: Video | undefined, current: RenderView): Promise<boolean> {
   if (video?.status !== 'ready' || video.changePending || !video.artifactRevision) return false;
   if (renderRevisionFromPrefix(current.artifactPrefix, target.jobId, target.variant) === video.artifactRevision) return false;
+  if (currentVideoNames(current, { jobId: target.jobId, id: video.id }).length > 0) return false;
   try {
     await deleteVideoVersion({ ...target, revision: video.artifactRevision });
     return true;

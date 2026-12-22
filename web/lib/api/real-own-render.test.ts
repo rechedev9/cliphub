@@ -12,7 +12,7 @@ const OLD = { revision: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', plays: ['seg-013
 const NEW = { revision: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', plays: ['seg-001', 'seg-007'] };
 const RENDER_URL = `/api/demos/${JOB}/renders/${DEFAULT_VARIANT}`;
 
-type Render = { revision: string; plays: string[] };
+type Render = { revision: string; plays: string[]; createdAt?: string };
 type Disk = { renders: Render[]; current: Render; status?: string };
 type Seedable = { intents: Map<string, ReelIntent>; reels: Map<string, Video>; driveLatch: Map<string, AdmissionFailure> };
 
@@ -38,7 +38,7 @@ function fakeStudio(disk: Disk): { calls: string[]; restore: () => void } {
     }
     if (method === 'GET' && url === `${RENDER_URL}/versions`) {
       return json({ versions: disk.renders.map((render) => ({
-        revision: render.revision, created_at: '2026-12-22T18:40:00Z', current: render === disk.current,
+        revision: render.revision, created_at: render.createdAt ?? '2026-12-22T18:40:00Z', current: render === disk.current,
         videos: ['demo-compilation'], segment_ids: render.plays, edit,
       })) });
     }
@@ -167,6 +167,56 @@ test('Borrar on the card of the newest render still works while the match render
     disk.status = 'rendering';
     await client.deleteVideo(newer);
     assert.deepEqual(disk.renders, [OLD]);
+  } finally { fake.restore(); }
+});
+
+test('Borrar on a card whose plays were rendered again removes the video on show, not an older copy', async () => {
+  const again = { revision: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', plays: NEW.plays };
+  const disk: Disk = { renders: [NEW], current: NEW };
+  const fake = fakeStudio(disk);
+  try {
+    const client = new RealApiClient();
+    const id = seedCard(client, NEW.plays);
+    await client.listVideos();
+    disk.renders = [again, NEW];
+    disk.current = again;
+    await client.deleteVideo(id);
+    assert.deepEqual(disk.renders, [NEW]);
+  } finally { fake.restore(); }
+});
+
+test('a card asked for in this session finds its render after a newer one replaced it unseen', async () => {
+  const made = { revision: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', plays: OLD.plays, createdAt: '2999-01-01T00:00:00Z' };
+  const fake = fakeStudio({ renders: [NEW, made], current: NEW });
+  try {
+    const client = new RealApiClient();
+    const id = seedCard(client, made.plays);
+    (client as unknown as { asked: Map<string, number> }).asked.set(id, Date.now());
+    await client.listVideos();
+    assert.equal((await client.getVideo(id))?.downloadUrl, mp4(made));
+    assert.deepEqual(fake.calls.filter((call) => call.startsWith('POST')), []);
+  } finally { fake.restore(); }
+});
+
+test('a reload keeps a card on its own render while that same render runs again', async () => {
+  const running = { revision: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', plays: OLD.plays };
+  const fake = fakeStudio({ renders: [running, OLD], current: running, status: 'rendering' });
+  try {
+    const client = new RealApiClient();
+    const id = seedCard(client, OLD.plays);
+    await client.listVideos();
+    assert.equal((await client.getVideo(id))?.status, 'composing');
+  } finally { fake.restore(); }
+});
+
+test('deleting one Short of an older batch says to delete the whole card', async () => {
+  const fake = fakeStudio({ renders: [NEW, OLD], current: NEW });
+  try {
+    const client = new RealApiClient();
+    const id = seedCard(client, OLD.plays);
+    await client.listVideos();
+    await assert.rejects(client.deleteLoteShort(id, 'demo-compilation'), /lote anterior/);
+    assert.deepEqual(fake.calls.filter((call) => call.startsWith('DELETE')), []);
   } finally { fake.restore(); }
 });
 
