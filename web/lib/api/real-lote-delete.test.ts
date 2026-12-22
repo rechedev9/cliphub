@@ -136,6 +136,36 @@ test('Borrar on a Short that is not part of a lote deletes only its video', asyn
 
 const LOTE_TITLE = 'Auto-Shorts: 3 Shorts - Viral';
 
+test('after reload an older Short cannot delete the current selection', async () => {
+  const disk: Disk = { videos: ['seg-002'], segmentIds: ['seg-002'], separateShorts: false };
+  const fake = diskFetch(disk);
+  try {
+    const client = new RealApiClient();
+    const old = `${JOB}__seg-001`;
+    const current = `${JOB}__seg-002`;
+    seedIntent(client, { id: old, segmentIds: ['seg-001'], separateShorts: false });
+    seedIntent(client, { id: current, segmentIds: ['seg-002'], separateShorts: false });
+    await client.deleteVideo(old);
+    assert.deepEqual(fake.deletes, []);
+    assert.deepEqual(disk.videos, ['seg-002']);
+    assert.ok(await client.getVideo(current));
+    await client.deleteVideo(current);
+    assert.deepEqual(fake.deletes, ['seg-002']);
+  } finally { fake.restore(); }
+});
+
+test('deleting a single Short leaves a newer batch with the same selection intact', async () => {
+  const disk: Disk = { videos: [...LOTE], segmentIds: LOTE, separateShorts: true };
+  const fake = diskFetch(disk);
+  try {
+    const client = new RealApiClient();
+    const id = `${JOB}__${LOTE.join('_')}`;
+    seedIntent(client, { id, segmentIds: LOTE, separateShorts: false });
+    await client.deleteVideo(id);
+    assert.deepEqual(fake.deletes, []);
+  } finally { fake.restore(); }
+});
+
 test('Borrar on one Short of a lote deletes only that Short and the card counts the ones left', async () => {
   const disk: Disk = { videos: [...LOTE], segmentIds: LOTE, separateShorts: true };
   const fake = diskFetch(disk);

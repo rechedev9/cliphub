@@ -30,6 +30,9 @@ func TestMain(m *testing.M) {
 	if words, ok := os.LookupEnv(fakeNemoEnv); ok && len(os.Args) > 1 && os.Args[1] == "transcribe" {
 		os.Exit(fakeNemo(words))
 	}
+	if texts, ok := os.LookupEnv(fakeWhisperEnv); ok && slices.Contains(os.Args, "-oj") {
+		os.Exit(fakeWhisper(texts))
+	}
 	os.Exit(m.Run())
 }
 
