@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import { Tooltip as TooltipPrimitive } from 'radix-ui';
 import { SIDEBAR_COOKIE_MAX_AGE, SIDEBAR_COOKIE_NAME } from '@/components/shell/shell-cookies';
 import { RouteFrame } from '@/components/shell/route-frame';
 import { DesktopSidebar } from './desktop-sidebar';
@@ -46,17 +47,19 @@ export function DesktopShell({ defaultSidebarOpen, children }: DesktopShellProps
   }, [toggleSidebar]);
 
   return (
-    <div data-slot="desktop-shell" className="flex min-h-dvh w-full bg-(--sp-canvas) text-(--sp-ink-1)">
-      <div className="sticky top-0 h-dvh shrink-0 print:hidden">
-        <DesktopSidebar collapsed={collapsed} />
-      </div>
+    <TooltipPrimitive.Provider delayDuration={0}>
+      <div data-slot="desktop-shell" className="flex min-h-dvh w-full bg-(--sp-canvas) text-(--sp-ink-1)">
+        <div className="sticky top-0 h-dvh shrink-0 print:hidden">
+          <DesktopSidebar collapsed={collapsed} />
+        </div>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <DesktopTopbar onToggleSidebar={toggleSidebar} />
-        <main className="@container/content mr-auto w-full max-w-[1440px] flex-1 px-(--shell-gutter) py-5 [&:has([data-produce-workspace])]:max-w-none [&:has([data-produce-workspace])]:px-6 [&:has([data-produce-workspace])]:py-4">
-          <RouteFrame>{children}</RouteFrame>
-        </main>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <DesktopTopbar onToggleSidebar={toggleSidebar} />
+          <main className="@container/content mr-auto w-full max-w-[1440px] flex-1 px-(--shell-gutter) py-5 [&:has([data-produce-workspace])]:max-w-none [&:has([data-produce-workspace])]:px-6 [&:has([data-produce-workspace])]:py-4">
+            <RouteFrame>{children}</RouteFrame>
+          </main>
+        </div>
       </div>
-    </div>
+    </TooltipPrimitive.Provider>
   );
 }

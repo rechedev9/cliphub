@@ -1,7 +1,7 @@
 'use client';
 
 import { Download } from 'lucide-react';
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { customHudTheme } from '@/lib/custom-hud';
 import { humanErrorText } from '@/lib/human-error';
 import { OWN_HUD_PREFIX, fullDemoHudGallery } from '@/lib/hud-gallery';
@@ -25,6 +25,7 @@ import {
   type UserHudTheme,
 } from '@/lib/hud-themes';
 import { cn } from '@/lib/utils';
+import { useLateFailure } from '@/hooks/use-late-failure';
 import { Button } from '@/components/ds/button';
 import { ConfirmDialog } from '@/components/ds/confirm-dialog';
 import { Input } from '@/components/ds/input';
@@ -41,25 +42,34 @@ import {
 export function HudThemePicker({
   base,
   style,
+  editingId,
+  onEditingId: setEditingId,
   backdrop,
   onSelect,
 }: {
   base: string;
   style?: HudStyle;
+  editingId: string | null;
+  onEditingId: (id: string | null) => void;
   backdrop: ReactNode;
   onSelect: (base: string, style?: HudStyle) => void;
 }): ReactNode {
-  const [themes, setThemes] = useState<UserHudTheme[]>([]);
+  const [saved, setSaved] = useState<UserHudTheme[] | null>(null);
+  const themes = saved ?? [];
+  const setThemes = (update: (list: UserHudTheme[]) => UserHudTheme[]): void => setSaved((list) => update(list ?? []));
   const [max, setMax] = useState(10);
-  const [editingId, setEditingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: 'error' | 'info'; text: string } | null>(null);
+  const showFailure = useCallback((text: string) => setMessage({ tone: 'error', text }), []);
+  const fail = useLateFailure(showFailure);
+  const mounted = useRef(false);
 
   useEffect(() => {
+    mounted.current = true;
     const controller = new AbortController();
     listHudThemes(controller.signal)
       .then((list) => {
-        setThemes(list.themes);
+        setSaved(list.themes);
         setMax(list.max);
       })
       .catch((failure: unknown) => {
@@ -67,7 +77,10 @@ export function HudThemePicker({
           setMessage({ tone: 'error', text: humanErrorText({ error: failure, lead: 'No se pudieron leer tus temas.' }) });
         }
       });
-    return () => controller.abort();
+    return () => {
+      mounted.current = false;
+      controller.abort();
+    };
   }, []);
 
   const { items, editing } = fullDemoHudGallery({ base, style, themes, editingId });
@@ -87,7 +100,7 @@ export function HudThemePicker({
     try {
       await action();
     } catch (failure) {
-      setMessage({ tone: 'error', text: humanErrorText({ error: failure, lead }) });
+      fail(humanErrorText({ error: failure, lead }));
     } finally {
       setBusy(false);
     }
@@ -96,6 +109,7 @@ export function HudThemePicker({
   const duplicate = (): Promise<void> =>
     run('No se pudo duplicar el tema.', async () => {
       const created = await createHudTheme(base, duplicateStyle(base, style));
+      if (!mounted.current) return;
       setThemes((list) => [...list, created]);
       setEditingId(created.id);
       onSelect(created.base, hudStyleOf(created));
@@ -114,6 +128,7 @@ export function HudThemePicker({
     run('No se pudo borrar el tema.', async () => {
       if (!editing) return;
       await deleteHudTheme(editing.id);
+      if (!mounted.current) return;
       setThemes((list) => list.filter((theme) => theme.id !== editing.id));
       setEditingId(null);
       onSelect(editing.base);
@@ -149,6 +164,7 @@ export function HudThemePicker({
     });
 
   function applyInstalledTheme(created: UserHudTheme, text: string): void {
+    if (!mounted.current) return;
     setThemes((list) => [...list, created]);
     setEditingId(created.id);
     onSelect(created.base, hudStyleOf(created));
@@ -190,7 +206,7 @@ export function HudThemePicker({
           }}
         />
       ) : null}
-      {style && !editing ? (
+      {style && !editing && saved !== null ? (
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <p className="text-xs text-(--sp-ink-2)">Este plan usa el tema {style.name}, que ya no está entre tus temas guardados.</p>
           <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => onSelect(base)}>
@@ -358,7 +374,6 @@ export function HudCompositionSwitches({
   const on = SWITCHES.filter((entry) => options?.[entry.key] === true).length;
   return (
     <FullDemoFold
-      nested
       title="Composición"
       value={on === 0 ? 'Como viene el diseño' : `${on} ${on === 1 ? 'cambio' : 'cambios'}`}
       note="Solo cambian el dibujo del HUD, sin volver a grabar."
