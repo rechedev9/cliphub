@@ -1,12 +1,10 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
-import { FolderOpen } from 'lucide-react';
 import type { UploadProgress } from '@/lib/api/upload';
 import { uploadProgress } from '@/lib/api/upload';
-import { flowHref, RESULTS_HREF, streamEditorHref, type ProduceFormat } from '@/lib/clips/routes';
+import { flowHref, streamEditorHref, type ProduceFormat } from '@/lib/clips/routes';
 import { DEMO_EMPTY_ROSTER_HINT, demoScanError } from '@/lib/demo-parse-flow';
 import { BRAND_NAME } from '@/lib/product-name';
 import { streamImportErrorMessage } from '@/lib/streams/import';
@@ -15,10 +13,9 @@ import { useScanDemoMutation } from '@/lib/studio-query/use-demos';
 import { useImportShareCodeMutation } from '@/lib/studio-query/use-settings';
 import { useCreateStreamFromFileMutation, useCreateStreamFromUrlMutation } from '@/lib/studio-query/use-streams';
 import { expandDemoUploads } from '@/lib/upload/expand-archives';
-import { Button } from '@/components/ds/button';
-import { HubLayout } from '@/components/ds/hub-layout';
 import { ActiveJobsBand } from './active-jobs-band';
 import { AutopilotMatchesBand } from './autopilot-matches-band';
+import { CreationDoors, MatchDoors } from './creation-doors';
 import {
   classifyEntryFiles,
   detectDragPayloadKind,
@@ -27,8 +24,7 @@ import {
   type DropZoneTarget,
 } from './entry-classifier';
 import { RecentItemsBand } from './recent-items-band';
-import { SpatialFormatDock } from './spatial-format-dock';
-import { UniversalEntryBar, type PendingDemoChoice } from './universal-entry-bar';
+import { UniversalEntryBar, type PendingMatch } from './universal-entry-bar';
 import './inicio-spatial.css';
 
 type EntryErrorState = {
@@ -47,7 +43,17 @@ export function InicioWorkbench(): ReactElement {
   const [busyLabel, setBusyLabel] = useState<string | null>(null);
   const [upload, setUpload] = useState<UploadProgress | null>(null);
   const [error, setError] = useState<EntryErrorState | null>(null);
-  const [pendingDemo, setPendingDemo] = useState<PendingDemoChoice | null>(null);
+  const [pendingMatch, setPendingMatch] = useState<PendingMatch | null>(null);
+
+  const questionRef = useRef<HTMLHeadingElement>(null);
+  const askingAboutMatch = pendingMatch !== null;
+  const askedAboutMatchRef = useRef(false);
+
+  useEffect(() => {
+    if (askedAboutMatchRef.current === askingAboutMatch) return;
+    askedAboutMatchRef.current = askingAboutMatch;
+    if (error === null) questionRef.current?.focus();
+  }, [askingAboutMatch, error]);
 
   const dragDepthRef = useRef(0);
   const selectedFormatRef = useRef<ProduceFormat | null>(null);
@@ -151,7 +157,8 @@ export function InicioWorkbench(): ReactElement {
           ? `Escaneando ${demoFile.name}…`
           : `Escaneando ${demoFile.name} para ${targetFormat === 'short' ? 'Short' : 'Demo completa'}…`,
       );
-      setPendingDemo({
+      setPendingMatch({
+        source: 'demo',
         fileName: demoFile.name,
         status: 'scanning',
         jobId: null,
@@ -169,19 +176,19 @@ export function InicioWorkbench(): ReactElement {
         setBusyLabel(null);
 
         if (scan.players.length === 0) {
-          setPendingDemo(null);
+          setPendingMatch(null);
           setError({ message: DEMO_EMPTY_ROSTER_HINT });
           return;
         }
 
         const chosen = selectedFormatRef.current;
         if (chosen !== null) {
-          setPendingDemo(null);
           router.push(flowHref(chosen, { job: scan.jobId }));
           return;
         }
 
-        setPendingDemo({
+        setPendingMatch({
+          source: 'demo',
           fileName: demoFile.name,
           status: 'ready',
           jobId: scan.jobId,
@@ -192,7 +199,7 @@ export function InicioWorkbench(): ReactElement {
         if (scanGenerationRef.current !== generation) return;
         setUpload(null);
         setBusyLabel(null);
-        setPendingDemo(null);
+        setPendingMatch(null);
         setError({ message: demoScanError(err) });
       }
     },
@@ -202,7 +209,7 @@ export function InicioWorkbench(): ReactElement {
   const runStreamFileImport = useCallback(
     async (file: File): Promise<void> => {
       setError(null);
-      setPendingDemo(null);
+      setPendingMatch(null);
       setUpload(uploadProgress(0, file.size));
       setBusyLabel(`Subiendo ${file.name}…`);
       try {
@@ -247,7 +254,7 @@ export function InicioWorkbench(): ReactElement {
   const handleSubmitStreamUrl = useCallback(
     async (sourceUrl: string, sourceKind: 'clip' | 'vod'): Promise<void> => {
       setError(null);
-      setPendingDemo(null);
+      setPendingMatch(null);
       setBusyLabel('Creando proyecto de stream…');
       try {
         const job = await createStreamUrlMutation.mutateAsync({ sourceUrl, sourceKind });
@@ -263,7 +270,7 @@ export function InicioWorkbench(): ReactElement {
   const handleSubmitShareCode = useCallback(
     async (code: string, format: ProduceFormat): Promise<void> => {
       setError(null);
-      setPendingDemo(null);
+      setPendingMatch(null);
       setBusyLabel('Importando partida desde Steam…');
       try {
         const result = await importShareCodeMutation.mutateAsync({ code });
@@ -294,73 +301,69 @@ export function InicioWorkbench(): ReactElement {
     [importShareCodeMutation, router],
   );
 
-  const handleSelectDemoFormat = useCallback(
+  const handleSelectFormat = useCallback(
     (format: ProduceFormat): void => {
-      if (pendingDemo === null) return;
-      if (pendingDemo.status === 'ready' && pendingDemo.jobId !== null) {
-        setPendingDemo(null);
-        router.push(flowHref(format, { job: pendingDemo.jobId }));
+      if (pendingMatch === null) return;
+      if (pendingMatch.source === 'share-code') {
+        void handleSubmitShareCode(pendingMatch.code, format);
         return;
       }
       selectedFormatRef.current = format;
-      setPendingDemo((current) => (current === null ? null : { ...current, selectedFormat: format }));
+      setPendingMatch({ ...pendingMatch, selectedFormat: format });
+      if (pendingMatch.jobId !== null) router.push(flowHref(format, { job: pendingMatch.jobId }));
     },
-    [pendingDemo, router],
+    [handleSubmitShareCode, pendingMatch, router],
   );
 
-  const handleCancelPendingDemo = useCallback((): void => {
+  const handleCancelPendingMatch = useCallback((): void => {
     scanGenerationRef.current += 1;
     selectedFormatRef.current = null;
-    setPendingDemo(null);
+    setPendingMatch(null);
     setBusyLabel(null);
     setUpload(null);
   }, []);
 
   return (
-    <HubLayout
-      title="Inicio"
-      description="Suelta una demo o pega un enlace para abrir tu espacio de trabajo."
-      actions={
-        <Button asChild variant="secondary" size="sm">
-          <Link href={RESULTS_HREF}>
-            <FolderOpen aria-hidden className="size-3.5" />
-            Mis vídeos
-          </Link>
-        </Button>
-      }
-    >
-      <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-4">
+        <h1
+          ref={questionRef}
+          tabIndex={-1}
+          className="text-[22px] leading-[1.2] font-semibold tracking-[-0.02em] text-(--sp-ink-1) outline-none"
+        >
+          {askingAboutMatch ? '¿Qué hago con esta partida?' : '¿Qué quieres crear?'}
+        </h1>
+
+        {askingAboutMatch ? (
+          <MatchDoors
+            selected={pendingMatch.source === 'demo' ? pendingMatch.selectedFormat : null}
+            onSelect={handleSelectFormat}
+          />
+        ) : (
+          <CreationDoors dragPayloadKind={dragPayloadKind} busy={busy} onDropFiles={handleFilesForTarget} />
+        )}
+
         <UniversalEntryBar
           dragPayloadKind={dragPayloadKind}
           busy={busy}
           busyLabel={busyLabel}
           upload={upload}
           error={error}
-          pendingDemo={pendingDemo}
+          pendingMatch={pendingMatch}
           onClearError={() => setError(null)}
           onFiles={(files) => handleFilesForTarget('bar', files)}
           onSubmitStreamUrl={(url, sourceKind) => void handleSubmitStreamUrl(url, sourceKind)}
-          onSubmitShareCode={(code, format) => void handleSubmitShareCode(code, format)}
+          onSubmitShareCode={(code) => setPendingMatch({ source: 'share-code', code })}
           onSubmitFaceit={(href) => router.push(href)}
-          onSelectDemoFormat={handleSelectDemoFormat}
-          onCancelPendingDemo={handleCancelPendingDemo}
+          onCancelPendingMatch={handleCancelPendingMatch}
         />
-
-        <RecentItemsBand mode="recent" />
-
-        <SpatialFormatDock
-          dragPayloadKind={dragPayloadKind}
-          busy={busy}
-          onDropFiles={(target, files) => handleFilesForTarget(target, files)}
-        />
-
-        <ActiveJobsBand />
-
-        <AutopilotMatchesBand />
-
-        <RecentItemsBand mode="onboarding" />
-
       </div>
-    </HubLayout>
+
+      <AutopilotMatchesBand />
+
+      <ActiveJobsBand />
+
+      <RecentItemsBand />
+    </div>
   );
 }

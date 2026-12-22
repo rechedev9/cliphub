@@ -60,9 +60,9 @@ Canonical design system contract for **SocialPro Studio** (desktop) and **Social
 
 ## 5. Media & Layout Archetypes
 
-- **Media Contract:** Grids (`MediaCard`) render zero `<video>` elements — use lazy `<img>` posters (`loading="lazy" decoding="async"`). Strictly at most **1 `<video>` element** mounted in the DOM at any time (in the active Visor or active workspace `StageMonitor`).
+- **Media Contract:** Grids (`MediaCard`) render zero `<video>` elements — use lazy `<img>` posters (`loading="lazy" decoding="async"`). Strictly at most **1 `<video>` element** mounted in the DOM at any time (in the active Visor, the active workspace `StageMonitor`, or the Inicio door under the pointer or with focus). The Inicio doors fall back to stills whenever `--shell-depth` is `0`.
 - **3 Mandatory Page Archetypes (`web/components/ds/`):**
-  1. `HubLayout`: Uniform `PageHeader` + single-row filter/toolbar + media-first grid or master-detail view (`Inicio`, `Mis vídeos`, `Jugadores FACEIT`).
+  1. `HubLayout`: Uniform `PageHeader` + single-row filter/toolbar + media-first grid or master-detail view (`Mis vídeos`, `Jugadores FACEIT`). `Inicio` is the exception: one question as its H1, three doors with real gameplay (`web/components/inicio/creation-doors.tsx`), one place to drop or paste, and bands below that render only when they have items.
   2. `WorkspaceSplitLayout`: Thin 1-line stepper + 2-column split (elevated `StageMonitor` on the left + scrollable options inspector with sticky CTA footer on the right; zero horizontal scroll at `1280x720`).
   3. `SettingsLayout`: Left vertical sub-navigation + clean right content panel (`Ajustes`, `Almacenamiento`).
 - **Closed DS Catalog (`web/components/ds/`):** `Surface`, `Button`, `Badge`, `PageHeader`, `SectionHeader`, `MetricPill`, `EmptyState`, `MediaCard`, `Dropzone`, `StageMonitor`, `Input`, `Select`, `Switch`, `Slider`, `SegmentedControl`, `ProgressBar`, `Dialog`, `ConfirmDialog`, `HubLayout`, `WorkspaceSplitLayout`, `SettingsLayout`.
