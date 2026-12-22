@@ -1,8 +1,8 @@
-import type { ComponentPropsWithoutRef, ReactElement } from 'react';
+import type { ComponentPropsWithRef, ReactElement } from 'react';
 import { cn } from '@/lib/utils';
 import { DS_FOCUS_RING } from './button';
 
-export type InputProps = ComponentPropsWithoutRef<'input'>;
+export type InputProps = ComponentPropsWithRef<'input'>;
 
 export function Input({ className, type, ...props }: InputProps): ReactElement {
   return (
