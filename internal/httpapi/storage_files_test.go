@@ -39,14 +39,16 @@ func TestStorageFilesListThenDeleteOnlyListedFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	userDemo := filepath.Join(pcRoot, "Downloads", "match.dem")
+	userDemo := filepath.Join(pcRoot, "videos", "match.dem")
+	userCover := filepath.Join(pcRoot, "covers", "match.jpg")
+	userCaption := filepath.Join(pcRoot, "captions", "match.caption.txt")
 	jobID := "6f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f"
 	render := filepath.Join(dataDir, "jobs", jobID, "renders", "short-pov", "videos", "reel.mp4")
 	cover := filepath.Join(dataDir, "jobs", jobID, "renders", "short-pov", "covers", "reel.jpg")
 	capture := filepath.Join(dataDir, "jobs", jobID, "recording", "segments", "seg-001.mp4")
 	studioDemo := filepath.Join(dataDir, "demos", "j1.dem")
 	unlisted := filepath.Join(pcRoot, "keep.txt")
-	for _, path := range []string{userDemo, render, cover, capture, studioDemo, unlisted} {
+	for _, path := range []string{userDemo, userCover, userCaption, render, cover, capture, studioDemo, unlisted} {
 		writeTestFile(t, path)
 	}
 
@@ -111,9 +113,54 @@ func TestStorageFilesListThenDeleteOnlyListedFiles(t *testing.T) {
 	if len(body.Demos) != 0 || len(body.Videos) != 0 {
 		t.Fatalf("deleted files still listed: %+v", body)
 	}
-	for _, path := range []string{unlisted, studioDemo, capture} {
+	for _, path := range []string{unlisted, userCover, userCaption, studioDemo, capture} {
 		if _, err := os.Stat(path); err != nil {
 			t.Fatalf("%s was removed: %v", path, err)
 		}
+	}
+}
+
+func TestDeleteStorageFileRefusesReplacedDemo(t *testing.T) {
+	data, root := t.TempDir(), t.TempDir()
+	store, err := storage.NewLocal(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	demo := filepath.Join(root, "match.dem")
+	writeTestFile(t, demo)
+	h := NewHandlers(newFakeRepo(), store, &fakeQueue{})
+	list := func() {
+		h.storageFiles.runScan([]string{root}, data)
+		h.ListStorageFiles(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+	}
+	list()
+	info, err := os.Stat(demo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(demo, demo+".old"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(demo, []byte("other"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(demo, info.ModTime(), info.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(storageFileRequest{Path: demo})
+	remove := func() *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		h.DeleteStorageFile(w, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(string(raw))))
+		return w
+	}
+	if w := remove(); w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), "storage_file_changed") {
+		t.Fatalf("stale delete = %d %s", w.Code, w.Body)
+	}
+	if b, err := os.ReadFile(demo); err != nil || string(b) != "other" {
+		t.Fatalf("replacement lost: %q, %v", b, err)
+	}
+	list()
+	if w := remove(); w.Code != http.StatusOK {
+		t.Fatalf("fresh delete = %d %s", w.Code, w.Body)
 	}
 }

@@ -3,6 +3,8 @@ package transcriptmeasure
 import (
 	"strings"
 	"unicode"
+
+	"github.com/rechedev9/cliphub/internal/vocab"
 )
 
 type Frase struct {
@@ -12,6 +14,7 @@ type Frase struct {
 	Discarded bool
 	StartMS   int64
 	EndMS     int64
+	Changes   []vocab.Change
 }
 
 type Result struct {
