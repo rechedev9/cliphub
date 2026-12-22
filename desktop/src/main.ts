@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, ipcMain, screen, shell, session, type IpcMainInvokeEvent, type Event as ElectronEvent } from 'electron';
+import { app, BrowserWindow, clipboard, ipcMain, shell, session, type IpcMainInvokeEvent, type Event as ElectronEvent } from 'electron';
 import { randomUUID } from 'node:crypto';
 import * as path from 'node:path';
 import * as fs from 'node:fs';
@@ -21,11 +21,7 @@ import {
   isSupersededInternalNavigation,
   type SuccessfulNavigationEvidence,
 } from './boot-navigation';
-import {
-  fitWindowStateToWorkAreas,
-  validateWindowState,
-  type WindowState,
-} from './window-state';
+import { loadWindowState, saveWindowBounds } from './window-bounds';
 import { lastLines } from './log-tail';
 import {
   nextAgentAccess,
@@ -82,6 +78,8 @@ import { isAllowedStudioPermission } from './studio-permission-policy';
 import { PRODUCT_NAME } from './product-name';
 import { handleStartupSettingsAction } from './startup-settings';
 import { createAutopilotDesktopRuntime, type AutopilotDesktopRuntime } from './autopilot-desktop';
+import { createDataFolderDesktop } from './data-folder-desktop';
+import { checkDataFolder, dataFolderPaths } from './data-folder';
 
 delete process.env.XAI_API_KEY;
 
@@ -288,37 +286,9 @@ const allowedInternalUrls = new Set<string>();
 // Error-screen retry href; will-navigate intercepts it and never resolves it.
 const RETRY_URL = 'https://retry.cliphub.invalid/';
 const CLOSE_ORPHANS_URL = 'https://close-orphans.cliphub.invalid/';
+const CHOOSE_DATA_URL = 'https://choose-data.cliphub.invalid/';
 
 const windowFile = path.join(app.getPath('userData'), 'window.json');
-
-/** Reads saved window bounds and maximize state, falling back to sane defaults if missing, corrupt, or implausibly small. */
-function loadWindowState(): WindowState {
-  try {
-    return fitWindowStateToWorkAreas(
-      validateWindowState(JSON.parse(fs.readFileSync(windowFile, 'utf8'))),
-      screen.getAllDisplays().map((display) => display.workArea),
-    );
-  } catch {
-    // Missing or unparseable; validateWindowState(undefined) is the fallback.
-    return fitWindowStateToWorkAreas(
-      validateWindowState(undefined),
-      screen.getAllDisplays().map((display) => display.workArea),
-    );
-  }
-}
-
-/** Best-effort save of the window's current size/position/maximize state so the app reopens where the user left it. */
-function saveWindowBounds(): void {
-  const win = aliveWindow();
-  if (win === null) return;
-  try {
-    // getNormalBounds: getBounds() while maximized would persist the full screen.
-    const bounds = win.getNormalBounds();
-    fs.writeFileSync(windowFile, JSON.stringify({ ...bounds, isMaximized: win.isMaximized() }));
-  } catch (err) {
-    logLine(`[window] could not persist bounds: ${String(err)}\n`);
-  }
-}
 
 // Guards mainWindow.reload() so a crash-loop in the renderer reloads once
 // instead of hammering a dead server forever.
@@ -330,7 +300,7 @@ let renderProcessGoneResetTimer: NodeJS.Timeout | null = null;
 const RENDER_CRASH_RESET_DELAY_MS = 60_000;
 
 function createWindow(): BrowserWindow {
-  const { bounds, isMaximized } = loadWindowState();
+  const { bounds, isMaximized } = loadWindowState(windowFile);
   const win = new BrowserWindow({
     ...bounds,
     backgroundColor: BOOT_SURFACE,
@@ -348,7 +318,7 @@ function createWindow(): BrowserWindow {
   win.on('page-title-updated', (event) => event.preventDefault());
   win.removeMenu();
   if (isMaximized) win.maximize();
-  win.on('close', saveWindowBounds);
+  win.on('close', () => saveWindowBounds({ file: windowFile, window: aliveWindow(), log: logLine }));
   guardStudioClose(win, {
     quitting: () => quitting,
     orchestrator: () => activeAgentSession,
@@ -374,6 +344,11 @@ function createWindow(): BrowserWindow {
     if (url === RETRY_URL) {
       event.preventDefault();
       retryBoot();
+      return;
+    }
+    if (url === CHOOSE_DATA_URL) {
+      event.preventDefault();
+      void dataFolder.chooseForMissingDisk().then((linked) => linked && retryBoot());
       return;
     }
     if (url === CLOSE_ORPHANS_URL) {
@@ -433,13 +408,13 @@ function setLoadingStatus(text: string): void {
 }
 
 /** Renders the fatal-error screen as a data: URL, so it never depends on the servers that just failed or died. */
-function showErrorScreen(err: unknown, screen: { title?: string; hint?: string; offerCloseOrphans?: boolean } = {}): void {
+function showErrorScreen(err: unknown, screen: { title?: string; hint?: string; offerCloseOrphans?: boolean; chooseFolderUrl?: string } = {}): void {
   loadingScreenShowing = false;
   const win = aliveWindow();
   if (win === null) return;
   const html = bootErrorScreenHtml({
     language, title: screen.title || copy.title, message: err, logFile, logTail: logTail(), retryUrl: RETRY_URL, closeOrphansUrl: CLOSE_ORPHANS_URL,
-    offerCloseOrphans: screen.offerCloseOrphans ?? false, hint: screen.hint || copy.hint });
+    offerCloseOrphans: screen.offerCloseOrphans ?? false, chooseFolderUrl: screen.chooseFolderUrl, hint: screen.hint || copy.hint });
   const url = 'data:text/html;charset=utf-8,' + encodeURIComponent(html);
   // Only the error screen currently on display is a trusted navigation
   // target; drop whatever the previous error screen (if any) allowed.
@@ -553,6 +528,14 @@ async function runBootAttempt(attempt: BootAttempt): Promise<void> {
   setLoadingStatus(copy.start);
   allowedOrigins.clear();
   allowedInternalUrls.clear();
+
+  const { missing } = checkDataFolder(dataPaths);
+  if (missing !== null) {
+    activeBootAttempt = null;
+    logLine(`[data] the data folder is not available: ${missing}\n`);
+    showErrorScreen(missing, { title: copy.dataMissing, hint: copy.dataHint, chooseFolderUrl: CHOOSE_DATA_URL });
+    return;
+  }
 
   // Tracks can land in the background; the API rescans the music dir per request.
   provisionMusicLibrary({
@@ -731,8 +714,26 @@ const orphanBoot = createOrphanBootActions({
   logLine, recordError: (error) => telemetryClient.recordError({ component: 'electron', stage: 'boot', ...error }), showError: showErrorScreen, retryBoot,
 });
 
+const dataPaths = dataFolderPaths(app.getPath('userData'), dataDir);
+const dataFolder = createDataFolderDesktop({
+  paths: dataPaths, workerRoots: [path.dirname(orchestratorExe), path.join(app.getPath('userData'), 'tools')],
+  window: aliveWindow, orchestrator: () => activeAgentSession, status: setLoadingStatus, copy, log: logLine,
+  stopServices: async () => {
+    if (booting || !stopActiveBootAttempt()) return false;
+    telemetryJournal.stop();
+    const win = aliveWindow();
+    if (win !== null) await win.loadFile(loadingHtmlPath);
+    loadingScreenShowing = true;
+    return true;
+  },
+  resumeServices: () => {
+    telemetryJournal.start();
+    retryBoot();
+  },
+});
+
 function runBoot(): void {
-  if (booting || quitting) return;
+  if (booting || quitting || dataFolder.moving()) return;
   booting = true;
   boot()
     .catch((err: unknown) => logLine(`[boot] unexpected error: ${String(err)}\n`))
@@ -812,6 +813,9 @@ function registerStudioSettingsIPC(): void {
       playbackInfoCache = read.cache;
       return read.info;
     }
+    if (request.action === 'data-folder-status') return dataFolder.status();
+    if (request.action === 'data-folder-choose') return dataFolder.choose();
+    if (request.action === 'data-folder-delete-original') return dataFolder.deleteOriginal();
     const teamspeak = { packagePath: resourcePath('bin', TEAMSPEAK_PLUGIN_FILE), exists: fs.existsSync, openPath: (file: string) => shell.openPath(file), logLine };
     if (request.action === 'teamspeak-plugin-install') return openTeamSpeakPlugin(teamspeak);
     const build = app.isPackaged ? 'production' : 'development';
@@ -920,16 +924,8 @@ app.whenReady().then(() => {
       if (state === 'completed' && item.getSavePath()) downloads.completed(key, item.getSavePath());
     });
   });
-  ipcMain.handle('cliphub:stream-download', (event, value: unknown): boolean => {
-    if (!trustedSettingsSender(event) || typeof value !== 'object' || value === null) return false;
-    const request = value as { action?: unknown; url?: unknown };
-    if (request.action !== 'status' && request.action !== 'reveal') return false;
-    const key = downloads.key(request.url, activeWebOrigin);
-    const savedPath = key ? downloads.savedPath(key) : undefined;
-    if (!savedPath || !fs.existsSync(savedPath)) return false;
-    if (request.action === 'reveal') shell.showItemInFolder(savedPath);
-    return true;
-  });
+  ipcMain.handle('cliphub:stream-download', (event, value: unknown): boolean => trustedSettingsSender(event)
+    && downloads.handle({ value, webOrigin: activeWebOrigin, reveal: (file) => shell.showItemInFolder(file) }));
   // Electron 43 exposes URL/main-frame details here, but no user-gesture flag.
   // Chromium still requires transient user activation for ordinary DOM fullscreen.
   session.defaultSession.setPermissionRequestHandler(
@@ -988,6 +984,7 @@ app.on('window-all-closed', () => {
 });
 app.on('before-quit', () => {
   quitting = true;
+  dataFolder.abort();
   autopilotRuntime?.dispose();
   autopilotRuntime = null;
   telemetryJournal.stop();

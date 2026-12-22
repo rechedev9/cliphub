@@ -27,6 +27,8 @@ export const bootCopy = {
     title: `${PRODUCT_NAME} no pudo arrancar`, stopped: `${PRODUCT_NAME} se ha detenido`,
     hint: 'Si un antivirus ha puesto en cuarentena archivos de SocialPro, restáuralos y vuelve a abrir la app.',
     reopen: 'El servicio local se detuvo de forma inesperada. Cierra y vuelve a abrir la app.',
+    moving: 'Copiando la biblioteca…', verifying: 'Verificando la copia…', chooseFolder: 'Elegir carpeta',
+    dataMissing: 'No se encuentra la carpeta de datos', dataHint: 'Conecta el disco y reintenta, o elige dónde está la biblioteca.',
   },
   en: {
     crash: 'The interface crashed repeatedly', restart: `Close and reopen ${PRODUCT_NAME}. If the problem persists, check the log.`,
@@ -35,6 +37,8 @@ export const bootCopy = {
     title: `${PRODUCT_NAME} could not start`, stopped: `${PRODUCT_NAME} stopped`,
     hint: 'If antivirus software quarantined SocialPro files, restore them and reopen the app.',
     reopen: 'The local service stopped unexpectedly. Close and reopen the app.',
+    moving: 'Copying the library…', verifying: 'Verifying the copy…', chooseFolder: 'Choose folder',
+    dataMissing: 'The data folder cannot be found', dataHint: 'Connect the disk and try again, or choose where the library is.',
   },
   ru: {
     crash: 'Повторный сбой интерфейса', restart: `Перезапустите ${PRODUCT_NAME}. Если ошибка повторится, проверьте журнал.`,
@@ -43,6 +47,8 @@ export const bootCopy = {
     title: `Не удалось запустить ${PRODUCT_NAME}`, stopped: `${PRODUCT_NAME} остановлена`,
     hint: 'Если антивирус поместил файлы SocialPro в карантин, восстановите их и снова откройте приложение.',
     reopen: 'Локальная служба неожиданно остановилась. Закройте и снова откройте приложение.',
+    moving: 'Копирование библиотеки…', verifying: 'Проверка копии…', chooseFolder: 'Выбрать папку',
+    dataMissing: 'Папка данных не найдена', dataHint: 'Подключите диск и повторите или укажите, где находится библиотека.',
   },
   pt: {
     crash: 'A interface falhou várias vezes', restart: `Feche e abra o ${PRODUCT_NAME} novamente. Se o problema persistir, verifique o registro.`,
@@ -51,5 +57,7 @@ export const bootCopy = {
     title: `Não foi possível iniciar o ${PRODUCT_NAME}`, stopped: `O ${PRODUCT_NAME} parou`,
     hint: 'Se o antivírus colocou arquivos do SocialPro em quarentena, restaure-os e abra o aplicativo novamente.',
     reopen: 'O serviço local parou inesperadamente. Feche e abra o aplicativo novamente.',
+    moving: 'Copiando a biblioteca…', verifying: 'Verificando a cópia…', chooseFolder: 'Escolher pasta',
+    dataMissing: 'A pasta de dados não foi encontrada', dataHint: 'Conecte o disco e tente novamente, ou escolha onde está a biblioteca.',
   },
 };

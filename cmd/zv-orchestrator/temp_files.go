@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+
+	"github.com/rechedev9/cliphub/internal/storage"
 )
 
 const dataTempDirName = "tmp"
@@ -53,6 +55,7 @@ func emptyDir(dir string) error {
 }
 
 func removeInterruptedWrites(root string) error {
+	root = storage.FollowLink(root)
 	var failed []error
 	walkErr := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		switch {

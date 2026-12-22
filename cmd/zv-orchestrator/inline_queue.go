@@ -266,8 +266,9 @@ type inlineQueue struct {
 
 	// running maps a job id to its attempts in flight, so CancelJob can stop
 	// one job without touching the others.
-	runningMu sync.Mutex
-	running   map[string]map[*inlineRunningAttempt]struct{}
+	runningMu    sync.Mutex
+	running      map[string]map[*inlineRunningAttempt]struct{}
+	runningTypes map[string]int
 }
 
 type inlineRunningAttempt struct {
@@ -292,6 +293,7 @@ func newInlineQueue(handlers map[string]taskHandler, concurrency int) *inlineQue
 		uniqueLocks:  make(map[inlineUniqueKey]inlineUniqueLock),
 		now:          time.Now,
 		running:      make(map[string]map[*inlineRunningAttempt]struct{}),
+		runningTypes: make(map[string]int),
 	}
 }
 
@@ -585,6 +587,8 @@ func (q *inlineQueue) runPopped(ctx context.Context, queued inlineTask) {
 		log.Printf("inline queue: no handler for %s", task.Type())
 		return
 	}
+	q.countRunning(task.Type(), 1)
+	defer q.countRunning(task.Type(), -1)
 	err := q.process(ctx, queued, handler)
 	if err != nil {
 		log.Printf("inline queue: %s failed: %v", task.Type(), err)

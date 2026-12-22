@@ -1,3 +1,5 @@
+import * as fs from 'node:fs';
+
 const STREAM_VIDEO_PATH = /^\/api\/streams\/[0-9a-f-]{36}\/renders\/[a-zA-Z0-9_-]+\/videos\/[a-zA-Z0-9._-]+$/;
 
 /** Only completed downloads initiated by Studio may be revealed. Renderer input is never a path. */
@@ -21,5 +23,15 @@ export class StreamDownloads {
   }
   savedPath(url: string): string | undefined {
     return this.paths.get(url);
+  }
+  handle(request: { value: unknown; webOrigin: string | null; reveal: (file: string) => void }): boolean {
+    const { value } = request;
+    if (typeof value !== 'object' || value === null || !('action' in value) || !('url' in value)) return false;
+    if (value.action !== 'status' && value.action !== 'reveal') return false;
+    const key = this.key(value.url, request.webOrigin);
+    const savedPath = key ? this.savedPath(key) : undefined;
+    if (!savedPath || !fs.existsSync(savedPath)) return false;
+    if (value.action === 'reveal') request.reveal(savedPath);
+    return true;
   }
 }

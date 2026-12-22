@@ -16,6 +16,7 @@ import (
 	"github.com/rechedev9/cliphub/internal/diskfiles"
 	"github.com/rechedev9/cliphub/internal/events"
 	"github.com/rechedev9/cliphub/internal/generateintent"
+	"github.com/rechedev9/cliphub/internal/storage"
 )
 
 // storageFileIndex remembers the last list: delete and reveal accept only a path
@@ -209,5 +210,5 @@ func (h *Handlers) storageDataDir(w http.ResponseWriter) (string, bool) {
 		internalError(w, "resolve data dir", err)
 		return "", false
 	}
-	return filepath.Dir(jobs), true
+	return storage.FollowLink(filepath.Dir(jobs)), true
 }

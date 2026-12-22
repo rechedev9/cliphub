@@ -78,6 +78,12 @@ export type StudioStartupUpdate = {
   notificationsEnabled?: boolean;
 };
 
+export type StudioDataFolder = {
+  folder: string;
+  sizeBytes: number;
+  original: { folder: string; sizeBytes: number } | null;
+};
+
 export interface DesktopSettingsBridge {
   setLanguage?(language: string): Promise<unknown>;
   getAppInfo(): Promise<StudioAppInfo>;
@@ -90,6 +96,9 @@ export interface DesktopSettingsBridge {
   updateAssistantAccess?(update: StudioAssistantUpdate): Promise<unknown>;
   /** Opens the bundled .ts3_plugin package with TeamSpeak 3; optional for an older preload. */
   installTeamSpeakPlugin?(): Promise<unknown>;
+  getDataFolder?(): Promise<unknown>;
+  chooseDataFolder?(): Promise<unknown>;
+  deleteDataFolderOriginal?(): Promise<unknown>;
   getStartupSettings?(): Promise<unknown>;
   updateStartupSettings?(update: StudioStartupUpdate): Promise<unknown>;
 }
@@ -106,6 +115,26 @@ export function parseStartupSettings(value: unknown): StudioStartupSettings | nu
     launchAtLogin: value.launchAtLogin,
     notificationsEnabled: value.notificationsEnabled,
   };
+}
+
+export function parseDataFolder(value: unknown): StudioDataFolder | null {
+  if (!isRecord(value) || value.ok !== true || typeof value.folder !== 'string' || typeof value.sizeBytes !== 'number') {
+    return null;
+  }
+  const { original } = value;
+  return {
+    folder: value.folder,
+    sizeBytes: value.sizeBytes,
+    original: isRecord(original) && typeof original.folder === 'string' && typeof original.sizeBytes === 'number'
+      ? { folder: original.folder, sizeBytes: original.sizeBytes }
+      : null,
+  };
+}
+
+export function dataFolderError(value: unknown): string | null {
+  if (isRecord(value) && value.ok === true) return null;
+  if (isRecord(value) && typeof value.error === 'string' && value.error !== '') return value.error;
+  return 'No se pudo cambiar la carpeta de datos.';
 }
 
 /** Narrows an assistant-access reply; the main process answers a failure with another shape. */
@@ -160,6 +189,9 @@ function isDesktopSettingsBridge(value: unknown): value is DesktopSettingsBridge
     && (value.getAssistantAccess === undefined || typeof value.getAssistantAccess === 'function')
     && (value.updateAssistantAccess === undefined || typeof value.updateAssistantAccess === 'function')
     && (value.installTeamSpeakPlugin === undefined || typeof value.installTeamSpeakPlugin === 'function')
+    && (value.getDataFolder === undefined || typeof value.getDataFolder === 'function')
+    && (value.chooseDataFolder === undefined || typeof value.chooseDataFolder === 'function')
+    && (value.deleteDataFolderOriginal === undefined || typeof value.deleteDataFolderOriginal === 'function')
     && (value.getStartupSettings === undefined || typeof value.getStartupSettings === 'function')
     && (value.updateStartupSettings === undefined || typeof value.updateStartupSettings === 'function');
 }

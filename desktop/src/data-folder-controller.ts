@@ -1,0 +1,187 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import {
+  copyLibrary, currentDataFolder, deleteOriginalCopy, folderBytes, formatBytes, isWithin, libraryFolderIn,
+  linkDataFolder, NEW_FOLDER_NAME, planMove, readDataLocation, startEmptyLibrary, switchDataFolder,
+  type DataPaths, type MovePlan, type MoveProgress,
+} from './data-folder.ts';
+
+export interface DataFolderQuestion {
+  message: string;
+  detail: string;
+  accept: string;
+}
+
+export interface DataFolderHost {
+  paths: DataPaths;
+  forbidden: readonly string[];
+  pickFolder(): Promise<string | null>;
+  confirm(question: DataFolderQuestion): Promise<boolean>;
+  inform(message: string, detail: string): void;
+  blocker(): Promise<string | null>;
+  pauseServices(): Promise<void>;
+  resumeServices(): void;
+  progress(progress: MoveProgress): void;
+  log(line: string): void;
+}
+
+export interface DataFolderStatus {
+  ok: true;
+  folder: string;
+  sizeBytes: number;
+  original: { folder: string; sizeBytes: number } | null;
+}
+
+export type DataFolderReply = { ok: true } | { ok: false; error: string };
+
+export class DataFolderController {
+  private readonly host: DataFolderHost;
+  private busy = false;
+  private readonly aborter = new AbortController();
+
+  constructor(host: DataFolderHost) {
+    this.host = host;
+  }
+
+  moving(): boolean {
+    return this.busy;
+  }
+
+  abort(): void {
+    this.aborter.abort(new Error('Studio se está cerrando.'));
+  }
+
+  async status(): Promise<DataFolderStatus | DataFolderReply> {
+    return this.answer(async () => {
+      const folder = currentDataFolder(this.host.paths.dataDir);
+      const original = readDataLocation(this.host.paths.locationFile).original;
+      return {
+        ok: true,
+        folder,
+        sizeBytes: await folderBytes(folder),
+        original: original !== null && fs.existsSync(original)
+          ? { folder: original, sizeBytes: await folderBytes(original) }
+          : null,
+      };
+    });
+  }
+
+  async choose(): Promise<DataFolderReply> {
+    return this.exclusively(async () => {
+      await this.refuseWhileBusy();
+      const chosen = await this.host.pickFolder();
+      if (chosen === null) return false;
+      const plan = await planMove({ paths: this.host.paths, chosen, forbidden: this.host.forbidden });
+      const pending = readDataLocation(this.host.paths.locationFile).original;
+      const kept = pending === null ? '' : `\n\nLa copia anterior en ${pending} se quedará en el disco.`;
+      const accepted = await this.host.confirm({
+        message: `¿Mover la biblioteca a ${plan.target}?`,
+        detail: `Se copiarán ${formatBytes(plan.bytes)} (quedan ${formatBytes(plan.freeBytes)} libres). Studio no se puede usar mientras copia. La carpeta actual se conserva hasta que la borres.${kept}`,
+        accept: 'Mover',
+      });
+      if (!accepted) return false;
+      await this.refuseWhileBusy();
+      setImmediate(() => void this.move(plan));
+      return true;
+    });
+  }
+
+  async deleteOriginal(): Promise<DataFolderReply> {
+    return this.exclusively(async () => {
+      const original = readDataLocation(this.host.paths.locationFile).original;
+      if (original === null) throw new Error('No queda ninguna copia original.');
+      const accepted = await this.host.confirm({
+        message: '¿Borrar la copia original de la biblioteca?',
+        detail: `Se borrará ${original}. La biblioteca en uso no se toca. No se puede deshacer.`,
+        accept: 'Borrar',
+      });
+      if (!accepted) return false;
+      const { leftFiles } = deleteOriginalCopy(this.host.paths);
+      if (leftFiles > 0) {
+        this.host.inform('Copia original borrada', `En ${original} quedan ${leftFiles} archivos que Studio no copió o que han cambiado.`);
+      }
+      return false;
+    });
+  }
+
+  async chooseForMissingDisk(): Promise<boolean> {
+    let linked = false;
+    const reply = await this.exclusively(async () => {
+      const chosen = await this.host.pickFolder();
+      if (chosen === null) return false;
+      const existing = libraryFolderIn(chosen);
+      if (existing !== null) {
+        linkDataFolder(this.host.paths, existing);
+        linked = true;
+        return false;
+      }
+      const target = fs.readdirSync(chosen).length === 0 ? chosen : path.join(chosen, NEW_FOLDER_NAME);
+      if (this.host.forbidden.some((folder) => isWithin(folder, target))) throw new Error('Elige una carpeta fuera de Studio.');
+      const accepted = await this.host.confirm({
+        message: 'Esa carpeta no contiene una biblioteca de Studio',
+        detail: `¿Empezar una biblioteca vacía en ${target}? Tus partidas y vídeos seguirán en la otra carpeta.`,
+        accept: 'Empezar vacía',
+      });
+      if (!accepted) return false;
+      startEmptyLibrary(this.host.paths, target);
+      linked = true;
+      return false;
+    });
+    if (!reply.ok) this.host.inform('No se ha podido usar esa carpeta', reply.error);
+    return linked;
+  }
+
+  private async move(plan: MovePlan): Promise<void> {
+    const { signal } = this.aborter;
+    let failure: string | null = null;
+    try {
+      this.host.log(`[data] moving the library (${plan.bytes} bytes)\n`);
+      await this.host.pauseServices();
+      const copied = await copyLibrary({ plan, signal, onProgress: (progress) => this.host.progress(progress) });
+      signal.throwIfAborted();
+      switchDataFolder(this.host.paths, plan, copied);
+      this.host.log('[data] library moved\n');
+    } catch (error) {
+      failure = messageOf(error);
+      this.host.log(`[data] move failed: ${String(error)}\n`);
+    }
+    this.busy = false;
+    if (signal.aborted) return;
+    this.host.resumeServices();
+    if (failure === null) {
+      this.host.inform('Biblioteca movida', `Ahora está en ${plan.target}. La copia original se conserva: bórrala en Ajustes, Carpeta de datos, cuando compruebes que todo está bien.`);
+    } else {
+      this.host.inform('No se ha podido mover la biblioteca', `${failure}\n\nStudio sigue usando la carpeta original.`);
+    }
+  }
+
+  private async refuseWhileBusy(): Promise<void> {
+    const blocker = await this.host.blocker();
+    if (blocker !== null) throw new Error(blocker);
+  }
+
+  private async exclusively(run: () => Promise<boolean>): Promise<DataFolderReply> {
+    if (this.busy) return { ok: false, error: 'Ya hay un cambio de carpeta en marcha.' };
+    this.busy = true;
+    let keepBusy = false;
+    const reply = await this.answer<DataFolderReply>(async () => {
+      keepBusy = await run();
+      return { ok: true };
+    });
+    this.busy = keepBusy;
+    return reply;
+  }
+
+  private async answer<T>(run: () => Promise<T>): Promise<T | { ok: false; error: string }> {
+    try {
+      return await run();
+    } catch (error) {
+      this.host.log(`[data] ${String(error)}\n`);
+      return { ok: false, error: messageOf(error) };
+    }
+  }
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}

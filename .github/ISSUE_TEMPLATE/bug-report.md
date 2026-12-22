@@ -13,6 +13,7 @@ about: Something in ClipHub Studio fails or behaves wrong. Read CONTRIBUTING.md 
 - Studio version:
 - Support code:
 - Automatic approvals: <!-- studio_status auto_approve_starts and auto_approve_deletes, when the problem is an approval -->
+- Data folder: <!-- studio_status data_folder with the user name replaced by <user>, when files are missing or the disk fails -->
 - Orphan risk: <!-- studio_status orphan_risk, when an update refuses to install or Studio does not start -->
 - Capture preflight: <!-- studio_status preflight, when the problem is a capture -->
 - Frequency: always / sometimes (how often) / once

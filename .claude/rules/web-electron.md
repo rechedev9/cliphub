@@ -21,6 +21,10 @@ Do not loosen the guard or the cookie to make a test or the browser pane work. D
 - `StudioActivityProvider` (`web/components/providers/studio-activity-provider.tsx`) and `web/lib/studio-query/` act as the single adaptive scheduler and query cache in the desktop edition: initial activity and readiness queries stay gated until post-hydration, and active polling slows during capture (`STUDIO_POLL_INTERVALS.captureActiveMs`) and stops when the window is inactive or hidden (`resolveActivityPollInterval`).
 - `web/.oxlintrc.json` enforces `no-restricted-imports` so Spatial Dark Studio primitives (`web/components/ds/**`, `web/components/shell-desktop/**`) and migrated desktop routes never import legacy `components/records`, `components/studio`, or `components/ui`.
 
+## Data folder
+
+`ZV_DATA_DIR` is always `<userData>/data`. Ajustes, Carpeta de datos, moves the library by turning that path into a junction to the chosen folder (`desktop/src/data-folder.ts`), so stored absolute paths keep working: never hand a process the junction's target as its data folder. A walk that starts at the data root resolves it first (`storage.FollowLink`), because Go does not walk into a junction. Tests: `desktop/src/data-folder.test.ts`, `TestStorageListsStudioFilesOfALinkedDataFolder`, `TestInterruptedWritesAreRemovedThroughALinkedDataFolder`.
+
 ## Landing
 
 `landing/` is a public site, separate from the installed app. Baseline Widely available features need no fallback. A newer feature needs feature detection and a fallback of at most 20 lines, with no new dependency.

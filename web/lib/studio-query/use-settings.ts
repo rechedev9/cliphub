@@ -26,11 +26,14 @@ import {
 import { getBrandKit, saveBrandKit, uploadBrandImage, type BrandImage, type BrandKit } from '../brand-kit.ts';
 import {
   getDesktopSettingsBridge,
+  dataFolderError,
   parseAssistantAccess,
+  parseDataFolder,
   parseStartupSettings,
   type StudioAppInfo,
   type StudioAssistantAccess,
   type StudioAssistantUpdate,
+  type StudioDataFolder,
   type StudioPlaybackInfo,
   type StudioStartupSettings,
   type StudioStartupUpdate,
@@ -274,6 +277,32 @@ export function useInstallTeamSpeakPluginMutation() {
       const bridge = getDesktopSettingsBridge();
       if (!bridge?.installTeamSpeakPlugin) return null;
       return bridge.installTeamSpeakPlugin();
+    },
+  });
+}
+
+export function useDesktopDataFolder() {
+  const bridge = getDesktopSettingsBridge();
+  return useQuery<StudioDataFolder | null>({
+    queryKey: studioQueryKeys.settings.desktopDataFolder,
+    queryFn: async () => {
+      if (!bridge?.getDataFolder) return null;
+      return parseDataFolder(await bridge.getDataFolder());
+    },
+    enabled: isDesktop() && bridge?.getDataFolder !== undefined,
+  });
+}
+
+export function useChangeDesktopDataFolderMutation() {
+  const queryClient = useQueryClient();
+  return useMutation<string | null, unknown, 'choose' | 'delete-original'>({
+    mutationFn: async (action) => {
+      const bridge = getDesktopSettingsBridge();
+      const run = action === 'choose' ? bridge?.chooseDataFolder : bridge?.deleteDataFolderOriginal;
+      return dataFolderError(await run?.());
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: studioQueryKeys.settings.desktopDataFolder });
     },
   });
 }

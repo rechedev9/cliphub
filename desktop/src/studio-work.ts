@@ -53,6 +53,33 @@ export function readOrchestratorWork(target: OrchestratorTarget | null, onError:
   return readRunningWork({ ...target, fetch: (url, init) => fetch(url, init), onError });
 }
 
+const QUEUED_WORK: Readonly<Record<string, string>> = {
+  capture: 'una grabación',
+  render: 'un render',
+  import: 'una importación',
+};
+
+export async function readMoveBlocker(source: RunningWorkSource): Promise<string | null> {
+  const unreadable = 'No se ha podido comprobar si hay trabajo en marcha. Reintenta en unos segundos.';
+  try {
+    const response = await source.fetch(`${source.orchestratorUrl}/api/capabilities`, {
+      headers: { 'X-ClipHub-Token': source.token },
+      signal: AbortSignal.timeout(source.timeoutMs ?? 3000),
+    });
+    if (!response.ok) return unreadable;
+    const busy = fieldOf(fieldOf(await response.json(), 'workers'), 'busy');
+    if (!Array.isArray(busy)) return unreadable;
+    const name = busy.flatMap((kind: unknown) => (typeof kind === 'string' ? QUEUED_WORK[kind] ?? [] : []))[0];
+    if (name !== undefined) return `Hay ${name} en marcha. Espera a que termine para mover la biblioteca.`;
+  } catch (err) {
+    source.onError?.(`/api/capabilities: ${String(err)}`);
+    return unreadable;
+  }
+  const work = await readRunningWork(source);
+  if (work === WORK_UNREADABLE) return unreadable;
+  return work === null ? null : `Hay ${WORK_NAMES[work]} en marcha. Espera a que termine para mover la biblioteca.`;
+}
+
 async function readStatuses(source: RunningWorkSource, route: string): Promise<string[] | null> {
   try {
     const response = await source.fetch(`${source.orchestratorUrl}${route}`, {

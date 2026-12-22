@@ -11,6 +11,9 @@ export const STUDIO_SETTINGS_ACTION = {
   startupStatus: 'startup-status',
   startupUpdate: 'startup-update',
   teamspeakPluginInstall: 'teamspeak-plugin-install',
+  dataFolderStatus: 'data-folder-status',
+  dataFolderChoose: 'data-folder-choose',
+  dataFolderDeleteOriginal: 'data-folder-delete-original',
 } as const;
 
 export function isLanguage(value: unknown): value is 'es' | 'en' | 'ru' | 'pt' {
@@ -41,7 +44,10 @@ export type StudioSettingsRequest =
     launchAtLogin?: boolean;
     notificationsEnabled?: boolean;
   }
-  | { action: typeof STUDIO_SETTINGS_ACTION.teamspeakPluginInstall };
+  | { action: typeof STUDIO_SETTINGS_ACTION.teamspeakPluginInstall }
+  | { action: typeof STUDIO_SETTINGS_ACTION.dataFolderStatus }
+  | { action: typeof STUDIO_SETTINGS_ACTION.dataFolderChoose }
+  | { action: typeof STUDIO_SETTINGS_ACTION.dataFolderDeleteOriginal };
 
 export interface TrustedSettingsSenderInput {
   expectedOrigin: string | null;
@@ -66,7 +72,10 @@ export function parseStudioSettingsRequest(value: unknown): StudioSettingsReques
     || action === STUDIO_SETTINGS_ACTION.telemetryStatus
     || action === STUDIO_SETTINGS_ACTION.assistantStatus
     || action === STUDIO_SETTINGS_ACTION.startupStatus
-    || action === STUDIO_SETTINGS_ACTION.teamspeakPluginInstall) {
+    || action === STUDIO_SETTINGS_ACTION.teamspeakPluginInstall
+    || action === STUDIO_SETTINGS_ACTION.dataFolderStatus
+    || action === STUDIO_SETTINGS_ACTION.dataFolderChoose
+    || action === STUDIO_SETTINGS_ACTION.dataFolderDeleteOriginal) {
     requireExactKeys(value, ['action']);
     return { action };
   }

@@ -42,6 +42,15 @@ contextBridge.exposeInMainWorld('cliphubSettings', {
     if (!userIsActive()) return Promise.resolve({ ok: false, error: 'El plugin se instala desde un clic.' });
     return ipcRenderer.invoke(STUDIO_SETTINGS_CHANNEL, { action: 'teamspeak-plugin-install' });
   },
+  getDataFolder: (): Promise<unknown> => ipcRenderer.invoke(STUDIO_SETTINGS_CHANNEL, { action: 'data-folder-status' }),
+  chooseDataFolder: (): Promise<unknown> => {
+    if (!userIsActive()) return Promise.resolve({ ok: false, error: 'La carpeta se cambia desde un clic.' });
+    return ipcRenderer.invoke(STUDIO_SETTINGS_CHANNEL, { action: 'data-folder-choose' });
+  },
+  deleteDataFolderOriginal: (): Promise<unknown> => {
+    if (!userIsActive()) return Promise.resolve({ ok: false, error: 'La copia original se borra desde un clic.' });
+    return ipcRenderer.invoke(STUDIO_SETTINGS_CHANNEL, { action: 'data-folder-delete-original' });
+  },
   getStartupSettings: (): Promise<unknown> => ipcRenderer.invoke(STUDIO_SETTINGS_CHANNEL, { action: 'startup-status' }),
   updateStartupSettings: (update: unknown): Promise<unknown> => {
     if (!userIsActive()) return Promise.resolve({ ok: false, error: 'Los ajustes de inicio se cambian desde un clic.' });

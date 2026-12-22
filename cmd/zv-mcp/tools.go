@@ -50,6 +50,7 @@ type statusOut struct {
 	StudioVersion      string               `json:"studio_version,omitempty" jsonschema:"the Studio release; cite it in a bug report"`
 	SupportCode        string               `json:"support_code,omitempty" jsonschema:"lets the SocialPro Studio team find this installation's diagnostics; cite it in a bug report"`
 	LogPath            string               `json:"log_path,omitempty" jsonschema:"studio.log of this installation; read the lines near a failure for a bug report"`
+	DataFolder         string               `json:"data_folder,omitempty" jsonschema:"the folder that holds the library (Ajustes, Carpeta de datos); only the user can move it, in Studio"`
 	AutoApproveStarts  bool                 `json:"auto_approve_starts" jsonschema:"true means the user turned on automatic approval of recordings and renders in Studio, Ajustes, Asistentes, so those start without asking; only the user can change it, in Studio"`
 	OrphanRisk         string               `json:"orphan_risk,omitempty" jsonschema:"set when a capture or render process could not be tied to Studio, so it may keep running after Studio closes and block an update; tell the user, and ask them to restart Studio and end leftover zv-editor.exe or zv-recorder.exe processes in Task Manager if an update refuses to install"`
 	AutoApproveDeletes bool                 `json:"auto_approve_deletes" jsonschema:"true means the user turned on automatic approval of deleting videos and captures in Studio, Ajustes, Asistentes, so delete_video and delete_captures run without asking; other deletes still ask, and only the user can change it, in Studio"`
@@ -264,7 +265,7 @@ func registerTools(server *mcp.Server, s *studio) {
 	registerCapturePreflightTool(server, s)
 
 	mcp.AddTool(server, &mcp.Tool{Name: "studio_status", Annotations: readOnly,
-		Description: "Check that SocialPro Studio is open and whether it can capture (needs Steam, CS2 and HLAE). Also returns a compact live capture preflight summary (CS2 running/updated, Steam, HLAE, encoder, free disk, issue codes), the Studio version, support code and studio.log path a bug report needs, and the automatic approvals the user turned on in Studio (auto_approve_starts, auto_approve_deletes)."},
+		Description: "Check that SocialPro Studio is open and whether it can capture (needs Steam, CS2 and HLAE). Also returns a compact live capture preflight summary (CS2 running/updated, Steam, HLAE, encoder, free disk, issue codes), the Studio version, support code and studio.log path a bug report needs, the data folder that holds the library (data_folder), and the automatic approvals the user turned on in Studio (auto_approve_starts, auto_approve_deletes)."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, _ empty) (*mcp.CallToolResult, statusOut, error) {
 			c, err := s.client(ctx)
 			if err != nil {
@@ -280,7 +281,7 @@ func registerTools(server *mcp.Server, s *studio) {
 			}
 			ev, auto := s.reportEvidence(), s.autoApproval()
 			out := statusOut{Running: true, CaptureEnabled: caps.Record.Enabled, RenderEnabled: caps.Render.Enabled, StreamLinks: caps.Stream.YtdlpEnabled, DefaultPreset: presets.Default,
-				StudioVersion: ev.studioVersion, SupportCode: ev.supportCode, LogPath: ev.logPath,
+				StudioVersion: ev.studioVersion, SupportCode: ev.supportCode, LogPath: ev.logPath, DataFolder: s.dataFolder(),
 				AutoApproveStarts: auto.Starts, AutoApproveDeletes: auto.Deletes, OrphanRisk: cleanText(caps.Workers.OrphanRisk, 400)}
 			if pf, pfErr := c.CapturePreflight(ctx, ""); pfErr == nil {
 				out.Preflight = summarizePreflight(pf)

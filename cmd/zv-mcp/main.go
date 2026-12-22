@@ -494,7 +494,8 @@ search_api for the TypeScript of the studio functions, then run_script with one 
 what the answer needs, so the large answers stay out of the conversation. Anything that changes Studio stays a normal call.
 When something fails and the user wants it reported, file a GitHub issue as described in
 https://github.com/rechedev9/cliphub/blob/main/CONTRIBUTING.md; studio_status returns the Studio
-version, support code, studio.log path and preflight summary the report needs. capture_preflight checks CS2,
+version, support code, studio.log path and preflight summary the report needs. studio_status data_folder is
+the folder that holds the library; only the user can move it to another disk, in Studio, Ajustes, Carpeta de datos. capture_preflight checks CS2,
 whether cs2.exe is open or CS2 updated since Studio started, Steam, HLAE (and AfxHookSource2.dll), the capture
 encoder and free disk space, and with job_id warns non-blockingly (cs2_build_mismatch) when the demo belongs
 to another CS2 version than the installed client. studio_status orphan_risk, when set, says a capture or render
