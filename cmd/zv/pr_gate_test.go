@@ -62,6 +62,9 @@ func TestPullRequestGate(t *testing.T) {
 		"gh api -X POST /repos/o/r/pulls --input body.json",
 		"gh api \\\n  repos/o/r/pulls -F draft=true",
 		"echo ok # don't forget\ngh pr create -t 'x'",
+		"url=\"$(gh pr create --fill)\"",
+		"gh api https://api.github.com/repos/o/r/pulls -f title=t",
+		"git log --oneline --grep revert && gh pr create",
 		"cat <<'EOF' > b\nit's done\nEOF\ngh pr create -F 'b'",
 		"if gh pr create --fill; then echo ok; fi",
 		"timeout 60 env GH_TOKEN=x gh -R o/r pr create",
@@ -110,6 +113,12 @@ func TestPullRequestGate(t *testing.T) {
 	if err := check(); err != nil {
 		t.Errorf("--check failed on a verified and reviewed commit: %v", err)
 	}
+	if !blocked("Bash", "gh pr create -Hmissing") {
+		t.Error("allowed an attached -H naming a branch that was never reviewed")
+	}
+	if !blocked("Bash", "GIT_EDITOR=true git merge x && gh pr create") {
+		t.Error("allowed a wrapped merge before it opens the pull request")
+	}
 	if !blocked("Bash", "git commit -am two && gh pr create") {
 		t.Error("allowed a command that commits before it opens the pull request")
 	}
@@ -121,6 +130,10 @@ func TestPullRequestGate(t *testing.T) {
 	git("update-ref", "refs/remotes/origin/"+branch, ahead)
 	if !blocked("Bash", "gh pr create") {
 		t.Error("allowed a remote branch with commits that were never reviewed")
+	}
+	git("update-ref", "refs/remotes/origin/"+branch, git("commit-tree", "HEAD^{tree}", "-m", "stale"))
+	if !blocked("Bash", "gh pr create") {
+		t.Error("allowed a pull request from a remote branch that is not at the checked commit")
 	}
 	git("update-ref", "-d", "refs/remotes/origin/"+branch)
 	mainMoves := func(file string) {
