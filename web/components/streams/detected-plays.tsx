@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Crosshair, Mic, SlidersHorizontal } from 'lucide-react';
 import {
@@ -17,6 +17,7 @@ import { errorMessage, formatStreamClock } from '@/lib/streams/plan';
 import { playNumbers } from '@/lib/streams/timeline';
 import { isVoiceOnly, orderPlays, playMoment, rankPlays, type PlayOrder } from '@/lib/streams/plays';
 import { MOMENTS_KEY } from '@/lib/streams/moments-keys';
+import { uncheckedWarmup, withoutWarmup } from '@/lib/streams/warmup';
 import { STUDIO_POLL_INTERVALS } from '@/lib/studio-query/activity';
 import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import { useStartStreamPlayScanMutation } from '@/lib/studio-query/use-streams';
@@ -24,6 +25,7 @@ import { useStudioActivity } from '@/components/providers/studio-activity-provid
 import { cn } from '@/lib/utils';
 import { Kbd } from '@/components/streams/kbd';
 import { PlayFrame } from '@/components/streams/play-frame';
+import { useIgnoreWarmup, WarmupSwitch } from '@/components/streams/warmup-switch';
 import { Badge } from '@/components/ds/badge';
 import { Button } from '@/components/ds/button';
 import { ProgressBar } from '@/components/ds/progress-bar';
@@ -232,7 +234,7 @@ export function StreamDetectedPlays({
   onAdd,
   onWatch,
   onJump,
-  onPlaysShown,
+  onPlaysFound,
 }: {
   jobId: string;
   vod: boolean;
@@ -244,7 +246,7 @@ export function StreamDetectedPlays({
   onAdd: (plays: StreamPlay[]) => void;
   onWatch: (play: StreamPlay) => void;
   onJump: (clip: StreamClipRange) => void;
-  onPlaysShown: (plays: readonly StreamPlay[]) => void;
+  onPlaysFound: (plays: readonly StreamPlay[]) => void;
 }): ReactNode {
   const queryClient = useQueryClient();
   const { windowActive, captureActive } = useStudioActivity();
@@ -253,6 +255,7 @@ export function StreamDetectedPlays({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const voiceSynced = useRef(false);
   const autoStarted = useRef(false);
+  const [ignoreWarmup, setIgnoreWarmup] = useIgnoreWarmup();
 
   const playsQuery = useQuery<StreamPlayScan>({
     queryKey: studioQueryKeys.streams.plays(jobId),
@@ -297,10 +300,11 @@ export function StreamDetectedPlays({
     start();
   });
 
-  const shownPlays = scan?.status === 'done' ? scan.plays : NO_PLAYS;
-  useEffect(() => onPlaysShown(shownPlays), [shownPlays, onPlaysShown]);
+  const foundPlays = scan?.status === 'done' ? scan.plays : NO_PLAYS;
+  const { plays: shownPlays, leftOut } = useMemo(() => withoutWarmup(foundPlays, ignoreWarmup), [foundPlays, ignoreWarmup]);
+  useEffect(() => onPlaysFound(foundPlays), [foundPlays, onPlaysFound]);
 
-  const ranked = orderPlays(scan?.plays ?? [], order);
+  const ranked = orderPlays(shownPlays, order);
   const numbers = playNumbers(ranked);
   const tops = topPlayIds(ranked);
   const open = bulkAddPlays(clips, rankPlays(ranked));
@@ -366,7 +370,20 @@ export function StreamDetectedPlays({
         </div>
       ) : null}
 
-      {scan?.status === 'done' && ranked.length === 0 ? (
+      {scan?.status === 'done' && foundPlays.length > 0 ? (
+        <WarmupSwitch
+          ignore={ignoreWarmup}
+          leftOut={leftOut}
+          unchecked={uncheckedWarmup(foundPlays)}
+          checked={scan.warmup_checked === true}
+          disabled={disabled}
+          rescanning={startScanMutation.isPending}
+          onChange={setIgnoreWarmup}
+          onRescan={start}
+        />
+      ) : null}
+
+      {scan?.status === 'done' && foundPlays.length === 0 ? (
         <p className="text-xs text-(--sp-ink-2)">
           No hemos detectado kills en la kill feed (debe verse arriba a la derecha) ni picos de voz. Puedes marcar tus momentos a mano con «Marcar momento aquí».
         </p>
@@ -420,7 +437,7 @@ export function StreamDetectedPlays({
         </ul>
       ) : null}
 
-      {scan?.status === 'failed' || requestError ? (
+      {scan?.status === 'failed' || scan?.error || requestError ? (
         <div className="flex flex-col gap-2">
           <p role="alert" className="text-xs text-(--sp-danger)">
             {requestError ?? scan?.error ?? 'No pudimos buscar jugadas.'}

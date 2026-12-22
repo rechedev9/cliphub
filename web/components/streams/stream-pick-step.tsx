@@ -13,6 +13,7 @@ import { momentLengthLabel, momentsRangeIssue, removeMoments } from '@/lib/strea
 import { pickCards, pickCtaLabel, takePendingPicks, untouchedPicks, withInitialPicks, type PickCard } from '@/lib/streams/pick';
 import { errorMessage, formatStreamClock, nextClipId } from '@/lib/streams/plan';
 import { clipsWithPlays } from '@/lib/streams/plays';
+import { withoutWarmup } from '@/lib/streams/warmup';
 import { STUDIO_POLL_INTERVALS } from '@/lib/studio-query/activity';
 import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import { useStartStreamPlayScanMutation } from '@/lib/studio-query/use-streams';
@@ -22,6 +23,7 @@ import { CreationLayout } from '@/components/ds/creation-layout';
 import { OperationProgress } from '@/components/produce/workspace-status';
 import { PlayFrame } from '@/components/streams/play-frame';
 import type { StreamMoments } from '@/components/streams/use-stream-moments';
+import { useIgnoreWarmup } from '@/components/streams/warmup-switch';
 import { cn } from '@/lib/utils';
 
 const POLL_MS = 1000;
@@ -144,6 +146,7 @@ export function StreamPickStep({
   const startScan = useStartStreamPlayScanMutation();
   const autoStarted = useRef(false);
   const [playingId, setPlayingId] = useState<string | null>(null);
+  const [ignoreWarmup] = useIgnoreWarmup();
 
   const playsQuery = useQuery<StreamPlayScan>({
     queryKey: studioQueryKeys.streams.plays(job.id),
@@ -157,7 +160,7 @@ export function StreamPickStep({
   const requestError = playsQuery.error ?? startScan.error;
   let failure: string | null = null;
   if (requestError) failure = errorMessage(requestError, SCAN_FAIL_MESSAGE);
-  else if (scan?.status === 'failed') failure = scan.error ?? SCAN_FAIL_MESSAGE;
+  else if (scan?.status === 'failed' || scan?.error) failure = scan.error ?? SCAN_FAIL_MESSAGE;
 
   const start = () => {
     startScan.mutate(
@@ -175,11 +178,11 @@ export function StreamPickStep({
   useEffect(() => {
     if (busy || scan?.status !== 'done' || scan.plays.length === 0) return;
     if (!takePendingPicks(window.localStorage, job.id) || plan.clips.length > 0) return;
-    onPlanChange({ ...plan, clips: withInitialPicks(scan.plays, nextClipId) });
-  }, [busy, scan, job.id, plan, onPlanChange]);
+    onPlanChange({ ...plan, clips: withInitialPicks(withoutWarmup(scan.plays, ignoreWarmup).plays, nextClipId) });
+  }, [busy, scan, job.id, plan, onPlanChange, ignoreWarmup]);
 
   const done = scan !== undefined && !searchInProgress(scan) && scan.status !== 'failed';
-  const cards = pickCards(done ? scan.plays : [], plan.clips);
+  const cards = pickCards(done ? withoutWarmup(scan.plays, ignoreWarmup).plays : [], plan.clips);
   const empty = done && cards.length === 0;
   const issue = plan.clips.length > 0 ? momentsRangeIssue({ clips: plan.clips, sourceDuration }) : null;
 

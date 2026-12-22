@@ -446,7 +446,8 @@ ready (a new stream starts with the layout the user chose last, saved when a str
 pass import_stream variant only when the user names one; 16:9 is never remembered, and import_stream refuses it: pass it to render_stream), find_stream_plays (call again while running) for the streamer's kills and voice peaks (kind voice_peak,
 the streamer raising their voice; voice and voice_sensitivity 1 to 5 set the scan; a few voice-only plays per
 hour are kept, and a marked one is a shout far over the streamer's own level, rare, and is always listed, past limit). Voice play ids start with voice-. render_stream_summary
-makes one 16:9 video of the plays (all, or play_ids); render_stream makes one video per moment in a
+makes one 16:9 video of the plays (all, or play_ids). ignore_warmup on both tools (Studio's Ignorar calentamiento) leaves out
+the warmup plays and keeps any Studio is not sure about; render_stream makes one video per moment in a
 layout from list_stream_variants (9:16 Shorts or 16:9), or one per group. To edit before rendering, get_stream_edit_plan
 reads the moments and their speed, audio, fades and text (set in Revisar, per moment of each Short), the groups, the banners, music, kill feed and effects;
 kill_feed centered cuts the stream's own kill feed live, with feathered edges, and lays it centered below the scoreboard
