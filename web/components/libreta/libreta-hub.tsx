@@ -24,7 +24,7 @@ export function LibretaHub(): ReactNode {
   const search = useSearchParams();
   const requestedTeam = search.get(LIBRETA_QUERY.team) ?? undefined;
   const [tab, setTab] = useRecordTab(TABS, LIBRETA_TABS.plays);
-  const { plays, offline, reload } = useLibretaPlays();
+  const { plays, failure, reload } = useLibretaPlays();
   const lineups = useLibretaLineups();
   const calls = useLibretaCalls();
   // Bumped by an import so the tabs that read on mount, Roles and Callouts, read again.
@@ -52,7 +52,7 @@ export function LibretaHub(): ReactNode {
             content: (
               <PlayList
                 plays={plays}
-                offline={offline}
+                failure={failure}
                 requestedTeam={requestedTeam}
                 onReload={reload}
                 onImported={reloadAll}
@@ -63,24 +63,24 @@ export function LibretaHub(): ReactNode {
           {
             id: LIBRETA_TABS.table,
             label: 'Tabla',
-            content: <PlanTable plays={plays} onReload={reload} />,
+            content: <PlanTable plays={plays} failure={failure} onReload={reload} />,
           },
           {
             id: LIBRETA_TABS.lineups,
             label: 'Lineups',
             count: lineups.lineups?.filter((lineup) => lineup.status !== 'archived').length,
-            content: <LineupList lineups={lineups.lineups} offline={lineups.offline} onReload={lineups.reload} />,
+            content: <LineupList lineups={lineups.lineups} failure={lineups.failure} onReload={lineups.reload} />,
           },
           {
             id: LIBRETA_TABS.roles,
             label: 'Roles',
-            content: <RoleSheet key={imports} plays={plays} />,
+            content: <RoleSheet key={imports} plays={plays} failure={failure} onReload={reload} />,
           },
           {
             id: LIBRETA_TABS.calls,
             label: 'Llamadas',
             count: calls.calls?.filter((call) => call.status !== 'archived').length,
-            content: <CallList calls={calls.calls} offline={calls.offline} onReload={calls.reload} />,
+            content: <CallList calls={calls.calls} failure={calls.failure} onReload={calls.reload} />,
           },
           {
             id: LIBRETA_TABS.callouts,

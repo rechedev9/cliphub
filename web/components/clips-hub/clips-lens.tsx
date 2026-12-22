@@ -56,6 +56,7 @@ export type ClipsLensProps = {
   clips: HubModel['clips'];
   streams: readonly StreamJob[];
   filter: VisorFilter;
+  partial: boolean;
   onFilterChange: (filter: VisorFilter) => void;
   onChange: () => void;
   onOpenVisor: (entryId: string) => void;
@@ -65,6 +66,7 @@ export function ClipsLens({
   clips,
   streams,
   filter,
+  partial,
   onFilterChange,
   onChange,
   onOpenVisor,
@@ -110,7 +112,7 @@ export function ClipsLens({
   const queued = onlyErrors ? [] : byState(OUTPUT_STATE.queue);
   const streamsAtWork = !onlyErrors && matchesFormat('stream', format) ? activity : [];
   const showNow = stage !== LIBRARY_STAGE.ready;
-  const showReady = !onlyErrors && stage !== LIBRARY_STAGE.working;
+  const showReady = !onlyErrors && stage !== LIBRARY_STAGE.working && !(partial && readyTotal === 0);
   const failed = onlyErrors || stage === LIBRARY_STAGE.all ? byState(OUTPUT_STATE.failed) : [];
   const idleMessage = format === LIBRARY_FILTER.all ? 'Nada en marcha ahora mismo.' : 'Nada en marcha con ese filtro.';
   const nothingNow = running.length + queued.length + streamsAtWork.length + failed.length === 0;
@@ -173,7 +175,7 @@ export function ClipsLens({
               >
                 <span>{FILTER_LABEL[key]}</span>
                 <span className={cn('font-mono tabular-nums', active ? 'opacity-70' : 'text-(--sp-ink-3)')}>
-                  {count}
+                  {partial && count === 0 ? null : count}
                 </span>
               </button>
             );
@@ -191,7 +193,7 @@ export function ClipsLens({
               label: (
                 <span className="inline-flex items-center gap-1.5">
                   <span>{STAGE_LABEL[key]}</span>
-                  <span className="font-mono text-[11px] opacity-70 tabular-nums">{counts.stage[key]}</span>
+                  <span className="font-mono text-[11px] opacity-70 tabular-nums">{partial && counts.stage[key] === 0 ? null : counts.stage[key]}</span>
                 </span>
               ),
             }))}

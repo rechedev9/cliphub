@@ -21,8 +21,10 @@ import {
   type RolePlayer,
   type RoleSides,
 } from '@/lib/libreta/roles';
+import type { ListFailure } from '@/lib/list-read';
 import { loadErrorMessage, offlineHint, offlineTitle } from '@/lib/load-error';
 import { EmptyState } from '@/components/records/empty-state';
+import { LoadErrorState } from '@/components/records/load-error-state';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCalloutNames } from '@/hooks/use-callout-names';
@@ -76,7 +78,7 @@ function useRolesScope(): { team: string | undefined; map: string | undefined; s
 }
 
 /** The Roles tab: who does what for a team on one map, per side, and the roles written in its plays. */
-export function RoleSheet({ plays }: { plays: LibraryPlay[] | null }): ReactNode {
+export function RoleSheet({ plays, failure, onReload }: { plays: LibraryPlay[] | null; failure: ListFailure | null; onReload: () => void }): ReactNode {
   const teams = useLibraryTeams();
   const scope = useRolesScope();
   const team = scope.team ?? (plays ? busiestTeam(plays) : null) ?? teams[0]?.id ?? NO_TEAM;
@@ -87,6 +89,7 @@ export function RoleSheet({ plays }: { plays: LibraryPlay[] | null }): ReactNode
   // With no plays to go by, open on the map the team plays most, so the suggestion has matches to read.
   const choosing = scope.map === undefined && teamPlays.length === 0 && mainMap === undefined;
 
+  if (failure !== null) return <LoadErrorState kind={failure} title="No se pudo leer la Libreta" onRetry={onReload} />;
   if (plays === null || choosing) {
     return (
       <div role="status" aria-label="Cargando roles" className="flex flex-col gap-3">

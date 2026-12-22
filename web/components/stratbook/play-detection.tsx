@@ -1,15 +1,13 @@
 'use client';
 
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { BookmarkPlus } from 'lucide-react';
 import {
   createLibraryPlay,
   detectTeamPlays,
   listLibraryMatches,
-  listLibraryTeams,
   type LibraryMatch,
-  type LibraryTeam,
 } from '@/lib/api/library';
 import type { ReportSide, ScoutEvidence } from '@/lib/api/scout';
 import type { DetectedPlay, LibraryPlay, PlayDetection as Detection } from '@/lib/api/stratbook';
@@ -20,6 +18,8 @@ import { evidencePath, rateText } from '@/lib/reports/scout-sections';
 import { playFromDetected, playShapeLabel } from '@/lib/stratbook/plays';
 import { ReportSideSelect } from '@/components/reports/new-report-dialog';
 import { ANY, OptionSelect } from '@/components/teams/team-scout';
+import { LoadErrorState } from '@/components/records/load-error-state';
+import { useTeamList } from '@/hooks/use-team-analysis';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -39,26 +39,13 @@ type Filters = { map: string; side: ReportSide };
 
 /** The rounds a team repeats, grouped by the orchestrator, with a door into the stratbook. */
 export function PlayDetection({ initialTeamId, onSaved }: { initialTeamId?: string; onSaved: () => void }): ReactNode {
-  const [teams, setTeams] = useState<LibraryTeam[] | null>(null);
+  const list = useTeamList();
+  const teams = useMemo(() => list.items?.filter((team) => team.match_count > 0) ?? null, [list.items]);
   const [teamId, setTeamId] = useState(initialTeamId ?? '');
   const [matches, setMatches] = useState<LibraryMatch[]>([]);
   const [filters, setFilters] = useState<Filters>({ map: ANY, side: '' });
   const [result, setResult] = useState<Detection | null | 'failed'>(null);
   const [saving, setSaving] = useState<DetectedPlay | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    listLibraryTeams()
-      .then((list) => {
-        if (active) setTeams(list.filter((team) => team.match_count > 0).sort((a, b) => a.name.localeCompare(b.name, 'es')));
-      })
-      .catch(() => {
-        if (active) setTeams([]);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   useEffect(() => {
     if (teamId === '') return;
@@ -99,6 +86,8 @@ export function PlayDetection({ initialTeamId, onSaved }: { initialTeamId?: stri
       return [match.id, `${prettyMapName(match.map)}${rival ? ` vs ${teamLabel(rival)}` : ''}`] as const;
     }),
   );
+
+  if (list.failure !== null) return <LoadErrorState kind={list.failure} title="No se pudieron leer los equipos" onRetry={list.reload} />;
 
   return (
     <div className="flex flex-col gap-4">
