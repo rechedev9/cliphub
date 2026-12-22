@@ -51,6 +51,7 @@ func TestValidateBatch(t *testing.T) {
 		{name: "orphan close failed", mutate: electronError("desktop.orphan_close_failed", "boot", "orphan_close_failed")},
 		{name: "music provision failed", mutate: electronError("music.provision_failed", "boot", "music_provision_failed")},
 		{name: "agent session write failed", mutate: electronError("agent.session_write_failed", "boot", "agent_session_write_failed")},
+		{name: "assistant MCP copy failed", mutate: electronError("agent.mcp_copy_failed", "boot", "mcp_copy_failed")},
 		{name: "music provision wrong stage", mutate: electronError("music.provision_failed", "runtime", "music_provision_failed"), wantErr: "allowlisted"},
 		{name: "boot retry blocked under another stage", mutate: electronError("desktop.boot_retry_blocked", "update", "retry_blocked"), wantErr: "allowlisted"},
 		{name: "worker outside the kill-on-close job", mutate: func(event *Event) { event.Stage = "worker"; event.Class = "worker_job_unavailable" }},

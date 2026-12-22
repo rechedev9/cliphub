@@ -53,7 +53,7 @@ test('a lock nobody holds is a leftover: Studio starts and clears every one', ()
 });
 
 test('packaged builds look beside and inside the install folder, dev builds nowhere', () => {
-  const exe = path.join('C:\\Programs\\ClipHub Studio', 'ClipHub Studio.exe');
+  const exe = path.win32.join('C:\\Programs\\ClipHub Studio', 'ClipHub Studio.exe');
   assert.deepEqual(installLockFiles(false, exe), []);
   assert.deepEqual(installLockFiles(true, exe), [BESIDE, INSIDE]);
 });

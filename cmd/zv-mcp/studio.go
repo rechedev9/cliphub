@@ -39,10 +39,11 @@ const (
 )
 
 var (
-	errStudioClosed = errors.New("SocialPro Studio is not running. Ask the user to open SocialPro Studio and try again")
-	errAgentOff     = errors.New(`SocialPro Studio is open but assistant access is off. Ask the user to turn on "Permitir que un asistente use Studio" in Studio, Ajustes, Asistentes`)
-	tokenPattern    = regexp.MustCompile(`^[0-9a-f]{64}$`)
-	loopbackPattern = regexp.MustCompile(`^http://127\.0\.0\.1:[0-9]{1,5}$`)
+	errStudioClosed       = errors.New("SocialPro Studio is not running. Ask the user to open SocialPro Studio and try again")
+	errSessionUnpublished = errors.New("SocialPro Studio could not publish its assistant session the last time it started. Ask the user to restart SocialPro Studio and try again")
+	errAgentOff           = errors.New(`SocialPro Studio is open but assistant access is off. Ask the user to turn on "Permitir que un asistente use Studio" in Studio, Ajustes, Asistentes`)
+	tokenPattern          = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	loopbackPattern       = regexp.MustCompile(`^http://127\.0\.0\.1:[0-9]{1,5}$`)
 )
 
 type studio struct {
@@ -99,7 +100,7 @@ func (s *studio) config() (tuiclient.Config, error) {
 		if os.Getenv("ORCHESTRATOR_URL") != "" {
 			return tuiclient.Config{}, nil
 		}
-		return tuiclient.Config{}, errStudioClosed
+		return tuiclient.Config{}, s.missingSessionError()
 	}
 	if err != nil {
 		return tuiclient.Config{}, fmt.Errorf("read Studio session: %w", err)
@@ -144,7 +145,7 @@ func (s *studio) webOrigin() (string, error) {
 		if origin := os.Getenv("CLIPHUB_WEB_ORIGIN"); origin != "" {
 			return origin, nil
 		}
-		return "", errStudioClosed
+		return "", s.missingSessionError()
 	}
 	if err != nil {
 		return "", fmt.Errorf("read Studio session: %w", err)
@@ -199,7 +200,7 @@ func parseAgentSession(raw []byte) (agentSession, error) {
 // toolError turns an orchestrator failure into a message the model can act on,
 // without leaking request details such as the token header.
 func toolError(err error) error {
-	if err == nil || errors.Is(err, errStudioClosed) || errors.Is(err, errAgentOff) {
+	if err == nil || errors.Is(err, errStudioClosed) || errors.Is(err, errAgentOff) || errors.Is(err, errSessionUnpublished) {
 		return err
 	}
 	var apiErr *tuiclient.APIError
