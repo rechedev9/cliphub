@@ -63,7 +63,6 @@ import { Surface } from '@/components/ds/surface';
 import { WorkspaceSplitLayout } from '@/components/ds/workspace-split-layout';
 import { CinematicPlanner } from '@/components/produce/cinematic-planner';
 import { FullPovProducer } from '@/components/produce/full-pov-producer';
-import { CapturePreflightBanner } from '@/components/produce/capture-preflight-banner';
 import { LongVideoKindSwitch } from '@/components/produce/long-video-kind-switch';
 import { ShortProducer } from '@/components/produce/short-producer';
 import { useProduceBack } from '@/components/produce/use-produce-back';
@@ -272,8 +271,6 @@ export function ProducePage({
       </Surface>
     ) : null;
 
-  const preflightBanner = <CapturePreflightBanner jobId={id} />;
-
   if (stage === HUB_ROW_STAGE.ready && format === PRODUCE_FORMAT.full && kind === LONG_VIDEO_KIND.match && videoKind) {
     return (
       <FullPovProducer
@@ -287,12 +284,7 @@ export function ProducePage({
         selectedRounds={focusRounds}
         edit={videoEdit?.variant === FULL_DEMO_CAPTURE_VARIANT ? videoEdit : null}
         stepper={stepper}
-        topBanner={
-          <>
-            {pollBanner}
-            {preflightBanner}
-          </>
-        }
+        topBanner={pollBanner}
       />
     );
   }
@@ -372,7 +364,6 @@ export function ProducePage({
     const warningBanner = (
       <>
         {pollBanner}
-        {preflightBanner}
         {shortEdit.status === 'failed' ? (
           <p role="alert" className="text-xs text-(--sp-warning)">
             No se pudo abrir esa versión del vídeo: el productor empieza con la selección habitual.
