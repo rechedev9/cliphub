@@ -8,7 +8,7 @@ export type RawStatusView = {
   status: string;
   failure_reason?: string;
   failure_code?: string;
-  progress?: { done?: number; total?: number; percent?: number; stage?: string };
+  progress?: { done?: number; total?: number; percent?: number; stage?: string; shorts_done?: number; shorts_total?: number; shortsDone?: number; shortsTotal?: number };
   generate?: { variant: string; active: boolean; failure_reason?: string; failure_code?: string; failed_at?: string };
   recording_warnings?: unknown;
 };

@@ -11,7 +11,7 @@ import type { LoteShort } from '@/lib/clips/visor-actions';
 type Lote = { id: string; key: string; jobId: string; variant: string; artifactPrefix?: string };
 type ReadLote = { key: string; shorts: readonly LoteShort[] };
 
-export type LoteShortsRead = { lotes: ReadonlyMap<string, readonly LoteShort[]>; retry: () => void };
+export type LoteShortsRead = { lotes: ReadonlyMap<string, readonly LoteShort[]>; lost: boolean; retry: () => void };
 
 const NONE_FAILED: ReadonlySet<string> = new Set();
 
@@ -57,5 +57,5 @@ export function useLoteShorts(clips: HubModel['clips'] | null): LoteShortsRead {
 
   const retry = useCallback(() => setFailed((was) => (was.size === 0 ? was : NONE_FAILED)), []);
   const lotes = useMemo(() => new Map(Array.from(read, ([id, lote]) => [id, lote.shorts])), [read]);
-  return { lotes, retry };
+  return { lotes, lost: failed.size > 0, retry };
 }

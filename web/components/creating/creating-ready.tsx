@@ -45,6 +45,8 @@ export function CreatingReady({
   const shorts = read.lotes.get(video.id) ?? [];
   const [picked, setPicked] = useState(0);
   const short = shorts[picked];
+  const missing = lote && short === undefined;
+  const unread = missing && (read.lost || read.lotes.has(video.id));
   const item = demoPlaybackItem(short === undefined ? video : { ...video, downloadUrl: short.url, thumbnailUrl: undefined });
   const revealMutation = useRevealStorageFileMutation();
   const matchId = video.jobId ?? ORPHAN_MATCH_SEGMENT;
@@ -73,9 +75,9 @@ export function CreatingReady({
         format === PRODUCE_FORMAT.short ? 'max-w-3xl grid-cols-[auto_minmax(0,1fr)]' : 'max-w-4xl grid-cols-1',
       )}
     >
-      {item === null || (lote && short === undefined) ? (
+      {item === null || missing ? (
         <div className="grid aspect-[9/16] h-[min(36rem,calc(100dvh-9rem))] place-items-center rounded-[var(--sp-radius-card)] bg-(--sp-surface-card) text-xs text-(--sp-ink-2)">
-          Cargando el vídeo…
+          {unread ? 'No se pudieron cargar los Shorts.' : 'Cargando el vídeo…'}
         </div>
       ) : (
         <video
@@ -111,7 +113,12 @@ export function CreatingReady({
           </div>
         ) : null}
         <div className="flex flex-wrap items-center gap-3">
-          {video.publishable === false ? null : (
+          {unread ? (
+            <Button type="button" variant="primary" onClick={read.retry}>
+              Reintentar
+            </Button>
+          ) : null}
+          {video.publishable === false || missing ? null : (
             <Button asChild variant="primary">
               <Link href={publish}>
                 <UploadCloud aria-hidden />
@@ -119,10 +126,12 @@ export function CreatingReady({
               </Link>
             </Button>
           )}
-          <Button type="button" variant="secondary" loading={revealMutation.isPending} onClick={() => void reveal()}>
-            <FolderOpen aria-hidden />
-            Abrir carpeta
-          </Button>
+          {missing ? null : (
+            <Button type="button" variant="secondary" loading={revealMutation.isPending} onClick={() => void reveal()}>
+              <FolderOpen aria-hidden />
+              Abrir carpeta
+            </Button>
+          )}
           <Button asChild variant="ghost">
             <Link href={seriesId === null ? flowHref(format) : seriesHref(seriesId, format)}>Crear otro</Link>
           </Button>

@@ -25,5 +25,11 @@
   "¡Tus Shorts están listos!": ["Your Shorts are ready!", "Ваши Shorts готовы!", "Os seus Shorts estão prontos!"],
   "¡Tu resumen está listo!": ["Your recap is ready!", "Ваш обзор готов!", "O seu resumo está pronto!"],
   "¡Tu demo completa está lista!": ["Your full demo is ready!", "Видео всей демки готово!", "A sua demo completa está pronta!"],
+  "La grabación ha terminado y Studio está montando el vídeo.": ["Recording is done and Studio is editing the video.", "Запись окончена, Studio монтирует видео.", "A gravação terminou e o Studio está a montar o vídeo."],
+  "Has cancelado el vídeo": ["You cancelled the video", "Вы отменили видео", "Cancelou o vídeo"],
+  "La demo está bien y puedes volver a intentarlo.": ["The demo is fine and you can try again.", "С демкой всё в порядке, можно попробовать снова.", "A demo está bem e pode tentar novamente."],
+  "El cambio todavía no está en el vídeo": ["The change isn't in the video yet", "Изменение ещё не внесено в видео", "A alteração ainda não está no vídeo"],
+  "El vídeo sigue como estaba hasta que se grabe el cambio.": ["The video stays as it was until the change is recorded.", "Видео остаётся прежним, пока изменение не записано.", "O vídeo fica como estava até a alteração ser gravada."],
+  "No se pudieron cargar los Shorts.": ["The Shorts couldn't be loaded.", "Не удалось загрузить Shorts.", "Não foi possível carregar os Shorts."],
   "Shorts del lote": ["Shorts in this batch", "Shorts из пакета", "Shorts do lote"]
 }

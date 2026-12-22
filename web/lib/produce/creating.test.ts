@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Video } from '../api/types.ts';
-import { cancelNeedsConfirm, creatingHref, parseCreatingPlan, waitsOnSameDemo } from './creating.ts';
+import { cancelNeedsConfirm, creatingHref, parseCreatingPlan, sharesDemoWork } from './creating.ts';
 
 function video(id: string, status: Video['status'], jobId = 'job'): Video {
   return { id, jobId, title: id, map: 'de_nuke', score: '', mode: 'clean', status, createdAt: 0 };
@@ -14,10 +14,10 @@ test('cancelling asks only when recorded work would be lost', () => {
   assert.equal(cancelNeedsConfirm(video('a', 'composing')), true);
 });
 
-test('a video queued behind another of the same demo cannot cancel the demo job', () => {
-  const waiting = video('a', 'queued');
-  assert.equal(waitsOnSameDemo(waiting, [waiting, video('b', 'recording')]), true);
-  assert.equal(waitsOnSameDemo(waiting, [waiting, video('b', 'recording', 'other')]), false);
+test('a video sharing its demo with other work cannot cancel the demo job', () => {
+  const second = video('a', 'recording');
+  assert.equal(sharesDemoWork(second, [second, video('b', 'recording')]), true);
+  assert.equal(sharesDemoWork(second, [second, video('b', 'ready'), video('c', 'recording', 'other')]), false);
 });
 
 test('the video id survives the href and a broken stored plan is ignored', () => {

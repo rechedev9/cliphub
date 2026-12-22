@@ -13,7 +13,7 @@ import {
   CREATING_STEPS,
   creatingStep,
   recallCreatingPlan,
-  waitsOnSameDemo,
+  sharesDemoWork,
   type CreatingPlan,
 } from '@/lib/produce/creating';
 import { toStudioApiError } from '@/lib/studio-query/api-error';
@@ -31,6 +31,7 @@ function creatingTitle(video: Video): string {
 
 function creatingHelp(video: Video, plan: CreatingPlan | null): string {
   if (video.status === 'queued') return 'En cola: empezará cuando termine el trabajo que Studio tiene en marcha.';
+  if (video.status === 'composing') return 'La grabación ha terminado y Studio está montando el vídeo.';
   if (plan?.capture === false) return 'Se montará con lo que ya está grabado, sin abrir CS2.';
   if (plan === null) return 'CS2 se abre a pantalla completa para grabar y esto tarda varios minutos.';
   return `CS2 se abre a pantalla completa para grabar y todo tarda unos ${plan.minutes} minutos.`;
@@ -54,7 +55,7 @@ export function CreatingProgress({ video, videos }: { video: Video; videos: read
   const step = creatingStep(video.status);
   const percent = video.captureProgress === undefined ? null : captureProgressPercent(video.captureProgress);
   const detail = progressDetail(video);
-  const cancellable = video.jobId !== undefined && !waitsOnSameDemo(video, videos);
+  const cancellable = video.jobId !== undefined && !sharesDemoWork(video, videos);
 
   const cancel = async (): Promise<void> => {
     if (video.jobId === undefined) return;

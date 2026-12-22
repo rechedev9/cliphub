@@ -39,7 +39,9 @@ export function CreatingScreen({ videoId, seriesId }: CreatingScreenProps): Reac
   }
 
   const format = outputType(video) === OUTPUT_TYPE.full ? PRODUCE_FORMAT.full : PRODUCE_FORMAT.short;
-  if (video.status === 'failed') return <CreatingFailure video={video} format={format} />;
+  if (video.status === 'failed' || video.changePending) {
+    return <CreatingFailure video={video} format={format} seriesId={seriesId} />;
+  }
   if (video.status === 'ready' && video.downloadUrl) {
     return <CreatingReady key={video.id} video={video} format={format} seriesId={seriesId} />;
   }

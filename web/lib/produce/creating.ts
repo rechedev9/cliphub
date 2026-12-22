@@ -22,11 +22,12 @@ export function cancelNeedsConfirm(video: Pick<Video, 'status' | 'captureProgres
   return video.status === 'recording' && (video.captureProgress?.done ?? 0) > 0;
 }
 
-export function waitsOnSameDemo(video: Video, videos: readonly Video[]): boolean {
-  if (video.status !== 'queued') return false;
+export function sharesDemoWork(video: Video, videos: readonly Video[]): boolean {
   return videos.some(
     (other) =>
-      other.id !== video.id && other.jobId === video.jobId && (other.status === 'recording' || other.status === 'composing'),
+      other.id !== video.id &&
+      other.jobId === video.jobId &&
+      (other.status === 'queued' || other.status === 'recording' || other.status === 'composing'),
   );
 }
 

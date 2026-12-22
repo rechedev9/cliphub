@@ -4,10 +4,12 @@ import { draftVersion, writeDraft } from '@/lib/studio-query/drafts';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
+import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 import type { Match, Play } from '@/lib/api/types';
 import { checkFullDemoCapture, fetchStorageSpace, listVideoVersions, projectCaptureCheck } from '@/lib/api/video-edit';
 import { PRODUCE_FORMAT, STORAGE_HREF, type VideoEdit, withoutRoundsParam } from '@/lib/clips/routes';
+import { fullDemoQueueToast } from '@/lib/produce/full-demo-queue-toast';
 import { creatingHref, rememberCreatingPlan, shortWorkMinutes } from '@/lib/produce/creating';
 import {
   approveFullDemo,
@@ -450,6 +452,7 @@ export function FullPovProducer({
         signal: controller.signal,
       });
       if (controller.signal.aborted) return;
+      if (planned.warnings?.length) toast('Demo completa en cola', fullDemoQueueToast(recBusy, planned.warnings));
       rememberCreatingPlan(video.id, {
         minutes: Math.ceil((estimate?.processing_seconds_at_1x ?? 0) / 60) || shortWorkMinutes(durationSeconds ?? 0),
         capture: capture?.needed !== false,
