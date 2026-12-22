@@ -2,6 +2,7 @@ package customhud
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"unicode"
 )
@@ -126,6 +127,23 @@ func (d Timeline) Validate() error {
 		}
 	}
 	return nil
+}
+
+func (d Timeline) dropNeverPlayed() {
+	played := map[string]bool{}
+	for _, s := range d.Snapshots {
+		if s.Phase != "live" && s.Phase != "planted" && s.Phase != "defusing" {
+			continue
+		}
+		for _, p := range s.Players {
+			if p.Alive {
+				played[p.SteamID] = true
+			}
+		}
+	}
+	for i := range d.Snapshots {
+		d.Snapshots[i].Players = slices.DeleteFunc(d.Snapshots[i].Players, func(p Player) bool { return !played[p.SteamID] })
+	}
 }
 
 func validRoundFacts(s Snapshot, tickRate int) bool {
