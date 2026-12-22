@@ -115,7 +115,7 @@ export function SeriesTile({
         open={deleting}
         onOpenChange={setDeleting}
         title="¿Borrar la serie?"
-        description={`Se borran las demos de sus ${counted.total} mapas en Crear y sus vídeos. No se puede deshacer.`}
+        description="Se borran todas las demos de la serie en Crear y sus vídeos. No se puede deshacer."
         confirmLabel="Borrar"
         pendingLabel="Borrando…"
         onConfirm={confirmDelete}

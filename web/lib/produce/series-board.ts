@@ -42,6 +42,14 @@ export function seriesPov(matches: readonly Match[], seriesId: string): SeriesPo
   return best?.pov ?? null;
 }
 
+export function seriesMapKeys(demos: readonly { part: number | null }[]): string[] {
+  let group = 0;
+  return demos.map((demo) => {
+    if (demo.part === null || demo.part === 1) group += 1;
+    return String(group);
+  });
+}
+
 export function seriesMapCount(demos: readonly { part: number | null }[]): number {
   return demos.filter((demo) => demo.part === null || demo.part === 1).length;
 }

@@ -18,6 +18,7 @@ import {
   SERIES_MAP_STATE,
   seriesBoardDemos,
   seriesMapCount,
+  seriesMapKeys,
   seriesMapSummary,
   seriesPov,
   seriesReadySummary,
@@ -177,7 +178,13 @@ function SeriesReady({ id, format, demos: listed }: { id: string; format: Produc
       return query?.isError ? [[demo.jobId, () => void query.refetch()] as const] : [];
     }),
   );
-  const allMade = demos.every((demo) => reels.get(demo.jobId)?.status === 'ready');
+  const [joinWithoutMissing, setJoinWithoutMissing] = useState(false);
+  const cannotMake = (demo: SeriesBoardDemo): boolean =>
+    !reels.has(demo.jobId) && (demo.state === SERIES_MAP_STATE.failed || demo.state === SERIES_MAP_STATE.unpicked);
+  const missing = demos.flatMap((demo, index) => (cannotMake(demo) ? [seriesMapName(demo, index)] : []));
+  const allMade = demos.every(
+    (demo) => reels.get(demo.jobId)?.status === 'ready' || (joinWithoutMissing && cannotMake(demo)),
+  );
   const made = demos.flatMap((demo) => {
     const reel = reels.get(demo.jobId);
     return reel ? [reel] : [];
@@ -276,7 +283,8 @@ function SeriesReady({ id, format, demos: listed }: { id: string; format: Produc
     );
   }
 
-  const summary = seriesMapSummary(demos.map((demo, index) => ({ map: demo.match?.map ?? String(index), state: demo.state })));
+  const mapKeys = seriesMapKeys(demos);
+  const summary = seriesMapSummary(demos.map((demo, index) => ({ map: mapKeys[index] ?? '', state: demo.state })));
 
   return (
     <div className="flex flex-col gap-5">
@@ -334,7 +342,15 @@ function SeriesReady({ id, format, demos: listed }: { id: string; format: Produc
       </ul>
 
       <Surface level="z2" radius="card" className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-        {desktop ? <JoinChoice join={join} /> : <span />}
+        {desktop ? (
+          <JoinChoice
+            join={join}
+            missing={joinWithoutMissing ? [] : missing}
+            onJoinWithoutMissing={() => setJoinWithoutMissing(true)}
+          />
+        ) : (
+          <span />
+        )}
         <div className="flex min-w-40 justify-end">
           <CaptureGateSlot control={capture}>
             <Button
@@ -355,7 +371,15 @@ function SeriesReady({ id, format, demos: listed }: { id: string; format: Produc
   );
 }
 
-function JoinChoice({ join }: { join: SeriesJoin }): ReactNode {
+function JoinChoice({
+  join,
+  missing,
+  onJoinWithoutMissing,
+}: {
+  join: SeriesJoin;
+  missing: readonly string[];
+  onJoinWithoutMissing: () => void;
+}): ReactNode {
   return (
     <div className="flex flex-col items-start gap-1.5 text-[13px] text-(--sp-ink-1)">
       <label className="flex cursor-pointer items-center gap-2.5">
@@ -369,6 +393,14 @@ function JoinChoice({ join }: { join: SeriesJoin }): ReactNode {
       </label>
       {join.wanted && join.state === 'idle' ? (
         <span className="text-xs text-(--sp-ink-3)">Se unirán cuando estén todos, con esta pantalla abierta.</span>
+      ) : null}
+      {join.wanted && join.state === 'idle' && missing.length > 0 ? (
+        <span className="flex flex-wrap items-center gap-2 text-xs text-(--sp-warning)">
+          Sin vídeo posible: {missing.join(', ')}.
+          <Button type="button" variant="secondary" size="sm" onClick={onJoinWithoutMissing}>
+            Unir sin lo que falta
+          </Button>
+        </span>
       ) : null}
       {join.state === 'joining' ? (
         <span role="status" className="text-xs text-(--sp-ink-2)">

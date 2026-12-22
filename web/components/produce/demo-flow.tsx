@@ -114,7 +114,10 @@ export function DemoFlow({ format, query }: { format: ProduceFormat; query: Demo
   const [error, setError] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
 
+  const seriesRun = useRef(0);
+
   const reset = useCallback((message: string | null) => {
+    seriesRun.current += 1;
     setError(message);
     setWarning(null);
     setStage('idle');
@@ -172,6 +175,8 @@ export function DemoFlow({ format, query }: { format: ProduceFormat; query: Demo
   const runSeriesScan = useCallback(
     async (files: File[]) => {
       const sid = crypto.randomUUID();
+      seriesRun.current += 1;
+      const run = seriesRun.current;
       setError(null);
       setWarning(null);
       setSeriesId(sid);
@@ -181,6 +186,7 @@ export function DemoFlow({ format, query }: { format: ProduceFormat; query: Demo
       let sawOffline = false;
       const rows: ScanRow[] = [];
       for (const [i, file] of files.entries()) {
+        if (run !== seriesRun.current) return;
         const row = await scanDemoMutation
           .mutateAsync({ file, opts: { seriesId: sid } })
           .then((scan): ScanRow => {
@@ -193,6 +199,7 @@ export function DemoFlow({ format, query }: { format: ProduceFormat; query: Demo
             if (isDemoServiceUnavailable(err)) sawOffline = true;
             return { fileName: file.name, status: 'error', reason: demoScanError(err) };
           });
+        if (run !== seriesRun.current) return;
         rows.push(row);
         setScanRows((prev) => prev.map((current, index) => (index === i ? row : current)));
       }
