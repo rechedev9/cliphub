@@ -10,6 +10,7 @@ import { Badge } from '@/components/ds/badge';
 import { Button } from '@/components/ds/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ds/dialog';
 import { StageMonitor } from '@/components/ds/stage-monitor';
+import { AudioDefectList } from '@/components/videos/audio-defect-list';
 import { toast } from 'sonner';
 
 export type VideoPlayerDialogProps = {
@@ -191,6 +192,7 @@ export function VideoPlayerDialog({
           )}
         </StageMonitor>
 
+        <AudioDefectList warnings={item.warnings} />
         {pictureDefects.length > 0 ? (
           <ul className="flex max-h-32 list-disc flex-col gap-1 overflow-y-auto pl-5 text-body-sm text-warning">
             {pictureDefects.map((line, index) => <li key={`${index}:${line}`}>{line}</li>)}
