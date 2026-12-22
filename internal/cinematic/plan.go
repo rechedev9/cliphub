@@ -14,6 +14,7 @@ const (
 	hombroLeadSeconds       = 2.35
 	captureLeadSeconds      = 4.0
 	captureTailSeconds      = 2.7
+	demoEndMarginSeconds    = 2
 	contraplanoWindow       = 1.4
 	compressedGapSeconds    = 8.0
 	middleSpeed             = 1.5
@@ -340,6 +341,9 @@ func captureBounds(first, last int, in Input) (start, end int) {
 	end = last + in.ticks(captureTailSeconds)
 	if in.Round.EndTick > last {
 		end = min(end, in.Round.EndTick)
+	}
+	if in.DemoTicks > 0 {
+		end = min(end, max(last+1, in.DemoTicks-in.ticks(demoEndMarginSeconds)), in.DemoTicks-1)
 	}
 	return start, end
 }

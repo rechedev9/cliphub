@@ -94,7 +94,7 @@ func (s *sceneSampler) register(p demoinfocs.Parser) {
 	})
 	p.RegisterEventHandler(func(e events.SmokeExpired) { s.smokeEnd(e.GrenadeEntityID, tick()) })
 	p.RegisterEventHandler(func(e events.Kill) {
-		if e.Killer == nil || e.Victim == nil || e.Killer.SteamID64 != s.target || e.Killer.Team == e.Victim.Team {
+		if tick() < s.scene.TickStart || e.Killer == nil || e.Victim == nil || e.Killer.SteamID64 != s.target || e.Killer.Team == e.Victim.Team {
 			return
 		}
 		if feet, ok := safeFeet(e.Victim); ok {

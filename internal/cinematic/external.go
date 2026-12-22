@@ -114,6 +114,9 @@ func (d director) choose(span, piece CameraSpan) (framing, Cover) {
 			}
 		}
 	}
+	if d.scene.DeathTick > 0 && piece.TickEnd > d.scene.DeathTick {
+		return framing{camera: CameraHombro, victim: d.victim(span.BajaTick), span: span}, ""
+	}
 	return framing{camera: CameraPOV}, reason
 }
 
@@ -136,7 +139,8 @@ func (d director) cover(f framing, piece CameraSpan) Cover {
 	if f.camera == CameraContraplano && f.victim == nil {
 		return CoverNoPosition
 	}
-	limit := d.set.CoveredSeconds * float64(d.tickRate) / SampleTicks
+	samples := (piece.TickEnd - piece.TickStart + SampleTicks - 1) / SampleTicks
+	limit := min(d.set.CoveredSeconds*float64(d.tickRate)/SampleTicks, float64(samples-1))
 	run, worst := 0, Cover("")
 	for tick := piece.TickStart; tick < piece.TickEnd; tick += SampleTicks {
 		found := d.between(d.pose(f, tick), tick)

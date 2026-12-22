@@ -65,6 +65,7 @@ type Input struct {
 	Map        string
 	Player     string
 	TickRate   int
+	DemoTicks  int
 	Round      Round
 	Track      *Track
 	Options    Options

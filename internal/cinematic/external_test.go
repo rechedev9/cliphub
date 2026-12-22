@@ -179,9 +179,30 @@ func TestDeathAfterTheRoundEndMovesTheTailOutOfThePOV(t *testing.T) {
 			t.Fatalf("pasada %s = live until %d, %v", pasada.Kind, pasada.LiveEndTick, pasada.Validate())
 		}
 	}
+	covered := mustResolve(t, in, scene, wall(func(_, _ [3]float64) bool { return true }))
+	for _, span := range covered.Capture.External {
+		if span.Camera == CameraPOV && span.TickEnd > dead {
+			t.Fatalf("a covered ending went back to the POV of a dead player: %+v", span)
+		}
+	}
 	in.Round.Bajas = append(in.Round.Bajas, Baja{Tick: dead + 30})
 	if external := mustResolve(t, in, scene, openAir); external.Capture.TickEnd != plan.Capture.TickEnd {
 		t.Fatalf("a kill after the death moved the capture end to %d", external.Capture.TickEnd)
+	}
+}
+
+func TestCaptureStopsBeforeTheDemoRunsOut(t *testing.T) {
+	in := testInput(30)
+	last := in.Round.Bajas[0].Tick
+	in.Round.EndTick = 0
+	for _, tc := range []struct{ demo, want int }{
+		{last + 150, last + 150 - 2*in.TickRate},
+		{last + 40, last + 1},
+	} {
+		in.DemoTicks = tc.demo
+		if _, end := captureBounds(last, last, in); end != tc.want {
+			t.Fatalf("demo of %d ticks: capture ends at %d, want %d", tc.demo, end, tc.want)
+		}
 	}
 }
 

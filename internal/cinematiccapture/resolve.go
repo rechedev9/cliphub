@@ -37,15 +37,17 @@ func Resolve(ctx context.Context, demo io.Reader, req Request) (cinematic.Extern
 		return cinematic.External{}, cinematic.ErrNoPath
 	}
 	var world cinematic.World
+	key := MapKey(req.Map)
 	collision, err := req.Map.ExtractCollision(sceneArea(scene))
 	switch {
 	case err == nil:
 		world = collision
 	case !errors.Is(err, mapgeo.ErrCS2NotFound) && !errors.Is(err, mapgeo.ErrMapNotFound):
+		key = ""
 		log.Printf("cinematic: no collision of map %s, the cameras stay behind the player: %v", req.Map.Map, err)
 	}
 	external, err := cinematic.ResolveExternal(req.Input, scene, world)
-	external.MapKey = MapKey(req.Map)
+	external.MapKey = key
 	return external, err
 }
 

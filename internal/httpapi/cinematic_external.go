@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"sync"
 	"time"
 
 	"github.com/rechedev9/cliphub/internal/artifacts"
@@ -20,15 +19,19 @@ import (
 
 const cinematicSceneTimeout = 5 * time.Minute
 
-var cinematicMu sync.Mutex
+var cinematicSlot = make(chan struct{}, 1)
 
 func (h *Handlers) cinematicPlan(ctx context.Context, j job.Job, in cinematic.Input) (cinematic.Plan, error) {
 	source := mapgeo.Source{CS2Exe: h.cs2Path(), Map: in.Map}
 	if plan, ok := h.storedCinematicPlan(j, in, source); ok {
 		return plan, nil
 	}
-	cinematicMu.Lock()
-	defer cinematicMu.Unlock()
+	select {
+	case cinematicSlot <- struct{}{}:
+	case <-ctx.Done():
+		return cinematic.Plan{}, ctx.Err()
+	}
+	defer func() { <-cinematicSlot }()
 	if plan, ok := h.storedCinematicPlan(j, in, source); ok {
 		return plan, nil
 	}
@@ -75,6 +78,9 @@ func (h *Handlers) resolveCinematicExternal(ctx context.Context, j job.Job, req 
 	external, err := cinematiccapture.Resolve(ctx, demo, req)
 	if err != nil {
 		return cinematic.External{}, err
+	}
+	if external.MapKey != cinematiccapture.MapKey(req.Map) {
+		return external, nil
 	}
 	raw, err := json.Marshal(external)
 	if err != nil {
