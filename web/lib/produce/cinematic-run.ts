@@ -19,8 +19,27 @@ export type CinematicRunState = {
   failed: boolean;
   phase: CinematicPhase | null;
   error: string;
+  round: number | null;
+  isPreview: boolean;
   videos: ReadonlyArray<{ round: number; createdAt: string }>;
+  recorded: readonly number[];
+  preview: { round: number; createdAt: string } | null;
 };
+
+export type CinematicStretch = { firstFrame: number; endFrame: number };
+
+export function cinematicStretches(plan: { fps: number; totalFrames: number; accents: ReadonlyArray<{ frame: number }> }) {
+  const length = 6 * plan.fps;
+  const around = (frame: number): CinematicStretch => {
+    const firstFrame = Math.max(0, Math.min(frame - length / 2, plan.totalFrames - length));
+    return { firstFrame, endFrame: Math.min(plan.totalFrames, firstFrame + length) };
+  };
+  return [
+    { label: 'Inicio', ...around(0) },
+    ...plan.accents.map((accent, index) => ({ label: `Baja ${index + 1}`, ...around(accent.frame) })),
+    { label: 'Final', ...around(plan.totalFrames) },
+  ];
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -35,11 +54,18 @@ export function parseCinematicRun(raw: unknown): CinematicRunState {
     failed: run.status === 'failed',
     phase: CINEMATIC_PHASES.find((phase) => phase === run.phase) ?? null,
     error: typeof run.error === 'string' ? run.error : '',
+    round: isRecord(run.options) && typeof run.options.round === 'number' ? run.options.round : null,
+    isPreview: run.preview === true,
     videos: videos.flatMap((video) =>
       isRecord(video) && typeof video.round === 'number'
         ? [{ round: video.round, createdAt: typeof video.created_at === 'string' ? video.created_at : '' }]
         : [],
     ),
+    recorded: Array.isArray(doc.recorded) ? doc.recorded.filter((round): round is number => typeof round === 'number') : [],
+    preview:
+      isRecord(doc.preview) && typeof doc.preview.round === 'number'
+        ? { round: doc.preview.round, createdAt: typeof doc.preview.created_at === 'string' ? doc.preview.created_at : '' }
+        : null,
   };
 }
 
@@ -57,13 +83,18 @@ export async function fetchCinematicRun(jobId: string, signal?: AbortSignal): Pr
   return readRun(await apiFetch(cinematicRunUrl(jobId), { cache: 'no-store', signal }));
 }
 
-export async function startCinematic(jobId: string, options: CinematicOptions): Promise<CinematicRunState> {
+export async function startCinematic(
+  jobId: string,
+  options: CinematicOptions,
+  stretch?: CinematicStretch,
+): Promise<CinematicRunState> {
   const body = {
     round: options.round ?? 0,
     song_id: options.songId ?? '',
     intensity: options.intensity,
     cards: options.cards,
     counter: options.counter,
+    preview: stretch ? { first_frame: stretch.firstFrame, end_frame: stretch.endFrame } : undefined,
   };
   return readRun(
     await apiFetch(cinematicRunUrl(jobId), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
@@ -75,7 +106,8 @@ export async function cancelCinematic(jobId: string): Promise<void> {
   if (!res.ok && res.status !== 409) throw serverError(`cinematic cancel ${res.status}`, res);
 }
 
-export function cinematicFailure(error: string): string {
+export function cinematicFailure(error: string, isPreview: boolean): string {
+  if (isPreview) return 'La vista previa no se pudo montar. Puedes pedirla otra vez.';
   return error.startsWith('cancelled:')
     ? 'Has cancelado la Cinemática. Al reintentar se aprovecha lo ya grabado.'
     : 'La última Cinemática no terminó. Al reintentar se aprovecha lo ya grabado.';

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"path"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -43,6 +44,7 @@ type Run struct {
 	Status    string            `json:"status"`
 	Phase     string            `json:"phase,omitempty"`
 	Options   cinematic.Options `json:"options"`
+	Preview   bool              `json:"preview,omitempty"`
 	Error     string            `json:"error,omitempty"`
 	UpdatedAt time.Time         `json:"updated_at"`
 }
@@ -61,7 +63,15 @@ type Video struct {
 	CreatedAt time.Time         `json:"created_at"`
 }
 
+type Preview struct {
+	Round     int       `json:"round"`
+	Key       string    `json:"key,omitempty"`
+	Stretch   Stretch   `json:"stretch"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
 type Document struct {
+	Preview *Preview          `json:"preview,omitempty"`
 	Run     *Run              `json:"run,omitempty"`
 	Videos  []Video           `json:"videos,omitempty"`
 	Pasadas map[string]string `json:"pasadas,omitempty"`
@@ -84,6 +94,22 @@ func (d *Document) Publish(video Video) {
 
 func (d *Document) Remove(round int) {
 	d.Videos = slices.DeleteFunc(d.Videos, func(v Video) bool { return v.Round == round })
+}
+
+func (d Document) Recorded() []int {
+	rounds := []int{}
+	for id := range d.Pasadas {
+		var round int
+		if _, err := fmt.Sscanf(id, "cinematic-r%02d-", &round); err != nil || !strings.HasSuffix(id, "-pov") {
+			continue
+		}
+		_, published := d.Video(round)
+		if _, external := d.Pasadas[fmt.Sprintf("cinematic-r%02d-external", round)]; external || published {
+			rounds = append(rounds, round)
+		}
+	}
+	slices.Sort(rounds)
+	return rounds
 }
 
 func StateKey(id uuid.UUID) string {

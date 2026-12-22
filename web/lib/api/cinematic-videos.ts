@@ -56,6 +56,7 @@ export function cinematicVideo(video: CinematicVideo): Video {
     status: 'ready',
     recovered: true,
     publishable: false,
+    cinematic: true,
     createdAt: video.createdAt,
     downloadUrl: `${cinematicVideoUrl(video.jobId, video.round)}?v=${video.createdAt}`,
   };

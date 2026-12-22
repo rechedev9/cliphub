@@ -105,7 +105,7 @@ export function CinematicPlanner({ jobId, stepper, topBanner }: CinematicPlanner
           <div className="flex flex-col gap-4">
             {topBanner}
             {scheme}
-            <CinematicRun jobId={jobId} options={options} round={look.round ?? proposal?.plan.round ?? null} />
+            <CinematicRun jobId={jobId} options={options} round={look.round ?? proposal?.plan.round ?? null} plan={proposal?.plan} />
           </div>
         }
         inspector={

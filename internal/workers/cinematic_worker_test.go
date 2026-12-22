@@ -209,3 +209,24 @@ func TestCinematicCancelledRunPublishesNothing(t *testing.T) {
 		t.Fatalf("state = %s", got)
 	}
 }
+
+func TestCinematicPreviewNeedsARecordingAndRecordsNothing(t *testing.T) {
+	h := newCinematicHarness(t)
+	preview := cinematicRequest()
+	preview.Preview = &cinematicjob.Stretch{FirstFrame: 0, EndFrame: 360}
+	if err := h.start(preview); err == nil {
+		t.Fatal("a preview without a recording reported success")
+	}
+	h.wantCalls()
+	if err := h.start(cinematicRequest()); err != nil {
+		t.Fatal(err)
+	}
+	h.wantCalls("record pov", "record external", "edit")
+	if err := h.start(preview); err != nil {
+		t.Fatal(err)
+	}
+	h.wantCalls("edit")
+	if got := h.state(); got != `{"Status":"ready","Videos":1}` {
+		t.Fatalf("state = %s", got)
+	}
+}

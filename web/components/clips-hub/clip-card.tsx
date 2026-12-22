@@ -150,7 +150,7 @@ export function ClipCard({
     video.editConfig.separateShorts !== true;
   const player = clip.match?.player ?? video.targetName;
   const title = videoDisplayTitle(video, player);
-  const canReveal = playback !== null && video.jobId !== undefined;
+  const canReveal = playback !== null && video.jobId !== undefined && video.cinematic !== true;
   const timesUrl = demoTimesUrl(video);
   const notice = changeNotice(video);
   const pubTarget = publicationTargetForVideo({ video });
@@ -170,6 +170,7 @@ export function ClipCard({
   const hookBadge = hookBadgeLabel(video);
   const hookVariantsWithStats = enrichHookVariantsWithPublications({ video, publications });
   const fallback = <MapCover map={video.map} />;
+  const kindLabel = video.cinematic ? 'Cinemática' : KIND_LABEL[kind];
   const metaText = [prettifyMap(video.map), player, timeAgo(video.createdAt)].filter(Boolean).join(' · ');
 
   const revealFile = async (): Promise<void> => {
@@ -446,7 +447,7 @@ export function ClipCard({
           <div className="flex min-w-[12rem] flex-1 flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="truncate text-[14px] font-semibold text-(--sp-ink-1)">{title}</span>
-              <Badge tone="neutral">{KIND_LABEL[kind]}</Badge>
+              <Badge tone="neutral">{kindLabel}</Badge>
               {hookBadge ? <Badge tone="brand">{hookBadge}</Badge> : null}
               {notice ? <Badge tone="warning">Pendiente</Badge> : null}
               {!notice && isPublished ? <Badge tone="success" dot>Publicado</Badge> : null}
@@ -525,7 +526,7 @@ export function ClipCard({
         posterAlt={title}
         fallback={fallback}
         aspect={isShort ? '9:16' : '16:9'}
-        badge={hookBadge ? <Badge tone="brand">{hookBadge}</Badge> : <Badge tone="neutral">{KIND_LABEL[kind]}</Badge>}
+        badge={hookBadge ? <Badge tone="brand">{hookBadge}</Badge> : <Badge tone="neutral">{kindLabel}</Badge>}
         status={cardStatus}
         actions={
           playback !== null || onOpenVisor !== null ? (

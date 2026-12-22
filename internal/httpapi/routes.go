@@ -131,6 +131,7 @@ func Routes(h *Handlers) chi.Router {
 	r.Post("/api/jobs/{id}/cinematic", h.StartCinematic)
 	r.Post("/api/jobs/{id}/cinematic/cancel", h.CancelCinematic)
 	r.Get("/api/jobs/{id}/cinematic/videos/{round}", h.GetCinematicVideo)
+	r.Get("/api/jobs/{id}/cinematic/preview", h.GetCinematicPreview)
 	r.Delete("/api/jobs/{id}/cinematic/videos/{round}", h.DeleteCinematicVideo)
 	r.Get("/api/jobs/{id}/subtitles", h.GetJobSubtitles)
 	r.Get("/api/jobs/{id}/subtitle-review", h.GetJobSubtitleReview)

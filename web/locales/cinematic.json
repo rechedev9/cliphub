@@ -55,5 +55,11 @@
   "Crear Cinemática": ["Create Cinematic", "Создать синематик", "Criar Cinemática"],
   "Cinemática · Ronda {0}": ["Cinematic · Round {0}", "Синематик · Раунд {0}", "Cinemática · Rodada {0}"],
   "Has cancelado la Cinemática. Al reintentar se aprovecha lo ya grabado.": ["You cancelled the Cinematic. Retrying reuses what was already recorded.", "Вы отменили синематик. При повторе уже записанное используется снова.", "Você cancelou a Cinemática. Ao tentar de novo, o que já foi gravado é reaproveitado."],
-  "Esta demo ya está grabando otro vídeo. Espera a que termine.": ["This demo is already recording another video. Wait for it to finish.", "Для этого демо уже записывается другое видео. Дождитесь окончания.", "Esta demo já está gravando outro vídeo. Espere terminar."]
+  "Esta demo ya está grabando otro vídeo. Espera a que termine.": ["This demo is already recording another video. Wait for it to finish.", "Для этого демо уже записывается другое видео. Дождитесь окончания.", "Esta demo já está gravando outro vídeo. Espere terminar."],
+  "La vista previa cubre como mucho 15 segundos del vídeo.": ["The preview covers at most 15 seconds of the video.", "Предпросмотр охватывает не более 15 секунд видео.", "A prévia cobre no máximo 15 segundos do vídeo."],
+  "Para la vista previa hace falta la grabación de esta ronda. Crea antes la Cinemática.": ["The preview needs the recording of this round. Create the Cinematic first.", "Для предпросмотра нужна запись этого раунда. Сначала создайте синематик.", "A prévia precisa da gravação desta rodada. Crie antes a Cinemática."],
+  "Vista previa a 540p": ["540p preview", "Предпросмотр 540p", "Prévia em 540p"],
+  "Baja {0}": ["Kill {0}", "Убийство {0}", "Abate {0}"],
+  "Montando la vista previa": ["Building the preview", "Монтируется предпросмотр", "Montando a prévia"],
+  "La vista previa no se pudo montar. Puedes pedirla otra vez.": ["The preview could not be built. You can ask for it again.", "Не удалось смонтировать предпросмотр. Можно запросить его снова.", "Não foi possível montar a prévia. Você pode pedir de novo."]
 }

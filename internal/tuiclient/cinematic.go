@@ -41,6 +41,8 @@ type CinematicStart struct {
 	Intensity string `json:"intensity,omitempty"`
 	Cards     bool   `json:"cards"`
 	Counter   bool   `json:"counter"`
+
+	Preview *cinematicjob.Stretch `json:"preview,omitempty"`
 }
 
 func (c *Client) StartCinematic(ctx context.Context, id string, req CinematicStart) (cinematicjob.Document, error) {

@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"os"
 	"path"
 	"strconv"
 	"strings"
@@ -28,6 +29,8 @@ type cinematicStartRequest struct {
 	Intensity string `json:"intensity"`
 	Cards     *bool  `json:"cards"`
 	Counter   bool   `json:"counter"`
+
+	Preview *cinematicjob.Stretch `json:"preview"`
 }
 
 func (r cinematicStartRequest) options() (cinematic.Options, error) {
@@ -62,8 +65,54 @@ func (h *Handlers) GetCinematic(w http.ResponseWriter, r *http.Request) {
 		internalError(w, "read the Cinemática state", err)
 		return
 	}
-	doc.Pasadas = nil
-	writeJSON(w, http.StatusOK, doc)
+	writeJSON(w, http.StatusOK, publicCinematic(doc))
+}
+
+type cinematicDocument struct {
+	cinematicjob.Document
+	Recorded []int `json:"recorded"`
+}
+
+func publicCinematic(doc cinematicjob.Document) cinematicDocument {
+	out := cinematicDocument{Document: doc, Recorded: doc.Recorded()}
+	out.Pasadas = nil
+	if out.Preview != nil {
+		preview := *out.Preview
+		preview.Key = ""
+		out.Preview = &preview
+	}
+	return out
+}
+
+func (h *Handlers) cinematicRecorded(id uuid.UUID, pasadas []cinematic.Pasada) (bool, error) {
+	for _, pasada := range pasadas {
+		stored, err := cinematicjob.PasadaPath(id, pasada)
+		if err != nil {
+			return false, err
+		}
+		exists, err := h.storage.Exists(stored)
+		if err != nil || !exists {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
+func (h *Handlers) GetCinematicPreview(w http.ResponseWriter, r *http.Request) {
+	j, ok := h.loadJobMeta(w, r)
+	if !ok {
+		return
+	}
+	doc, err := cinematicjob.Read(h.storage, j.ID)
+	if err != nil {
+		internalError(w, "read the Cinemática state", err)
+		return
+	}
+	if doc.Preview == nil {
+		writeError(w, http.StatusNotFound, "there is no preview")
+		return
+	}
+	h.streamStorageKey(w, r, "video/mp4", doc.Preview.Key)
 }
 
 type cinematicListItem struct {
@@ -83,6 +132,10 @@ type cinematicRunningItem struct {
 func (h *Handlers) ListCinematicVideos(w http.ResponseWriter, r *http.Request) {
 	videos := []cinematicListItem{}
 	running := []cinematicRunningItem{}
+	if os.Getenv(cinematic.PreviewEnv) != "1" {
+		writeJSON(w, http.StatusOK, map[string]any{"videos": videos, "jobs": running})
+		return
+	}
 	lister, ok := h.repo.(jobStatusLister)
 	if !ok {
 		writeError(w, http.StatusNotImplemented, "this library cannot list its jobs by status")
@@ -114,6 +167,9 @@ func (h *Handlers) ListCinematicVideos(w http.ResponseWriter, r *http.Request) {
 func cinematicWork(run *cinematicjob.Run) string {
 	if !run.Active() {
 		return ""
+	}
+	if run.Preview {
+		return job.StatusComposing.String()
 	}
 	switch run.Phase {
 	case cinematicjob.PhaseEditing, cinematicjob.PhaseMixing, cinematicjob.PhaseValidating:
@@ -156,8 +212,23 @@ func (h *Handlers) StartCinematic(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	plan := proposed.proposal.Plan
-	request := cinematicjob.Request{Plan: plan, Pasadas: cinematic.Pasadas(plan, *proposed.external, j.KillPlan.Target.SteamID64), Music: proposed.music}
-	run := cinematicjob.Run{ID: uuid.New(), Status: cinematicjob.StatusQueued, Phase: cinematicjob.PhaseWaiting, Options: plan.Options, UpdatedAt: time.Now().UTC()}
+	request := cinematicjob.Request{Plan: plan, Pasadas: cinematic.Pasadas(plan, *proposed.external, j.KillPlan.Target.SteamID64), Music: proposed.music, Preview: req.Preview}
+	if req.Preview != nil {
+		if !req.Preview.Valid(plan) {
+			writeCodedError(w, http.StatusBadRequest, "cinematic_preview", "a preview covers up to 15 s of the video")
+			return
+		}
+		recorded, err := h.cinematicRecorded(j.ID, request.Pasadas)
+		if err != nil {
+			internalError(w, "read the recorded pasadas", err)
+			return
+		}
+		if !recorded {
+			writeCodedError(w, http.StatusConflict, "cinematic_not_recorded", "a preview needs the recording of this round; make the Cinemática first")
+			return
+		}
+	}
+	run := cinematicjob.Run{ID: uuid.New(), Preview: req.Preview != nil, Status: cinematicjob.StatusQueued, Phase: cinematicjob.PhaseWaiting, Options: plan.Options, UpdatedAt: time.Now().UTC()}
 	task, err := tasks.NewCinematicTask(tasks.CinematicPayload{JobID: j.ID, RunID: run.ID, Request: request})
 	if err != nil {
 		internalError(w, "build the Cinemática task", err)
@@ -198,8 +269,7 @@ func (h *Handlers) StartCinematic(w http.ResponseWriter, r *http.Request) {
 		internalError(w, "enqueue the Cinemática", err)
 		return
 	}
-	doc.Pasadas = nil
-	writeJSON(w, http.StatusAccepted, doc)
+	writeJSON(w, http.StatusAccepted, publicCinematic(doc))
 }
 
 type cinematicTaskCanceler interface {
@@ -273,16 +343,23 @@ func (h *Handlers) DeleteCinematicVideo(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	busy := errors.New("a Cinemática is in progress")
+	missing := errors.New("there is no Cinemática of that round")
 	var pasadas []string
 	videoKey := ""
 	_, err := cinematicjob.Update(h.storage, j.ID, func(doc *cinematicjob.Document) error {
 		if doc.Run.Active() {
 			return busy
 		}
-		if video, ok := doc.Video(round); ok {
-			videoKey = cinematicjob.VideoKey(j.ID, round, video.RenderKey)
+		video, ok := doc.Video(round)
+		if !ok {
+			return missing
 		}
+		videoKey = cinematicjob.VideoKey(j.ID, round, video.RenderKey)
 		doc.Remove(round)
+		if doc.Preview != nil && doc.Preview.Round == round {
+			pasadas = append(pasadas, doc.Preview.Key)
+			doc.Preview = nil
+		}
 		prefix := fmt.Sprintf("cinematic-r%02d-", round)
 		for id, key := range doc.Pasadas {
 			if strings.HasPrefix(id, prefix) && strings.HasPrefix(key, path.Join(cinematicjob.PasadasPrefix(j.ID), prefix)) {
@@ -294,6 +371,10 @@ func (h *Handlers) DeleteCinematicVideo(w http.ResponseWriter, r *http.Request) 
 	})
 	if errors.Is(err, busy) {
 		writeCodedError(w, http.StatusConflict, "cinematic_busy", busy.Error())
+		return
+	}
+	if errors.Is(err, missing) {
+		writeError(w, http.StatusNotFound, missing.Error())
 		return
 	}
 	if err != nil {

@@ -10,7 +10,6 @@ import (
 	"log"
 	"math"
 	"os"
-	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -114,6 +113,9 @@ func (r cinematicRun) execute(ctx context.Context) error {
 		return err
 	}
 	round := request.Plan.Options.Round
+	if request.Preview != nil {
+		return r.preview(ctx, renderKey)
+	}
 	ready, err := r.videoReady(round, renderKey)
 	if err != nil {
 		return err
@@ -125,8 +127,8 @@ func (r cinematicRun) execute(ctx context.Context) error {
 		return err
 	}
 	sources := map[cinematic.PasadaKind]string{}
-	for i, pasada := range request.Pasadas {
-		source, err := r.pasada(ctx, pasada, keys[i])
+	for _, pasada := range request.Pasadas {
+		source, err := r.pasada(ctx, pasada)
 		if err != nil {
 			return err
 		}
@@ -178,6 +180,66 @@ func (r cinematicRun) execute(ctx context.Context) error {
 	return err
 }
 
+func (r cinematicRun) preview(ctx context.Context, renderKey string) error {
+	files := r.worker.storage
+	request := r.payload.Request
+	round, stretch := request.Plan.Options.Round, *request.Preview
+	stored, err := cinematicjob.PreviewPath(r.job.ID, round, renderKey, stretch)
+	if err != nil {
+		return err
+	}
+	exists, err := files.Exists(stored)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		sources := map[cinematic.PasadaKind]string{}
+		for _, pasada := range request.Pasadas {
+			recorded, err := cinematicjob.PasadaPath(r.job.ID, pasada)
+			if err != nil {
+				return err
+			}
+			local := filepath.Join(r.workDir, pasada.ID()+".mp4")
+			if err := materializeStorageFile(files, recorded, local); err != nil {
+				return fmt.Errorf("read the stored %s pasada: %w", pasada.Kind, err)
+			}
+			sources[pasada.Kind] = local
+		}
+		out, err := r.edit(ctx, sources)
+		if err != nil {
+			return err
+		}
+		file, err := os.Open(out)
+		if err != nil {
+			return err
+		}
+		defer file.Close()
+		if err := files.Put(stored, file); err != nil {
+			return fmt.Errorf("store the preview: %w", err)
+		}
+	}
+	replaced := ""
+	_, err = cinematicjob.UpdateRun(files, r.job.ID, r.payload.RunID, func(doc *cinematicjob.Document) {
+		if doc.Preview != nil && doc.Preview.Key != stored {
+			replaced = doc.Preview.Key
+		}
+		doc.Preview = &cinematicjob.Preview{Round: round, Key: stored, Stretch: stretch, CreatedAt: time.Now().UTC()}
+		doc.Run.Status, doc.Run.Phase = cinematicjob.StatusReady, ""
+	})
+	if err != nil {
+		replaced = stored
+		if doc, readErr := cinematicjob.Read(files, r.job.ID); readErr != nil || (doc.Preview != nil && doc.Preview.Key == stored) {
+			replaced = ""
+		}
+	}
+	if deleter, ok := files.(renderRevisionDeleter); ok && replaced != "" {
+		if deleteErr := deleter.DeleteTree(replaced); deleteErr != nil {
+			log.Printf("worker job=%s task=%s delete replaced preview: %v", r.job.ID, tasks.TypeCinematic, deleteErr)
+		}
+	}
+	return err
+}
+
 func (r cinematicRun) videoReady(round int, renderKey string) (bool, error) {
 	doc, err := cinematicjob.Read(r.worker.storage, r.job.ID)
 	if err != nil {
@@ -190,9 +252,12 @@ func (r cinematicRun) videoReady(round int, renderKey string) (bool, error) {
 	return r.worker.storage.Exists(cinematicjob.VideoKey(r.job.ID, round, renderKey))
 }
 
-func (r cinematicRun) pasada(ctx context.Context, pasada cinematic.Pasada, key string) (string, error) {
+func (r cinematicRun) pasada(ctx context.Context, pasada cinematic.Pasada) (string, error) {
 	files := r.worker.storage
-	stored := path.Join(cinematicjob.PasadasPrefix(r.job.ID), pasada.ID()+"-"+key+".mp4")
+	stored, err := cinematicjob.PasadaPath(r.job.ID, pasada)
+	if err != nil {
+		return "", err
+	}
 	local := filepath.Join(r.workDir, pasada.ID()+".mp4")
 	exists, err := files.Exists(stored)
 	if err != nil {
@@ -345,6 +410,9 @@ func (r cinematicRun) edit(ctx context.Context, sources map[cinematic.PasadaKind
 	}
 	if cfg.FFprobePath != "" {
 		args = append(args, "--ffprobe", cfg.FFprobePath)
+	}
+	if stretch := r.payload.Request.Preview; stretch != nil {
+		args = append(args, "--preview-from", strconv.Itoa(stretch.FirstFrame), "--preview-to", strconv.Itoa(stretch.EndFrame))
 	}
 	runCtx, cancel := context.WithTimeout(ctx, cfg.timeoutDuration())
 	defer cancel()

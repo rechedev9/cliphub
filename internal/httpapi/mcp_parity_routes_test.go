@@ -15,6 +15,7 @@ var routesWithoutMCPTool = map[Route]string{
 	get("/api/full-demo/hud-themes/preview"):                                             mediaFile,
 	get("/api/full-demo/overlay-designs/preview"):                                        mediaFile,
 	get("/api/jobs/{id}/player-card/preview"):                                            mediaFile,
+	get("/api/jobs/{id}/cinematic/preview"):                                              mediaFile,
 	get("/api/editor/assets/{id}/media"):                                                 mediaFile,
 	get("/api/equipment/{name}/icon"):                                                    mediaFile,
 	get("/api/faceit/flags/{code}"):                                                      mediaFile,

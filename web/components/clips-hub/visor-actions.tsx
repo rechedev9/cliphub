@@ -100,7 +100,7 @@ export function VisorActions({
   const publication = findMatchingPublication(publicationsQuery.data ?? [], pubTarget);
   const isPublished = publication?.status === 'published' && publication.url !== '';
   const youtubeConnected = youtubeStatusQuery.data?.connected === true;
-  const canReveal = demoVideo !== null && demoVideo.jobId !== undefined && !entry.rendering;
+  const canReveal = demoVideo !== null && demoVideo.jobId !== undefined && !entry.rendering && demoVideo.cinematic !== true;
   const canVersions =
     source.kind === 'demo' &&
     demoVideo !== null &&

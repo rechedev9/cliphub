@@ -410,6 +410,7 @@ export type Video = {
   recovered?: boolean;
   /** False when the video has no local job, so no publish assistant can be built for it. */
   publishable?: false;
+  cinematic?: true;
   jobId?: string;
   title: string;
   map: string;

@@ -1,10 +1,11 @@
+import { currentEdition } from '../edition-routes.ts';
 import { deleteCinematicVideo, isCinematicVideoId, listCinematicVideos } from './cinematic-videos.ts';
 import { RealApiClient } from './real';
 import type { Video } from './types.ts';
 
 export class CinematicApiClient extends RealApiClient {
   override async listVideos(): Promise<Video[]> {
-    const [videos, cinematic] = await Promise.all([super.listVideos(), listCinematicVideos().catch((): Video[] => [])]);
+    const [videos, cinematic] = await Promise.all([super.listVideos(), currentEdition() === 'desktop' ? listCinematicVideos().catch((): Video[] => []) : []]);
     return [...videos, ...cinematic].sort((a, b) => b.createdAt - a.createdAt);
   }
 
