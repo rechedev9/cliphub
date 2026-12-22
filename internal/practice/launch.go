@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/rechedev9/cliphub/internal/filecommit"
+	"github.com/rechedev9/cliphub/internal/tempenv"
 	"github.com/rechedev9/cliphub/internal/winproc"
 )
 
@@ -105,9 +106,14 @@ func (SteamGame) Launch(mapName string) error {
 	if runtime.GOOS != "windows" {
 		return errors.New("CS2 practice needs Windows")
 	}
+	return launchCommand(mapName).Run()
+}
+
+func launchCommand(mapName string) *exec.Cmd {
 	// #nosec G204 -- fixed handler; the URL holds a validated map name only.
 	cmd := exec.Command("rundll32.exe", "url.dll,FileProtocolHandler", LaunchURL(mapName))
-	return cmd.Run()
+	cmd.Env = tempenv.Original()
+	return cmd
 }
 
 // LaunchURL is the Steam URL that starts CS2 on mapName and execs the cfg.

@@ -140,6 +140,7 @@ func Routes(h *Handlers) chi.Router {
 	r.Get("/api/jobs/{id}/renders/{variant}/videos/{name}", h.GetRenderVideo)
 	r.Delete("/api/jobs/{id}/renders/{variant}/videos/{name}", h.DeleteRenderVideo)
 	r.Get("/api/jobs/{id}/renders/{variant}/videos/{name}/publish-assistant", h.GetPublishAssistant)
+	r.Get("/api/jobs/{id}/renders/{variant}/videos/{name}/demo-times", h.GetRenderDemoTimes)
 	r.Get("/api/jobs/{id}/renders/{variant}/covers/{name}", h.GetRenderCover)
 	r.Get("/api/jobs/{id}/renders/{variant}/covers/{name}/thumbnail", h.GetRenderThumbnail)
 	r.Get("/api/jobs/{id}/renders/{variant}/covers/{name}/candidates", h.GetRenderCoverCandidates)
