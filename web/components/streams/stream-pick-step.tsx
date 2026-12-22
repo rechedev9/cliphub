@@ -10,7 +10,7 @@ import { scanVoiceSettings } from '@/lib/streams/detection';
 import { searchInProgress } from '@/lib/streams/finding';
 import { pruneStreamGroups } from '@/lib/streams/groups';
 import { momentLengthLabel, momentsRangeIssue, removeMoments } from '@/lib/streams/moments';
-import { claimInitialPicks, pickCards, pickCtaLabel, untouchedPicks, withInitialPicks, type PickCard } from '@/lib/streams/pick';
+import { pickCards, pickCtaLabel, takePendingPicks, untouchedPicks, withInitialPicks, type PickCard } from '@/lib/streams/pick';
 import { errorMessage, formatStreamClock, nextClipId } from '@/lib/streams/plan';
 import { clipsWithPlays } from '@/lib/streams/plays';
 import { STUDIO_POLL_INTERVALS } from '@/lib/studio-query/activity';
@@ -54,6 +54,7 @@ function PickTile({
   playing,
   onToggle,
   onPlayToggle,
+  onPlayEnd,
 }: {
   jobId: string;
   card: PickCard;
@@ -61,6 +62,7 @@ function PickTile({
   playing: boolean;
   onToggle: () => void;
   onPlayToggle: () => void;
+  onPlayEnd: () => void;
 }): ReactNode {
   const chosen = card.covering.length > 0;
   return (
@@ -95,7 +97,7 @@ function PickTile({
       </button>
       {playing ? (
         <div className="pointer-events-none absolute inset-x-0.5 top-0.5 aspect-[9/16] overflow-hidden rounded-t-[var(--sp-radius-card)]">
-          <CardPreview jobId={jobId} card={card} onEnd={onPlayToggle} />
+          <CardPreview jobId={jobId} card={card} onEnd={onPlayEnd} />
         </div>
       ) : null}
       <Button
@@ -172,7 +174,7 @@ export function StreamPickStep({
 
   useEffect(() => {
     if (busy || scan?.status !== 'done' || scan.plays.length === 0) return;
-    if (!claimInitialPicks(window.localStorage, job.id) || plan.clips.length > 0) return;
+    if (!takePendingPicks(window.localStorage, job.id) || plan.clips.length > 0) return;
     onPlanChange({ ...plan, clips: withInitialPicks(scan.plays, nextClipId) });
   }, [busy, scan, job.id, plan, onPlanChange]);
 
@@ -184,7 +186,7 @@ export function StreamPickStep({
   const toggle = (card: PickCard) => {
     if (card.covering.length === 0) {
       if (card.play) onPlanChange(pruneStreamGroups({ ...plan, clips: clipsWithPlays(plan.clips, [card.play], nextClipId) }));
-    } else if (card.play && untouchedPicks(card)) {
+    } else if (card.play && untouchedPicks(card, plan.groups)) {
       onPlanChange(removeMoments(plan, card.covering.map((clip) => clip.id)).plan);
     } else {
       moments.removeClips(card.covering);
@@ -273,6 +275,7 @@ export function StreamPickStep({
             playing={playingId === card.id}
             onToggle={() => toggle(card)}
             onPlayToggle={() => setPlayingId((current) => (current === card.id ? null : card.id))}
+            onPlayEnd={() => setPlayingId((current) => (current === card.id ? null : current))}
           />
         ))}
       </ul>

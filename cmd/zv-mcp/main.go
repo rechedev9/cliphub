@@ -452,7 +452,7 @@ kill_feed centered cuts the stream's own kill feed live, with feathered edges, a
 while the streamer's kills are on screen. edit_stream_plan changes them with expected_updated_at set to the updated_at it read (read again if
 the save fails). To reframe gameplay across all moments, send gameplay_crop with x, y, width and height in fractions
 of the source frame. Solo juego centers a 9:16 frame inside it. Reset with x=0, y=0, width=1 and height=1.
-In Momentos or Revisar the user can also join moments. A group (edit_stream_plan groups) joins 2 or more moments into one Short in its clip_ids
+A VOD's Momentos step shows one picture per jugada with up to three of the best already chosen. Under Ajustar momentos there, or in Revisar, the user can also join moments. A group (edit_stream_plan groups) joins 2 or more moments into one Short in its clip_ids
 order, with the same look and music running on; groups [] separates them. shorts says how many videos
 render_stream makes; warn the user when a joined Short passes 3 minutes, the YouTube Shorts limit. Both renders return a variant for wait_for_stream_render, which reports the percent
 and, for render_stream, the video being encoded (video 2 of 3); then list_stream_videos for the

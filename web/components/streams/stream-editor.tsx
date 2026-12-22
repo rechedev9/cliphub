@@ -153,12 +153,13 @@ export function StreamEditor({
   const [playbackMode, setPlaybackMode] = useState<StreamPlaybackMode>(
     requestedStep === STREAM_STEP.layout ? STREAM_PLAYBACK_MODE.selected : STREAM_PLAYBACK_MODE.source,
   );
-  const [previewSeconds, setPreviewSeconds] = useState(0);
+  const openingSeconds = requestedStep === STREAM_STEP.layout ? (plan.clips[0]?.start_seconds ?? 0) : 0;
+  const [previewSeconds, setPreviewSeconds] = useState(openingSeconds);
   const previewSecondsRef = useRef(previewSeconds);
   previewSecondsRef.current = previewSeconds;
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const [playbackStatus, setPlaybackStatus] = useState<PlaybackStatus>(PLAYBACK_STATUS.loading);
-  const [previewSeek, setPreviewSeek] = useState({ seconds: 0, revision: 0 });
+  const [previewSeek, setPreviewSeek] = useState({ seconds: openingSeconds, revision: 0 });
   const [playbackLoop, setPlaybackLoop] = useState(false);
   const [playbackClipId, setPlaybackClipId] = useState(selectedClipId);
   const [previewError, setPreviewError] = useState<string | null>(null);

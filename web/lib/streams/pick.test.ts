@@ -32,7 +32,11 @@ test('best plays come first and a hand-marked moment still shows as chosen', () 
   );
 });
 
-test('a moment with moved edges is not removed without an undo', () => {
-  const [card] = pickCards([play('ace', 90, 100)], [{ id: 'c', start_seconds: 98, end_seconds: 110 }]);
-  assert.equal(untouchedPicks(card), false);
+test('a moment the user moved, renamed or joined is not removed without an undo', () => {
+  const clip = { id: 'c', start_seconds: 100, end_seconds: 110, title: 'ace' };
+  const card = (patch: object) => pickCards([play('ace', 90, 100)], [{ ...clip, ...patch }])[0];
+  assert.equal(untouchedPicks(card({})), true);
+  assert.equal(untouchedPicks(card({ start_seconds: 98 })), false);
+  assert.equal(untouchedPicks(card({ title: 'Mi ace' })), false);
+  assert.equal(untouchedPicks(card({}), [{ id: 'g', clip_ids: ['c', 'd'] }]), false);
 });

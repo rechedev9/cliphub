@@ -1,8 +1,8 @@
-import type { StreamClipRange, StreamPlay } from '../api/streams.ts';
+import type { StreamClipGroup, StreamClipRange, StreamPlay } from '../api/streams.ts';
 import { clipsWithPlays, playCoveringClips, playIsCovered, playMoment, rankPlays } from './plays.ts';
 
 const INITIAL_PICKS = 3;
-const PICKED_PREFIX = 'cliphub.stream-picked.';
+const PENDING_PREFIX = 'cliphub.stream-pick-pending.';
 
 export type PickCard = {
   id: string;
@@ -52,9 +52,14 @@ export function withInitialPicks(plays: readonly StreamPlay[], newId: () => stri
   return clipsWithPlays([], picked, newId);
 }
 
-export function untouchedPicks(card: PickCard): boolean {
+export function untouchedPicks(card: PickCard, groups: readonly StreamClipGroup[] = []): boolean {
   return card.covering.every(
-    (clip) => !clip.edit && clip.start_seconds === card.start_seconds && clip.end_seconds === card.end_seconds,
+    (clip) =>
+      !clip.edit &&
+      clip.title === card.title &&
+      clip.start_seconds === card.start_seconds &&
+      clip.end_seconds === card.end_seconds &&
+      !groups.some((group) => group.clip_ids.includes(clip.id)),
   );
 }
 
@@ -62,10 +67,18 @@ export function pickCtaLabel(count: number): string {
   return count === 0 ? 'Elige una' : `Seguir con ${count}`;
 }
 
-export function claimInitialPicks(storage: Pick<Storage, 'getItem' | 'setItem'>, jobId: string): boolean {
+export function markPicksPending(storage: Pick<Storage, 'setItem'>, jobId: string): void {
   try {
-    if (storage.getItem(`${PICKED_PREFIX}${jobId}`) !== null) return false;
-    storage.setItem(`${PICKED_PREFIX}${jobId}`, '1');
+    storage.setItem(`${PENDING_PREFIX}${jobId}`, '1');
+  } catch {
+    return;
+  }
+}
+
+export function takePendingPicks(storage: Pick<Storage, 'getItem' | 'removeItem'>, jobId: string): boolean {
+  try {
+    if (storage.getItem(`${PENDING_PREFIX}${jobId}`) === null) return false;
+    storage.removeItem(`${PENDING_PREFIX}${jobId}`);
     return true;
   } catch {
     return false;

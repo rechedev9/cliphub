@@ -44,6 +44,7 @@ import { useSaveStreamEditPlanMutation, useStartStreamRenderMutation } from '@/l
 import { CREATE_FLOW } from '@/lib/produce/create-flow';
 import { STREAMS_HREF } from '@/lib/clips/routes';
 import { findingView } from '@/lib/streams/finding';
+import { markPicksPending } from '@/lib/streams/pick';
 import { streamDocumentTitle, streamTitle } from '@/lib/streams/title';
 import { useStudioActivity } from '@/components/providers/studio-activity-provider';
 import { useDocumentTitle, useRouteTitle } from '@/components/shell/route-title';
@@ -149,6 +150,7 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
         const startingPlan = firstOpen
           ? withFullSourceMoment({ plan: fittedPlan, durationSeconds: duration, title: streamTitle(j) })
           : fittedPlan;
+        if (firstOpen) markPicksPending(window.localStorage, j.id);
         const editorPlan = withDefaultStreamTitle(startingPlan, j.title, nextStage === 'editing');
         setPlan(editorPlan);
         setStage(nextStage);
