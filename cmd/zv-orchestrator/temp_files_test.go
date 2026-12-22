@@ -3,11 +3,13 @@ package main
 import (
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rechedev9/cliphub/internal/filecommit"
 	"github.com/rechedev9/cliphub/internal/storage"
@@ -59,6 +61,49 @@ func TestDataTempDirReachesThisProcessAndItsChildren(t *testing.T) {
 	}
 }
 
+func writeFile(t *testing.T, path string) string {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func age(t *testing.T, root string) {
+	t.Helper()
+	old := time.Now().Add(-abandonedAfter - time.Hour)
+	err := filepath.WalkDir(root, func(path string, _ fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		return os.Chtimes(path, old, old)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func assertGone(t *testing.T, paths ...string) {
+	t.Helper()
+	for _, path := range paths {
+		if _, err := os.Lstat(path); !os.IsNotExist(err) {
+			t.Errorf("%s survived the start: %v", path, err)
+		}
+	}
+}
+
+func assertKept(t *testing.T, paths ...string) {
+	t.Helper()
+	for _, path := range paths {
+		if _, err := os.Stat(path); err != nil {
+			t.Errorf("%s was removed: %v", path, err)
+		}
+	}
+}
+
 type spyReader struct {
 	spy  func()
 	done bool
@@ -78,14 +123,10 @@ func TestDataTempDirRemovesWhatACrashLeft(t *testing.T) {
 	dataDir := t.TempDir()
 	write := func(parts ...string) string {
 		t.Helper()
-		path := filepath.Join(append([]string{dataDir}, parts...)...)
-		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		return path
+		return writeFile(t, filepath.Join(append([]string{dataDir}, parts...)...))
+	}
+	if err := useDataTempDir(dataDir); err != nil {
+		t.Fatal(err)
 	}
 
 	files, err := storage.NewLocal(dataDir)
@@ -123,17 +164,98 @@ func TestDataTempDirRemovesWhatACrashLeft(t *testing.T) {
 		write(dataDirLeaseFilename),
 	}
 
+	age(t, dataDir)
 	if err := useDataTempDir(dataDir); err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range leftovers {
-		if _, err := os.Stat(path); !os.IsNotExist(err) {
-			t.Errorf("%s survived the start: %v", path, err)
+	assertGone(t, leftovers...)
+	assertKept(t, kept...)
+}
+
+func TestDataTempDirLeavesRecentWritesOfOtherProcesses(t *testing.T) {
+	keepTempEnvironment(t)
+	dataDir := t.TempDir()
+	videos := filepath.Join(dataDir, "videos")
+	attempt := writeFile(t, filepath.Join(videos, ".compiled.attempt-1.mp4"))
+	segment := writeFile(t, filepath.Join(videos, ".compile-work-1", "seg-000.mp4"))
+	overlay := writeFile(t, filepath.Join(videos, ".neon-overlay-1", "frame.png"))
+	sprite := writeFile(t, filepath.Join(videos, ".subscribe-sprite-1", "frame.png"))
+	age(t, videos)
+	now := time.Now()
+	for _, path := range []string{attempt, segment, filepath.Dir(overlay), sprite} {
+		if err := os.Chtimes(path, now, now); err != nil {
+			t.Fatal(err)
 		}
 	}
-	for _, path := range kept {
-		if _, err := os.Stat(path); err != nil {
-			t.Errorf("%s was removed: %v", path, err)
+
+	if err := useDataTempDir(dataDir); err != nil {
+		t.Fatal(err)
+	}
+	assertKept(t, attempt, segment, overlay, sprite)
+}
+
+func TestDataTempDirLeavesAFolderWithForeignFiles(t *testing.T) {
+	keepTempEnvironment(t)
+	dataDir := t.TempDir()
+	t.Setenv("TMP", "before")
+	theirs := writeFile(t, filepath.Join(dataDir, dataTempDirName, ".notes.txt-1"))
+	legacy := writeFile(t, filepath.Join(dataDir, "tmp", "theirs.txt"))
+	age(t, dataDir)
+
+	for range 2 {
+		if err := useDataTempDir(dataDir); err != nil {
+			t.Fatal(err)
 		}
 	}
+	assertKept(t, theirs, legacy)
+	if got := os.Getenv("TMP"); got != "before" {
+		t.Errorf("TMP = %s, want the folder Studio does not own to stay unused", got)
+	}
+}
+
+func TestDataTempDirNeverEmptiesALink(t *testing.T) {
+	keepTempEnvironment(t)
+	dataDir, elsewhere := t.TempDir(), t.TempDir()
+	marker := writeFile(t, filepath.Join(elsewhere, dataTempMarker))
+	theirs := writeFile(t, filepath.Join(elsewhere, "theirs.txt"))
+	linkDir(t, elsewhere, filepath.Join(dataDir, dataTempDirName))
+
+	if err := useDataTempDir(dataDir); err != nil {
+		t.Fatal(err)
+	}
+	assertKept(t, marker, theirs)
+}
+
+func TestDataTempDirSweepsADataFolderThatIsALink(t *testing.T) {
+	keepTempEnvironment(t)
+	target, elsewhere := t.TempDir(), t.TempDir()
+	dataDir := filepath.Join(t.TempDir(), "data")
+	linkDir(t, target, dataDir)
+	if err := useDataTempDir(dataDir); err != nil {
+		t.Fatal(err)
+	}
+	leftovers := []string{
+		writeFile(t, filepath.Join(target, "videos", ".compiled.attempt-1.mp4")),
+		writeFile(t, filepath.Join(target, "videos", ".compile-work-1", "seg-000.mp4")),
+		writeFile(t, filepath.Join(target, dataTempDirName, "zv-render-1", "clip.mp4")),
+	}
+	outside := []string{
+		writeFile(t, filepath.Join(elsewhere, ".upload-1")),
+		writeFile(t, filepath.Join(elsewhere, ".compile-work-1", "seg-000.mp4")),
+	}
+	linkDir(t, elsewhere, filepath.Join(target, "linked"))
+	linkDir(t, elsewhere, filepath.Join(target, "videos", ".neon-overlay-1"))
+	age(t, filepath.Join(target, "videos", ".compile-work-1"))
+	for _, path := range []string{leftovers[0], leftovers[2], outside[0], outside[1], filepath.Dir(outside[1])} {
+		old := time.Now().Add(-abandonedAfter - time.Hour)
+		if err := os.Chtimes(path, old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := useDataTempDir(dataDir); err != nil {
+		t.Fatal(err)
+	}
+	assertGone(t, leftovers...)
+	assertKept(t, outside...)
 }
