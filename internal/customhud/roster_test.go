@@ -150,7 +150,7 @@ func TestStoredTelemetryLosesTheCoachOnDecode(t *testing.T) {
 	}
 	want := slices.Clone(state.Players)
 	state.Players = append([]Player{{SteamID: coach, Name: "player", Side: "CT", Known: true}}, state.Players...)
-	body, err := json.Marshal(Timeline{Version: TelemetryVersion, DemoSHA256: strings.Repeat("a", 64), TargetSteamID: ExampleTarget, TickRate: 64, EndTick: 1, Snapshots: []Snapshot{state}})
+	body, err := json.Marshal(Timeline{Version: TelemetryVersion, DemoSHA256: strings.Repeat("a", 64), TargetSteamID: ExampleTarget, TickRate: 64, EndTick: 128, Snapshots: []Snapshot{state}})
 	if err != nil {
 		t.Fatal(err)
 	}

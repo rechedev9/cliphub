@@ -298,7 +298,7 @@ func extract(ctx context.Context, input io.Reader, demoSHA, target string, tickR
 	if err := d.Validate(); err != nil {
 		return d, err
 	}
-	d.dropNeverPlayed()
+	d.dropNonPlayers()
 	found := false
 	for _, s := range d.Snapshots {
 		if hasTarget(s, target) {
@@ -565,7 +565,7 @@ func Decode(input io.Reader) (Timeline, error) {
 	if err := d.Validate(); err != nil {
 		return d, err
 	}
-	d.dropNeverPlayed()
+	d.dropNonPlayers()
 	return d, nil
 }
 
