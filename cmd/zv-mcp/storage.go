@@ -197,6 +197,7 @@ func registerStorageTools(server *mcp.Server, s *studio) {
 
 	mcp.AddTool(server, &mcp.Tool{Name: "delete_storage_file", Annotations: destructive,
 		Description: "Delete one demo or video from the PC for good (Borrar in Almacenamiento), with a video's cover and captions. " +
+			"An external demo must still match the scan. If it changed, rescan and confirm the new file with the user. " +
 			"Studio's own demo copies go with their match through delete_demo instead. It cannot be undone, so the user must approve it. " + deleteApprovalHint},
 		func(ctx context.Context, req *mcp.CallToolRequest, in deleteFileIn) (*mcp.CallToolResult, freedOut, error) {
 			c, file, err := listedFile(ctx, s, in.Path)

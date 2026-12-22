@@ -101,22 +101,34 @@ it. [ClipMind and the VPS](.claude/rules/clipmind.md).
 ## Pull request review
 
 Claude reviews and merges its own PRs. `/verify` has already shown that each commit works;
-this step looks for what it breaks.
+the review looks for what it breaks, and it runs before the PR exists. The `PreToolUse` hook
+`.claude/hooks/pr-gate.mjs` refuses to open a PR unless `/verify` recorded the tree of its head
+and the review recorded the commit. Both records stay valid through later merges of `main` that
+are clean and touch none of the files of the branch. Cloud project threads load this file but not the hooks of
+`.claude/settings.json`, so there run `git config core.hooksPath .githooks` before the first commit,
+and open a PR only after `node .claude/hooks/pr-gate.mjs --check` exits 0.
 
-1. Push the branch, open the PR and run `git fetch origin`. If the PR fixes a security hole that is
-   already in a release, ask the owner before the first push: the push makes it public.
-2. Start a new subagent, never a fork, and give it only the PR number and this task: run
-   `/code-review high <PR number>` with the Skill tool and return the findings. Run from the author
-   session, the review can load there and repeat the author's assumptions.
+1. Run `git fetch origin` and the cheap checks of what you touched: tests, lint and typecheck.
+   Review before the last `/verify`, so that a fix does not make you run the change twice.
+2. Start a new subagent, never a fork, and give it only the branch name and this task: run
+   `/code-review high` with the Skill tool on everything the branch changes against `origin/main`,
+   committed or not, and return the findings. Run from the author session, the review can load
+   there and repeat the author's assumptions.
 3. When the diff touches sign-in, sessions, secrets, the local request guard, workspace sync, the
    updater or the release workflow, run `/security-review` on the branch too.
-4. Check each finding against the code. Fix the confirmed ones in a commit that goes through
-   `/verify`, and write on the PR what was found and fixed, or why a finding was dismissed.
+4. Check each finding against the code and fix the confirmed ones, then run `/verify` on the
+   final state and commit.
 5. The repository is public, so never write a security finding on the PR and never pass `--comment`,
-   which posts every finding. Tell the owner in the session, and wait for their answer before you
-   push the fix when the hole is already in a release.
-6. When every finding is fixed or answered, run `git fetch origin`, bring the branch up to date with
-   `origin/main` and pass the full checks of [Build and check](#build-and-check) on the last commit.
+   which posts every finding. Tell the owner in the session. If the PR fixes a hole that is already
+   in a release, ask the owner before the first push, and wait for their answer before you push the
+   fix: the push makes it public.
+6. When every finding is fixed or answered, record the reviewed commit in Git Bash:
+   `git rev-parse HEAD > "$(git rev-parse --git-path review-head)"`. Never record a commit that the
+   review did not cover, apart from the fixes to its findings and merges of `main`.
+7. Pass the full checks of [Build and check](#build-and-check), push, open the PR and write in its
+   body what the review found and fixed, or why a finding was dismissed.
+8. Run `git fetch origin`, bring the branch up to date with `origin/main` and pass the full checks
+   of [Build and check](#build-and-check) on the last commit.
    Reuse a passing result when its inputs did not change. A lighter catch-up replaces the full
    checks when they passed on the PR's current commits, and the newer commits of `main` merge
    cleanly and touch none of the PR's files, no dependency or toolchain file, and not `content/` or
@@ -124,7 +136,7 @@ this step looks for what it breaks.
    package that the PR or those commits change, plus `go vet ./...`, `go run ./cmd/zv check` and
    `TestNoDeadCode` when Go changed. The full suite runs on `main` before each release
    ([Release check](.claude/skills/release-check/SKILL.md)).
-7. Merge that exact commit with `gh pr merge <PR number> --squash --match-head-commit <commit>`. In a
+9. Merge that exact commit with `gh pr merge <PR number> --squash --match-head-commit <commit>`. In a
    cloud session, where `gh pr` fails, use
    `gh api -X PUT repos/<owner>/<repo>/pulls/<PR number>/merge -f merge_method=squash -f sha=<commit>`.
 
@@ -154,7 +166,7 @@ Each rule names what enforces it. "Review only" means nothing fails when an agen
 | No new e2e suites, verification scripts, evidence folders or reports; the one test to extend is the `internal/pipeline` golden test. The `cmd/zv/*_e2e_test.go` CLI tests and the smoke and capture-lab scripts under `scripts/` are older than this rule: do not add siblings to them. [Render and the editor](.claude/rules/render-editor.md) | Review only |
 | No CI on pushes or pull requests; the full Go suite runs locally before a PR and a release. [Release](.claude/rules/release.md) | Review only |
 | Before each commit, invoke [`/verify`](.claude/skills/verify/SKILL.md) with the Skill tool to check the staged change, run it when behavior changes and record the tree. | With `CLAUDECODE` set, `.githooks/pre-commit` rejects a missing or mismatched tree ID. The `SessionStart` hook in `.claude/settings.json` sets `core.hooksPath`. |
-| After opening a PR, run [`/code-review`](#pull-request-review) on it once, plus `/security-review` for sensitive areas, and fix or answer every finding before you merge. | Review only |
+| Before opening a PR, `/verify` has passed on its head and [`/code-review`](#pull-request-review) has run once on the branch, plus `/security-review` for sensitive areas, with every finding fixed or answered. | `.claude/hooks/pr-gate.mjs` (`TestPullRequestGate` in `cmd/zv`) checks both records, in cloud project threads only when the agent runs it with `--check`; that the review ran and its findings were answered is review only |
 | A user-visible change is checked by hand in a throwaway Studio profile, never the real `%APPDATA%\cliphub-studio` or the session's `cliphub-studio` MCP; the profile is deleted after. [Verify in Studio](.claude/skills/verify-in-studio/SKILL.md) | Review only |
 | The repository is public: `<user>` and `%APPDATA%`, never tokens, keys, support codes or `agent-session.json` contents | Review only |
 

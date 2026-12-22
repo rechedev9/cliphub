@@ -71,7 +71,7 @@ func (p *extractionParser) ParseToEnd() error {
 
 func extractFrames(t *testing.T, frames ...func(*extractionParser)) Timeline {
 	t.Helper()
-	pl := &common.Player{SteamID64: 76561199000000001, Name: "observed", Team: common.TeamCounterTerrorists, IsConnected: true, Entity: propertyEntity{}}
+	pl := pawnWorld{pawns: map[uint64]pawnEntity{}}.player(1, 76561199000000001, common.TeamCounterTerrorists, true)
 	p := &extractionParser{state: &extractionState{players: []*common.Player{pl}}, frames: frames}
 	d, err := extract(context.Background(), strings.NewReader(""), fmt.Sprintf("%x", sha256.Sum256(nil)), ExampleTarget, 64, func(io.Reader) (demoinfocs.Parser, error) { return p, nil })
 	if err != nil {
@@ -118,6 +118,7 @@ func TestExtractionRetiresDisconnectedRosterIdentity(t *testing.T) {
 			p.state.tick, p.state.freeze = 100, true
 			p.dispatch.Dispatch(events.RoundStart{})
 		},
+		func(p *extractionParser) { p.state.tick, p.state.freeze = 132, false },
 		func(p *extractionParser) { p.state.tick = 164; p.state.players[0].IsConnected = false },
 		func(p *extractionParser) { p.state.tick = 228; p.state.players = nil },
 	)
