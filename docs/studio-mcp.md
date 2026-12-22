@@ -140,7 +140,8 @@ There is no event stream; the UI polls.
 - Start tools return right away with the job id and first status.
 - `wait_for_job` blocks up to 50 s by default, polls `GET /api/jobs/{id}?view=status` every 2 s
   and sends MCP progress notifications. It returns the final status with `failure_code`, or
-  "still running" so the assistant calls it again.
+  "still running" so the assistant calls it again. While a batch of Shorts renders, it also gives
+  `shorts_done` and `shorts_total`.
 - After capture a Short job stays `recorded`; the render outcome lives in
   `GET /api/jobs/{id}/renders/{variant}`. So for `recorded`, `wait_for_job` decides from the render
   variant state (queued or rendering is running, failed is a failure, ready is done), never from

@@ -392,7 +392,7 @@ export type VideoStatus =
   | 'ready'
   | 'failed';
 /** Live job progress during capture or editing; percent is 0-100. */
-export type CaptureProgress = { done: number; total: number; percent?: number; stage?: string };
+export type CaptureProgress = { done: number; total: number; percent?: number; stage?: string; shortsDone?: number; shortsTotal?: number };
 /** `GET /api/demos/{jobId}/status`: the orchestrator's `jobStatusResponse`. */
 export type JobStatusView = {
   status: string;

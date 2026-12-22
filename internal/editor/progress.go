@@ -13,9 +13,11 @@ const EditorProgressSchema = "editor-progress/1"
 
 // EditorProgress is a throttled status document written to --progress-out.
 type EditorProgress struct {
-	Schema  string `json:"schema"`
-	Stage   string `json:"stage"`
-	Percent int    `json:"percent"`
+	Schema      string `json:"schema"`
+	Stage       string `json:"stage"`
+	Percent     int    `json:"percent"`
+	ShortsDone  int    `json:"shorts_done,omitempty"`
+	ShortsTotal int    `json:"shorts_total,omitempty"`
 }
 
 func (p EditorProgress) Validate() error {
@@ -47,6 +49,8 @@ type ProgressTracker struct {
 	lastPercent int
 	lastStage   string
 	lastWrite   time.Time
+	shortsDone  int
+	shortsTotal int
 	now         func() time.Time
 }
 
@@ -103,11 +107,22 @@ func (t *ProgressTracker) Flush(stage string, percent int) {
 	_ = t.writeLocked(stage, percent)
 }
 
+func (t *ProgressTracker) countShorts(done, total int) {
+	if t == nil || total < 2 {
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.shortsDone, t.shortsTotal = done, total
+}
+
 func (t *ProgressTracker) writeLocked(stage string, percent int) error {
 	body, err := json.Marshal(EditorProgress{
-		Schema:  EditorProgressSchema,
-		Stage:   stage,
-		Percent: percent,
+		Schema:      EditorProgressSchema,
+		Stage:       stage,
+		Percent:     percent,
+		ShortsDone:  t.shortsDone,
+		ShortsTotal: t.shortsTotal,
 	})
 	if err != nil {
 		return err
@@ -197,6 +212,7 @@ func newEncodeProgressState(plan encodeProgressPlan, tracker *ProgressTracker, s
 	if tracker == nil || len(plan.slots) == 0 {
 		return nil
 	}
+	tracker.countShorts(0, len(plan.slots))
 	return &encodeProgressState{
 		plan:     plan,
 		done:     make([]bool, len(plan.slots)),
@@ -239,6 +255,13 @@ func (s *encodeProgressState) markDone(index int) {
 	defer s.mu.Unlock()
 	s.done[index] = true
 	s.fraction[index] = 1
+	finished := 0
+	for _, done := range s.done {
+		if done {
+			finished++
+		}
+	}
+	s.tracker.countShorts(finished, len(s.done))
 	s.tracker.Flush(s.stage, s.percentLocked())
 }
 

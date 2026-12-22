@@ -2,6 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { captureProgressPercent, parseCaptureProgress } from './capture-progress.ts';
 
+test('the batch count survives the proxy parse and the client parse', () => {
+  const proxied = parseCaptureProgress({ done: 40, total: 100, shorts_done: 2, shorts_total: 5 });
+  assert.deepEqual(parseCaptureProgress(proxied), proxied);
+  assert.equal(proxied?.shortsDone, 2);
+});
+
 test('percent prefers the orchestrator number over done/total', () => {
   const cases: { progress: Parameters<typeof captureProgressPercent>[0]; want: number }[] = [
     { progress: { done: 3, total: 4, percent: 82 }, want: 82 },
