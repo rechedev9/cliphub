@@ -38,12 +38,8 @@ func (h *Handlers) createStreamJobFromURL(w http.ResponseWriter, r *http.Request
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if req.SourceKind == "" {
-		kind = sourceKindOfURL(req.SourceURL)
-	}
-	if mismatch := sourceKindMismatch(kind, req.SourceURL); mismatch != "" {
-		writeCodedError(w, http.StatusBadRequest, "source_kind_mismatch", mismatch)
-		return
+	if linkKind := sourceKindOfLink(source.Kind); linkKind != "" {
+		kind = linkKind
 	}
 	if err := streamclips.ValidateLayout(req.Variant); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -96,27 +92,15 @@ func (h *Handlers) createStreamJobFromURL(w http.ResponseWriter, r *http.Request
 	})
 }
 
-func sourceKindMismatch(kind streamclips.SourceKind, rawURL string) string {
-	urlKind, err := vodfetch.ClassifySource(rawURL)
-	if err != nil {
-		return ""
-	}
-	switch {
-	case kind == streamclips.SourceKindClip && (urlKind == vodfetch.SourceTwitchVOD || urlKind == vodfetch.SourceKickVOD):
-		return "source_url is a full VOD, not a clip"
-	case kind == streamclips.SourceKindVOD && (urlKind == vodfetch.SourceTwitchClip || urlKind == vodfetch.SourceKickClip):
-		return "source_url is a clip, not a full VOD"
+func sourceKindOfLink(link vodfetch.SourceKind) streamclips.SourceKind {
+	switch link {
+	case vodfetch.SourceTwitchVOD, vodfetch.SourceKickVOD:
+		return streamclips.SourceKindVOD
+	case vodfetch.SourceTwitchClip, vodfetch.SourceKickClip:
+		return streamclips.SourceKindClip
 	default:
 		return ""
 	}
-}
-
-func sourceKindOfURL(rawURL string) streamclips.SourceKind {
-	urlKind, err := vodfetch.ClassifySource(rawURL)
-	if err == nil && (urlKind == vodfetch.SourceTwitchVOD || urlKind == vodfetch.SourceKickVOD) {
-		return streamclips.SourceKindVOD
-	}
-	return streamclips.SourceKindClip
 }
 
 func (h *Handlers) persistStreamAcquireQueueDecision(id uuid.UUID, decision error) error {

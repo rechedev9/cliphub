@@ -13,13 +13,7 @@ export const STREAM_IMPORT_URL_FAIL_MESSAGE =
 export const STREAM_IMPORT_FILE_FAIL_MESSAGE = 'No se pudo procesar ese archivo. Prueba con otro MP4.';
 
 export const STREAM_IMPORT_YTDLP_MISSING_MESSAGE =
-  `Este equipo no puede descargar vídeos desde un enlace. Usa «Subir un MP4» o reinstala ${PRODUCT_NAME}.`;
-
-export const STREAM_VOD_LINK_AS_CLIP_MESSAGE =
-  'Esa URL es de un VOD completo. Elige «VOD completo» o pega el enlace de un clip.';
-
-export const STREAM_CLIP_LINK_AS_VOD_MESSAGE =
-  'Esa URL es de un clip. Elige «Clip» o pega el enlace del VOD completo.';
+  `Este equipo no puede descargar vídeos desde un enlace. Usa «Elegir un vídeo del PC» o reinstala ${PRODUCT_NAME}.`;
 
 export const STREAM_IMPORT_FILE_UNREADABLE_MESSAGE =
   'Ese archivo no se puede leer como vídeo. Prueba con otro MP4.';
@@ -73,15 +67,14 @@ export function streamUrlKind(url: URL): StreamSourceKind | null {
 /**
  * Spanish validation message for a pasted source URL, or null when it may be
  * sent. Mirrors `vodfetch.ValidateSource`: HTTPS only, an allowed provider
- * host, no credentials and no explicit port. A link that is surely the other
- * kind is stopped too.
+ * host, no credentials and no explicit port.
  */
-export function streamSourceUrlError(raw: string, kind?: StreamSourceKind): string | null {
+export function streamSourceUrlError(raw: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return STREAM_URL_REQUIRED_MESSAGE;
   const badExt = nonVideoExtension(trimmed);
   if (badExt) {
-    return `Esa URL apunta a un archivo .${badExt}, no a un vídeo. Pega el enlace de un clip o VOD de Twitch, YouTube o Kick, o usa «Subir un MP4».`;
+    return `Esa URL apunta a un archivo .${badExt}, no a un vídeo. Pega el enlace de un clip o VOD de Twitch, YouTube o Kick, o usa «Elegir un vídeo del PC».`;
   }
   let url: URL;
   try {
@@ -91,9 +84,6 @@ export function streamSourceUrlError(raw: string, kind?: StreamSourceKind): stri
   }
   if (url.protocol !== 'https:' || url.username || url.password || url.port) return STREAM_INVALID_URL_MESSAGE;
   if (!STREAM_SOURCE_HOSTS.has(url.hostname.toLowerCase())) return STREAM_INVALID_URL_MESSAGE;
-  const urlKind = streamUrlKind(url);
-  if (kind === 'clip' && urlKind === 'vod') return STREAM_VOD_LINK_AS_CLIP_MESSAGE;
-  if (kind === 'vod' && urlKind === 'clip') return STREAM_CLIP_LINK_AS_VOD_MESSAGE;
   return null;
 }
 
@@ -122,10 +112,6 @@ export function streamImportErrorMessage(err: unknown, source: 'url' | 'file'): 
   const { code, status } = (err ?? {}) as { code?: unknown; status?: unknown };
   if (source === 'url' && code === 'invalid_source_url') return STREAM_INVALID_URL_MESSAGE;
   if (source === 'file' && code === 'not_playable') return STREAM_IMPORT_FILE_NOT_PLAYABLE_MESSAGE;
-  if (source === 'url' && code === 'source_kind_mismatch') {
-    const message = err instanceof Error ? err.message : '';
-    return message.includes('not a clip') ? STREAM_VOD_LINK_AS_CLIP_MESSAGE : STREAM_CLIP_LINK_AS_VOD_MESSAGE;
-  }
   const message = err instanceof Error ? err.message : '';
   const httpStatus = typeof status === 'number' ? status : undefined;
   const rules = source === 'url' ? URL_IMPORT_RULES : FILE_IMPORT_RULES;

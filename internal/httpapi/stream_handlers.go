@@ -162,6 +162,9 @@ func (h *Handlers) CreateStreamJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if kind == "" {
+		kind = streamclips.SourceKindOfLength(stored.probe.DurationSeconds)
+	}
 	j := &streamclips.Job{
 		ID:           id,
 		Status:       streamclips.StatusUploaded,

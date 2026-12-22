@@ -476,6 +476,9 @@ func (r *MemoryStreamJobRepository) SetAcquired(ctx context.Context, id uuid.UUI
 	if strings.TrimSpace(j.Title) == "" {
 		j.Title = strings.TrimSpace(discoveredTitle)
 	}
+	if j.SourceKind == "" {
+		j.SourceKind = streamclips.SourceKindOfLength(probe.DurationSeconds)
+	}
 	j.Status = streamclips.StatusReady
 	j.FailureReason = ""
 	j.FailureCode = ""
