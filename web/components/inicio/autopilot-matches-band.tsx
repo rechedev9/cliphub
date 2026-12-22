@@ -201,7 +201,7 @@ function AutopilotMatchCard({
               ) : null}
               <Button
                 type="button"
-                variant="primary"
+                variant="secondary"
                 size="sm"
                 loading={importing}
                 loadingText="Buscando…"
@@ -225,7 +225,7 @@ function AutopilotMatchCard({
           <>
             <Button
               type="button"
-              variant="primary"
+              variant="secondary"
               size="sm"
               loading={importing}
               loadingText="Importando…"
@@ -248,7 +248,7 @@ function AutopilotMatchCard({
         ) : null}
 
         {jobNeedsPlayer && match.jobId ? (
-          <Button asChild variant="primary" size="sm">
+          <Button asChild variant="secondary" size="sm">
             <Link href={flowHref('short', { job: match.jobId })}>
               Elegir jugador
               <ArrowRight aria-hidden className="size-3.5" />
@@ -258,7 +258,7 @@ function AutopilotMatchCard({
 
         {jobReady && match.jobId ? (
           <>
-            <Button asChild variant="primary" size="sm">
+            <Button asChild variant="secondary" size="sm">
               <Link href={`${SHORTS_HREF}/${encodeURIComponent(match.jobId)}`}>
                 Generar Short
                 <ArrowRight aria-hidden className="size-3.5" />
@@ -443,50 +443,14 @@ export function AutopilotMatchesBand(): ReactNode {
     }
   };
 
-  let content: ReactNode;
-  if (matchesQuery.isLoading) {
-    content = (
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        <Surface level="z2" className="h-28 animate-pulse" />
-      </div>
-    );
-  } else if (visibleMatches.length === 0) {
-    content = (
-      <Surface level="z1" className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs text-(--sp-ink-2)">
-        <span>
-          No hay partidas nuevas pendientes. Conecta tu historial de Steam o sigue jugadores en FACEIT para detectarlas aquí.
-        </span>
-        <Button asChild variant="ghost" size="sm">
-          <Link href="/settings#steam">Conectar cuentas</Link>
-        </Button>
-      </Surface>
-    );
-  } else {
-    content = (
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        {visibleMatches.map((match) => (
-          <AutopilotMatchCard
-            key={match.id}
-            match={match}
-            importing={importingId === match.id}
-            dismissing={dismissingId === match.id}
-            faceitMissing={faceitMissing?.matchId === match.id ? faceitMissing : null}
-            errorMessage={matchErrors[match.id] ?? null}
-            onImport={(m) => void handleImport(m)}
-            onDismiss={(id) => void handleDismiss(id)}
-          />
-        ))}
-      </div>
-    );
-  }
+  if (visibleMatches.length === 0 && steamPromptMatch === null) return null;
 
   return (
     <section aria-labelledby="inicio-autopilot-heading" className="flex flex-col gap-3">
       <div id="inicio-autopilot-heading">
         <SectionHeader
           title="Partidas nuevas"
-          count={visibleMatches.length > 0 ? visibleMatches.length : undefined}
-          description="Detección en segundo plano de Steam y jugadores seguidos de FACEIT. Nunca abre CS2 sin tu clic."
+          count={visibleMatches.length}
           actions={
             <div className="flex items-center gap-2">
               <Button asChild variant="ghost" size="sm">
@@ -514,7 +478,20 @@ export function AutopilotMatchesBand(): ReactNode {
         </p>
       ) : null}
 
-      {content}
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        {visibleMatches.map((match) => (
+          <AutopilotMatchCard
+            key={match.id}
+            match={match}
+            importing={importingId === match.id}
+            dismissing={dismissingId === match.id}
+            faceitMissing={faceitMissing?.matchId === match.id ? faceitMissing : null}
+            errorMessage={matchErrors[match.id] ?? null}
+            onImport={(m) => void handleImport(m)}
+            onDismiss={(id) => void handleDismiss(id)}
+          />
+        ))}
+      </div>
 
       <AutopilotSteamDialog
         match={steamPromptMatch}
