@@ -13,7 +13,7 @@ import {
 } from './update-install-guard.ts';
 
 const BESIDE = 'C:\\Programs\\ClipHub Studio.update-installing.lock';
-const INSIDE = 'C:\\Programs\\ClipHub Studio\\update-installing.lock';
+const INSIDE = path.join('C:\\Programs\\ClipHub Studio', INSTALL_LOCK_NAME);
 
 function opening(codes: Record<string, string>): InstallGuardFiles {
   return {
