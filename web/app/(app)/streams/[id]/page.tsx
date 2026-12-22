@@ -97,6 +97,7 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
   const [saving, setSaving] = useState(false);
   const [startByHand, setStartByHand] = useState(false);
   const [onCamera, setOnCamera] = useState(false);
+  const [reachedCamera, setReachedCamera] = useState(false);
   const [autosave, setAutosave] = useState<StreamAutosaveState>('saved');
 
   const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -222,10 +223,20 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
       });
       return;
     }
-    const outdated = candidate.rendered_outputs?.some((output) => output.stale) === true;
+    const planVariant = candidate.edit_plan?.variant;
+    const outdated = candidate.rendered_outputs?.some(
+      (output) => output.stale && (planVariant === undefined || output.variant === planVariant),
+    ) === true;
     const resumesRender = candidate.status === 'rendering' || (candidate.status === 'rendered' && !outdated);
-    void loadEditor(candidate, resumesRender ? 'rendering' : 'editing').then((loadedPlan) => {
-      if (!resumesRender || loadedPlan === null) return;
+    void loadEditor(candidate, resumesRender ? 'rendering' : 'editing').then(async (loadedPlan) => {
+      if (loadedPlan === null) return;
+      if (!resumesRender) {
+        const load = editorLoad.current;
+        const state = await streamsApi.getRenderState(candidate.id, loadedPlan.variant).catch(() => null);
+        if (load !== editorLoad.current || (state?.status !== 'queued' && state?.status !== 'rendering')) return;
+        setRenderState(state);
+        setStage('rendering');
+      }
       handledRenderOutcomeRef.current = '';
       setRenderPollTarget({
         jobId: candidate.id,
@@ -344,6 +355,8 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
         return;
       }
       setOnCamera(false);
+      setReachedCamera(true);
+      initializedStateRef.current = `${job.id}:opened`;
       setStage('rendering');
       setRenderState((previous) => {
         priorRenderState = previous;
@@ -358,6 +371,10 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
         expectedEditPlanUpdatedAt: saved.updated_at,
       });
       handledRenderOutcomeRef.current = '';
+      queryClient.setQueryData<StreamRenderState>(studioQueryKeys.streams.renderState(job.id, saved.variant), {
+        status: 'queued',
+        videos: [],
+      });
       setRenderPollTarget({
         jobId: job.id,
         variant: saved.variant,
@@ -371,7 +388,7 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
     } finally {
       setSaving(false);
     }
-  }, [job, plan, savePlanMutation, startRenderMutation]);
+  }, [job, plan, savePlanMutation, startRenderMutation, queryClient]);
 
   useEffect(() => {
     if (!job || !plan || (stage !== 'editing' && stage !== 'rendered' && stage !== 'failed')) return;
@@ -442,6 +459,7 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
     setFailure(null);
     setRenderState(null);
     setError(null);
+    setReachedCamera(true);
     setStage('editing');
   }, []);
 
@@ -613,6 +631,7 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
       onShowReady={() => setOnCamera(false)}
       onBack={goBack}
       startByHand={startByHand}
+      startOnCamera={reachedCamera}
     />
   );
 }

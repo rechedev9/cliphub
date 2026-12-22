@@ -75,6 +75,7 @@ export function StreamEditor({
   onShowReady,
   onBack,
   startByHand,
+  startOnCamera,
 }: {
   job: StreamJob;
   plan: StreamEditPlan;
@@ -89,6 +90,7 @@ export function StreamEditor({
   onShowReady: () => void;
   onBack: () => void;
   startByHand: boolean;
+  startOnCamera: boolean;
 }): ReactNode {
   const videoSrc = streamsApi.sourceUrl(job.id);
   const variantMeta = streamVariantMeta(plan.variant);
@@ -124,7 +126,7 @@ export function StreamEditor({
   const sourceDuration = Number.isFinite(probedDuration) && probedDuration > 0 ? probedDuration : 0;
 
   const [activeStep, setActiveStep] = useState<StreamStep>(() => {
-    if (renderState !== null) return STREAM_STEP.layout;
+    if (startOnCamera || renderState !== null) return STREAM_STEP.layout;
     return job.source_kind !== 'vod' && plan.clips.length > 0 ? STREAM_STEP.layout : STREAM_STEP.cuts;
   });
   const [byHand, setByHand] = useState(startByHand || job.source_kind !== 'vod');
@@ -594,7 +596,10 @@ export function StreamEditor({
                 playing={previewPlaying}
                 canPlay={canPlay}
                 previewError={previewError}
-                onTogglePlay={togglePlay}
+                onTogglePlay={() => {
+                  if (!previewPlaying && playbackMode === STREAM_PLAYBACK_MODE.sequence) playSelected();
+                  else togglePlay();
+                }}
                 onRetry={retryPreview}
               />
               {timeline}

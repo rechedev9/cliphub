@@ -8,7 +8,6 @@ import {
   streamEditorSteps,
   streamFooterLabels,
   type StreamStep,
-  streamPlanBlocker,
   streamVariantLabel,
   streamVariantNeedsFaceCrop,
   streamPreviewGroup,
@@ -83,12 +82,6 @@ test('in Momentos the footer names the momento to fix in place of the hint while
   assert.notEqual(issue, fine);
   assert.doesNotMatch(fine, /momento \d/);
 });
-test('moments must exist before camera confirmation, and no-camera layouts skip it', () => {
-  assert.equal(streamPlanBlocker(plan({ clips: [], face_crop_reviewed: false })), 'cuts');
-  assert.equal(streamPlanBlocker(plan({ face_crop_reviewed: false })), 'layout');
-  assert.equal(streamPlanBlocker(plan({ variant: 'streamer-fullframe-nocam', face_crop_reviewed: false })), null);
-});
-
 test('the timeline heading follows the monitor mode and names the Short out of all of them', () => {
   const shorts = streamPlanShorts(plan());
   assert.equal(streamTimelineLabel({ mode: 'source', shorts, clipId: 'c2' }), 'Recorrer el vídeo original');

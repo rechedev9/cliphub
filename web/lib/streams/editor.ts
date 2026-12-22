@@ -81,12 +81,6 @@ export function streamFooterLabels({
     summary: '',
   };
 }
-export function streamPlanBlocker(plan: StreamEditPlan): StreamStep | null {
-  if (!plan.clips.length) return 'cuts';
-  if (streamVariantNeedsFaceCrop(plan) && plan.face_crop_reviewed !== true) return 'layout';
-  return null;
-}
-
 /** The source timeline's heading: what the monitor plays and, for a Short, which one of how many. */
 export function streamTimelineLabel({
   mode,
