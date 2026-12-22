@@ -185,18 +185,9 @@ func (s Source) ExtractPhysics() (Mesh, error) {
 		return Mesh{}, err
 	}
 	defer pack.Close()
-	var data []byte
-	for _, name := range physicsResources {
-		if data, err = pack.ReadFile("maps/" + s.Map + "/" + name); !errors.Is(err, ErrNotInVPK) {
-			break
-		}
-	}
+	tris, err := s.worldPhysics(pack)
 	if err != nil {
-		return Mesh{}, fmt.Errorf("%s world physics: %w", s.Map, err)
-	}
-	tris, err := physicsTriangles(data)
-	if err != nil {
-		return Mesh{}, fmt.Errorf("%s world physics: %w", s.Map, err)
+		return Mesh{}, err
 	}
 	var area *Bounds
 	if nav, err := s.navMesh(pack); err == nil {

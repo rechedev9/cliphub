@@ -52,7 +52,7 @@ func InputFor(facts recapplan.Facts, plan killplan.Plan, opts Options) (Input, e
 			break
 		}
 		round.OwnScore, round.RivalScore, round.ScoreKnown = score(plan.Rounds, r.Number)
-		return Input{DemoSHA256: facts.DemoSHA256, Map: plan.Demo.Map, Player: plan.Target.NameInDemo, TickRate: facts.TickRate, Round: round, Options: opts}, nil
+		return Input{DemoSHA256: facts.DemoSHA256, Map: plan.Demo.Map, Player: plan.Target.NameInDemo, TickRate: facts.TickRate, DemoTicks: plan.Demo.DurationTicks, Round: round, Options: opts}, nil
 	}
 	return Input{}, fmt.Errorf("round %d: %w", opts.Round, ErrNoBajas)
 }

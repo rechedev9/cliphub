@@ -34,6 +34,7 @@ import { Badge } from '@/components/ds/badge';
 import { Button } from '@/components/ds/button';
 import { ConfirmDialog } from '@/components/ds/confirm-dialog';
 import { Surface } from '@/components/ds/surface';
+import { AudioDefectList } from '@/components/videos/audio-defect-list';
 import { LibraryMusicDialog } from '@/components/videos/library-music-dialog';
 import { VideoVersionsDialog } from '@/components/videos/video-versions-dialog';
 
@@ -186,6 +187,8 @@ export function VisorActions({
           <span role="status">Renderizando cambios</span>
         </Badge>
       ) : null}
+
+      <AudioDefectList warnings={item.warnings} />
 
       {publication && isPublished ? (
         <Surface level="z1" radius="control" className="flex flex-col gap-1.5 px-2.5 py-2">
