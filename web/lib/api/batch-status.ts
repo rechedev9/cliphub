@@ -43,8 +43,8 @@ export type BatchStatusItem = {
   error?: { code?: string; message?: string };
 };
 
-type CaptureProgress = { done: number; total: number; percent?: number; stage?: string };
-type RawCaptureProgress = { done?: number; total?: number; percent?: number; stage?: string } | undefined;
+type CaptureProgress = { done: number; total: number; percent?: number; stage?: string; shortsDone?: number; shortsTotal?: number };
+type RawCaptureProgress = { done?: number; total?: number; percent?: number; stage?: string; shorts_done?: number; shorts_total?: number } | undefined;
 
 /**
  * Narrows one upstream row to the fields the browser is allowed to see.

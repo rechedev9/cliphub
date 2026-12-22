@@ -15,6 +15,8 @@ export function parseCaptureProgress(raw: {
   total?: number;
   percent?: number;
   stage?: string;
+  shorts_done?: number;
+  shorts_total?: number;
 } | undefined): CaptureProgress | undefined {
   if (raw === undefined || typeof raw.done !== 'number' || typeof raw.total !== 'number' || raw.total <= 0) {
     return undefined;
@@ -25,6 +27,10 @@ export function parseCaptureProgress(raw: {
   }
   if (typeof raw.stage === 'string' && raw.stage.trim()) {
     progress.stage = raw.stage.trim().slice(0, 160);
+  }
+  if (typeof raw.shorts_total === 'number' && raw.shorts_total > 1) {
+    progress.shortsTotal = raw.shorts_total;
+    progress.shortsDone = typeof raw.shorts_done === 'number' ? raw.shorts_done : 0;
   }
   return progress;
 }

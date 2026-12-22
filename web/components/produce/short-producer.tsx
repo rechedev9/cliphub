@@ -2,12 +2,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { parseFailureReason } from '@/lib/api/failure-reason';
 import { DEFAULT_PRE_ROLL_SECONDS, type EditConfig, type Match, type Play, type RenderFormat } from '@/lib/api/types';
 import { GAME_VOLUME_DEFAULT_PERCENT } from '@/lib/api/reel-music';
 import { AUTO_SHORTS_MAX_LIMIT } from '@/lib/api/auto-shorts';
 import { fetchStorageSpace } from '@/lib/api/video-edit';
-import { PRODUCE_FORMAT, RESULTS_HREF, seriesHref } from '@/lib/clips/routes';
+import { creatingHref, rememberCreatingPlan, shortWorkMinutes } from '@/lib/produce/creating';
 import { forgeHint } from '@/lib/forge-hint';
 import { shortCreateErrorMessage } from '@/lib/produce/short-create-error';
 import {
@@ -417,26 +416,8 @@ export function ShortProducer({
         editConfig: edit,
       });
       discardDraft();
-      if (video.status === 'failed') {
-        toast.error(failedStartTitle(landscape, batch), { description: parseFailureReason(video.failureReason).message });
-      } else if (batch) {
-        toast('Lote de Shorts en preparación', {
-          description: 'Cada jugada sale como un Short. Sigue el progreso en Mis vídeos.',
-        });
-      } else if (horizontal !== null && needsCapture === false) {
-        toast('Montaje en cola', {
-          description: 'Studio monta el horizontal con las jugadas ya grabadas del Short: CS2 no se abre. El Short no cambia.',
-        });
-      } else if (editSeed !== null && needsCapture === false) {
-        toast('Montaje en cola', {
-          description: 'Studio vuelve a montar el vídeo con las jugadas ya grabadas: CS2 no se abre. La versión que ya tienes se queda en Versiones.',
-        });
-      } else {
-        toast(landscape ? 'Resumen en preparación' : 'Short en preparación', {
-          description: 'Sigue la grabación y el montaje en Mis vídeos.',
-        });
-      }
-      router.push(doneHref);
+      rememberCreatingPlan(video.id, { minutes: shortWorkMinutes(estimatedSeconds), capture: needsCapture !== false });
+      router.push(creatingHref(video.id, seriesId));
     } catch (err) {
       setCreateError(shortCreateErrorMessage(err));
       setCreating(false);
@@ -445,8 +426,6 @@ export function ShortProducer({
 
   const heroTitle = batch ? `Lote de Shorts · ${match.player ?? match.map}` : producerTitle(match, landscape);
   const musicSummary = songTitle ? `♪ ${songTitle}` : 'Sin música';
-  const flow = landscape ? PRODUCE_FORMAT.full : PRODUCE_FORMAT.short;
-  const doneHref = seriesId ? seriesHref(seriesId, flow) : RESULTS_HREF;
   const shortCount = `${selectedPlays.length} ${selectedPlays.length === 1 ? 'Short' : 'Shorts'}`;
   const playCount = `${selectedPlays.length} ${selectedPlays.length === 1 ? 'jugada' : 'jugadas'}`;
   const defaultCta = landscape ? PRODUCE_SUMMARY_CTA : PRODUCE_SHORT_CTA;
@@ -704,9 +683,4 @@ function producerTitle(match: Match, landscape: boolean): string {
   if (names.length === 0) return landscape ? PRODUCE_SUMMARY_TITLE : PRODUCE_SHORT_TITLE;
   const who = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`;
   return landscape ? `El resumen de ${who}` : `El Short de ${who}`;
-}
-
-function failedStartTitle(landscape: boolean, batch: boolean): string {
-  if (landscape) return 'El resumen no ha empezado';
-  return batch ? 'El lote de Shorts no ha empezado' : 'El Short no ha empezado';
 }

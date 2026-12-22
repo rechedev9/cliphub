@@ -1,7 +1,8 @@
 import type { StreamJob } from './api/streams.ts';
 import type { Match, Video } from './api/types.ts';
-import { RESULTS_HREF, SHORTS_HREF } from './clips/routes.ts';
+import { SHORTS_HREF } from './clips/routes.ts';
 import { prettyMapName } from './format.ts';
+import { creatingHref } from './produce/creating.ts';
 import { streamRenderProgressView } from './streams/render-progress.ts';
 import { progressSince } from './job-stall.ts';
 
@@ -136,7 +137,7 @@ function reelJob(video: Video): ShellJob[] {
       progress = { ...progress, stage: capture.stage };
     }
   }
-  const job: ShellJob = { id: video.id, kind: 'reel', title: video.title, stage, startedAt: video.createdAt, progress, href: RESULTS_HREF };
+  const job: ShellJob = { id: video.id, kind: 'reel', title: video.title, stage, startedAt: video.createdAt, progress, href: creatingHref(video.id) };
   return [video.jobId ? { ...job, cancel: { jobId: video.jobId } } : job];
 }
 
