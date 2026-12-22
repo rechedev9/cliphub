@@ -3,12 +3,9 @@
 import type { ReactNode } from 'react';
 import { AlertTriangle, CheckCircle2, FileVideo, Loader2 } from 'lucide-react';
 import type { DemoPlayer, RosterMatch } from '@/lib/api/types';
-import type { LibraryMatch } from '@/lib/api/library';
 import { formatUploadBytes, uploadSent, type UploadProgress } from '@/lib/api/upload';
 import { PRODUCE_FORMAT, type ProduceFormat } from '@/lib/clips/routes';
 import { prettyMapName } from '@/lib/format';
-import { pickerScore } from '@/lib/produce/picker-teams';
-import { MapCover } from '@/components/brand/map-cover';
 import { Badge } from '@/components/ds/badge';
 import { ProgressBar } from '@/components/ds/progress-bar';
 import { StageMonitor } from '@/components/ds/stage-monitor';
@@ -27,12 +24,6 @@ export type ParseRow = {
   reason?: string;
 };
 
-function matchLine(match: RosterMatch | null, library: LibraryMatch | null): string | null {
-  const score = pickerScore({ match, library });
-  if (match === null || score === null) return null;
-  return `${prettyMapName(match.map)} · ${score[0].score} : ${score[1].score} · ${match.rounds} rondas`;
-}
-
 export function ErrorBanner({ message }: { message: string }): ReactNode {
   return (
     <p
@@ -42,30 +33,6 @@ export function ErrorBanner({ message }: { message: string }): ReactNode {
       <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
       <span>{message}</span>
     </p>
-  );
-}
-
-export function ScannedDemoLine({
-  fileName,
-  match,
-  library,
-  withScore,
-}: {
-  fileName: string | null;
-  match: RosterMatch | null;
-  library: LibraryMatch | null;
-  withScore: boolean;
-}): ReactNode {
-  const line = withScore ? matchLine(match, library) : null;
-  if (fileName === null && line === null) return null;
-  return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-(--sp-ink-2)">
-      <span aria-hidden className="h-5 w-9 shrink-0 overflow-hidden rounded-[4px]">
-        <MapCover map={match?.map ?? ''} />
-      </span>
-      {fileName === null ? null : <span className="min-w-0 truncate font-mono text-(--sp-ink-1)">{fileName}</span>}
-      {line === null ? null : <span className="tabular-nums">{line}</span>}
-    </div>
   );
 }
 

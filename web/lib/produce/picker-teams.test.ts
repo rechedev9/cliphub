@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { LibraryMatch } from '../api/library.ts';
 import type { RosterMatch } from '../api/types.ts';
-import { pickerScore, pickerTeams } from './picker-teams.ts';
+import { pickerTeams } from './picker-teams.ts';
 
 const ROSTER: RosterMatch = { map: 'de_mirage', scoreCt: 5, scoreT: 2, rounds: 7 };
 
@@ -31,7 +31,6 @@ test('with a library match the picker groups by team, the team that started CT f
     ['Vitality', 'Empezó de CT', 5, ['a']],
     ['MOUZ', 'Empezó de T', 2, ['b']],
   ]);
-  assert.deepEqual(pickerScore({ match: ROSTER, library: library() })?.map((side) => side.score), [5, 2]);
 });
 
 test('without a library match, or with a player it does not know, the picker groups by the side each one ended on', () => {
@@ -40,6 +39,4 @@ test('without a library match, or with a player it does not know, the picker gro
     const teams = pickerTeams({ players, match: ROSTER, library: source });
     assert.deepEqual(teams.map((team) => [team.side, team.name, team.score, team.roster.length]), [['T', null, 2, 2], ['CT', null, 5, 1]]);
   }
-  assert.deepEqual(pickerScore({ match: ROSTER, library: null })?.map((side) => side.score), [2, 5]);
-  assert.equal(pickerScore({ match: null, library: null }), null);
 });

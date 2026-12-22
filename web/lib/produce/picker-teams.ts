@@ -43,12 +43,3 @@ export function pickerTeams<P extends { readonly steamId: string; readonly team:
   }
   return teams;
 }
-
-export type PickerScoreSide = { readonly score: number; readonly side: Side };
-
-export function pickerScore({ match, library }: { match: RosterMatch | null; library: LibraryMatch | null }): readonly [PickerScoreSide, PickerScoreSide] | null {
-  const ct = library === null ? undefined : teamByKey(library, 'ct-start');
-  const t = library === null ? undefined : teamByKey(library, 't-start');
-  if (ct !== undefined && t !== undefined) return [{ score: ct.score, side: ct.start_side }, { score: t.score, side: t.start_side }];
-  return match === null ? null : [{ score: match.scoreT, side: 'T' }, { score: match.scoreCt, side: 'CT' }];
-}
