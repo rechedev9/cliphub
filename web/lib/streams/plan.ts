@@ -128,10 +128,6 @@ export function errorMessage(err: unknown, fallback: string): string {
 const NON_VIDEO_EXT_RE =
   /\.(png|jpe?g|gif|webp|bmp|svg|ico|tiff?|heic|avif|pdf|txt|md|csv|json|xml|html?|zip|rar|7z|gz|tar|mp3|wav|flac|ogg|m4a|docx?|xlsx?)$/i;
 
-export function isStreamURLValidationError(message: string | null): message is string {
-  return message?.startsWith('Pega una URL') === true || message?.startsWith('Esa URL') === true;
-}
-
 /** Lowercased non-video extension, or null if the URL is not a file link. */
 export function nonVideoExtension(raw: string): string | null {
   try {

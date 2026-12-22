@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { Clapperboard, MonitorPlay, Smartphone } from 'lucide-react';
+import { MonitorPlay, Smartphone } from 'lucide-react';
 import { MapCover } from '@/components/brand/map-cover';
 import { Surface } from '@/components/ds/surface';
 import type { ProduceFormat } from '@/lib/clips/routes';
@@ -25,22 +25,12 @@ const intros = {
       { step: '03', title: 'Graba en 16:9 sin cortes', detail: 'Revisa el vídeo en Mis vídeos y prepáralo para YouTube.' },
     ],
   },
-  stream: {
-    Icon: Clapperboard,
-    label: 'Twitch · YouTube · Kick · MP4',
-    map: 'de_nuke',
-    steps: [
-      { step: '01', title: 'Pega un VOD, clip o MP4', detail: 'Importa directo desde tu PC o desde Twitch, YouTube y Kick.' },
-      { step: '02', title: 'Selecciona los mejores momentos', detail: 'Detectamos jugadas y picos de voz o marcas los tramos a mano.' },
-      { step: '03', title: 'Ajusta encuadre y guarda', detail: 'Exporta Shorts verticales con cámara o un resumen horizontal.' },
-    ],
-  },
 } as const;
 
 export function CreationIntro({
   format, title, description,
 }: {
-  format: ProduceFormat | 'stream';
+  format: ProduceFormat;
   title: string;
   description: string;
 }): ReactElement {

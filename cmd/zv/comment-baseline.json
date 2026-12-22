@@ -1090,7 +1090,7 @@
   "internal/streamclips/legacy_plan_test.go": 14,
   "internal/streamclips/probe.go": 1,
   "internal/streamclips/render_progress.go": 9,
-  "internal/streamclips/types.go": 132,
+  "internal/streamclips/types.go": 131,
   "internal/streamclips/variants.go": 28,
   "internal/subtitles/ass.go": 6,
   "internal/subtitles/track.go": 5,

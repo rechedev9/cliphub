@@ -6,6 +6,7 @@ import { ArrowRight, Clapperboard, Film, Trash2 } from 'lucide-react';
 import { streamsApi, type StreamJob } from '@/lib/api/streams';
 import { streamSummaryHref } from '@/lib/clips/routes';
 import {
+  knownStreamKind,
   streamClipCount,
   streamCutMarks,
   streamJobShortCount,
@@ -47,8 +48,11 @@ export function StreamProjectCard({
   const marks = streamCutMarks(job);
   const duration = job.probe?.duration_seconds;
   const title = streamTitle(job);
-  const kind = job.source_kind === 'vod' ? 'VOD completo' : 'Clip';
-  const meta = `${kind} · ${streamSourceLabel(job.source_url) ?? 'Archivo local'} · ${streamMomentsLabel(streamClipCount(job), streamJobShortCount(job))}`;
+  const kind = knownStreamKind(job);
+  const origin = `${streamSourceLabel(job.source_url) ?? 'Archivo local'} · ${streamMomentsLabel(streamClipCount(job), streamJobShortCount(job))}`;
+  let meta = origin;
+  if (kind === 'vod') meta = `VOD completo · ${origin}`;
+  if (kind === 'clip') meta = `Clip · ${origin}`;
   const actions = streamProjectActions(job);
   const actionLabel = actions.shortsLabel;
   const renderPercent = job.status === 'rendering' ? streamRenderProgressView(job.render_progress)?.percent : undefined;

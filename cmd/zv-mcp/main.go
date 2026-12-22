@@ -208,6 +208,9 @@ newest HLAE, and a retry before that fails again), capture_picture_invalid (CS2 
 after one automatic recapture of the affected segments; close external overlays like Discord or RivaTuner and retry),
 parse_timeout (the scan or analysis ran out of time twice on a slow PC; close heavy programs and import again),
 demo_incompatible, pov_demo and truncated_demo (the demo itself: use another one).
+Studio checks the game audio for dropouts and clicks. recording_warnings (wait_for_job) names the take, the second and
+the first stage (HLAE audio or muxed segment) of each "audio defect:"; list_videos audio_defects adds the ones in the
+finished video, and "could not check" there means unknown, not clean. They never hold the video back: tell the user where they are.
 A capture that is black or frozen only in part is delivered: recording_warnings (wait_for_job) and list_videos
 picture_defects give the segment, the second inside it and the length. Tell the user. Rendering again
 reuses that capture; for a Full Demo, delete_captures first makes the next render record it again.
@@ -436,7 +439,8 @@ voice_plugin_status checks it (setup_cs2 true writes CS2's config). Studio attac
 list_voice_recordings shows the pending ones with a note, attach_voice_recording attaches one by hand, and set_voice_speakers
 ties tracks to players, which the teams remember for later recordings. delete_voice_recording removes one from this PC.
 real_map_status checks that the Replay can draw a map as CS2 does, as its Mapa real floor plan, and says how to open it and full screen.
-A stream (Twitch, Kick or YouTube VOD or clip, or a local .mp4): import_stream, wait_for_stream until
+A stream (Twitch, Kick or YouTube VOD or clip, or a local .mp4): import_stream (leave kind empty: Studio
+tells a VOD from a clip by the link, else by the length), wait_for_stream until
 ready (a new stream starts with the layout the user chose last, saved when a stream's layout changes;
 pass import_stream variant only when the user names one; 16:9 is never remembered, and import_stream refuses it: pass it to render_stream), find_stream_plays (call again while running) for the streamer's kills and voice peaks (kind voice_peak,
 the streamer raising their voice; voice and voice_sensitivity 1 to 5 set the scan; a few voice-only plays per
