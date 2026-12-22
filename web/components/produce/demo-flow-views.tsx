@@ -23,7 +23,7 @@ import { ProgressBar } from '@/components/ds/progress-bar';
 import { StageMonitor } from '@/components/ds/stage-monitor';
 import { Surface } from '@/components/ds/surface';
 import { WorkspaceSplitLayout } from '@/components/ds/workspace-split-layout';
-import { DemoList } from '@/components/produce/demo-list';
+import { DemoList, type DemoCount } from '@/components/produce/demo-list';
 import { CreationIntro } from '@/components/produce/creation-intro';
 import { OperationProgress } from '@/components/produce/workspace-status';
 import { WorkspaceStepper } from '@/components/produce/workspace-stepper';
@@ -50,6 +50,12 @@ function matchLine(match: RosterMatch | null, library: LibraryMatch | null): str
   return `${prettyMapName(match.map)} · ${score[0].score} : ${score[1].score} · ${match.rounds} rondas`;
 }
 
+function demoCountText(count: DemoCount): string {
+  if (count === 'loading') return 'Comprobando demos locales…';
+  if (count === 'failed') return 'Demos sin leer';
+  return `${count} ${count === 1 ? 'demo' : 'demos'} en este PC`;
+}
+
 export function IdleWorkspace({
   format,
   flowName,
@@ -63,9 +69,9 @@ export function IdleWorkspace({
   warningBanner: ReactNode;
   onFiles: (files: File[]) => void;
 }): ReactNode {
-  const [demoCount, setDemoCount] = useState<number | null>(null);
+  const [demoCount, setDemoCount] = useState<DemoCount>('loading');
   const [source, setSource] = useState<SourceKind>(SOURCE_KIND.file);
-  const hasDemos = demoCount !== null && demoCount > 0;
+  const hasDemos = typeof demoCount === 'number' && demoCount > 0;
   const steamOpen = source === SOURCE_KIND.steam;
   const urlOpen = source === SOURCE_KIND.url;
   const isShort = format === PRODUCE_FORMAT.short;
@@ -214,9 +220,7 @@ export function IdleWorkspace({
       inspectorFooter={
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs text-(--sp-ink-3)">
-            {demoCount === null
-              ? 'Comprobando demos locales…'
-              : `${demoCount} ${demoCount === 1 ? 'demo' : 'demos'} en este PC`}
+            {demoCountText(demoCount)}
           </span>
           <Button asChild variant="ghost" size="sm">
             <Link href={FACEIT_PLAYERS_HREF}>Buscar demos en FACEIT</Link>

@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Layers, Plus } from 'lucide-react';
-import { isLibraryOffline, listLibrarySeries } from '@/lib/api/library';
+import { listLibrarySeries } from '@/lib/api/library';
 import type { LibrarySeries } from '@/lib/api/veto';
 import { librarySeriesHref } from '@/lib/clips/routes';
 import { formatShortDate } from '@/lib/format';
@@ -15,6 +15,7 @@ import { FilterBar } from '@/components/records/filter-bar';
 import { useTableView } from '@/components/records/use-table-view';
 import { TableSkeleton } from '@/components/records/table-skeleton';
 import { Button } from '@/components/ui/button';
+import { useListRead } from '@/hooks/use-list-read';
 import { NewSeriesDialog } from './new-series-dialog';
 
 /** `A vs B`, or the event, or the format when the series names nothing. */
@@ -39,29 +40,9 @@ export const SERIES_COLUMNS: readonly DataTableColumn<LibrarySeries>[] = [
 
 /** Every library series, with the button that starts a new one. */
 export function SeriesLibrary(): ReactNode {
-  const [series, setSeries] = useState<LibrarySeries[] | null>(null);
-  const [offline, setOffline] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+  const { items: series, failure, reload } = useListRead(listLibrarySeries);
   const [creating, setCreating] = useState(false);
   const view = useTableView('series', { sort: { column: 'created', direction: 'desc' }, hidden: [], filters: { [SEARCH_FILTER]: FILTER_ANY } });
-
-  useEffect(() => {
-    let active = true;
-    listLibrarySeries()
-      .then((list) => {
-        if (!active) return;
-        setSeries(list);
-        setOffline(false);
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        setSeries([]);
-        setOffline(isLibraryOffline(error));
-      });
-    return () => {
-      active = false;
-    };
-  }, [attempt]);
 
   const newButton = (
     <Button type="button" size="sm" onClick={() => setCreating(true)}>
@@ -71,14 +52,14 @@ export function SeriesLibrary(): ReactNode {
   );
 
   let body: ReactNode;
-  if (series === null) {
+  if (failure !== null) {
+    body = <LoadErrorState kind={failure} title="No se pudieron leer las series" onRetry={reload} />;
+  } else if (series === null) {
     body = (
       <TableSkeleton label="Cargando series" columns={5} />
     );
   } else if (series.length === 0) {
-    body = offline ? (
-      <LoadErrorState kind="offline" title="No se pudieron leer las series" onRetry={() => setAttempt((n) => n + 1)} />
-    ) : (
+    body = (
       <EmptyState
         icon={Layers}
         title="Aún no hay series"
