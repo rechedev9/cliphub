@@ -8,6 +8,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -48,8 +49,9 @@ const (
 type voiceScan struct {
 	vodplays.VoiceSettings
 	Status string `json:"status"`
-	// Mix is true when no mic track was found and the detection ran on the game mix.
-	Mix bool `json:"mix,omitempty"`
+	// Mix is true when the detection ran on the game mix; QuietMic says a mic track was there, too quiet to use.
+	Mix      bool `json:"mix,omitempty"`
+	QuietMic bool `json:"quiet_mic,omitempty"`
 	// Peaks is how many voice peaks the scan found, in plays or alone.
 	Peaks int `json:"peaks"`
 }
@@ -207,6 +209,7 @@ func (h *Handlers) scanVoice(run streamPlayScanRun) ([]vodplays.VoicePeak, voice
 	track, mic := vodplays.VoiceTrack(run.probe.AudioTitles, run.probe.AudioStreams)
 	levels, err := h.measureTrack(run, track)
 	if err == nil && track != 0 && !vodplays.VoicedEnough(levels) {
+		out.QuietMic = mic && track < len(run.probe.AudioTitles) && strings.Contains(strings.ToLower(run.probe.AudioTitles[track]), "mic")
 		track, mic = 0, false
 		levels, err = h.measureTrack(run, track)
 	}
@@ -247,10 +250,10 @@ func (h *Handlers) runStreamPlayScan(run streamPlayScanRun) {
 		FFmpeg:          h.streamFFmpeg,
 		Input:           source,
 		DurationSeconds: duration,
-		OnProgress: func(share float64) {
+		OnProgress: func(share float64, found func() []vodplays.Kill) {
 			if share-lastReport >= 0.01 {
 				lastReport = share
-				h.playScans.set(id, streamPlayScan{Status: playScanRunning, Progress: share, Plays: []vodplays.Play{}})
+				h.playScans.set(id, runningPlayScan(share, vodplays.GroupPlays(found(), duration)))
 			}
 		},
 	})
@@ -272,6 +275,13 @@ func (h *Handlers) runStreamPlayScan(run streamPlayScanRun) {
 		return
 	}
 	h.playScans.clear(id)
+}
+
+func runningPlayScan(share float64, plays []vodplays.Play) streamPlayScan {
+	if plays == nil {
+		plays = []vodplays.Play{}
+	}
+	return streamPlayScan{Status: playScanRunning, Progress: share, Plays: plays}
 }
 
 func (h *Handlers) writeStreamPlays(id uuid.UUID, scan streamPlayScan) error {

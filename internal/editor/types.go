@@ -390,35 +390,36 @@ type ShortEdit struct {
 	GameVolume *float64 `json:"game_volume,omitempty"`
 	// VoiceVolume is the gain applied to each POV-team comms track, in [0,1].
 	// Nil keeps the historical 0.85 gain.
-	VoiceVolume       *float64 `json:"voice_volume,omitempty"`
-	VoiceTracks       []string `json:"voice_tracks,omitempty"`
-	VoiceTickrate     int      `json:"voice_tickrate,omitempty"`
-	Tickrate          int      `json:"tickrate,omitempty"`
-	RhythmPath        string   `json:"rhythm_path,omitempty"`
-	OutputFormat      string   `json:"output_format,omitempty"`
-	KillEffect        string   `json:"kill_effect,omitempty"`
-	Transition        string   `json:"transition,omitempty"`
-	Intro             bool     `json:"intro,omitempty"`
-	Outro             bool     `json:"outro,omitempty"`
-	IntroText         string   `json:"intro_text,omitempty"`
-	OutroText         string   `json:"outro_text,omitempty"`
-	HookText          bool     `json:"hook_text,omitempty"`
-	HookMode          string   `json:"hook_mode,omitempty"`
-	KillCounter       bool     `json:"kill_counter,omitempty"`
-	KillfeedOverlay   bool     `json:"killfeed_overlay,omitempty"`
-	CenteredKillfeed  bool     `json:"centered_killfeed,omitempty"`
-	TailTrimSeconds   float64  `json:"tail_trim_seconds,omitempty"`
-	OutputFPS         int      `json:"output_fps,omitempty"`
-	SourceWidth       int      `json:"source_width,omitempty"`
-	SourceHeight      int      `json:"source_height,omitempty"`
-	SourceFPS         int      `json:"source_fps,omitempty"`
-	VideoCRF          int      `json:"video_crf,omitempty"`
-	VideoPreset       string   `json:"video_preset,omitempty"`
-	VideoEncoder      string   `json:"video_encoder,omitempty"`
-	Threads           int      `json:"threads,omitempty"`
-	HQFilters         bool     `json:"hq_filters,omitempty"`
-	AudioNormalize    bool     `json:"audio_normalize,omitempty"`
-	TemporalSmoothing bool     `json:"temporal_smoothing,omitempty"`
+	VoiceVolume       *float64   `json:"voice_volume,omitempty"`
+	VoiceTracks       []string   `json:"voice_tracks,omitempty"`
+	VoiceTickrate     int        `json:"voice_tickrate,omitempty"`
+	Tickrate          int        `json:"tickrate,omitempty"`
+	CommsPart         *ShortPart `json:"comms_part,omitempty"`
+	RhythmPath        string     `json:"rhythm_path,omitempty"`
+	OutputFormat      string     `json:"output_format,omitempty"`
+	KillEffect        string     `json:"kill_effect,omitempty"`
+	Transition        string     `json:"transition,omitempty"`
+	Intro             bool       `json:"intro,omitempty"`
+	Outro             bool       `json:"outro,omitempty"`
+	IntroText         string     `json:"intro_text,omitempty"`
+	OutroText         string     `json:"outro_text,omitempty"`
+	HookText          bool       `json:"hook_text,omitempty"`
+	HookMode          string     `json:"hook_mode,omitempty"`
+	KillCounter       bool       `json:"kill_counter,omitempty"`
+	KillfeedOverlay   bool       `json:"killfeed_overlay,omitempty"`
+	CenteredKillfeed  bool       `json:"centered_killfeed,omitempty"`
+	TailTrimSeconds   float64    `json:"tail_trim_seconds,omitempty"`
+	OutputFPS         int        `json:"output_fps,omitempty"`
+	SourceWidth       int        `json:"source_width,omitempty"`
+	SourceHeight      int        `json:"source_height,omitempty"`
+	SourceFPS         int        `json:"source_fps,omitempty"`
+	VideoCRF          int        `json:"video_crf,omitempty"`
+	VideoPreset       string     `json:"video_preset,omitempty"`
+	VideoEncoder      string     `json:"video_encoder,omitempty"`
+	Threads           int        `json:"threads,omitempty"`
+	HQFilters         bool       `json:"hq_filters,omitempty"`
+	AudioNormalize    bool       `json:"audio_normalize,omitempty"`
+	TemporalSmoothing bool       `json:"temporal_smoothing,omitempty"`
 	// KillfeedASS and KillfeedFontsDir are the generated centered killfeed
 	// script and the HUD faces libass loads for it.
 	KillfeedASS      string `json:"killfeed_ass,omitempty"`
@@ -635,6 +636,7 @@ type ShortResult struct {
 	PromptPath         string                      `json:"prompt_path"`
 	PublishPath        string                      `json:"publish_path"`
 	MusicPath          string                      `json:"music_path,omitempty"`
+	MusicFilter        string                      `json:"music_filter,omitempty"`
 	NarrationSHA256    string                      `json:"narration_sha256,omitempty"`
 	RhythmPath         string                      `json:"rhythm_path,omitempty"`
 	OutputFormat       string                      `json:"output_format,omitempty"`

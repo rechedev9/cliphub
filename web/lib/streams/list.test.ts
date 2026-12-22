@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { StreamEditPlan, StreamJob } from '../api/streams.ts';
-import { sortStreamJobs, streamClipCount, streamCutMarks, streamJobShortCount, streamJobTag, streamListCadence, streamProjectActions } from './list.ts';
+import { knownStreamKind, sortStreamJobs, streamClipCount, streamCutMarks, streamJobShortCount, streamJobTag, streamListCadence, streamProjectActions } from './list.ts';
 
 function job(status: StreamJob['status'], created = '2026-09-01T10:00:00Z'): StreamJob {
   return { id: `job-${status}-${created}`, status, created_at: created };
@@ -88,4 +88,11 @@ test('a VOD whose video is not on this PC offers no resumen', () => {
   assert.deepEqual(streamProjectActions(vod), { shortsLabel: 'Ver progreso', summary: false });
   assert.deepEqual(streamProjectActions({ ...vod, status: 'failed' }), { shortsLabel: 'Revisar proyecto', summary: false });
   assert.equal(streamProjectActions({ ...vod, status: 'failed', probe: { duration_seconds: 3600 } }).summary, true);
+});
+
+test('a download that has not told its kind is not called a clip', () => {
+  assert.equal(knownStreamKind({ status: 'acquiring' }), undefined);
+  assert.equal(knownStreamKind({ status: 'failed' }), undefined);
+  assert.equal(knownStreamKind({ status: 'ready' }), 'clip');
+  assert.equal(knownStreamKind({ status: 'acquiring', source_kind: 'vod' }), 'vod');
 });

@@ -43,7 +43,7 @@ import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import { useSaveStreamEditPlanMutation, useStartStreamRenderMutation } from '@/lib/studio-query/use-streams';
 import { CREATE_FLOW } from '@/lib/produce/create-flow';
 import { STREAMS_HREF } from '@/lib/clips/routes';
-import { acquireProgressView } from '@/lib/streams/acquire-progress';
+import { findingView } from '@/lib/streams/finding';
 import { streamDocumentTitle, streamTitle } from '@/lib/streams/title';
 import { useStudioActivity } from '@/components/providers/studio-activity-provider';
 import { useDocumentTitle, useRouteTitle } from '@/components/shell/route-title';
@@ -56,7 +56,8 @@ import { LoadErrorPanel, OperationProgress } from '@/components/produce/workspac
 import { WorkspaceStepper } from '@/components/produce/workspace-stepper';
 import { StreamEditor } from '@/components/streams/stream-editor';
 import type { StreamAutosaveState } from '@/components/streams/stream-steps-rail';
-import { useElapsedSeconds } from '@/components/streams/use-elapsed-seconds';
+import { StreamFinding } from '@/components/streams/stream-finding';
+import { useFirstPlaySearch } from '@/components/streams/use-first-play-search';
 
 type Stage = 'loading' | 'acquiring' | 'editing' | 'rendering' | 'rendered' | 'failed' | 'missing' | 'error';
 
@@ -109,7 +110,11 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
   const editorLoad = useRef<StreamEditorLoad>({ generation: 0, jobId: '' });
   const initializedStateRef = useRef<string>('');
   const handledRenderOutcomeRef = useRef<string>('');
-  const acquiringElapsed = useElapsedSeconds(stage === 'acquiring');
+
+  const firstSearch = useFirstPlaySearch(
+    job?.id === id ? job : null,
+    stage === 'editing' ? plan?.clips.length : undefined,
+  );
 
   const fail = useCallback((message: string) => {
     setRenderPollTarget(null);
@@ -529,32 +534,27 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
     );
   }
 
-  if (stage === 'acquiring') {
+  if (stage === 'acquiring' || (stage === 'editing' && job && firstSearch.searching)) {
+    const downloading = stage === 'acquiring';
+    const search = job?.source_kind !== 'clip';
     return (
-      <WorkspaceSplitLayout
+      <StreamFinding
         stepper={<WorkspaceStepper flow={CREATE_FLOW.stream} step={0} backHref={STREAMS_HREF} backLabel="Tus proyectos" />}
-        stage={
-          <StageMonitor aspect="16:9" title={job?.title?.trim() || 'Stream sin título'} subtitle="Trayendo el vídeo">
-            <FormatStageArtwork format="stream" />
-          </StageMonitor>
-        }
-        inspector={
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1">
-              <h1 className="font-display text-base font-semibold text-(--sp-ink-1)">
-                {job?.title?.trim() || 'Stream sin título'}
-              </h1>
-              <p className="text-xs text-(--sp-ink-2)">
-                Descargando el vídeo en este PC. El editor se abre solo en cuanto termine; puedes esperar aquí o volver más tarde.
-              </p>
-            </div>
-            <OperationProgress {...acquireProgressView(job?.download_progress)} elapsedSec={acquiringElapsed} tone="brand" />
-          </div>
-        }
-        inspectorFooter={
-          <Button type="button" variant="secondary" onClick={goBack}>
-            Tus proyectos
-          </Button>
+        heading={!downloading || job?.source_kind === 'vod' ? 'Buscando tus jugadas' : 'Trayendo el vídeo'}
+        title={job?.title?.trim() || 'Stream sin título'}
+        view={findingView(
+          downloading
+            ? { kind: 'download', search, download: job?.download_progress }
+            : { kind: 'search', downloaded: Boolean(job?.source_url), progress: firstSearch.scan?.progress ?? 0 },
+        )}
+        plays={downloading ? [] : (firstSearch.scan?.plays ?? [])}
+        durationSeconds={job?.probe?.duration_seconds ?? 0}
+        actions={
+          downloading ? null : (
+            <Button type="button" variant="secondary" onClick={firstSearch.skip}>
+              Marcar momentos a mano
+            </Button>
+          )
         }
       />
     );

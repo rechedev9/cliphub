@@ -14,6 +14,7 @@ const (
 	hombroLeadSeconds       = 2.35
 	captureLeadSeconds      = 4.0
 	captureTailSeconds      = 2.7
+	demoEndMarginSeconds    = 2
 	contraplanoWindow       = 1.4
 	compressedGapSeconds    = 8.0
 	middleSpeed             = 1.5
@@ -51,8 +52,7 @@ func Build(in Input) (Plan, error) {
 	if in.TickRate <= 0 {
 		return Plan{}, fmt.Errorf("tick rate must be positive, got %d", in.TickRate)
 	}
-	bajas := slices.Clone(in.Round.Bajas)
-	slices.SortStableFunc(bajas, func(a, b Baja) int { return a.Tick - b.Tick })
+	bajas := sortedBajas(in.Round.Bajas)
 	all := bajas
 	bajas = in.Round.filmable(bajas)
 	if len(bajas) == 0 {
@@ -69,7 +69,7 @@ func Build(in Input) (Plan, error) {
 		RulesVersion: RulesVersion, DemoSHA256: in.DemoSHA256, Map: in.Map, Player: in.Player,
 		TickRate: in.TickRate, OutputFPS: OutputFPS, CaptureFPS: CaptureFPS, Options: in.Options,
 		BPM: round3(60 / period), Planos: []Plano{}, Accents: []Accent{}, Cards: []Card{}, Notices: []Notice{},
-		Capture: captureWindow(bajas, in),
+		Capture: captureWindow(bajas, in), Cameras: DefaultCameras(),
 	}
 	if in.Options.SongID != "" && !tempoKnown {
 		plan.Notices = append(plan.Notices, Notice{Code: NoticeDefaultTempo})
@@ -93,6 +93,12 @@ func (r Round) filmable(bajas []Baja) []Baja {
 		return bajas
 	}
 	return slices.DeleteFunc(slices.Clone(bajas), func(b Baja) bool { return b.Tick > r.DeathTick })
+}
+
+func sortedBajas(bajas []Baja) []Baja {
+	sorted := slices.Clone(bajas)
+	slices.SortStableFunc(sorted, func(a, b Baja) int { return a.Tick - b.Tick })
+	return sorted
 }
 
 func beatPeriod(track *Track) (float64, bool) {
@@ -330,14 +336,26 @@ func beatFrame(beat int, period float64) int {
 	return int(math.Round(float64(beat) * period * OutputFPS))
 }
 
-func captureWindow(bajas []Baja, in Input) CaptureWindow {
-	ticks := func(seconds float64) int { return int(math.Round(seconds * float64(in.TickRate))) }
-	first, last := bajas[0].Tick, bajas[len(bajas)-1].Tick
-	start := max(in.Round.StartTick, first-ticks(captureLeadSeconds))
-	end := last + ticks(captureTailSeconds)
+func captureBounds(first, last int, in Input) (start, end int) {
+	start = max(in.Round.StartTick, first-in.ticks(captureLeadSeconds))
+	end = last + in.ticks(captureTailSeconds)
 	if in.Round.EndTick > last {
 		end = min(end, in.Round.EndTick)
 	}
+	if in.DemoTicks > 0 {
+		end = min(end, max(last+1, in.DemoTicks-in.ticks(demoEndMarginSeconds)), in.DemoTicks-1)
+	}
+	return start, end
+}
+
+func (in Input) ticks(seconds float64) int {
+	return int(math.Round(seconds * float64(in.TickRate)))
+}
+
+func captureWindow(bajas []Baja, in Input) CaptureWindow {
+	ticks := in.ticks
+	first, last := bajas[0].Tick, bajas[len(bajas)-1].Tick
+	start, end := captureBounds(first, last, in)
 	window := CaptureWindow{TickStart: start, TickEnd: end, External: []CameraSpan{}}
 	add := func(camera Camera, from, to, baja int) {
 		if to > from {

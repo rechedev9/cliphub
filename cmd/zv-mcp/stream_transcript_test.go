@@ -26,7 +26,7 @@ func TestStreamTranscriptToolsSpeakTheStreamRoutes(t *testing.T) {
 		mu.Unlock()
 	}
 	transcript := `{"job_id":"` + testStreamID + `","state":"ready","availability":"available","spans":[{"start_ms":60000,"end_ms":80000}],"pending":[],
-		"lines":[{"id":"` + testPhraseID + `","start_ms":61000,"end_ms":62500,"text":"vaya tiro, tío","corrected":true,"original_text":"vaya tiro","discarded":false}],
+		"lines":[{"id":"7a1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5","start_ms":5000,"end_ms":6000,"text":"de otra jugada"},{"id":"` + testPhraseID + `","start_ms":61000,"end_ms":62500,"text":"vaya tiro, tío","corrected":true,"original_text":"vaya tiro","discarded":false}],
 		"transcriber":{"state":"installed"},"subtitles":{"shorts":true,"summary":false,"hidden":{"clip-1":["` + testPhraseID + `"]}},"stale":{"shorts":true,"summary":false}}`
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) })
@@ -63,11 +63,14 @@ func TestStreamTranscriptToolsSpeakTheStreamRoutes(t *testing.T) {
 
 	var out streamTranscriptOut
 	callTool(t, cs, "stream_transcript", map[string]any{"id": testStreamID}, &out)
-	if out.State != "ready" || out.Availability != "available" || len(out.Phrases) != 1 || out.Phrases[0].StartSeconds != 61 || out.Phrases[0].OriginalText != "vaya tiro" ||
+	if out.State != "ready" || out.Availability != "available" || len(out.Phrases) != 2 || out.Phrases[1].StartSeconds != 61 || out.Phrases[1].OriginalText != "vaya tiro" ||
 		!out.Subtitles.Shorts || len(out.Subtitles.Hidden["clip-1"]) != 1 || !out.Stale.Shorts || out.Stale.Summary {
 		t.Fatalf("stream_transcript = %+v", out)
 	}
 	callTool(t, cs, "transcribe_stream", map[string]any{"id": testStreamID, "spans": []map[string]float64{{"start_seconds": 62, "end_seconds": 75}}, "force": true}, &out)
+	if len(out.Phrases) != 1 || out.Phrases[0].StartSeconds != 61 {
+		t.Fatalf("transcribe_stream = %+v, want the phrase that runs into the stretch", out.Phrases)
+	}
 	var phrase streamPhraseOut
 	callTool(t, cs, "correct_stream_phrase", map[string]any{"id": testStreamID, "phrase_id": testPhraseID, "text": "vaya tiro"}, &phrase)
 	callTool(t, cs, "discard_stream_phrase", map[string]any{"id": testStreamID, "phrase_id": testPhraseID}, &phrase)

@@ -25,7 +25,7 @@ export function TeamReplayHome(): ReactNode {
 
   useDocumentTitle(teamId === '' ? `Replay 2D · ${BRAND_NAME}` : undefined);
   if (teamId !== '') return <TeamReplayStage key={teamId} teamId={teamId} />;
-  const hasTeamsWithMatches = teams === null || teams.some((team) => team.match_count > 0);
+  const hasTeamsWithMatches = teams.items === null || teams.items.some((team) => team.match_count > 0);
   return (
     <div className="flex flex-col gap-6">
       <h1 className="flex items-baseline gap-2 text-title font-semibold text-fg-1">

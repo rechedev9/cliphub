@@ -81,31 +81,16 @@ test('extractDeepLinkFromArgv selects the first valid deep link from argv', () =
   assert.equal(extractDeepLinkFromArgv(['C:\\Studio\\SocialPro.exe', '--updated']), null);
 });
 
-test('registerDeepLinkProtocol registers socialpro scheme for packaged and dev apps', () => {
-  const calls: Array<{ protocol: string; path?: string; args?: string[] }> = [];
-  const ok = registerDeepLinkProtocol({
-    setAsDefaultProtocolClient: (protocol, execPath, args) => {
-      calls.push({ protocol, path: execPath, args });
-      return true;
-    },
-  });
-  assert.equal(ok, true);
-  assert.deepEqual(calls, [{ protocol: DEEP_LINK_SCHEME, path: undefined, args: undefined }]);
-
-  const devCalls: Array<{ protocol: string; path?: string; args?: string[] }> = [];
-  const devOk = registerDeepLinkProtocol(
-    {
-      setAsDefaultProtocolClient: (protocol, execPath, args) => {
-        devCalls.push({ protocol, path: execPath, args });
-        return true;
-      },
-    },
-    { defaultApp: true, execPath: 'electron.exe', argv: ['electron.exe', 'dist/entry.js'] },
-  );
-  assert.equal(devOk, true);
-  assert.equal(devCalls[0]?.protocol, DEEP_LINK_SCHEME);
-  assert.equal(devCalls[0]?.path, 'electron.exe');
-  assert.equal(devCalls[0]?.args?.length, 1);
+test('only the installed Studio takes the socialpro links, never one started from source', () => {
+  const calls: string[] = [];
+  const setAsDefaultProtocolClient = (protocol: string): boolean => {
+    calls.push(protocol);
+    return true;
+  };
+  assert.equal(registerDeepLinkProtocol({ isPackaged: false, setAsDefaultProtocolClient }), false);
+  assert.deepEqual(calls, []);
+  assert.equal(registerDeepLinkProtocol({ isPackaged: true, setAsDefaultProtocolClient }), true);
+  assert.deepEqual(calls, [DEEP_LINK_SCHEME]);
 });
 
 test('deep link coordinator handles initial launch, booting second-instance, and live second-instance', async () => {
@@ -134,7 +119,7 @@ test('deep link coordinator handles initial launch, booting second-instance, and
       routed.push(req.path);
       return true;
     },
-    { setAsDefaultProtocolClient: () => true },
+    { isPackaged: true, setAsDefaultProtocolClient: () => true },
   );
 
   await coordinator.handleSecondInstance(['studio.exe', `socialpro://faceit-match/${VALID_ROOM}`]);
@@ -143,7 +128,7 @@ test('deep link coordinator handles initial launch, booting second-instance, and
   assert.ok(win.calls.includes('focus'));
   assert.ok(!win.calls.some((call) => call.startsWith('load')));
 
-  coordinator.wireReady(async () => false, { setAsDefaultProtocolClient: () => true });
+  coordinator.wireReady(async () => false, { isPackaged: true, setAsDefaultProtocolClient: () => true });
   await coordinator.handleSecondInstance(['studio.exe', 'socialpro://inicio']);
   assert.ok(win.calls.includes(`load ${origin}/inicio`));
 });

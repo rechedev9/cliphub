@@ -2,6 +2,7 @@ import { CAPTURE_REQUIRED_CODE, GENERATE_WORK_ACTIVE_CODE, PLAN_READY_STATUSES, 
 import { CHANGE_NOT_APPLIED_REASON, MISMATCH_REDRIVE_FAILURE_REASON, isCaptureRequired, requiresRecapture } from './failure-reason.ts';
 import { editConfigsEqual } from './edit-request.ts';
 import { musicChoicesEqual, type MusicChoice } from './reel-music.ts';
+import type { EffectiveRenderMusic } from './render-hydration.ts';
 import { shortEditNeedsCapture } from '../produce/edit-capture.ts';
 
 export { requiresRecapture } from './failure-reason.ts';
@@ -244,6 +245,20 @@ function renderDeliveryMatches(
   if (!renderEdit || !editConfigsEqual(intentEdit, renderEdit)) return false;
   if (!renderMusic) return !intentMusic.songId;
   return musicChoicesEqual(intentMusic, renderMusic);
+}
+
+type RenderIdentity = Pick<DecideReelReconcileInput, 'intentEdit' | 'renderEdit' | 'intentSegmentIds' | 'renderSegmentIds' | 'intentMusic' | 'renderMusic'>;
+
+export function renderMatchesIntent(input: RenderIdentity): boolean {
+  return captureContractMatches(input.intentEdit, input.renderEdit) &&
+    selectionMatches(input.intentEdit, input.intentSegmentIds, input.renderSegmentIds) &&
+    renderDeliveryMatches(input.intentEdit, input.renderEdit, input.intentMusic ?? {}, input.renderMusic);
+}
+
+export function musicChoiceFromEffective(music: EffectiveRenderMusic | undefined): MusicChoice | undefined {
+  if (!music) return undefined;
+  if (music.mode === 'clean') return {};
+  return { songId: music.songId, musicVolume: music.musicVolume, gameVolume: music.gameVolume };
 }
 
 /** The mismatching revision a reel already re-drove `record` from. */

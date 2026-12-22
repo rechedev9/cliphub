@@ -28,13 +28,18 @@ type measuredTranscript struct {
 	ID     string `json:"id"`
 	Name   string `json:"name"`
 	transcriptmeasure.Result
+	Unplaced int                         `json:"unplaced_frases,omitempty"`
+	Changes  []transcriptmeasure.Verdict `json:"changes,omitempty"`
 }
 
 type transcriptMeasureResult struct {
-	OK          bool                     `json:"ok"`
-	Library     string                   `json:"library"`
-	Transcripts []measuredTranscript     `json:"transcripts"`
-	Total       transcriptmeasure.Result `json:"total"`
+	OK          bool                        `json:"ok"`
+	Library     string                      `json:"library"`
+	Reference   string                      `json:"reference,omitempty"`
+	Transcripts []measuredTranscript        `json:"transcripts"`
+	Total       transcriptmeasure.Result    `json:"total"`
+	Unplaced    int                         `json:"unplaced_frases,omitempty"`
+	Changes     []transcriptmeasure.Verdict `json:"changes,omitempty"`
 }
 
 type editedTranscript struct {
@@ -53,11 +58,14 @@ func runTranscript(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprint(stdout, transcriptUsage)
 		return exitSuccess
 	}
-	if args[0] != "measure" {
-		fmt.Fprintf(stderr, "unknown transcript command %q\n%s", args[0], transcriptUsage)
-		return exitInvalidArgs
+	switch args[0] {
+	case "measure":
+		return runTranscriptMeasure(args[1:], stdout, stderr)
+	case "reference":
+		return runTranscriptReference(args[1:], stdout, stderr)
 	}
-	return runTranscriptMeasure(args[1:], stdout, stderr)
+	fmt.Fprintf(stderr, "unknown transcript command %q\n%s", args[0], transcriptUsage)
+	return exitInvalidArgs
 }
 
 func runTranscriptMeasure(args []string, stdout, stderr io.Writer) int {
@@ -68,6 +76,7 @@ func runTranscriptMeasure(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("transcript measure", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	libraryPath := fs.String("library", "", "path to a Studio library (jobs.db)")
+	referencePath := fs.String("reference", "", "transcript reference JSON to measure against instead of the corrections")
 	format := fs.String("format", "text", "text or json")
 	if err := fs.Parse(args); err != nil {
 		return writeCommandError(args, stdout, stderr, err, transcriptMeasureUsage, exitInvalidArgs)
@@ -82,7 +91,13 @@ func runTranscriptMeasure(args []string, stdout, stderr io.Writer) int {
 		return writeCommandError(args, stdout, stderr, fmt.Errorf("unsupported format %q", *format), transcriptMeasureUsage, exitInvalidArgs)
 	}
 	absLibrary, _ := filepath.Abs(*libraryPath)
-	result, err := measureLibraryTranscripts(context.Background(), absLibrary)
+	var result transcriptMeasureResult
+	var err error
+	if *referencePath != "" {
+		result, err = measureAgainstReference(context.Background(), referenceMeasure{library: absLibrary, reference: *referencePath})
+	} else {
+		result, err = measureLibraryTranscripts(context.Background(), absLibrary)
+	}
 	if err != nil {
 		return writeCommandError(args, stdout, stderr, err, "", exitUnexpected)
 	}
@@ -286,6 +301,13 @@ func writeTranscriptMeasureText(w io.Writer, result transcriptMeasureResult) {
 		writeTranscriptMeasureRow(w, []string{transcript.Source, transcript.ID, transcript.Name}, transcript.Result)
 	}
 	writeTranscriptMeasureRow(w, []string{"total", "-", fmt.Sprintf("%d transcripts", len(result.Transcripts))}, result.Total)
+	if result.Reference == "" {
+		return
+	}
+	fmt.Fprintf(w, "\nfrases outside every reference window: %d\nheard\twritten\ttimes\tfixed\tbroken\n", result.Unplaced)
+	for _, c := range result.Changes {
+		fmt.Fprintf(w, "%s\t%s\t%d\t%d\t%d\n", c.Heard, c.Written, c.Times, c.Fixed, c.Broken)
+	}
 }
 
 func writeTranscriptMeasureRow(w io.Writer, labels []string, r transcriptmeasure.Result) {

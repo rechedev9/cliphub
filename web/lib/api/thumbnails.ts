@@ -136,7 +136,7 @@ export async function selectCoverFrame(input: SelectCoverInput): Promise<CoverCa
   const payload: { name: string; kill_index?: number; time_seconds?: number } = { name: input.name };
   if (input.killIndex !== undefined) payload.kill_index = input.killIndex;
   else if (input.timeSeconds !== undefined) payload.time_seconds = input.timeSeconds;
-  const response = await apiFetch(dp.selectCoverUrl(input.jobId, input.variant), {
+  const response = await apiFetch(pinRenderRevision(dp.selectCoverUrl(input.jobId, input.variant), input.revision), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),

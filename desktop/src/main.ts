@@ -969,7 +969,7 @@ app.whenReady().then(() => {
   registerMatchModeIPC({ isTrustedSender: trustedSettingsSender, webOrigin: () => activeWebOrigin, isLoopbackOrigin, backgroundColor: BOOT_SURFACE });
   const studioShown = (): string | null => (loadingScreenShowing || !readAgentAccess(agentAccessFile).enabled ? null : activeWebOrigin);
   const routeInApp = ipcRouter({ ipc: ipcMain, window: aliveWindow });
-  deepLinks.wireReady(routeInApp, app, { defaultApp: process.defaultApp, execPath: process.execPath, argv: process.argv });
+  deepLinks.wireReady(routeInApp, app);
   autopilotRuntime = createAutopilotDesktopRuntime({ userData: app.getPath('userData'), appRoot, resourcePath, aliveWindow, webOrigin: () => activeWebOrigin, orchestrator: () => activeAgentSession, quitting: () => quitting, quitApp: () => app.quit(), routeInApp, logLine });
   watchOpenRequests({ userData: app.getPath('userData'), window: aliveWindow, webOrigin: studioShown, log: logLine, routeInApp });
   telemetryClient.start();

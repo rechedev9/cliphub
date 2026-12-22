@@ -14,7 +14,7 @@ const FIXED_FILTERS = ['team', 'map', 'side'] as const;
  */
 export function ManagePlays({ teamId, map, side }: { teamId: string; map: string; side: string }): ReactNode {
   const router = useRouter();
-  const { plays, offline, reload } = useLibretaPlays();
+  const { plays, failure, reload } = useLibretaPlays();
   const mine = useMemo(() => plays?.filter((play) => play.team_id === teamId && play.map === map && play.side === side) ?? null, [plays, teamId, map, side]);
   return (
     <div className="flex flex-col gap-3">
@@ -23,7 +23,7 @@ export function ManagePlays({ teamId, map, side }: { teamId: string; map: string
       </p>
       <PlayList
         plays={mine}
-        offline={offline}
+        failure={failure}
         tableId="team-playbook-plays"
         fixedFilters={FIXED_FILTERS}
         onReload={reload}

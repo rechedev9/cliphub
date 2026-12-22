@@ -23,8 +23,7 @@ import { FULL_DEMO_CAPTURE_VARIANT } from '@/lib/full-demo-plan';
 import {
   MATCH_PLAYS_ANALYZING_DESCRIPTION,
   MATCH_PLAYS_ANALYZING_TITLE,
-  MATCH_PLAYS_EMPTY_DESCRIPTION,
-  MATCH_PLAYS_EMPTY_TITLE,
+  matchPlaysEmptySentence,
 } from '@/lib/match-plays-empty';
 import {
   FLOW_TITLE,
@@ -37,8 +36,17 @@ import {
   PRODUCE_SUMMARY_NO_KILLS,
 } from '@/lib/produce/copy';
 import { CREATE_FLOW } from '@/lib/produce/create-flow';
-import { LONG_VIDEO_KIND, longVideoKind, longVideoKindHref, longVideoKinds, parseHorizontalParam } from '@/lib/produce/long-video-kind';
+import {
+  LONG_VIDEO_KIND,
+  longVideoKind,
+  longVideoKindHref,
+  longVideoKinds,
+  parseHorizontalParam,
+  type LongVideoKind,
+} from '@/lib/produce/long-video-kind';
 import { isSeriesId } from '@/lib/series-status';
+import { prettyMapName } from '@/lib/format';
+import { MapCover } from '@/components/brand/map-cover';
 import { STUDIO_POLL_INTERVALS } from '@/lib/studio-query/activity';
 import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import { useClips, useDeathClips } from '@/lib/studio-query/use-demos';
@@ -65,7 +73,6 @@ const FAST_POLL_MS = 1500;
 const CAPTURE_POLL_MS = 4000;
 const DIAGNOSTICS_SETTINGS_HREF = '/settings#telemetry-settings-title';
 
-type RecapFailure = Exclude<FullDemoLoadFailure, null> | null;
 
 export type ProducePageQuery = Record<string, string | string[] | undefined>;
 
@@ -92,10 +99,11 @@ export function ProducePage({
   const router = useRouter();
   const activity = useStudioActivity();
   const recBusy = activity.jobs.some((job) => job.stage === 'recording');
-  const { stepTargets } = useProduceBack({ jobId: id, format, seriesId });
+  const { back, stepTargets } = useProduceBack({ jobId: id, format, seriesId });
   const deathsLoadedRef = useRef(false);
   const deathsSettledRef = useRef(false);
   const [deathPlays, setDeathPlays] = useState<Play[]>([]);
+  const [chosenKind, setChosenKind] = useState<LongVideoKind | null>(null);
   const [shortPlanJobId, setShortPlanJobId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -184,7 +192,6 @@ export function ProducePage({
     match === null && matchQuery.isError ? classifyFullDemoLoadFailure(matchQuery.error) : null;
   const pollError: FullDemoLoadFailure =
     match !== null && matchQuery.isError ? classifyFullDemoLoadFailure(matchQuery.error) : null;
-  const recapFailure: RecapFailure = recapQuery.isError ? classifyFullDemoLoadFailure(recapQuery.error) : null;
 
   if (!match) {
     const empty = matchEmptyState(loadFailure);
@@ -215,20 +222,32 @@ export function ProducePage({
   const offered = longVideoKinds(povCount, cinematicPreview);
   const kind = longVideoKind(offered, query[PRODUCE_QUERY.video]);
   const kinds = format === PRODUCE_FORMAT.full && stage === HUB_ROW_STAGE.ready ? offered : [];
-  const chooseKind = (next: typeof kind): void =>
-    router.replace(longVideoKindHref({ jobId: id, kind: next, query }), { scroll: false });
+  const chooseKind = (next: typeof kind): void => {
+    setChosenKind(null);
+    const current = Object.fromEntries(new URLSearchParams(window.location.search));
+    router.replace(longVideoKindHref({ jobId: id, kind: next, query: current }), { scroll: false });
+  };
+  const chooseKindInPanel = (next: typeof kind): void => {
+    chooseKind(next);
+    setChosenKind(next);
+  };
+  const videoKind =
+    kinds.length > 1 ? { kinds, value: kind, justChosen: chosenKind === kind, onChange: chooseKindInPanel } : undefined;
 
   const producible = stage !== HUB_ROW_STAGE.failed;
   const stepper = producible ? (
     <WorkspaceStepper
       flow={flowName}
       step={workflowStep(stage)}
+      pictures={[{ art: <MapCover map={match.map} />, label: prettyMapName(match.map) }]}
       targets={stepTargets}
       backHref={backHref}
       backLabel={backLabel}
       rightSlot={
         <div className="flex flex-wrap items-center gap-2">
-          {kinds.length > 1 ? <LongVideoKindSwitch kinds={kinds} value={kind} onChange={chooseKind} /> : null}
+          {kinds.length > 1 && kind === LONG_VIDEO_KIND.cinematic ? (
+            <LongVideoKindSwitch kinds={kinds} value={kind} onChange={chooseKind} />
+          ) : null}
           <Badge tone="neutral" mono size="sm">
             {format === PRODUCE_FORMAT.full ? '16:9' : '9:16'}
           </Badge>
@@ -254,16 +273,16 @@ export function ProducePage({
 
   const preflightBanner = <CapturePreflightBanner jobId={id} />;
 
-  if (stage === HUB_ROW_STAGE.ready && format === PRODUCE_FORMAT.full && kind === LONG_VIDEO_KIND.match) {
+  if (stage === HUB_ROW_STAGE.ready && format === PRODUCE_FORMAT.full && kind === LONG_VIDEO_KIND.match && videoKind) {
     return (
       <FullPovProducer
         active
         matchId={id}
         match={match}
         rounds={rounds}
-        recapFailure={recapFailure}
         recBusy={recBusy}
         seriesId={seriesId}
+        videoKind={videoKind}
         selectedRounds={focusRounds}
         edit={videoEdit?.variant === FULL_DEMO_CAPTURE_VARIANT ? videoEdit : null}
         stepper={stepper}
@@ -316,25 +335,36 @@ export function ProducePage({
       );
     }
 
-    if (shortUnavailable) {
+    if (shortUnavailable && clipsQuery.isError) {
       return (
-        <WorkspaceSplitLayout
-          stepper={stepper}
-          stage={
-            <EmptyState
-              icon={<SearchX />}
-              title={MATCH_PLAYS_EMPTY_TITLE}
-              description={MATCH_PLAYS_EMPTY_DESCRIPTION}
-              action={<ExitButton href={backHref}>{backLabel}</ExitButton>}
-            />
-          }
-          inspector={
-            <div className="flex flex-col gap-2">
-              <h1 className="text-[18px] font-semibold text-(--sp-ink-1)">{MATCH_PLAYS_EMPTY_TITLE}</h1>
-              <p className="text-xs leading-relaxed text-(--sp-ink-2)">{MATCH_PLAYS_EMPTY_DESCRIPTION}</p>
-            </div>
-          }
-        />
+        <CreationLayout stepper={stepper} banner={pollBanner}>
+          <Surface level="z2" radius="card" role="alert" className="flex flex-col items-start gap-4 px-5 py-6">
+            <h1 className="text-[20px] leading-tight font-semibold text-(--sp-ink-1)">No se pudieron cargar las jugadas.</h1>
+            <Button type="button" variant="primary" size="lg" loading={clipsQuery.isFetching} onClick={() => void clipsQuery.refetch()}>
+              Reintentar
+            </Button>
+          </Surface>
+        </CreationLayout>
+      );
+    }
+
+    if (shortUnavailable) {
+      const names = multiPov ? (match.povPlayers ?? []).map((player) => player.name) : [match.player ?? ''];
+      return (
+        <CreationLayout stepper={stepper} banner={pollBanner}>
+          <Surface level="z2" radius="card" className="flex flex-col items-start gap-4 px-5 py-6">
+            <h1 className="text-[20px] leading-tight font-semibold wrap-anywhere text-(--sp-ink-1)">
+              {matchPlaysEmptySentence(names)}
+            </h1>
+            {'onSelect' in back ? (
+              <Button type="button" variant="primary" size="lg" loading={back.busy === true} onClick={back.onSelect}>
+                Elegir otro jugador
+              </Button>
+            ) : (
+              <ExitButton href={back.href}>{back.label}</ExitButton>
+            )}
+          </Surface>
+        </CreationLayout>
       );
     }
 
@@ -367,6 +397,7 @@ export function ProducePage({
           focusRounds={focusRounds}
           editSeed={shortEdit.seed}
           horizontal={horizontal.draft}
+          videoKind={videoKind}
           format={format === PRODUCE_FORMAT.full ? 'landscape-16x9' : 'short-9x16'}
           stepper={stepper}
           topBanner={warningBanner}
@@ -497,34 +528,16 @@ export function ProduceLoading({ format, seriesId }: { format: ProduceFormat; se
   const backHref = seriesId ? seriesHref(seriesId, format) : flowHref(format);
   const backLabel = seriesId ? 'Serie' : FLOW_TITLE[format];
   const stepper = <WorkspaceStepper flow={flowName} step={2} backHref={backHref} backLabel={backLabel} />;
-  if (format === PRODUCE_FORMAT.short) {
-    return (
-      <CreationLayout
-        stepper={stepper}
-        stage={<div className="h-[60dvh] animate-pulse rounded-[var(--sp-radius-card)] bg-(--sp-surface-card)" />}
-      >
-        <div className="flex flex-col gap-4" role="status" aria-label="Cargando la partida">
-          <div className="h-40 animate-pulse rounded-[var(--sp-radius-card)] bg-(--sp-surface-card)" />
-          <div className="h-56 animate-pulse rounded-[var(--sp-radius-card)] bg-(--sp-surface-card)" />
-        </div>
-      </CreationLayout>
-    );
-  }
   return (
-    <WorkspaceSplitLayout
+    <CreationLayout
       stepper={stepper}
-      stage={
-        <div className="flex flex-col gap-4" role="status" aria-label="Cargando la partida">
-          <div className="h-24 animate-pulse rounded-[var(--sp-radius-card)] bg-(--sp-surface-card)" />
-          <div className="h-64 animate-pulse rounded-[var(--sp-radius-card)] bg-(--sp-surface-card)" />
-        </div>
-      }
-      inspector={
-        <div className="flex flex-col gap-3">
-          <div className="h-20 animate-pulse rounded-[var(--sp-radius-card)] bg-(--sp-surface-elevated)" />
-          <div className="h-20 animate-pulse rounded-[var(--sp-radius-card)] bg-(--sp-surface-elevated)" />
-        </div>
-      }
-    />
+      stageShape={format === PRODUCE_FORMAT.full ? 'landscape' : 'portrait'}
+      stage={<div className="h-[60dvh] animate-pulse rounded-[var(--sp-radius-card)] bg-(--sp-surface-card)" />}
+    >
+      <div className="flex flex-col gap-4" role="status" aria-label="Cargando la partida">
+        <div className="h-40 animate-pulse rounded-[var(--sp-radius-card)] bg-(--sp-surface-card)" />
+        <div className="h-56 animate-pulse rounded-[var(--sp-radius-card)] bg-(--sp-surface-card)" />
+      </div>
+    </CreationLayout>
   );
 }

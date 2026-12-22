@@ -62,7 +62,7 @@ func (h *Handlers) resolveFFmpeg() string {
 	return h.fullDemoFFmpeg()
 }
 
-func (h *Handlers) resolveCoverSnapshot(w http.ResponseWriter, r *http.Request) (uuid.UUID, string, renderVariantSnapshot, bool) {
+func (h *Handlers) resolveRevisionSnapshot(w http.ResponseWriter, r *http.Request) (uuid.UUID, string, renderVariantSnapshot, bool) {
 	j, ok := h.loadJobMeta(w, r)
 	if !ok {
 		return uuid.Nil, "", renderVariantSnapshot{}, false
@@ -104,7 +104,7 @@ func (h *Handlers) resolveCoverSnapshot(w http.ResponseWriter, r *http.Request) 
 }
 
 func (h *Handlers) resolveCoverTarget(w http.ResponseWriter, r *http.Request) (uuid.UUID, string, string, renderVariantSnapshot, bool) {
-	id, variant, snapshot, ok := h.resolveCoverSnapshot(w, r)
+	id, variant, snapshot, ok := h.resolveRevisionSnapshot(w, r)
 	if !ok {
 		return uuid.Nil, "", "", renderVariantSnapshot{}, false
 	}
@@ -599,13 +599,8 @@ func (h *Handlers) GetRenderCoverCandidatePreview(w http.ResponseWriter, r *http
 }
 
 func (h *Handlers) SelectRenderCover(w http.ResponseWriter, r *http.Request) {
-	j, ok := h.loadJobMeta(w, r)
+	jobID, variant, requested, ok := h.resolveRevisionSnapshot(w, r)
 	if !ok {
-		return
-	}
-	variant := chi.URLParam(r, "variant")
-	if _, err := renderplan.LoadoutForVariant(variant); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	var req selectRenderCoverRequest
@@ -613,7 +608,7 @@ func (h *Handlers) SelectRenderCover(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid JSON request body")
 		return
 	}
-	if _, err := renderplan.NewRenderVariantArtifactRef(j.ID, variant, renderplan.RenderVariantArtifactCover, req.Name); err != nil {
+	if _, err := renderplan.NewRenderVariantArtifactRef(jobID, variant, renderplan.RenderVariantArtifactCover, req.Name); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -627,7 +622,7 @@ func (h *Handlers) SelectRenderCover(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	state, exists, err := h.readOrMaterializeRenderVariantState(j.ID, variant)
+	state, exists, err := h.readOrMaterializeRenderVariantState(jobID, variant)
 	if err != nil {
 		internalError(w, "read render state for cover selection", err)
 		return
@@ -641,7 +636,7 @@ func (h *Handlers) SelectRenderCover(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	snapshot := renderVariantSnapshot{jobID: j.ID, variant: variant, state: state}
+	snapshot := renderVariantSnapshot{jobID: jobID, variant: variant, state: state}
 	manifest, hasManifest, err := h.loadSnapshotEditManifest(snapshot)
 	if err != nil {
 		internalError(w, "read edit manifest", err)
@@ -699,7 +694,7 @@ func (h *Handlers) SelectRenderCover(w http.ResponseWriter, r *http.Request) {
 	}
 
 	h.renderStateMu.Lock()
-	lockedState, lockedExists, _, lockErr := h.readOrMaterializeRenderVariantStateLocked(j.ID, variant, nil)
+	lockedState, lockedExists, _, lockErr := h.readOrMaterializeRenderVariantStateLocked(jobID, variant, nil)
 	if lockErr != nil {
 		h.renderStateMu.Unlock()
 		internalError(w, "reload render state for cover selection", lockErr)
@@ -715,7 +710,12 @@ func (h *Handlers) SelectRenderCover(w http.ResponseWriter, r *http.Request) {
 		writeCodedError(w, http.StatusConflict, "render_not_ready", "render variant is not ready")
 		return
 	}
-	lockedSnapshot := renderVariantSnapshot{jobID: j.ID, variant: variant, state: lockedState}
+	if r.URL.Query().Get("revision") != "" && requested.state != nil && requested.state.ArtifactPrefix != lockedState.ArtifactPrefix {
+		h.renderStateMu.Unlock()
+		writeCodedError(w, http.StatusConflict, "version_superseded", "Este vídeo es una versión anterior y su miniatura no se puede cambiar.")
+		return
+	}
+	lockedSnapshot := renderVariantSnapshot{jobID: jobID, variant: variant, state: lockedState}
 	coverRef, err := lockedSnapshot.artifactRef(renderplan.RenderVariantArtifactCover, req.Name)
 	if err != nil {
 		h.renderStateMu.Unlock()
@@ -744,6 +744,6 @@ func (h *Handlers) SelectRenderCover(w http.ResponseWriter, r *http.Request) {
 	}
 	h.renderStateMu.Unlock()
 
-	resp := buildCoverCandidatesResponse(j.ID, variant, req.Name, true, lockedSnapshot, short, foundShort)
+	resp := buildCoverCandidatesResponse(jobID, variant, req.Name, true, lockedSnapshot, short, foundShort)
 	writeJSON(w, http.StatusOK, resp)
 }
