@@ -1,0 +1,13 @@
+{
+  "Analizando. No hace falta esperar para crear las demás.": ["Analyzing. No need to wait to create the others.", "Идёт анализ. Остальные можно создавать, не дожидаясь.", "Analisando. Não é preciso esperar para criar os outros."],
+  "Borrar serie": ["Delete series", "Удалить серию", "Excluir série"],
+  "Descargar el vídeo unido": ["Download the joined video", "Скачать объединённое видео", "Baixar o vídeo unido"],
+  "Elegir otro jugador": ["Choose another player", "Выбрать другого игрока", "Escolher outro jogador"],
+  "Falta elegir jugador.": ["No player chosen yet.", "Игрок ещё не выбран.", "Falta escolher o jogador."],
+  "Se elige una vez para toda la serie.": ["Chosen once for the whole series.", "Выбирается один раз на всю серию.", "Escolhido uma vez para a série toda."],
+  "Se unirán cuando estén todos, con esta pantalla abierta.": ["They are joined once all are ready, while this screen is open.", "Они объединятся, когда все будут готовы и этот экран открыт.", "Serão unidos quando todos estiverem prontos, com esta tela aberta."],
+  "Uniendo los vídeos…": ["Joining the videos…", "Объединяем видео…", "Unindo os vídeos…"],
+  "Unir también en un solo vídeo, en el orden de la serie": ["Also join into a single video, in series order", "Также объединить в одно видео в порядке серии", "Também unir em um só vídeo, na ordem da série"],
+  "Volver a añadir la demo": ["Add the demo again", "Добавить демо заново", "Adicionar a demo novamente"],
+  "¿Borrar la serie?": ["Delete the series?", "Удалить серию?", "Excluir a série?"]
+}

@@ -1,0 +1,382 @@
+'use client';
+
+import { useState, type ReactNode } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Clapperboard, Layers } from 'lucide-react';
+import { api } from '@/lib/api';
+import { parseFailureReason } from '@/lib/api/failure-reason';
+import { aggregateGroupedSeriesRoster } from '@/lib/api/series-roster';
+import { SERVICE_UNAVAILABLE_CODE, type DemoPlayer, type SeriesDemo, type Video } from '@/lib/api/types';
+import { outputType } from '@/lib/clips/hub';
+import { flowHref, PRODUCE_FORMAT, produceHref, type ProduceFormat } from '@/lib/clips/routes';
+import { demoParseError, demoScanError, demoSeriesParseError } from '@/lib/demo-parse-flow';
+import { currentEdition } from '@/lib/edition-routes';
+import { isSeriesId, seriesReelIsActive, seriesTitle } from '@/lib/series-status';
+import {
+  SERIES_MAP_STATE,
+  seriesBoardDemos,
+  seriesPov,
+  seriesReadySummary,
+  type SeriesBoardDemo,
+} from '@/lib/produce/series-board';
+import { planSeriesFullDemo } from '@/lib/produce/series-full';
+import { planSeriesShort, type SeriesShortPlan } from '@/lib/produce/series-short';
+import { formatClock } from '@/lib/produce/short-selection';
+import { STUDIO_POLL_INTERVALS } from '@/lib/studio-query/activity';
+import { studioQueryKeys } from '@/lib/studio-query/query-keys';
+import { useMatches, useParseDemoMutation, useScanDemoMutation } from '@/lib/studio-query/use-demos';
+import { useCreateVideoMutation, useVideos } from '@/lib/studio-query/use-videos';
+import { useStudioActivity } from '@/components/providers/studio-activity-provider';
+import { Button } from '@/components/ds/button';
+import { EmptyState } from '@/components/ds/empty-state';
+import { PageHeader } from '@/components/ds/page-header';
+import { Surface } from '@/components/ds/surface';
+import { CaptureGateSlot, useCaptureGate } from '@/components/produce/capture-gate-slot';
+import { LoadErrorPanel } from '@/components/produce/workspace-status';
+import { PlayerPicker } from '@/components/upload/player-picker';
+import { CompileVideosDialog, compileCandidatesFromVideos } from '@/components/videos/compile-videos-dialog';
+import { SeriesMapCard, seriesMapName } from './series-map-card';
+import { useSeriesJoin, type SeriesJoin } from './use-series-join';
+
+const POLL_MS = 2500;
+
+export function SeriesBoard({ id, format }: { id: string; format: ProduceFormat }): ReactNode {
+  const valid = isSeriesId(id);
+  const activity = useStudioActivity();
+  const seriesQuery = useQuery<SeriesDemo[]>({
+    queryKey: studioQueryKeys.jobs.series(id),
+    queryFn: () => api.getSeries(id),
+    enabled: valid,
+    refetchInterval: (q) => {
+      if (!activity.windowActive) return false;
+      const pending = seriesBoardDemos(q.state.data ?? []).some((demo) => demo.state === SERIES_MAP_STATE.analyzing);
+      if (!pending) return false;
+      return activity.sseConnected ? STUDIO_POLL_INTERVALS.sseFallbackMs : POLL_MS;
+    },
+  });
+  const toStart = (
+    <Button asChild variant="primary">
+      <Link href={flowHref(format)}>Elegir partida</Link>
+    </Button>
+  );
+
+  if (valid && seriesQuery.isPending) return <LoadingState />;
+  if (valid && seriesQuery.isError && !seriesQuery.data) {
+    const offline = (seriesQuery.error as { code?: string }).code === SERVICE_UNAVAILABLE_CODE;
+    return (
+      <LoadErrorPanel
+        kind={offline ? 'offline' : 'error'}
+        title="No se pudo cargar la serie"
+        onRetry={() => void seriesQuery.refetch()}
+        actions={toStart}
+      />
+    );
+  }
+  const demos = seriesBoardDemos(seriesQuery.data ?? []);
+  if (demos.length === 0) {
+    return (
+      <EmptyState
+        icon={<Layers />}
+        title="No encontramos esta serie"
+        description="Puede que sus demos se hayan borrado. Añade las demos de la serie a la vez para crearla de nuevo."
+        action={toStart}
+      />
+    );
+  }
+  return <SeriesReady key={`${id}:${format}`} id={id} format={format} demos={demos} />;
+}
+
+function latestReels(videos: readonly Video[], format: ProduceFormat): ReadonlyMap<string, Video> {
+  const byJob = new Map<string, Video>();
+  for (const video of videos) {
+    if (video.jobId === undefined || outputType(video) !== format || byJob.has(video.jobId)) continue;
+    byJob.set(video.jobId, video);
+  }
+  return byJob;
+}
+
+function noun(format: ProduceFormat, count: number): string {
+  if (format === PRODUCE_FORMAT.short) return count === 1 ? 'Short' : 'Shorts';
+  return count === 1 ? 'vídeo' : 'vídeos';
+}
+
+function createLabel(format: ProduceFormat, count: number, rendering: boolean): string {
+  if (count > 0) return `Crear ${count} ${noun(format, count)}`;
+  return rendering ? 'Creando…' : 'Nada que crear';
+}
+
+function detailOf(demo: SeriesBoardDemo, format: ProduceFormat, plan: SeriesShortPlan | undefined): string {
+  if (format !== PRODUCE_FORMAT.short) {
+    return demo.match ? `Partida entera · ${demo.match.rounds} rondas` : 'Partida entera';
+  }
+  if (!plan) return 'Preparando jugadas…';
+  return `${plan.playCount} ${plan.playCount === 1 ? 'jugada' : 'jugadas'} · ${formatClock(plan.seconds)}`;
+}
+
+function SeriesReady({ id, format, demos }: { id: string; format: ProduceFormat; demos: SeriesBoardDemo[] }): ReactNode {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const short = format === PRODUCE_FORMAT.short;
+  const matchesQuery = useMatches();
+  const videosQuery = useVideos();
+  const createVideo = useCreateVideoMutation();
+  const parseDemo = useParseDemoMutation();
+  const scanDemo = useScanDemoMutation();
+  const [creating, setCreating] = useState(false);
+  const [working, setWorking] = useState<ReadonlySet<string>>(new Set());
+  const [problems, setProblems] = useState<ReadonlyMap<string, string>>(new Map());
+  const [compileOpen, setCompileOpen] = useState(false);
+
+  const matches = matchesQuery.data ?? [];
+  const pov = seriesPov(matches, id);
+  const matchOf = new Map(matches.map((match) => [match.id, match]));
+  const reels = latestReels(videosQuery.data ?? [], format);
+  const ready = demos.filter((demo) => demo.state === SERIES_MAP_STATE.ready);
+  const unpicked = demos.filter((demo) => demo.state === SERIES_MAP_STATE.unpicked);
+
+  const rosters = useQueries({
+    queries: unpicked.map((demo) => ({
+      queryKey: studioQueryKeys.jobs.scan(demo.jobId),
+      queryFn: () => api.getScan(demo.jobId),
+    })),
+  });
+  const rosterOf = new Map<string, DemoPlayer[]>(
+    unpicked.flatMap((demo, index) => {
+      const scan = rosters[index]?.data;
+      return scan ? [[demo.jobId, scan.players] as const] : [];
+    }),
+  );
+
+  const shortPlans = useQueries({
+    queries: ready.map((demo) => ({
+      queryKey: ['produce', 'series-short', demo.jobId],
+      queryFn: () => planSeriesShort(demo.jobId),
+      enabled: short,
+      staleTime: 0,
+    })),
+  });
+  const planOf = new Map<string, SeriesShortPlan>(
+    ready.flatMap((demo, index) => {
+      const plan = shortPlans[index]?.data;
+      return plan ? [[demo.jobId, plan] as const] : [];
+    }),
+  );
+
+  const pending = ready.filter((demo) => {
+    const reel = reels.get(demo.jobId);
+    if (reel && reel.status !== 'failed') return false;
+    return !short || Boolean(planOf.get(demo.jobId)?.request);
+  });
+  const made = demos.flatMap((demo) => {
+    const reel = reels.get(demo.jobId);
+    return reel ? [reel] : [];
+  });
+  const candidates = compileCandidatesFromVideos(made);
+  const rendering = made.some((video) => seriesReelIsActive(video.status));
+  const join = useSeriesJoin({
+    key: `cliphub.series-join.v1:${id}:${format}`,
+    candidates,
+    waiting: rendering || creating || pending.length > 0 || videosQuery.data === undefined,
+  });
+  const capture = useCaptureGate({ jobId: pending[0]?.jobId ?? '', captureNeeded: pending.length > 0, hideDiskWarning: false });
+  const desktop = currentEdition() === 'desktop';
+
+  const note = (jobId: string, text: string | null): void =>
+    setProblems((current) => {
+      const next = new Map(current);
+      if (text === null) next.delete(jobId);
+      else next.set(jobId, text);
+      return next;
+    });
+
+  async function during(jobId: string, work: () => Promise<void>): Promise<void> {
+    setWorking((current) => new Set(current).add(jobId));
+    note(jobId, null);
+    try {
+      await work();
+      await queryClient.invalidateQueries({ queryKey: studioQueryKeys.jobs.series(id) });
+    } finally {
+      setWorking((current) => new Set([...current].filter((item) => item !== jobId)));
+    }
+  }
+
+  const pick = (jobId: string, steamId: string): Promise<void> =>
+    during(jobId, async () => {
+      try {
+        await parseDemo.mutateAsync({ jobId, steamId });
+      } catch (err) {
+        note(jobId, demoSeriesParseError(err));
+      }
+    });
+
+  const addAgain = (jobId: string, file: File): Promise<void> =>
+    during(jobId, async () => {
+      try {
+        const scan = await scanDemo.mutateAsync({ file, opts: { seriesId: id } });
+        if (pov && scan.players.some((player) => player.steamId === pov.steamId)) {
+          await parseDemo.mutateAsync({ jobId: scan.jobId, steamId: pov.steamId });
+        }
+      } catch (err) {
+        note(jobId, pov ? demoParseError(err) : demoScanError(err));
+      }
+    });
+
+  async function createAll(): Promise<void> {
+    setCreating(true);
+    for (const demo of pending) {
+      note(demo.jobId, null);
+      try {
+        const { request, problem } = await (short ? planSeriesShort(demo.jobId) : planSeriesFullDemo(demo.jobId));
+        if (!request) {
+          if (problem) note(demo.jobId, problem);
+          continue;
+        }
+        const video = await createVideo.mutateAsync(request);
+        if (video.status === 'failed') {
+          note(demo.jobId, parseFailureReason(video.failureReason, { fullDemo: !short }).message);
+        }
+      } catch {
+        note(demo.jobId, 'No se pudo poner el vídeo en cola. Abre este mapa para ver el motivo.');
+      }
+    }
+    setCreating(false);
+  }
+
+  if (unpicked.length === demos.length && rosterOf.size === demos.length) {
+    const aggregated = aggregateGroupedSeriesRoster(
+      demos.map((demo) => ({ fileName: demo.fileName, jobId: demo.jobId, players: rosterOf.get(demo.jobId) ?? [] })),
+    );
+    return (
+      <PlayerPicker
+        players={aggregated}
+        help="Se elige una vez para toda la serie."
+        seriesMapCount={demos.length}
+        tone={format}
+        onOtherMatch={() => router.push(flowHref(format))}
+        onPick={(steamId) => {
+          for (const demo of demos) {
+            if (rosterOf.get(demo.jobId)?.some((player) => player.steamId === steamId)) void pick(demo.jobId, steamId);
+          }
+        }}
+      />
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title={seriesTitle(demos.length)}
+        description={[pov?.name, seriesReadySummary(demos.map((demo) => demo.state)), 'Un vídeo por mapa'].filter(Boolean).join(' · ')}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {desktop && candidates.length >= 2 ? (
+              <Button type="button" variant="secondary" size="sm" onClick={() => setCompileOpen(true)}>
+                <Clapperboard aria-hidden />
+                Unir vídeos
+              </Button>
+            ) : null}
+            <Button asChild variant="ghost" size="sm">
+              <Link href={flowHref(format)}>Elegir otra partida</Link>
+            </Button>
+          </div>
+        }
+      />
+      {desktop && candidates.length >= 2 ? (
+        <CompileVideosDialog open={compileOpen} onOpenChange={setCompileOpen} candidates={candidates} />
+      ) : null}
+
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3">
+        {demos.map((demo, index) => (
+          <li key={demo.jobId} className="flex">
+            <SeriesMapCard
+              demo={demo}
+              name={seriesMapName(demo, index)}
+              pov={pov}
+              player={matchOf.get(demo.jobId)?.player}
+              reel={reels.get(demo.jobId)}
+              detail={detailOf(demo, format, planOf.get(demo.jobId))}
+              problem={problems.get(demo.jobId) ?? planOf.get(demo.jobId)?.problem ?? null}
+              editHref={produceHref(demo.jobId, format, id)}
+              editLabel={short ? 'Cambiar jugadas' : 'Ajustar'}
+              roster={rosterOf.get(demo.jobId) ?? null}
+              busy={working.has(demo.jobId) || creating}
+              onPickPlayer={(steamId) => void pick(demo.jobId, steamId)}
+              onAddAgain={(file) => void addAgain(demo.jobId, file)}
+            />
+          </li>
+        ))}
+      </ul>
+
+      <Surface level="z2" radius="card" className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+        {desktop ? <JoinChoice join={join} /> : <span />}
+        <div className="flex min-w-40 justify-end">
+          <CaptureGateSlot control={capture}>
+            <Button
+              type="button"
+              variant="primary"
+              size="lg"
+              disabled={pending.length === 0}
+              loading={creating}
+              loadingText="Poniendo en cola…"
+              onClick={() => void createAll()}
+            >
+              {createLabel(format, pending.length, rendering)}
+            </Button>
+          </CaptureGateSlot>
+        </div>
+      </Surface>
+    </div>
+  );
+}
+
+function JoinChoice({ join }: { join: SeriesJoin }): ReactNode {
+  return (
+    <div className="flex flex-col items-start gap-1.5 text-[13px] text-(--sp-ink-1)">
+      <label className="flex cursor-pointer items-center gap-2.5">
+        <input
+          type="checkbox"
+          className="size-4 accent-(--sp-brand-pulse)"
+          checked={join.wanted}
+          onChange={(event) => join.setWanted(event.target.checked)}
+        />
+        Unir también en un solo vídeo, en el orden de la serie
+      </label>
+      {join.wanted && join.state === 'idle' ? (
+        <span className="text-xs text-(--sp-ink-3)">Se unirán cuando estén todos, con esta pantalla abierta.</span>
+      ) : null}
+      {join.state === 'joining' ? (
+        <span role="status" className="text-xs text-(--sp-ink-2)">
+          Uniendo los vídeos…
+        </span>
+      ) : null}
+      {join.wanted && join.state === 'done' ? (
+        <Button type="button" variant="secondary" size="sm" onClick={() => void join.download()}>
+          Descargar el vídeo unido
+        </Button>
+      ) : null}
+      {join.state === 'failed' ? (
+        <span role="alert" className="flex items-center gap-2 text-xs text-(--sp-danger)">
+          No se pudieron unir los vídeos.
+          <Button type="button" variant="secondary" size="sm" onClick={join.retry}>
+            Reintentar
+          </Button>
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+function LoadingState(): ReactNode {
+  return (
+    <div className="flex flex-col gap-5" role="status" aria-label="Cargando la serie">
+      <div className="h-8 w-64 animate-pulse rounded-[var(--sp-radius-control)] bg-(--sp-surface-card)" />
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3">
+        {[0, 1, 2].map((index) => (
+          <div key={index} className="h-56 animate-pulse rounded-[var(--sp-radius-card)] bg-(--sp-surface-card)" />
+        ))}
+      </div>
+    </div>
+  );
+}

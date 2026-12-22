@@ -25,7 +25,6 @@ import {
   withFullDemoRoundTitles,
   withFullDemoRounds,
   FULL_DEMO_CAPTURE_VARIANT,
-  type FullDemoBumperOptions,
   type FullDemoCameraCandidates,
   type FullDemoDocument,
   type FullDemoOptions,
@@ -41,16 +40,14 @@ import {
   type CaptureCheck,
   type SpaceCheck,
 } from '@/lib/produce/edit-capture';
+import { fullDemoDraftKey, initialFullDemoOptions } from '@/lib/produce/full-demo-initial';
 import { FULL_DEMO_VOICE_LABEL, fullDemoBriefItems } from '@/lib/produce/full-demo-brief';
 import { effectiveCameraSelection, visibleCameraCandidates } from '@/lib/produce/full-demo-camera';
 import { fullDemoSubtitles } from '@/lib/produce/subtitles';
 import { FULL_DEMO_ERROR_CODES } from '@/lib/produce/full-demo-notices';
 import { humanErrorText } from '@/lib/human-error';
 import {
-  availableFullDemoBumpers,
-  recallFullDemoBumpers,
   rememberFullDemoBumpers,
-  withRememberedBumpers,
 } from '@/lib/produce/full-demo-bumper-memory';
 import { fullDemoQueueToast } from '@/lib/produce/full-demo-queue-toast';
 import { FULL_DEMO_MISSING_FILES, hasMissingFullDemoFiles } from '@/lib/produce/full-demo-requirements';
@@ -64,12 +61,6 @@ import { approximateMinutes, estimateRoundWork, formatVideoDuration, fullDemoDur
 import { prettyMapName } from '@/lib/format';
 import { consumeReviewRoundTitles } from '@/lib/library/analysis-video';
 import { formatBytes } from '@/lib/storage';
-import { getBrandKit } from '@/lib/brand-kit';
-import { getChannelStyle } from '@/lib/channel-style';
-import { isCustomHudTheme } from '@/lib/custom-hud';
-import { currentEdition } from '@/lib/edition-routes';
-import { listHudThemes } from '@/lib/hud-themes';
-import { applyChannelStyleToFullDemo } from '@/lib/produce/channel-style';
 import { useFullDemoChannelStyle } from '@/hooks/use-full-demo-channel-style';
 import { useFullDemoHudChoice } from '@/hooks/use-full-demo-hud-choice';
 import { useOptionsPanel } from '@/hooks/use-options-panel';
@@ -148,7 +139,7 @@ export function FullPovProducer({
   const [libraryVoices, setLibraryVoices] = useState<string | null>(null);
   const editVariant = edit?.variant ?? null;
   const editRevision = edit?.revision ?? null;
-  const draftKey = 'cliphub.full-demo.draft.v1:' + draftVersion(matchId, useSearchParams().get('copia'));
+  const draftKey = fullDemoDraftKey(draftVersion(matchId, useSearchParams().get('copia')));
   const [draftSaved, setDraftSaved] = useState<boolean | null>(null);
   function persist(options: FullDemoOptions): void {
     try {
@@ -211,51 +202,10 @@ export function FullPovProducer({
     void loadPlan(controller.signal)
       .then(async ({ loaded, version }) => {
         if (controller.signal.aborted) return;
-        let remembered: FullDemoBumperOptions | undefined;
-        if (!loaded.document) {
-          const recalled = recallFullDemoBumpers();
-          remembered = await availableFullDemoBumpers(recalled, controller.signal);
-          if (controller.signal.aborted) return;
-          if (recalled && JSON.stringify(remembered) !== JSON.stringify(recalled)) rememberFullDemoBumpers(remembered);
-        }
         const focus = roundsKey === '' ? null : roundsKey.split(',').map(Number);
-        let saved = currentFullDemoOptions(loaded.document?.options ?? withRememberedBumpers(loaded.defaults, remembered));
-        if (!loaded.document && editVariant === null && currentEdition() === 'desktop') {
-          const savedStyle = await getChannelStyle(controller.signal).catch(() => null);
-          if (controller.signal.aborted) return;
-          if (savedStyle?.full_demo) {
-            const hudId = savedStyle.full_demo.hud_theme_id;
-            const needsThemes = Boolean(hudId && hudId !== 'native' && !isCustomHudTheme(hudId));
-            const [themes, kit] = await Promise.all([
-              needsThemes ? listHudThemes(controller.signal).then((res) => res.themes).catch(() => []) : Promise.resolve([]),
-              getBrandKit(controller.signal).catch(() => null),
-            ]);
-            if (controller.signal.aborted) return;
-            saved = applyChannelStyleToFullDemo({
-              options: saved,
-              radarAvailable: loaded.radar_available === true,
-              style: savedStyle,
-              customThemes: themes,
-              brandKit: kit,
-            });
-          }
-        }
-        const base = focus ? withFullDemoRounds(saved, focus) : saved;
-        let draft: unknown = null;
-        if (editVariant === null) {
-          try {
-            const raw = localStorage.getItem(draftKey);
-            draft = raw ? JSON.parse(raw) : null;
-            if (draft && typeof draft === 'object') {
-              if ('fullOptions' in draft) draft = draft.fullOptions;
-              else {
-                Reflect.deleteProperty(draft, 'draftName');
-                Reflect.deleteProperty(draft, 'savedAt');
-              }
-            }
-          } catch {}
-        }
-        const drafted = isFullDemoOptions(draft) ? currentFullDemoOptions(draft) : base;
+        const start = await initialFullDemoOptions({ loaded, editing: editVariant !== null, focus, draftKey, signal: controller.signal });
+        if (!start) return;
+        const { base, drafted } = start;
         const roundTargeted = focus ? withFullDemoRounds(drafted, focus) : drafted;
         const pendingTitles = editVariant === null ? consumeReviewRoundTitles(matchId) : [];
         const initial = pendingTitles.length > 0 ? withFullDemoRoundTitles(roundTargeted, pendingTitles) : roundTargeted;
