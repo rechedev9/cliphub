@@ -5,9 +5,11 @@ export const MATCH_PLAYS_ANALYZING_TITLE = 'Analizando la demo…';
 export const MATCH_PLAYS_ANALYZING_DESCRIPTION =
   'Las jugadas aparecerán aquí en cuanto termine el análisis.';
 
-export const MATCH_PLAYS_EMPTY_TITLE = 'Sin jugadas destacables';
-export const MATCH_PLAYS_EMPTY_DESCRIPTION =
-  'El análisis no encontró ninguna jugada digna de highlight en esta partida. Prueba con otra demo.';
+export function matchPlaysEmptySentence(names: readonly string[]): string {
+  if (names.length > 1) return 'Estos jugadores no tienen jugadas en esta partida.';
+  const [name] = names;
+  return name ? `${name} no tiene jugadas en esta partida.` : 'Este jugador no tiene jugadas en esta partida.';
+}
 
 /** True when the job status has a kill plan (or status is unknown — fixtures omit it). */
 export function matchPlanReady(status: string | undefined): boolean {
