@@ -28,7 +28,7 @@ export function streamCreativeBrief(plan: StreamEditPlan, musicLabel?: string): 
 
   let facecam = 'Sin cámara';
   if (needsFace) {
-    facecam = plan.face_crop_reviewed ? 'Recorte confirmado' : 'Pendiente de confirmar recorte';
+    facecam = plan.face_crop_reviewed ? 'Recorte confirmado' : 'Falta tocar tu cara';
   }
   let banner = 'Sin banner';
   if (nick) {

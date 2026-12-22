@@ -24,6 +24,12 @@ export function resolveFaceCrop(faceCrop?: NormalizedRect): NormalizedRect {
   return faceCrop ?? DEFAULT_FACE_CROP;
 }
 
+export function faceCropAt(point: { x: number; y: number }, faceCrop?: NormalizedRect): NormalizedRect {
+  const { width, height } = resolveFaceCrop(faceCrop);
+  const inside = (value: number, max: number) => Math.min(max, Math.max(0, value));
+  return { x: inside(point.x - width / 2, 1 - width), y: inside(point.y - height / 2, 1 - height), width, height };
+}
+
 /** Nicks the streamer banner accepts, matching the Go validator. */
 export const STREAMER_NICK_RE = /^[A-Za-z0-9_]{0,25}$/;
 
@@ -88,7 +94,7 @@ export const KNOWN_STREAM_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   'stream edit plan requires migration after approval; save and review the migrated plan before rendering':
     'El plan necesita actualizarse tras la aprobación. Guárdalo y revísalo antes de exportar.',
   'facecam crop requires explicit review before rendering':
-    'Ajusta y confirma el encuadre de tu cámara en «Ajustar aspecto» antes de exportar.',
+    'Toca tu cara antes de exportar.',
   [MUTATION_CAPABILITY_ERROR]:
     `La sesión de ${BRAND_NAME} caducó y no se puede guardar ni exportar. Cierra y vuelve a abrir Studio; tu borrador local se conserva.`,
 };
