@@ -22,7 +22,6 @@
   "La demo está bien: vuelve a probar.": ["The demo is fine: try again.", "Демо в порядке: попробуйте снова.", "A demo está boa: tente novamente."],
   "Mapa, jugador, equipo o fecha": ["Map, player, team or date", "Карта, игрок, команда или дата", "Mapa, jogador, equipe ou data"],
   "Ninguna partida coincide": ["No match found", "Ничего не найдено", "Nenhuma partida encontrada"],
-  "No se pudieron leer tus demos": ["Your demos could not be read", "Не удалось прочитать ваши демо", "Não foi possível ler suas demos"],
   "Otras formas": ["Other ways", "Другие способы", "Outras formas"],
   "Otro borrador {0}: {1}": ["Another draft {0}: {1}", "Другой черновик {0}: {1}", "Outro rascunho {0}: {1}"],
   "Pulsa una partida o suelta aquí una demo.": ["Click a match or drop a demo here.", "Нажмите на матч или перетащите сюда демо.", "Clique em uma partida ou solte uma demo aqui."],

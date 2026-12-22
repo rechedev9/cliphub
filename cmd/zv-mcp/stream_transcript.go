@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -125,6 +126,13 @@ func streamTranscriptOf(t tuiclient.StreamTranscript, fromSeconds float64) strea
 	return out
 }
 
+func phrasesInSpans(lines []tuiclient.StreamVoiceLine, spans []streamSpanIn) []tuiclient.StreamVoiceLine {
+	return slices.DeleteFunc(slices.Clone(lines), func(l tuiclient.StreamVoiceLine) bool {
+		start, end := float64(l.StartMS)/1000, float64(l.EndMS)/1000
+		return !slices.ContainsFunc(spans, func(s streamSpanIn) bool { return start < s.EndSeconds && end > s.StartSeconds })
+	})
+}
+
 func checkStreamPhrase(streamID, phraseID string) error {
 	if err := checkUUID("id", streamID); err != nil {
 		return err
@@ -136,7 +144,7 @@ func registerStreamTranscriptTools(server *mcp.Server, s *studio) {
 	mcp.AddTool(server, &mcp.Tool{Name: "transcribe_stream",
 		Description: "Transcribe what the streamer says in the stretches of a stream that go into a video, on this PC, as the Subtítulos panel of Clips de stream does. " +
 			"It reads the mic track, or the only track of a stream with voice and game mixed (availability mixed_track), where teammates and the game announcer can come in: offer to discard those phrases. Stretches already transcribed are skipped unless force. " +
-			"Studio downloads the transcription on its own the first time, and install_transcriber reads that download. It runs in the background; read stream_transcript until state is ready."},
+			"Studio downloads the transcription on its own the first time, and install_transcriber reads that download. It runs in the background; read stream_transcript until state is ready. The phrases of the answer are only those said inside spans; stream_transcript lists the whole stream."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in transcribeStreamIn) (*mcp.CallToolResult, streamTranscriptOut, error) {
 			if err := checkUUID("id", in.ID); err != nil {
 				return nil, streamTranscriptOut{}, err
@@ -159,6 +167,7 @@ func registerStreamTranscriptTools(server *mcp.Server, s *studio) {
 			if err != nil {
 				return nil, streamTranscriptOut{}, toolError(err)
 			}
+			t.Lines = phrasesInSpans(t.Lines, in.Spans)
 			return nil, streamTranscriptOf(t, 0), nil
 		})
 

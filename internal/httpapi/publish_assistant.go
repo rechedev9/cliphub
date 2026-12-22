@@ -225,7 +225,15 @@ func (h *Handlers) GetPublishAssistant(w http.ResponseWriter, r *http.Request) {
 	}
 	variant := chi.URLParam(r, "variant")
 	name := chi.URLParam(r, "name")
-	facts, ok := h.loadPublishAssistantFacts(w, j.ID, variant, name)
+	if _, err := renderplan.NewRenderVariantArtifactRef(j.ID, variant, renderplan.RenderVariantArtifactVideo, name); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	_, _, snapshot, ok := h.resolveRevisionSnapshot(w, r)
+	if !ok {
+		return
+	}
+	facts, ok := h.loadPublishAssistantFacts(w, snapshot, name)
 	if !ok {
 		return
 	}
@@ -322,28 +330,9 @@ func (h *Handlers) buildPublishAssistant(
 
 func (h *Handlers) loadPublishAssistantFacts(
 	w http.ResponseWriter,
-	id uuid.UUID,
-	variant string,
+	snapshot renderVariantSnapshot,
 	name string,
 ) (publishAssistantFacts, bool) {
-	if _, err := renderplan.LoadoutForVariant(variant); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return publishAssistantFacts{}, false
-	}
-	if _, err := renderplan.NewRenderVariantArtifactRef(
-		id,
-		variant,
-		renderplan.RenderVariantArtifactVideo,
-		name,
-	); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return publishAssistantFacts{}, false
-	}
-	snapshot, err := h.currentRenderVariantSnapshot(id, variant)
-	if err != nil {
-		internalError(w, "read render state for publish assistant", err)
-		return publishAssistantFacts{}, false
-	}
 	videoRef, err := snapshot.artifactRef(renderplan.RenderVariantArtifactVideo, name)
 	if err != nil {
 		internalError(w, "resolve current render video for publish assistant", err)

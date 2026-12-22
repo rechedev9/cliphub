@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { Swords, User } from 'lucide-react';
-import { isLibraryOffline, listLibraryPlayers, type LibraryPlayer } from '@/lib/api/library';
+import { listLibraryPlayers, type LibraryPlayer } from '@/lib/api/library';
 import { MATCHES_HREF, playerHref } from '@/lib/clips/routes';
 import { formatShortDate } from '@/lib/format';
 import { FILTER_ANY, SEARCH_FILTER, filterRows } from '@/lib/records/table-view';
@@ -15,6 +15,7 @@ import { TableSkeleton } from '@/components/records/table-skeleton';
 import { useTableView } from '@/components/records/use-table-view';
 import { PlayerAvatar } from '@/components/players/player-avatar';
 import { Button } from '@/components/ui/button';
+import { useListRead } from '@/hooks/use-list-read';
 
 /** The team the player appeared with most recently, by the last date of each team. */
 function latestTeam(player: LibraryPlayer): string {
@@ -52,39 +53,19 @@ const COLUMNS: readonly DataTableColumn<LibraryPlayer>[] = [
 
 /** Jugadores: every player the library has seen in its demos, the way in to a player's statistics. */
 export function PlayerLibrary(): ReactNode {
-  const [players, setPlayers] = useState<LibraryPlayer[] | null>(null);
-  const [offline, setOffline] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+  const { items: players, failure, reload } = useListRead(listLibraryPlayers);
   const view = useTableView('jugadores', {
     sort: { column: 'matches', direction: 'desc' },
     hidden: [],
     filters: { [SEARCH_FILTER]: FILTER_ANY },
   });
 
-  useEffect(() => {
-    let active = true;
-    listLibraryPlayers()
-      .then((list) => {
-        if (!active) return;
-        setPlayers(list);
-        setOffline(false);
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        setPlayers([]);
-        setOffline(isLibraryOffline(error));
-      });
-    return () => {
-      active = false;
-    };
-  }, [attempt]);
+  if (failure !== null) return <LoadErrorState kind={failure} title="No se pudieron leer los jugadores" onRetry={reload} />;
 
   if (players === null) return <TableSkeleton label="Cargando jugadores" columns={4} />;
 
   if (players.length === 0) {
-    return offline ? (
-      <LoadErrorState kind="offline" title="No se pudieron leer los jugadores" onRetry={() => setAttempt((n) => n + 1)} />
-    ) : (
+    return (
       <EmptyState
         icon={User}
         title="Aún no hay jugadores"

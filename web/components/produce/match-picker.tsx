@@ -10,6 +10,7 @@ import { buildHubModel, hubTransitions, sameHubProps, type HubModel } from '@/li
 import { produceHref, type ProduceFormat } from '@/lib/clips/routes';
 import { isDemoServiceUnavailable } from '@/lib/demo-parse-flow';
 import { prettyMapName } from '@/lib/format';
+import { contentView, listFailure } from '@/lib/list-read';
 import { CREATE_FLOW } from '@/lib/produce/create-flow';
 import { FLOW_PRODUCE_CTA } from '@/lib/produce/copy';
 import { oneRowPerDemo } from '@/lib/produce/demo-rows';
@@ -96,15 +97,11 @@ export function MatchPicker({
   const dragging = useWindowFileDrop(intake.accept);
   const failure = intake.error ?? error;
 
-  const libraryQuery = useQuery<Library | null>({
+  const libraryQuery = useQuery<Library>({
     queryKey: LIBRARY_QUERY_KEY,
     queryFn: async () => {
-      try {
-        const [demos, matches] = await Promise.all([listLibraryDemos(), listLibraryMatches()]);
-        return { demos, matches };
-      } catch {
-        return null;
-      }
+      const [demos, matches] = await Promise.all([listLibraryDemos(), listLibraryMatches()]);
+      return { demos, matches };
     },
     staleTime: 15_000,
   });
@@ -159,9 +156,16 @@ export function MatchPicker({
     void queryClient.invalidateQueries({ queryKey: LIBRARY_QUERY_KEY });
   }, [activity, queryClient]);
 
+  const { refetch: refetchMatches } = matchesQuery;
+  const { refetch: refetchVideos } = videosQuery;
+  const retry = useCallback(() => {
+    refreshAll();
+    void Promise.all([refetchMatches(), refetchVideos()]);
+  }, [refreshAll, refetchMatches, refetchVideos]);
+
   const onTitleSaved = useCallback(
     (saved: LibraryDemo) => {
-      queryClient.setQueryData<Library | null>(LIBRARY_QUERY_KEY, (old) =>
+      queryClient.setQueryData<Library>(LIBRARY_QUERY_KEY, (old) =>
         old ? { ...old, demos: old.demos.map((entry) => (entry.id === saved.id ? saved : entry)) } : old,
       );
       void queryClient.invalidateQueries({ queryKey: LIBRARY_QUERY_KEY });
@@ -178,10 +182,10 @@ export function MatchPicker({
   }, [rows, drafts, format]);
 
   const total = rows.length + libraryRows.length;
-  const loaded = model !== null && !libraryQuery.isPending;
-  const loadError = matchesQuery.error ?? videosQuery.error ?? null;
+  const loadError = matchesQuery.error ?? videosQuery.error ?? libraryQuery.error ?? null;
   const offline = loadError ? isDemoServiceUnavailable(loadError) : false;
-  const empty = loaded && total === 0;
+  const view = contentView({ shown: total > 0, loaded: model !== null && library !== null, failed: loadError !== null });
+  const empty = view === 'empty';
   const { overflow } = tileWindow({ total, slots, expanded });
 
   const sorted = [...rows].sort((a, b) => Number(rowDrafts.has(b.jobIds[0] ?? '')) - Number(rowDrafts.has(a.jobIds[0] ?? '')));
@@ -213,12 +217,12 @@ export function MatchPicker({
   }
 
   let body: ReactNode;
-  if (!model && loadError) {
+  if (view === 'failed') {
     body = (
       <LoadErrorPanel
-        error={loadError}
+        kind={listFailure(loadError)}
         title="No se pudieron leer tus demos"
-        onRetry={() => void Promise.all([matchesQuery.refetch(), videosQuery.refetch()])}
+        onRetry={retry}
         actions={
           <Button type="button" variant="secondary" size="sm" onClick={() => setPanel(IMPORT_PANEL.ways)}>
             Añadir partida
@@ -226,7 +230,7 @@ export function MatchPicker({
         }
       />
     );
-  } else if (!loaded) {
+  } else if (view === 'loading') {
     body = (
       <div role="status" aria-label="Comprobando demos locales…" className={GRID_CLASS}>
         {Array.from({ length: SKELETON_TILES }, (_, index) => (
@@ -315,7 +319,7 @@ export function MatchPicker({
           {failure}
         </p>
       ) : null}
-      {model && loadError ? <OfflineBanner offline={offline} onRetry={refreshAll} /> : null}
+      {view !== 'failed' && loadError ? <OfflineBanner offline={offline} onRetry={retry} /> : null}
 
       <div ref={gridRef}>{body}</div>
 
