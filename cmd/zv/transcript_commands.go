@@ -177,11 +177,7 @@ type streamLibrary struct {
 }
 
 func editedStreamTranscripts(ctx context.Context, lib streamLibrary) ([]editedTranscript, error) {
-	jobs := lib.jobs
-	repo, ok := jobs.(store.StreamVoiceRepository)
-	if !ok {
-		return nil, nil
-	}
+	repo := lib.jobs
 	transcripts, err := repo.ListStreamVoices(ctx, []string{library.TranscriptQueued, library.TranscriptRunning, library.TranscriptReady, library.TranscriptFailed})
 	if err != nil {
 		return nil, err
@@ -204,7 +200,7 @@ func editedStreamTranscripts(ctx context.Context, lib streamLibrary) ([]editedTr
 		if !edited {
 			continue
 		}
-		job, err := jobs.Get(ctx, transcript.JobID)
+		job, err := repo.Get(ctx, transcript.JobID)
 		if err != nil {
 			return nil, fmt.Errorf("read stream %s: %w", transcript.JobID, err)
 		}
