@@ -40,12 +40,20 @@ func (m *musicLibrary) track(ctx context.Context, path, ffmpeg string) (*cinemat
 	if err != nil {
 		return nil, err
 	}
-	track := cinematic.TrackFrom(analysis)
+	track := cinematicTrack(analysis)
 	if m.tracks == nil {
 		m.tracks = map[string]analysedTrack{}
 	}
 	m.tracks[path] = analysedTrack{size: info.Size(), modified: info.ModTime(), track: track}
 	return track, nil
+}
+
+func cinematicTrack(analysis rhythm.Analysis) *cinematic.Track {
+	track := &cinematic.Track{DurationSeconds: analysis.DurationSeconds, BeatPeriodSeconds: analysis.Grid.PeriodSeconds, BeatTimesSeconds: analysis.Grid.BeatSeconds}
+	for _, onset := range analysis.StrongOnsets {
+		track.Onsets = append(track.Onsets, cinematic.Onset{TimeSeconds: onset.TimeSeconds, Strength: onset.Strength})
+	}
+	return track
 }
 
 func (h *Handlers) GetCinematicPlan(w http.ResponseWriter, r *http.Request) {
@@ -103,7 +111,12 @@ func (h *Handlers) GetCinematicPlan(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if proposal.Plan, err = cinematic.Build(in); err != nil {
+	proposal.Plan, err = h.cinematicPlan(r.Context(), j, in)
+	if errors.Is(err, cinematic.ErrNoBajas) {
+		writeCodedError(w, http.StatusBadRequest, "cinematic_round", err.Error())
+		return
+	}
+	if err != nil {
 		internalError(w, "build the cinematic plan", err)
 		return
 	}

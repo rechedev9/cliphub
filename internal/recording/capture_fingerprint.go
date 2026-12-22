@@ -5,6 +5,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+
+	"github.com/rechedev9/cliphub/internal/cinematic"
 )
 
 // CaptureInputFingerprint binds a reusable capture to every source, player,
@@ -26,6 +28,7 @@ func CaptureInputFingerprint(plan RecordingPlan) (string, error) {
 		Segments              []RecordingSegment `json:"segments"`
 		Stream                StreamConfig       `json:"stream"`
 		Runtime               RuntimeConfig      `json:"runtime"`
+		Pasada                *cinematic.Pasada  `json:"pasada,omitempty"`
 	}{
 		CaptureContract:       plan.CaptureContract,
 		KillPlanSchemaVersion: plan.KillPlanSchemaVersion,
@@ -39,6 +42,7 @@ func CaptureInputFingerprint(plan RecordingPlan) (string, error) {
 		Segments:              plan.Segments,
 		Stream:                plan.Stream,
 		Runtime:               plan.Runtime,
+		Pasada:                plan.Pasada,
 	}
 	if plan.FullDemo != nil {
 		var err error

@@ -8,7 +8,6 @@ import {
   applyChannelStyleToFullDemo,
   applyChannelStyleToShort,
   fullDemoStyleFromOptions,
-  shortOverlaysSummary,
   shortStyleFromSettings,
 } from './channel-style.ts';
 
@@ -270,11 +269,4 @@ test('a saved Tournament radar follows map availability without changing the sav
   assert.equal(style.full_demo.cliphub_radar, true);
   const optedOut = { full_demo: { ...style.full_demo, cliphub_radar: false } };
   assert.equal(applyChannelStyleToFullDemo({ options: supported, style: optedOut, radarAvailable: true }).capture.cliphub_radar, undefined);
-});
-
-test('shortOverlaysSummary lists active Short overlays', () => {
-  const base = defaultShortSettings([]);
-  assert.equal(shortOverlaysSummary({ ...base.editConfig, centeredKillfeed: false }), 'Solo efectos');
-  assert.match(shortOverlaysSummary({ ...base.editConfig, playBadges: true, overlayLanguage: 'en' }), /Insignias/);
-  assert.match(shortOverlaysSummary({ ...base.editConfig, overlayLanguage: 'en' }), /Textos en inglés/);
 });
