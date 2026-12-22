@@ -3,8 +3,10 @@ package workers
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -126,5 +128,30 @@ func TestRenderWorkerRendersAgainWhenAPhraseIsCorrected(t *testing.T) {
 	}
 	if cachedRender(t, edit, fixedSubtitles{lookup: subtitles.Ready(said("Rotamos a A"))}, cached) {
 		t.Fatal("a corrected phrase kept the cached video")
+	}
+}
+
+func TestOnlyShortsWithTheVerticalHUDRenderAgainWhenTheHUDRendererMoves(t *testing.T) {
+	plan := minimalKillPlan()
+	rec := recordingResultWithSegment("", "C:/seg-001.mp4")
+	for _, tc := range []struct {
+		name  string
+		edit  renderplan.EditRequest
+		moves bool
+	}{
+		{"vertical HUD", renderplan.EditRequest{VerticalHUD: true}, true},
+		{"no vertical HUD", renderplan.EditRequest{}, false},
+	} {
+		got, err := renderInputFingerprint(rec, &plan, editor.PresetViral60Clean, "", "", 0, nil, tc.edit)
+		if err != nil {
+			t.Fatal(err)
+		}
+		withoutRenderer, err := json.Marshal(renderFingerprintInput{SchemaVersion: "1.0", Variant: editor.PresetViral60Clean, Edit: tc.edit, Recording: rec, KillPlan: plan})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if moved := got != fmt.Sprintf("%x", sha256.Sum256(withoutRenderer)); moved != tc.moves {
+			t.Errorf("%s: fingerprint moved = %v, want %v", tc.name, moved, tc.moves)
+		}
 	}
 }

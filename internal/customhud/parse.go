@@ -298,6 +298,7 @@ func extract(ctx context.Context, input io.Reader, demoSHA, target string, tickR
 	if err := d.Validate(); err != nil {
 		return d, err
 	}
+	d.dropNonPlayers()
 	found := false
 	for _, s := range d.Snapshots {
 		if hasTarget(s, target) {
@@ -561,7 +562,11 @@ func Decode(input io.Reader) (Timeline, error) {
 	if dec.Decode(new(any)) != io.EOF {
 		return d, fmt.Errorf("custom HUD telemetry must contain one document")
 	}
-	return d, d.Validate()
+	if err := d.Validate(); err != nil {
+		return d, err
+	}
+	d.dropNonPlayers()
+	return d, nil
 }
 
 func Load(path string) (Timeline, error) {
