@@ -1,22 +1,35 @@
 import { apiFetch } from '../api/edition-fetch.ts';
+import { pinRenderRevision, renderRevisionFromPrefix } from '../api/render-revision.ts';
 import { HOOK_MODE_LABEL, type Video } from '../api/types.ts';
 
-const DEMO_VIDEO_PATH = /^(\/api\/demos\/[^/]+\/renders\/[^/]+\/videos\/[^/?]+)(\?.*)?$/;
+const DEMO_VIDEO_PATH = /^(\/api\/demos\/([^/]+)\/renders\/([^/]+)\/videos\/[^/?]+)(\?.*)?$/;
 
 export const DEMO_TIMES_LABEL = 'Tiempos de la demo (JSON)';
 const UNAVAILABLE_COPY =
   'Este vídeo se creó antes de que ClipHub guardara los ticks de la demo. Vuelve a generarlo para exportarlos.';
+const LOTE_REPLACED_COPY =
+  'Studio ya no guarda la lista de este lote. Solo se pueden exportar los tiempos del primer Short.';
+const LOTE_UNREADABLE_COPY =
+  'El último vídeo de este estilo no está listo, así que no se puede leer la lista de este lote. Solo se pueden exportar los tiempos del primer Short.';
 const FAILED_COPY = 'No se pudieron exportar los tiempos de la demo.';
 
-export function demoTimesUrl(downloadUrl: string | undefined): string | null {
+export function demoTimesUrl({ downloadUrl, reviewArtifactPrefix }: Pick<Video, 'downloadUrl' | 'reviewArtifactPrefix'>): string | null {
   const match = DEMO_VIDEO_PATH.exec(downloadUrl ?? '');
-  return match ? `${match[1]}/demo-times${match[2] ?? ''}` : null;
+  if (match === null) return null;
+  const [, path, jobId, variant, query] = match;
+  if (query) return `${path}/demo-times${query}`;
+  return pinRenderRevision(`${path}/demo-times`, renderRevisionFromPrefix(reviewArtifactPrefix, jobId, variant));
+}
+
+export function loteTimesNotice({ files, replaced }: { files: readonly unknown[]; replaced: boolean }): string | null {
+  if (replaced) return LOTE_REPLACED_COPY;
+  return files.length === 0 ? LOTE_UNREADABLE_COPY : null;
 }
 
 export type DemoTimesChoice = { label: string; fileTitle: string; url: string };
 
 export function demoTimesChoices(
-  video: Pick<Video, 'downloadUrl' | 'hookVariants'> & { editConfig?: { separateShorts?: boolean } },
+  video: Pick<Video, 'downloadUrl' | 'hookVariants' | 'reviewArtifactPrefix'> & { editConfig?: { separateShorts?: boolean } },
   { title, loteFiles }: { title: string; loteFiles: readonly { name?: string; url: string }[] },
 ): DemoTimesChoice[] {
   const lote = video.editConfig?.separateShorts === true;
@@ -28,7 +41,7 @@ export function demoTimesChoices(
         return { label, fileTitle: `${title} (${label})`, url: variant.url };
       });
   return videos.flatMap((choice) => {
-    const url = demoTimesUrl(choice.url);
+    const url = demoTimesUrl({ downloadUrl: choice.url, reviewArtifactPrefix: video.reviewArtifactPrefix });
     return url === null ? [] : [{ ...choice, url }];
   });
 }

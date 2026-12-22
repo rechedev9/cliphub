@@ -5,7 +5,7 @@ import { FileJson } from 'lucide-react';
 import { toast } from 'sonner';
 import { isLote } from '@/lib/api/auto-shorts';
 import type { Video } from '@/lib/api/types';
-import { DEMO_TIMES_LABEL, demoTimesChoices, downloadDemoTimes } from '@/lib/clips/demo-times';
+import { DEMO_TIMES_LABEL, demoTimesChoices, downloadDemoTimes, loteTimesNotice } from '@/lib/clips/demo-times';
 import { Button } from '@/components/ds/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ds/dialog';
 import { useAutoShortsFiles } from '@/components/videos/auto-shorts-list';
@@ -31,7 +31,7 @@ export function DemoTimesDialog({
   const lote = isLote(video);
   const loading = lote && view.status === 'loading';
   const failed = lote && view.status === 'failed';
-  const replaced = lote && view.status === 'ready' && view.replaced;
+  const notice = lote && view.status === 'ready' ? loteTimesNotice(view) : null;
   const choices = loading || failed ? [] : demoTimesChoices(video, { title, loteFiles: view.status === 'ready' ? view.files : [] });
 
   return (
@@ -51,11 +51,7 @@ export function DemoTimesDialog({
             No se pudo leer la lista de Shorts. Cierra esta ventana y vuelve a abrirla para reintentar.
           </p>
         ) : null}
-        {replaced ? (
-          <p className="text-[13px] text-(--sp-ink-2)">
-            Studio ya no guarda la lista de este lote. Solo se pueden exportar los tiempos del primer Short.
-          </p>
-        ) : null}
+        {notice === null ? null : <p className="text-[13px] text-(--sp-ink-2)">{notice}</p>}
         <ul className="flex flex-col gap-2">
           {choices.map((choice) => (
             <li key={choice.url} className="flex items-center justify-between gap-2 rounded-[var(--sp-radius-control)] border border-(--sp-hairline) px-3 py-2">

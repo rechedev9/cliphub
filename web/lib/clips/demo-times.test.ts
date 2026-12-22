@@ -2,15 +2,16 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { demoTimesChoices, demoTimesUrl, downloadDemoTimes } from './demo-times.ts';
+import { autoShortsFiles } from '../api/auto-shorts.ts';
+import { demoTimesChoices, demoTimesUrl, downloadDemoTimes, loteTimesNotice } from './demo-times.ts';
 
 test('the tick export keeps the video revision and skips videos without a demo render', () => {
   assert.equal(
-    demoTimesUrl('/api/demos/job-1/renders/short-9x16/videos/seg-001?revision=abc'),
+    demoTimesUrl({ downloadUrl: '/api/demos/job-1/renders/short-9x16/videos/seg-001?revision=abc' }),
     '/api/demos/job-1/renders/short-9x16/videos/seg-001/demo-times?revision=abc',
   );
-  assert.equal(demoTimesUrl('/api/streams/s/renders/v/videos/clip'), null);
-  assert.equal(demoTimesUrl(undefined), null);
+  assert.equal(demoTimesUrl({ downloadUrl: '/api/streams/s/renders/v/videos/clip' }), null);
+  assert.equal(demoTimesUrl({}), null);
 });
 
 const BASE = '/api/demos/job-1/renders/short-9x16/videos';
@@ -45,6 +46,28 @@ test('a card with several videos offers the times of each one under its own file
   assert.deepEqual(replaced.map((choice) => choice.url), [`${BASE}/seg-001/demo-times`]);
 });
 
+test('a card keeps exporting its own render after a newer video takes the same name', () => {
+  const revision = '11111111-1111-4111-8111-111111111111';
+  const reviewArtifactPrefix = `jobs/job-1/renders/short-9x16/revisions/${revision}`;
+  assert.equal(
+    demoTimesUrl({ downloadUrl: `${BASE}/demo-compilation`, reviewArtifactPrefix }),
+    `${BASE}/demo-compilation/demo-times?revision=${revision}`,
+  );
+  const hooks = demoTimesChoices(
+    { hookVariants: [{ mode: 'text', name: 'hook-text', url: `${BASE}/hook-text` }], reviewArtifactPrefix },
+    { title: 'Ace', loteFiles: [] },
+  );
+  assert.deepEqual(hooks.map((choice) => choice.url), [`${BASE}/hook-text/demo-times?revision=${revision}`]);
+});
+
+test('a lote whose Shorts cannot all be listed says that only the first one is offered', () => {
+  const target = { jobId: 'job-1', variant: 'short-9x16', artifactPrefix: 'old' };
+  for (const status of ['rendering', 'failed', 'ready']) {
+    assert.match(loteTimesNotice(autoShortsFiles({ status, artifact_prefix: 'new', videos: ['seg-001'] }, target)) ?? '', /primer Short/, status);
+  }
+  assert.equal(loteTimesNotice(autoShortsFiles({ status: 'ready', artifact_prefix: 'old', videos: ['seg-001'] }, target)), null);
+});
+
 test('only a video without saved ticks is told to render again', async (t) => {
   const answer = (status: number, code: string) =>
     t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({ code }), { status }));
@@ -60,7 +83,7 @@ test('the desktop build translates the menu label and both messages', async () =
   const source = new URL('./demo-times.ts', import.meta.url);
   const context = { resourcePath: fileURLToPath(source), _compilation: {}, addDependency() {}, addContextDependency() {} };
   const compiled: string = transform.call(context, readFileSync(source, 'utf8'));
-  for (const copy of ['Tiempos de la demo (JSON)', 'Este vídeo se creó antes', 'No se pudieron exportar']) {
+  for (const copy of ['Tiempos de la demo (JSON)', 'Este vídeo se creó antes', 'No se pudieron exportar', 'El último vídeo de este estilo', 'Studio ya no guarda']) {
     assert.ok(compiled.includes(`__studioText("${copy}`), copy);
   }
 });

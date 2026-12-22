@@ -151,7 +151,7 @@ export function ClipCard({
   const player = clip.match?.player ?? video.targetName;
   const title = videoDisplayTitle(video, player);
   const canReveal = playback !== null && video.jobId !== undefined;
-  const timesUrl = demoTimesUrl(video.downloadUrl);
+  const timesUrl = demoTimesUrl(video);
   const notice = changeNotice(video);
   const pubTarget = publicationTargetForVideo({ video });
   const loteBatch = isLote(video);
