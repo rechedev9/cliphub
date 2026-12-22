@@ -19,7 +19,7 @@ func (p RecordingPlan) validateFullDemo() error {
 			return fmt.Errorf("full demo capture requires its document")
 		}
 		for _, s := range p.Segments {
-			if s.ExactWindow {
+			if s.ExactWindow && p.Pasada == nil {
 				return fmt.Errorf("exact editorial windows require Full Demo evidence")
 			}
 		}
