@@ -21,6 +21,7 @@ import {
   seriesReadySummary,
   type SeriesBoardDemo,
 } from '@/lib/produce/series-board';
+import { creatingHref } from '@/lib/produce/creating';
 import { planSeriesFullDemo } from '@/lib/produce/series-full';
 import { planSeriesShort, type SeriesShortPlan } from '@/lib/produce/series-short';
 import { formatClock } from '@/lib/produce/short-selection';
@@ -183,6 +184,8 @@ function SeriesReady({ id, format, demos }: { id: string; format: ProduceFormat;
   const capture = useCaptureGate({ jobId: pending[0]?.jobId ?? '', captureNeeded: pending.length > 0, hideDiskWarning: false });
   const desktop = currentEdition() === 'desktop';
 
+  const reelHref = (video: Video | undefined): string | null => (video ? creatingHref(video.id, id) : null);
+
   const note = (jobId: string, text: string | null): void =>
     setProblems((current) => {
       const next = new Map(current);
@@ -296,6 +299,7 @@ function SeriesReady({ id, format, demos }: { id: string; format: ProduceFormat;
               pov={pov}
               player={matchOf.get(demo.jobId)?.player}
               reel={reels.get(demo.jobId)}
+              reelHref={reelHref(reels.get(demo.jobId))}
               detail={detailOf(demo, format, planOf.get(demo.jobId))}
               problem={problems.get(demo.jobId) ?? planOf.get(demo.jobId)?.problem ?? null}
               editHref={produceHref(demo.jobId, format, id)}

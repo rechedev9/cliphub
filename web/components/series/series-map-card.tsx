@@ -6,7 +6,6 @@ import { Loader2 } from 'lucide-react';
 import type { DemoPlayer, Video } from '@/lib/api/types';
 import { seriesReelIsActive, seriesReelLabel } from '@/lib/series-status';
 import { SERIES_MAP_STATE, type SeriesBoardDemo, type SeriesPov } from '@/lib/produce/series-board';
-import { RESULTS_HREF } from '@/lib/clips/routes';
 import { prettyMapName } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { MapCover } from '@/components/brand/map-cover';
@@ -19,6 +18,7 @@ export type SeriesMapCardProps = {
   pov: SeriesPov | null;
   player: string | undefined;
   reel: Video | undefined;
+  reelHref: string | null;
   detail: string;
   problem: string | null;
   editHref: string;
@@ -48,8 +48,13 @@ function statusOf({ demo, pov, reel }: Pick<SeriesMapCardProps, 'demo' | 'pov' |
   return { label: pov ? `Sin ${pov.name}` : 'Sin jugador', tone: 'text-(--sp-ink-2)' };
 }
 
+function reelLinkLabel(status: Video['status']): string {
+  if (seriesReelIsActive(status)) return 'Ver el progreso';
+  return status === 'failed' ? 'Ver qué pasó' : 'Ver el vídeo';
+}
+
 export function SeriesMapCard(props: SeriesMapCardProps): ReactNode {
-  const { demo, name, reel } = props;
+  const { demo, name, reel, reelHref } = props;
   const status = statusOf(props);
   const usable = demo.state === SERIES_MAP_STATE.ready;
   return (
@@ -73,9 +78,9 @@ export function SeriesMapCard(props: SeriesMapCardProps): ReactNode {
       </div>
       <div className="flex flex-1 flex-col justify-between gap-2.5 p-3 text-xs text-(--sp-ink-2)">
         <CardBody {...props} />
-        {reel && !seriesReelIsActive(reel.status) ? (
+        {reel && reelHref ? (
           <Button asChild variant="ghost" size="sm">
-            <Link href={RESULTS_HREF}>Ver en Mis vídeos</Link>
+            <Link href={reelHref}>{reelLinkLabel(reel.status)}</Link>
           </Button>
         ) : null}
       </div>
