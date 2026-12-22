@@ -117,7 +117,10 @@ this step looks for what it breaks.
    push the fix when the hole is already in a release.
 6. When every finding is fixed or answered, run `git fetch origin`, bring the branch up to date with
    `origin/main` and pass the full checks of [Build and check](#build-and-check) on the last commit.
-   Reuse a passing result when its inputs did not change.
+   Reuse a passing result when its inputs did not change. If the full checks already passed and the
+   newer commits of `main` merge cleanly and touch none of the files of the PR, the type checks and
+   the affected tests are enough. The full suite runs on `main` before each release
+   ([Release check](.claude/skills/release-check/SKILL.md)).
 7. Merge that exact commit with `gh pr merge <PR number> --squash --match-head-commit <commit>`. In a
    cloud session, where `gh pr` fails, use
    `gh api -X PUT repos/<owner>/<repo>/pulls/<PR number>/merge -f merge_method=squash -f sha=<commit>`.
