@@ -58,6 +58,7 @@ import { streamBannerActions } from '@/components/streams/stream-banner-actions'
 import { StreamLookStep } from '@/components/streams/stream-look-step';
 import { clipStretch } from '@/components/streams/stream-subtitles-panel';
 import { StreamMomentsStep } from '@/components/streams/stream-moments-step';
+import { StreamPickStep } from '@/components/streams/stream-pick-step';
 import { StreamResultsStep, StreamResultVideo } from '@/components/streams/stream-results-step';
 import { StreamReviewStep } from '@/components/streams/stream-review-step';
 import { useStreamMoments } from '@/components/streams/use-stream-moments';
@@ -75,6 +76,7 @@ export function StreamEditor({
   autosave,
   onCreate,
   onBack,
+  startByHand,
 }: {
   job: StreamJob;
   plan: StreamEditPlan;
@@ -87,6 +89,7 @@ export function StreamEditor({
   autosave: StreamAutosaveState;
   onCreate: () => void;
   onBack: () => void;
+  startByHand: boolean;
 }): ReactNode {
   const videoSrc = streamsApi.sourceUrl(job.id);
   const variantMeta = streamVariantMeta(plan.variant);
@@ -121,7 +124,11 @@ export function StreamEditor({
   const probedDuration = job.probe?.duration_seconds ?? 0;
   const sourceDuration = Number.isFinite(probedDuration) && probedDuration > 0 ? probedDuration : 0;
 
-  const [requestedStep, setActiveStep] = useState<StreamStep>(hasRender ? STREAM_STEP.results : STREAM_STEP.cuts);
+  const [requestedStep, setActiveStep] = useState<StreamStep>(() => {
+    if (hasRender) return STREAM_STEP.results;
+    return job.source_kind !== 'vod' && plan.clips.length > 0 ? STREAM_STEP.layout : STREAM_STEP.cuts;
+  });
+  const [byHand, setByHand] = useState(startByHand || job.source_kind !== 'vod');
   const activeStep =
     requestedStep === STREAM_STEP.results && stage === 'editing' && !hasRender ? STREAM_STEP.review : requestedStep;
   const [selectedClipId, setSelectedClipId] = useState<string | null>(plan.clips[0]?.id ?? null);
@@ -145,13 +152,16 @@ export function StreamEditor({
   const resultPosterUrl = resultOutput ? streamPlaybackItem(job, resultOutput)?.posterUrl : undefined;
   const [resultPreviewOpen, setResultPreviewOpen] = useState(false);
   const hasRenderedVideos = hasRender && resultVideos.length > 0;
-  const [playbackMode, setPlaybackMode] = useState<StreamPlaybackMode>(STREAM_PLAYBACK_MODE.source);
-  const [previewSeconds, setPreviewSeconds] = useState(0);
+  const [playbackMode, setPlaybackMode] = useState<StreamPlaybackMode>(
+    requestedStep === STREAM_STEP.layout ? STREAM_PLAYBACK_MODE.selected : STREAM_PLAYBACK_MODE.source,
+  );
+  const openingSeconds = requestedStep === STREAM_STEP.layout ? (plan.clips[0]?.start_seconds ?? 0) : 0;
+  const [previewSeconds, setPreviewSeconds] = useState(openingSeconds);
   const previewSecondsRef = useRef(previewSeconds);
   previewSecondsRef.current = previewSeconds;
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const [playbackStatus, setPlaybackStatus] = useState<PlaybackStatus>(PLAYBACK_STATUS.loading);
-  const [previewSeek, setPreviewSeek] = useState({ seconds: 0, revision: 0 });
+  const [previewSeek, setPreviewSeek] = useState({ seconds: openingSeconds, revision: 0 });
   const [playbackLoop, setPlaybackLoop] = useState(false);
   const [playbackClipId, setPlaybackClipId] = useState(selectedClipId);
   const [previewError, setPreviewError] = useState<string | null>(null);
@@ -475,6 +485,10 @@ export function StreamEditor({
     />
   );
 
+  let backLabel = 'Atrás';
+  if (cutsStep && byHand && job.source_kind === 'vod') backLabel = 'Volver a las jugadas';
+  else if (activeStep === 'cuts' || activeStep === 'results') backLabel = 'Tus proyectos';
+
   const footerBar = (
     <StreamFooter
       error={error}
@@ -504,12 +518,14 @@ export function StreamEditor({
         }
         onCreate();
       }}
-      backLabel={activeStep === 'cuts' || activeStep === 'results' ? 'Tus proyectos' : 'Atrás'}
-      onBack={() =>
-        activeStep === 'cuts' || activeStep === 'results'
-          ? onBack()
-          : navigateStep(activeStep === 'layout' ? 'cuts' : 'layout')
-      }
+      backLabel={backLabel}
+      onBack={() => {
+        if (cutsStep && byHand && job.source_kind === 'vod') {
+          setPreviewPlaying(false);
+          setByHand(false);
+        } else if (activeStep === 'cuts' || activeStep === 'results') onBack();
+        else navigateStep(activeStep === 'layout' ? 'cuts' : 'layout');
+      }}
       action={
         activeStep === 'results' && hasRender && !stale && renderedPlan && resultClip ? (
           <StreamSaveButton
@@ -576,6 +592,48 @@ export function StreamEditor({
     );
   }
 
+  const momentsView = byHand ? (
+    <StreamMomentsStep
+      job={job}
+      plan={plan}
+      moments={moments}
+      shorts={shorts}
+      onPlanChange={onPlanChange}
+      sourceDuration={sourceDuration}
+      playheadSeconds={previewSeconds}
+      selectedClipId={selectedClipId}
+      cardClipId={selectedClip?.id ?? null}
+      plays={shownPlays}
+      foundPlays={foundPlays}
+      activePlayId={previewing?.play.id ?? null}
+      busy={busy}
+      stepper={stepsRail}
+      footer={footerBar}
+      player={monitor}
+      timeline={timeline}
+      onWatchPlay={watchPlay}
+      onPlayMoment={playMoment}
+      onPlayAll={playAllMoments}
+      onPlaySelected={playSelected}
+      onTogglePlay={togglePlay}
+      onPlaysFound={setFoundPlays}
+    />
+  ) : (
+    <StreamPickStep
+      job={job}
+      plan={plan}
+      moments={moments}
+      stepper={stepsRail}
+      sourceDuration={sourceDuration}
+      busy={busy}
+      error={error}
+      onPlanChange={onPlanChange}
+      onContinue={() => navigateStep('layout')}
+      onAdjust={() => setByHand(true)}
+      onBack={onBack}
+    />
+  );
+
   return (
     <StreamFrameSession
       key={previewReload}
@@ -599,31 +657,7 @@ export function StreamEditor({
       }}
     >
       {cutsStep ? (
-        <StreamMomentsStep
-          job={job}
-          plan={plan}
-          moments={moments}
-          shorts={shorts}
-          onPlanChange={onPlanChange}
-          sourceDuration={sourceDuration}
-          playheadSeconds={previewSeconds}
-          selectedClipId={selectedClipId}
-          cardClipId={selectedClip?.id ?? null}
-          plays={shownPlays}
-          foundPlays={foundPlays}
-          activePlayId={previewing?.play.id ?? null}
-          busy={busy}
-          stepper={stepsRail}
-          footer={footerBar}
-          player={monitor}
-          timeline={timeline}
-          onWatchPlay={watchPlay}
-          onPlayMoment={playMoment}
-          onPlayAll={playAllMoments}
-          onPlaySelected={playSelected}
-          onTogglePlay={togglePlay}
-          onPlaysFound={setFoundPlays}
-        />
+        momentsView
       ) : (
         <WorkspaceSplitLayout
           stepKey={activeStep}

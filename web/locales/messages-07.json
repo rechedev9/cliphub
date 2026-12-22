@@ -343,5 +343,17 @@
   "Elegir un vídeo del PC": ["Choose a video from this PC", "Выбрать видео на ПК", "Escolher um vídeo do PC"],
   "Buscando jugadas": ["Looking for plays", "Ищем моменты", "Procurando jogadas"],
   "Buscando tus jugadas": ["Looking for your plays", "Ищем ваши моменты", "Procurando suas jogadas"],
-  "Marcar momentos a mano": ["Mark moments by hand", "Отметить моменты вручную", "Marcar momentos à mão"]
+  "Marcar momentos a mano": ["Mark moments by hand", "Отметить моменты вручную", "Marcar momentos à mão"],
+  "Momento": ["Moment", "Момент", "Momento"],
+  "Toca las que te gusten": ["Tap the ones you like", "Нажмите на те, что нравятся", "Toque nas que você gostar"],
+  "No hemos encontrado jugadas en este vídeo": ["We found no plays in this video", "В этом видео мы не нашли моментов", "Não encontramos jogadas neste vídeo"],
+  "Marcar un momento a mano": ["Mark a moment by hand", "Отметить момент вручную", "Marcar um momento à mão"],
+  "Usar otro vídeo": ["Use another video", "Взять другое видео", "Usar outro vídeo"],
+  "Ajustar momentos": ["Adjust moments", "Настроить моменты", "Ajustar momentos"],
+  "Hacer resumen horizontal": ["Make a horizontal recap", "Сделать горизонтальную нарезку", "Fazer resumo horizontal"],
+  "Elige una": ["Pick one", "Выберите один", "Escolha uma"],
+  "Seguir con {0}": ["Continue with {0}", "Продолжить с {0}", "Continuar com {0}"],
+  "Parar {0}": ["Stop {0}", "Остановить {0}", "Parar {0}"],
+  "Ver {0}, {1}": ["Watch {0}, {1}", "Смотреть {0}, {1}", "Ver {0}, {1}"],
+  "Volver a las jugadas": ["Back to the plays", "Назад к моментам", "Voltar às jogadas"]
 }
