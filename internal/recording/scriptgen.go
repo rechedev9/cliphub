@@ -203,6 +203,7 @@ func generateHLAEJavaScript(plan RecordingPlan, attestationToken string) (string
 	if plan.FullDemo != nil {
 		sb.WriteString("            if (typeof localPawn.getObserverMode !== 'function' || localPawn.getObserverMode() !== 2) return null;\n")
 	}
+	sb.WriteString(plan.externalObserverCheck())
 	sb.WriteString("            const observedPawn = entityFromHandle(localPawn.getObserverTargetHandle());\n")
 	sb.WriteString("            if (observedPawn === null || !observedPawn.isPlayerPawn()) return null;\n")
 	sb.WriteString("            const observedController = entityFromHandle(observedPawn.getPlayerControllerHandle());\n")
@@ -221,7 +222,7 @@ func generateHLAEJavaScript(plan RecordingPlan, attestationToken string) (string
 	sb.WriteString("        }\n")
 	sb.WriteString("        if (targetIndex === null) return;\n")
 	sb.WriteString("        mirv.exec(\"spec_autodirector 0\");\n")
-	sb.WriteString("        mirv.exec(\"spec_mode 2\");\n")
+	sb.WriteString(fmt.Sprintf("        mirv.exec(%q);\n", plan.specModeCommand()))
 	sb.WriteString("        mirv.exec(`spec_player ${targetIndex}`);\n")
 	sb.WriteString("    };\n")
 	sb.WriteString("    const failCapture = (reason) => {\n")
@@ -262,6 +263,11 @@ func generateHLAEJavaScript(plan RecordingPlan, attestationToken string) (string
 		sb.WriteString(fmt.Sprintf("    const fullDemoAcquireLeadTicks = %d;\n", plan.Tickrate))
 		sb.WriteString(fullDemoRuntime)
 	}
+	externalRuntime, err := plan.externalCameraRuntime(windows)
+	if err != nil {
+		return "", err
+	}
+	sb.WriteString(externalRuntime)
 	sb.WriteString("    const run = (item) => {\n")
 	sb.WriteString("        if (fired[item.key]) return;\n")
 	sb.WriteString("        fired[item.key] = true;\n")
@@ -469,6 +475,7 @@ func generateHLAEJavaScript(plan RecordingPlan, attestationToken string) (string
 		sb.WriteString("                queueFullDemoEnd(window, item, tick);\n")
 		sb.WriteString("                return;\n")
 	} else {
+		sb.WriteString(plan.externalRecordEndCheck())
 		sb.WriteString("                run(item);\n")
 		sb.WriteString("                activeSegment = null;\n")
 	}
@@ -496,7 +503,7 @@ func generateHLAEJavaScript(plan RecordingPlan, attestationToken string) (string
 	if plan.FullDemo != nil {
 		sb.WriteString("        unregister: () => { if (activeSegment !== null) mirv.exec(\"mirv_streams record end\"); restoreFullDemoSettings(); mirv.events.clientFrameStageNotify.off(id); }\n")
 	} else {
-		sb.WriteString("        unregister: () => mirv.events.clientFrameStageNotify.off(id)\n")
+		sb.WriteString(fmt.Sprintf("        unregister: () => %s\n", plan.unregisterRuntime()))
 	}
 	sb.WriteString("    };\n")
 	sb.WriteString("}\n")
@@ -507,7 +514,7 @@ func buildRuntimeSchedule(plan RecordingPlan) ([]scheduledCommand, []seekStep, [
 	commands := []scheduledCommand{}
 	seeks := []seekStep{}
 	windows := []captureWindow{}
-	camera := []string{"spec_autodirector 0", "spec_mode 2"}
+	camera := []string{"spec_autodirector 0", plan.specModeCommand()}
 	setupTick := 25
 	for i, cmd := range streamSetupCommands(plan) {
 		commands = append(commands, scheduledCommand{
@@ -545,6 +552,9 @@ func buildRuntimeSchedule(plan RecordingPlan) ([]scheduledCommand, []seekStep, [
 		verifyUntil := povVerifyUntilTick(s, recordStart, recordEnd)
 		if s.ExactWindow {
 			verifyUntil = recordEnd - 1
+		}
+		if plan.Pasada != nil {
+			verifyUntil = plan.Pasada.LiveEndTick
 		}
 		if s.POVSteamID64 != "" {
 			// The victim dies at the kill tick, so its POV only holds until then.

@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/rechedev9/cliphub/internal/artifacts"
+	"github.com/rechedev9/cliphub/internal/cinematic"
 	"github.com/rechedev9/cliphub/internal/killplan"
 	"github.com/rechedev9/cliphub/internal/recapplan"
 )
@@ -187,6 +188,7 @@ type RecordingPlan struct {
 	EditorialSegmentIDs   []string             `json:"editorial_segment_ids,omitempty"`
 	Stream                StreamConfig         `json:"stream"`
 	Runtime               RuntimeConfig        `json:"runtime"`
+	Pasada                *cinematic.Pasada    `json:"pasada,omitempty"`
 }
 
 // RecordingSegment is one HLAE record window.
@@ -534,6 +536,9 @@ func AccountIDFromSteamID64(raw string) (uint32, error) {
 // Validate rejects plans that would generate ambiguous or unsafe scripts.
 func (p RecordingPlan) Validate() error {
 	if err := p.validateFullDemo(); err != nil {
+		return err
+	}
+	if err := p.validatePasada(); err != nil {
 		return err
 	}
 	if p.CaptureContract != CaptureContractVersion {
