@@ -36,10 +36,26 @@ func (c *Client) GetStreamJob(ctx context.Context, id string) (StreamJob, error)
 	return job, err
 }
 
+type StreamImport struct {
+	Title   string
+	Kind    string
+	Variant string
+}
+
+func (s StreamImport) fields() map[string]string {
+	fields := map[string]string{}
+	for key, value := range map[string]string{"title": s.Title, "source_kind": s.Kind, "variant": s.Variant} {
+		if value != "" {
+			fields[key] = value
+		}
+	}
+	return fields
+}
+
 // CreateStreamJobUpload uploads a streamer MP4 file. The job starts in
 // "uploaded" and becomes "ready" once probed.
-func (c *Client) CreateStreamJobUpload(ctx context.Context, videoPath, title string) (StreamCreateResponse, error) {
-	config := configJSON(map[string]string{"title": title})
+func (c *Client) CreateStreamJobUpload(ctx context.Context, videoPath string, opts StreamImport) (StreamCreateResponse, error) {
+	config := configJSON(opts.fields())
 	var out StreamCreateResponse
 	err := c.uploadMultipart(ctx, upload{Path: "/api/stream-jobs", FileField: "video", FilePath: videoPath, Fields: configField(config)}, &out)
 	return out, err
@@ -83,15 +99,10 @@ func (c *Client) GetStreamRender(ctx context.Context, id, variant string) (Strea
 
 // CreateStreamJobFromURL creates a stream-clip job that downloads its source
 // from a URL (requires yt-dlp on the orchestrator host). The job starts in
-// "acquiring". kind is "vod" or "clip"; empty lets Studio infer it from the URL.
-func (c *Client) CreateStreamJobFromURL(ctx context.Context, sourceURL, title, kind string) (StreamCreateResponse, error) {
-	body := map[string]string{"source_url": sourceURL}
-	if title != "" {
-		body["title"] = title
-	}
-	if kind != "" {
-		body["source_kind"] = kind
-	}
+// "acquiring".
+func (c *Client) CreateStreamJobFromURL(ctx context.Context, sourceURL string, opts StreamImport) (StreamCreateResponse, error) {
+	body := opts.fields()
+	body["source_url"] = sourceURL
 	var out StreamCreateResponse
 	err := c.doJSON(ctx, http.MethodPost, "/api/stream-jobs", body, &out)
 	return out, err
