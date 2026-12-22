@@ -2,7 +2,6 @@
 
 import { useEffect, useId, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
 import { Pause, Play, Repeat } from 'lucide-react';
-import type { NormalizedRect } from '@/lib/api/streams';
 import { PLAYBACK_STATUS, type PlaybackStatus } from '@/lib/playback-session';
 import { STREAM_PLAYBACK_MODE, type StreamPlaybackMode } from '@/lib/stream-playback';
 import { formatStreamClock } from '@/lib/streams/plan';
@@ -10,7 +9,6 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ds/button';
 import { Slider } from '@/components/ds/slider';
 import { StageMonitor } from '@/components/ds/stage-monitor';
-import { CropPicker } from '@/components/streams/crop-picker';
 import { Kbd } from '@/components/streams/kbd';
 import { StreamPreview } from '@/components/streams/stream-preview';
 import { streamVariantMeta } from '@/lib/api/streams';
@@ -20,11 +18,8 @@ const DEFAULT_MONITOR_HEIGHT = 460;
 
 type MonitorStyle = CSSProperties & Record<'--monitor-height', string>;
 
-export type StreamCropEditor = { rect: NormalizedRect; gameplay?: boolean; disabled: boolean; onChange: (rect: NormalizedRect) => void };
-
 export function StreamMonitor({
   preview,
-  cropEditor,
   elapsedSeconds,
   playbackDuration,
   playing,
@@ -43,7 +38,6 @@ export function StreamMonitor({
   playShortcut,
 }: {
   preview: ComponentProps<typeof StreamPreview>;
-  cropEditor?: StreamCropEditor;
   elapsedSeconds: number;
   playbackDuration: number;
   playing: boolean;
@@ -88,7 +82,6 @@ export function StreamMonitor({
     [PLAYBACK_STATUS.seeking]: 'Buscando posición...',
   };
   const statusLabel = statusLabels[status];
-  const cropLabel = cropEditor?.gameplay ? 'Encuadre del juego · 9:16' : 'Selecciona la cámara en el original';
   const notices = (
     <>
       {statusLabel ? (
@@ -161,7 +154,7 @@ export function StreamMonitor({
           </Button>
         </div>
       }
-      title={cropEditor ? 'Encuadre y vista del Short' : 'Vista previa del Short'}
+      title="Vista previa del Short"
       footer={
         <div className="flex flex-col gap-2">
           <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
@@ -216,21 +209,10 @@ export function StreamMonitor({
           )}
         >
           <div className={cn('flex min-h-0 min-w-0 flex-col self-stretch max-sm:h-[42dvh]', large && 'hidden')}>
-            <p className="mb-2 text-xs font-semibold text-(--sp-ink-2)">
-              {cropEditor ? cropLabel : 'Vídeo original'}
-            </p>
-            {cropEditor ? (
-              <CropPicker {...cropEditor} />
-            ) : (
-              <div className="relative min-h-0 flex-1 overflow-hidden rounded-[var(--sp-radius-control)] border border-(--sp-hairline) bg-black">
-                <StreamFrameCanvas mode="contain" className="size-full" />
-              </div>
-            )}
-            {cropEditor ? (
-              <p className="mt-2 text-xs text-(--sp-ink-2)">
-                {cropEditor.gameplay ? 'Arrastra el marco o usa las flechas para centrar la acción.' : 'Arrastra el marco y su esquina. También puedes usar las flechas.'}
-              </p>
-            ) : null}
+            <p className="mb-2 text-xs font-semibold text-(--sp-ink-2)">Vídeo original</p>
+            <div className="relative min-h-0 flex-1 overflow-hidden rounded-[var(--sp-radius-control)] border border-(--sp-hairline) bg-black">
+              <StreamFrameCanvas mode="contain" className="size-full" />
+            </div>
           </div>
           <div className="flex min-h-0 min-w-0 flex-col items-center self-stretch max-sm:h-[42dvh]">
             <p className="mb-2 text-xs font-semibold text-(--sp-ink-2)">{guides ? 'Zona segura orientativa' : 'Vista del Short'}</p>

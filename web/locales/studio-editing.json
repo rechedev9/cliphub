@@ -41,7 +41,6 @@
   "components/players/player-intro.tsx::Poca muestra. La media tiene más peso en las cifras comparadas.": ["Small sample. The average carries more weight in comparisons.", "Малая выборка. При сравнении среднее значение имеет больший вес.", "Amostra pequena. A média tem mais peso na comparação."],
   "components/pro-lineups/pro-lineup-radar.tsx:: puntos cercanos": [" nearby spots", " точек рядом", " pontos próximos"],
   "components/pro-lineups/pro-lineup-radar.tsx::Ver ": ["Show ", "Показать ", "Ver "],
-  "components/produce/capture-preflight-banner.tsx::Versión de CS2 distinta · Puedes grabar, pero la captura podría fallar": ["CS2 version mismatch · You can record, but capture may fail", "Другая версия CS2 · Запись возможна, но может завершиться ошибкой", "Versão diferente do CS2 · É possível gravar, mas a captura pode falhar"],
   "components/produce/full-demo-summary.tsx::Cómo se calcula": ["How it works", "Как рассчитывается", "Como é calculado"],
   "components/produce/full-demo-summary.tsx::Solo opciones activas": ["Active options only", "Только активные параметры", "Só opções ativas"],
   "components/produce/full-demo-summary.tsx::Ver configuración completa": ["Show all settings", "Все настройки", "Ver todas as configurações"],

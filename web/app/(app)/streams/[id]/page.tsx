@@ -319,7 +319,7 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
     const needsFaceCrop =
       STREAM_VARIANTS.find((variant) => variant.value === fittedPlan.variant)?.needsFaceCrop ?? false;
     if (needsFaceCrop && fittedPlan.face_crop_reviewed !== true) {
-      setError('Ajusta y confirma el encuadre de tu cámara en «Ajustar aspecto» antes de exportar.');
+      setError('Toca tu cara antes de exportar.');
       return;
     }
     if (!STREAMER_NICK_RE.test(fittedPlan.streamer_banner?.nick?.trim() ?? '')) {

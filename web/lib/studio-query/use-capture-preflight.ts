@@ -14,6 +14,9 @@ export function useCapturePreflight(options?: {
     queryFn: ({ signal }) => fetchCapturePreflight({ jobId, signal }),
     enabled: isDesktop && (options?.enabled ?? true),
     staleTime: 15_000,
-    refetchInterval: (query) => (query.state.data?.encoder.probing ? 1500 : false),
+    refetchInterval: (query) => {
+      if (query.state.data?.encoder.probing) return 1500;
+      return query.state.data?.can_launch_capture === false ? 3000 : false;
+    },
   });
 }
