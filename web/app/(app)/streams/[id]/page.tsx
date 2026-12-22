@@ -234,6 +234,7 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
         const load = editorLoad.current;
         const state = await streamsApi.getRenderState(candidate.id, loadedPlan.variant).catch(() => null);
         if (load !== editorLoad.current || (state?.status !== 'queued' && state?.status !== 'rendering')) return;
+        queryClient.setQueryData(studioQueryKeys.streams.renderState(candidate.id, loadedPlan.variant), state);
         setRenderState(state);
         setStage('rendering');
       }
@@ -242,10 +243,10 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
         jobId: candidate.id,
         variant: loadedPlan.variant,
         attemptedPlan: loadedPlan,
-        announce: candidate.status === 'rendering',
+        announce: candidate.status !== 'rendered' || !resumesRender,
       });
     });
-  }, [jobQuery.data, jobQuery.error, jobQuery.isLoading, loadEditor, fail]);
+  }, [jobQuery.data, jobQuery.error, jobQuery.isLoading, loadEditor, fail, queryClient]);
 
   const renderQuery = useQuery<StreamRenderState>({
     queryKey: studioQueryKeys.streams.renderState(
