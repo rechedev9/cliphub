@@ -56,6 +56,7 @@ export type ClipsLensProps = {
   clips: HubModel['clips'];
   streams: readonly StreamJob[];
   filter: VisorFilter;
+  partial: boolean;
   onFilterChange: (filter: VisorFilter) => void;
   onChange: () => void;
   onOpenVisor: (entryId: string) => void;
@@ -65,6 +66,7 @@ export function ClipsLens({
   clips,
   streams,
   filter,
+  partial,
   onFilterChange,
   onChange,
   onOpenVisor,
@@ -117,6 +119,13 @@ export function ClipsLens({
 
   const visible = showReady ? byState(OUTPUT_STATE.ready) : [];
   const visibleStreams = showReady && matchesFormat('stream', format) ? streamItems : [];
+  const readyCount = visible.length + visibleStreams.length;
+  let nowMessage = onlyErrors ? 'No hay vídeos con errores en esta selección.' : idleMessage;
+  let readyMessage = readyTotal === 0 ? 'Aún no hay vídeos listos. Aparecerán aquí en cuanto terminen.' : 'Ningún vídeo con ese filtro.';
+  if (partial) {
+    nowMessage = 'No se pudo leer una parte de tus vídeos.';
+    readyMessage = nowMessage;
+  }
   const playable: MediaPlaybackItem[] = [
     ...visible.flatMap((clip): MediaPlaybackItem[] => {
       const item = demoPlaybackItem(clip.video);
@@ -173,7 +182,7 @@ export function ClipsLens({
               >
                 <span>{FILTER_LABEL[key]}</span>
                 <span className={cn('font-mono tabular-nums', active ? 'opacity-70' : 'text-(--sp-ink-3)')}>
-                  {count}
+                  {partial && count === 0 ? null : count}
                 </span>
               </button>
             );
@@ -191,7 +200,7 @@ export function ClipsLens({
               label: (
                 <span className="inline-flex items-center gap-1.5">
                   <span>{STAGE_LABEL[key]}</span>
-                  <span className="font-mono text-[11px] opacity-70 tabular-nums">{counts.stage[key]}</span>
+                  <span className="font-mono text-[11px] opacity-70 tabular-nums">{partial && counts.stage[key] === 0 ? null : counts.stage[key]}</span>
                 </span>
               ),
             }))}
@@ -243,18 +252,16 @@ export function ClipsLens({
 
       {showNow && !showReady && nothingNow ? (
         <Surface level="z2" className="p-8 text-center text-[13px] text-(--sp-ink-2)">
-          {onlyErrors ? 'No hay vídeos con errores en esta selección.' : idleMessage}
+          {nowMessage}
         </Surface>
       ) : null}
 
       {showReady ? (
         <section aria-label="Vídeos listos" className="flex flex-col gap-3">
-          <SectionHeader title="Listos" count={visible.length + visibleStreams.length} />
-          {visible.length === 0 && visibleStreams.length === 0 ? (
+          <SectionHeader title="Listos" count={partial && readyCount === 0 ? undefined : readyCount} />
+          {readyCount === 0 ? (
             <Surface level="z2" className="p-8 text-center text-[13px] text-(--sp-ink-2)">
-              {readyTotal === 0
-                ? 'Aún no hay vídeos listos. Aparecerán aquí en cuanto terminen.'
-                : 'Ningún vídeo con ese filtro.'}
+              {readyMessage}
             </Surface>
           ) : (
             <div className={viewMode === 'list' ? 'flex flex-col gap-2.5' : cn('grid', GRID_CLASS[size])}>

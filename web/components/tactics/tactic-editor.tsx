@@ -65,5 +65,5 @@ function TacticEditorStage({ teamId, teams, onTeam }: { teamId: string; teams: R
       <LoadErrorState error={state.error} title="No se pudo leer el equipo" onRetry={reload} />
     );
   }
-  return <TacticEditorReady analysis={state.data} teams={teams} onTeam={onTeam} />;
+  return <TacticEditorReady analysis={state.data} teams={teams.items} onTeam={onTeam} />;
 }
