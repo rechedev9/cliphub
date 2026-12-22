@@ -75,6 +75,11 @@ test('publish draft supports empty artifact revision and overwrites on choice sw
     loadPublishDraft({ videoId: 'video-2', storage }),
     { choice: 'Opción 2', title: 'Dos', description: 'Desc 2', tagsText: 'b' },
   );
+  assert.equal(
+    loadPublishDraft({ videoId: 'video-2', artifactRevision: 'rev-1', storage })?.title,
+    'Dos',
+    'a draft saved before Shorts carried a revision stays',
+  );
 });
 
 test('publish draft store stays bounded to newest 30 videos and clears cleanly', () => {
