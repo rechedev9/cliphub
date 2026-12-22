@@ -49,7 +49,7 @@ export function SummaryStylePicker({ value, disabled, onChange }: SummaryStylePi
   return (
     <div className="flex flex-col gap-2">
       <Select
-        id="short-preset"
+        aria-label="Estilo"
         value={chosen.hud}
         disabled={disabled}
         onChange={(event) =>
