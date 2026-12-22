@@ -12,8 +12,8 @@ import (
 )
 
 const (
-	gameGain        = 0.8
-	musicGain       = 0.6
+	gameLoudness    = "loudnorm=I=-17:TP=-2:LRA=11"
+	musicLoudness   = "loudnorm=I=-20:TP=-2:LRA=11"
 	duckPart        = 0.27
 	duckLead        = 0.07
 	duckTail        = 0.25
@@ -78,8 +78,8 @@ func videoFilters(plan cinematic.Plan, f finishing) []string {
 		accents = append(accents, accent.Frame-f.offset)
 	}
 	filters := []string{
-		fmt.Sprintf("eq=contrast=%s:saturation=%s", number(1+0.06*k), number(1+0.10*k)),
-		fmt.Sprintf("vignette=angle=%s", number(math.Pi/6*k)),
+		fmt.Sprintf("eq=contrast=%s:saturation=%s:gamma=%s", number(1+0.03*k), number(1+0.10*k), number(1+0.05*k)),
+		fmt.Sprintf("vignette=angle=%s", number(math.Pi/8*k)),
 	}
 	if len(accents) > 0 {
 		shake := decay(accents, shakeFrames, "on")
@@ -103,13 +103,14 @@ func videoFilters(plan cinematic.Plan, f finishing) []string {
 
 func musicFilters(plan cinematic.Plan) string {
 	seconds := func(frame int) float64 { return float64(frame) / cinematic.OutputFPS }
-	source := "[1:a]aresample=" + strconv.Itoa(sampleRate) + ",aformat=channel_layouts=stereo"
+	resample := "aresample=" + strconv.Itoa(sampleRate)
+	source := "[1:a]" + resample + ",aformat=channel_layouts=stereo"
 	if loop := plan.Music.LoopSeconds; loop > 0 {
 		source += fmt.Sprintf(",atrim=start=%s:end=%s,asetpts=PTS-STARTPTS,aloop=loop=-1:size=%d", number(plan.Music.StartSeconds), number(plan.Music.StartSeconds+loop), int(math.Round(loop*sampleRate)))
 	} else {
 		source += fmt.Sprintf(",atrim=start=%s,asetpts=PTS-STARTPTS", number(plan.Music.StartSeconds))
 	}
-	source += fmt.Sprintf(",apad,atrim=end=%s", number(seconds(plan.TotalFrames)))
+	source += fmt.Sprintf(",%s,%s,apad,atrim=end=%s", musicLoudness, resample, number(seconds(plan.TotalFrames)))
 	ducks := []string{}
 	for _, accent := range plan.Accents {
 		ducks = append(ducks, fmt.Sprintf("between(t,%s,%s)", number(seconds(accent.Frame)-duckLead), number(seconds(accent.Frame)+duckTail)))
@@ -121,8 +122,8 @@ func musicFilters(plan cinematic.Plan) string {
 	}
 	return strings.Join([]string{
 		source + ",asplit=2[clean][deep]",
-		fmt.Sprintf("[clean]volume='%s*(1-(%s))*(1-%s*min(1,%s))':eval=frame[high]", number(musicGain), sink, number(duckPart), strings.Join(append(ducks, "0"), "+")),
-		fmt.Sprintf("[deep]lowpass=f=300,volume='%s*(%s)':eval=frame[low]", number(musicGain), sink),
+		fmt.Sprintf("[clean]volume='(1-(%s))*(1-%s*min(1,%s))':eval=frame[high]", sink, number(duckPart), strings.Join(append(ducks, "0"), "+")),
+		fmt.Sprintf("[deep]lowpass=f=300,volume='%s':eval=frame[low]", sink),
 		"[high][low]amix=inputs=2:normalize=0[music]",
 	}, ";")
 }
@@ -132,7 +133,7 @@ func finishArgs(plan cinematic.Plan, f finishing) []string {
 	start := float64(f.frames.first-f.offset) / cinematic.OutputFPS
 	end := float64(f.frames.end-f.offset) / cinematic.OutputFPS
 	graph := []string{"[0:v]" + strings.Join(videoFilters(plan, f), ",") + "[v]"}
-	audio := fmt.Sprintf("[0:a]volume=%s[game]", number(gameGain))
+	audio := fmt.Sprintf("[0:a]%s,aresample=%d[game]", gameLoudness, sampleRate)
 	mix := "[game]anull"
 	if f.music != "" && plan.Music != nil {
 		args = append(args, "-i", f.music)
