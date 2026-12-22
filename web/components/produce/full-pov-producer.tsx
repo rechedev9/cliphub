@@ -2,16 +2,14 @@
 
 import { draftVersion, writeDraft } from '@/lib/studio-query/drafts';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { parseFailureReason } from '@/lib/api/failure-reason';
 import type { Match, Play } from '@/lib/api/types';
 import { checkFullDemoCapture, fetchStorageSpace, listVideoVersions, projectCaptureCheck } from '@/lib/api/video-edit';
-import { PRODUCE_FORMAT, RESULTS_HREF, STORAGE_HREF, seriesHref, type VideoEdit } from '@/lib/clips/routes';
-import type { FullDemoLoadFailure } from '@/lib/full-demo';
+import { PRODUCE_FORMAT, RESULTS_HREF, STORAGE_HREF, seriesHref, type VideoEdit, withoutRoundsParam } from '@/lib/clips/routes';
 import {
   approveFullDemo,
   currentFullDemoOptions,
@@ -45,10 +43,9 @@ import {
 } from '@/lib/produce/edit-capture';
 import { FULL_DEMO_VOICE_LABEL, fullDemoBriefItems } from '@/lib/produce/full-demo-brief';
 import { effectiveCameraSelection, visibleCameraCandidates } from '@/lib/produce/full-demo-camera';
+import { fullDemoSubtitles } from '@/lib/produce/subtitles';
 import { FULL_DEMO_ERROR_CODES } from '@/lib/produce/full-demo-notices';
 import { humanErrorText } from '@/lib/human-error';
-import { fullDemoSubtitles, withFullDemoSubtitles } from '@/lib/produce/subtitles';
-import { INTRO_DESIGN_LABEL, INTRO_DESIGNS } from '@/lib/overlay-design-gallery';
 import {
   availableFullDemoBumpers,
   recallFullDemoBumpers,
@@ -61,13 +58,12 @@ import {
   PRODUCE_DRAFT_RESET,
   PRODUCE_FULL_CTA,
   PRODUCE_FULL_DRAFT_RESTORED,
-  PRODUCE_FULL_QUEUE_CTA,
   PRODUCE_FULL_TITLE,
 } from '@/lib/produce/copy';
-import { estimateRoundWork, formatVideoDuration, fullDemoDurationSeconds, fullDemoOrderRounds } from '@/lib/produce/full-demo-order';
+import { approximateMinutes, estimateRoundWork, formatVideoDuration, fullDemoDurationSeconds, fullDemoOrderRounds } from '@/lib/produce/full-demo-order';
 import { prettyMapName } from '@/lib/format';
-import { consumeReviewRoundTitles, roundListLabel } from '@/lib/library/analysis-video';
-import { BRAND_NAME } from '@/lib/product-name';
+import { consumeReviewRoundTitles } from '@/lib/library/analysis-video';
+import { formatBytes } from '@/lib/storage';
 import { getBrandKit } from '@/lib/brand-kit';
 import { getChannelStyle } from '@/lib/channel-style';
 import { isCustomHudTheme } from '@/lib/custom-hud';
@@ -75,28 +71,21 @@ import { currentEdition } from '@/lib/edition-routes';
 import { listHudThemes } from '@/lib/hud-themes';
 import { applyChannelStyleToFullDemo } from '@/lib/produce/channel-style';
 import { useFullDemoChannelStyle } from '@/hooks/use-full-demo-channel-style';
+import { useFullDemoHudChoice } from '@/hooks/use-full-demo-hud-choice';
+import { useOptionsPanel } from '@/hooks/use-options-panel';
 import { useCreateVideoMutation } from '@/lib/studio-query/use-videos';
 import { cn } from '@/lib/utils';
 import { Button, DS_FOCUS_RING } from '@/components/ds/button';
-import { WorkspaceSplitLayout } from '@/components/ds/workspace-split-layout';
-import { FullDemoFold, FullDemoGroup } from './full-demo-fields';
-import { FullDemoAudio } from './full-demo-audio';
-import { SubtitlesPanel } from './subtitles-panel';
-import { FullDemoBumpers } from './full-demo-bumpers';
-import { FullDemoOverlays } from './full-demo-overlays';
-import { FullDemoTransitions } from './full-demo-transitions';
-import { FullDemoSecondCamera } from './full-demo-second-camera';
-import { FullDemoProSettings } from './full-demo-pro-settings';
-import { FullDemoHud, FullDemoHudPreview } from './full-demo-hud';
-import { FullDemoBrand } from './full-demo-brand';
+import { CreationLayout } from '@/components/ds/creation-layout';
+import { OptionsPanelButton } from '@/components/ds/options-panel';
+import { FullDemoHudPreview } from './full-demo-hud';
+import { FullDemoHudThumbnails } from './full-demo-hud-thumbnails';
+import { FullDemoOptionsPanel, type FullDemoOptionId } from './full-demo-options-panel';
 import { FullDemoActionBar, FullDemoSummary } from './full-demo-summary';
-import { ChannelStyleBar } from './channel-style-bar';
+import type { VideoKindChoice } from './video-kind-option';
 import { useProduceBack } from './use-produce-back';
+import { useJobSubtitles } from './use-job-subtitles';
 
-const OVERLAYS_DETAIL =
-  'El diseño solo cambia el aspecto y no obliga a volver a grabar. El origen de la demo decide qué datos salen: con FACEIT, nivel y ELO.';
-const OVERLAYS_NOTE = `Pantalla de jugadores al empezar y marcador final. ${OVERLAYS_DETAIL}`;
-const ONE_ROUND_OVERLAYS_NOTE = `Pantalla de jugadores al empezar. Un vídeo de una ronda acaba con la ronda, sin marcador final. ${OVERLAYS_DETAIL}`;
 const CAPTURE_CHECK_DELAY_MS = 1200;
 const LINK_CLASS = cn(
   'text-(--sp-ink-1) underline decoration-(--sp-hairline-strong) underline-offset-4 hover:decoration-(--sp-ink-1)',
@@ -108,11 +97,11 @@ export type FullPovProducerProps = {
   matchId: string;
   match: Match;
   rounds: Play[];
-  recapFailure: Exclude<FullDemoLoadFailure, null> | null;
   recBusy: boolean;
   seriesId: string | null;
   selectedRounds?: readonly number[] | null;
   edit?: VideoEdit | null;
+  videoKind: VideoKindChoice;
   stepper?: ReactNode;
   topBanner?: ReactNode;
 };
@@ -126,6 +115,7 @@ export function FullPovProducer({
   seriesId,
   selectedRounds = null,
   edit = null,
+  videoKind,
   stepper,
   topBanner,
 }: FullPovProducerProps): ReactNode {
@@ -169,6 +159,28 @@ export function FullPovProducer({
   }
   const roundsKey = selectedRounds?.join(',') ?? '';
   const channelStyle = useFullDemoChannelStyle({ options, radarAvailable, onChange: change });
+  const hud = useFullDemoHudChoice({ options, radarAvailable, onChange: change });
+  const panel = useOptionsPanel<FullDemoOptionId>(videoKind.justChosen ? 'kind' : null);
+  const uploads = useRef<AbortController | null>(null);
+  const uploadSignal = useCallback((): AbortSignal => {
+    uploads.current ??= new AbortController();
+    return uploads.current.signal;
+  }, []);
+  useEffect(
+    () => () => {
+      uploads.current?.abort();
+      uploads.current = null;
+    },
+    [],
+  );
+  const subtitles = useJobSubtitles({
+    jobId: matchId,
+    voices: options?.audio.voice.enabled === true,
+    voicesLabel: FULL_DEMO_VOICE_LABEL,
+    enabled: options !== null && fullDemoSubtitles(options).enabled,
+    planAvailability: document?.voice.availability ?? null,
+    onAvailability: setLibraryVoices,
+  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -381,6 +393,10 @@ export function FullPovProducer({
     if (JSON.stringify(next.bumpers ?? null) !== JSON.stringify(options?.bumpers ?? null)) {
       rememberFullDemoBumpers(next.bumpers);
     }
+    if (options && JSON.stringify(next.rounds ?? null) !== JSON.stringify(options.rounds ?? null)) {
+      const href = withoutRoundsParam(window.location.href);
+      if (href !== null) window.history.replaceState(null, '', href);
+    }
     setOptions(next);
     persist(next);
   }
@@ -415,6 +431,7 @@ export function FullPovProducer({
     if (!options || busy) return;
     if (hasMissingFullDemoFiles(options)) {
       setShowMissing(true);
+      panel.show('bumpers');
       return;
     }
     const controller = new AbortController();
@@ -461,228 +478,177 @@ export function FullPovProducer({
 
   const chosenRounds = options?.rounds ?? [];
   const voiceAvailability = libraryVoices ?? document?.voice.availability ?? null;
-  const briefItems = options
-    ? [
-        { label: 'Jugador', value: match.player ?? document?.input.target_steamid64 ?? 'Pendiente' },
-        { label: 'Rondas', value: chosenRounds.length > 0 ? roundListLabel(chosenRounds) : 'Todas' },
-        ...fullDemoBriefItems({
-          options,
-          voiceAvailability,
-          hookSkipped: !dirty && document !== null && !document.hook,
-          cameraSkipped: !dirty && document !== null && options.second_camera?.enabled === true && !document.second_camera,
-          cameraSummary: {
-            status: cameraCandidates?.status ?? null,
-            loading: cameraLoading,
-            total: visibleCameraChoices.length,
-            selectedCount: selectedCameraCount,
-          },
-        }),
-      ]
-    : [];
-
   const orderRounds = fullDemoOrderRounds({
     chosen: chosenRounds,
     planned: document && !dirty ? document.rounds.map((round) => round.source_round_number) : null,
     recap: recap.map((play) => play.round),
   });
   const durationSeconds = plannedDuration ?? estimate?.duration_seconds ?? null;
+  const length =
+    durationSeconds === null ? null : (capture?.estimate || plannedDuration !== null ? formatVideoDuration : approximateMinutes)(durationSeconds);
+  const roundCount = orderRounds.length > 0 ? orderRounds.length : (document?.rounds.length ?? 0);
+  const roundsLabel = roundCount > 0 ? `${roundCount} ${roundCount === 1 ? 'ronda' : 'rondas'}` : 'Todas las rondas';
   const assetBusy = (value: boolean): void => setBusy(value ? 'asset' : null);
-  const blockers = document?.blockers ?? [];
-  const canCreate = ready && !missingFiles && blockers.length === 0;
-  const planRounds = orderRounds.length > 0 ? orderRounds.length : (document?.rounds.length ?? 0);
-  const planState = document
-    ? `${planRounds} ${planRounds === 1 ? 'ronda' : 'rondas'} · ${dirty ? 'Se aplicarán al crear' : 'Ajustes guardados'}`
-    : null;
-  const editNote = editVariant !== null && capture !== null ? captureNote(capture, planRounds) : null;
-  const shownSpace = capture?.space ?? (newSpace?.key === workKey ? newSpace.space : null);
-  const lowSpace = spaceWarning(shownSpace);
-  const readyStatus =
-    recBusy && capture?.needed !== false
-      ? 'CS2 ocupado: entrará en cola. Lo encontrarás en Mis vídeos.'
-      : (editNote ?? (capture?.needed === false
-          ? 'Se reutilizarán las capturas guardadas. Encontrarás el vídeo en Mis vídeos.'
-          : 'Si hay que grabar, CS2 se abrirá a pantalla completa. Encontrarás el resultado en Mis vídeos.'));
-  const nextStep = canCreate ? readyStatus : `Al crear, ${BRAND_NAME} comprueba las rondas y avisa si falta algo.`;
-  const status = busy === null ? (lowSpace ?? nextStep) : '';
-  const cta = (
-    <Button
-      type="button"
-      variant="primary"
-      size="md"
-      disabled={!ready}
-      loading={busy === 'create'}
-      loadingText="Preparando demo completa…"
-      onClick={() => void create()}
-      className="w-full"
-    >
-      {editCtaLabel({
-        capture,
-        editing: editVariant !== null,
-        fallback: recBusy ? PRODUCE_FULL_QUEUE_CTA : PRODUCE_FULL_CTA,
-      })}
-    </Button>
-  );
+  const lowSpace = spaceWarning(capture?.space ?? (newSpace?.key === workKey ? newSpace.space : null));
+  const editNote = editVariant !== null && capture !== null ? captureNote(capture, roundCount) : null;
   const shownError = error ?? (showMissing && missingFiles ? FULL_DEMO_MISSING_FILES : null);
-  const briefValue = (label: string): string | undefined => briefItems.find((item) => item.label === label)?.value;
-  const compactParts = [
-    planState ??
-      (chosenRounds.length > 0 ? `${chosenRounds.length} ${chosenRounds.length === 1 ? 'ronda' : 'rondas'}` : 'Todas las rondas'),
-    briefValue('HUD'),
-    briefValue('Voces del equipo'),
-  ];
-  const compactSummary = options ? compactParts.filter((part) => part !== undefined && part !== '').join(' · ') : null;
-  const title = match.player ? `POV de ${match.player} en ${prettyMapName(match.map)}` : PRODUCE_FULL_TITLE;
-  const subtitle = `${
-    chosenRounds.length > 0
-      ? `${chosenRounds.length === 1 ? 'La ronda' : 'Las rondas'} ${roundListLabel(chosenRounds)} desde la vista del jugador.`
-      : 'Todas las rondas desde la vista del jugador.'
-  }${plannedDuration !== null ? ` Unos ${formatVideoDuration(plannedDuration)} de vídeo.` : ''}`;
+  let help = editNote ?? 'CS2 se abrirá a pantalla completa para grabar.';
+  if (capture?.needed === false) help = editNote ?? 'Se reutilizarán las capturas guardadas.';
+  else if (recBusy) help = 'CS2 está ocupado: el vídeo entrará en cola.';
+  if (busy === 'asset') help = 'Subiendo y verificando el archivo…';
+  if (busy === 'load') help = 'Cargando la preparación guardada…';
 
   return (
-    <WorkspaceSplitLayout
-      stepper={stepper}
-      saveStatus={draftSaved !== null && (draftSaved ? 'Borrador guardado en este equipo' : <span className="text-(--sp-warning)">No se pudo guardar el borrador</span>)}
-      stage={
-        <div className="flex min-w-0 flex-col gap-5">
-          {topBanner}
-
-          <div className="flex flex-col gap-1.5">
-            <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-(--sp-ink-1)">{title}</h1>
-            <p className="text-[13px] text-(--sp-ink-2)">
-              {subtitle}
-              {chosenRounds.length > 0 && options ? (
-                <>
-                  {' '}
-                  <button
+    <>
+      <CreationLayout
+        stepper={stepper}
+        banner={topBanner}
+        stageShape="landscape"
+        saveStatus={
+          draftSaved !== null &&
+          (draftSaved ? 'Borrador guardado en este equipo' : <span className="text-(--sp-warning)">No se pudo guardar el borrador</span>)
+        }
+        stage={
+          options ? (
+            <FullDemoHudPreview options={options} map={match.map} />
+          ) : (
+            <div aria-hidden className="aspect-video rounded-[var(--sp-radius-card)] bg-(--sp-surface-card)" />
+          )
+        }
+        actions={
+          <FullDemoActionBar
+            help={options === null && error !== null ? null : help}
+            error={shownError}
+            back={back}
+            cta={
+              <>
+                <OptionsPanelButton aria-expanded={panel.open} onClick={() => panel.show()} />
+                {options === null && busy === null ? (
+                  <Button type="button" variant="primary" size="md" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>
+                    Reintentar
+                  </Button>
+                ) : (
+                  <Button
                     type="button"
-                    disabled={busy !== null}
-                    onClick={() => change(withFullDemoRounds(options, null))}
-                    className={cn(LINK_CLASS, 'disabled:opacity-50')}
+                    variant="primary"
+                    size="md"
+                    disabled={!ready}
+                    loading={busy === 'create'}
+                    loadingText="Preparando demo completa…"
+                    onClick={() => void create()}
+                    className="shrink-0"
                   >
-                    Usar todas las rondas
-                  </button>
-                </>
-              ) : null}
-            </p>
-            {editedDate ? (
-              <p className="text-xs text-(--sp-ink-3)">
-                Editas la versión del {editedDate}. La que ya tienes se queda en Versiones.
-              </p>
-            ) : null}
-            {lowSpace ? (
-              <p role="status" className="text-xs text-(--sp-warning)">
-                {lowSpace}{' '}
-                <Link href={STORAGE_HREF} className={LINK_CLASS}>
-                  Liberar espacio en Almacenamiento
-                </Link>
-              </p>
-            ) : null}
-            {restored ? (
-              <p role="status" className="text-xs text-(--sp-ink-2)">
-                {PRODUCE_FULL_DRAFT_RESTORED}{' '}
-                <button
-                  type="button"
-                  disabled={busy !== null}
-                  onClick={startOver}
-                  className={cn(LINK_CLASS, 'disabled:opacity-50')}
-                >
-                  {PRODUCE_DRAFT_RESET}
-                </button>
-              </p>
-            ) : null}
-          </div>
-
-          {busy === 'load' ? (
-            <p role="status" className="flex items-center gap-2 text-[13px] text-(--sp-ink-2)">
-              <Loader2 aria-hidden className="size-4 animate-spin" />
-              Cargando la preparación guardada…
-            </p>
-          ) : null}
-
-          {options === null && busy === null && error ? (
-            <Button type="button" variant="secondary" className="self-start" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>
-              Reintentar
-            </Button>
-          ) : null}
-
-          {options ? (
-            <fieldset disabled={busy !== null} inert={busy !== null} className="flex min-w-0 flex-col gap-4">
-              <ChannelStyleBar
-                hasStyle={channelStyle.hasStyle}
-                disabled={busy !== null}
-                saving={channelStyle.saving}
-                onApply={() => void channelStyle.applySavedStyle()}
-                onSave={() => void channelStyle.saveCurrentAsStyle()}
-              />
-              <FullDemoHudPreview options={options} map={match.map} />
-              <FullDemoFold title="HUD y vista del jugador" value={briefValue('HUD')}>
-                <FullDemoHud map={match.map} radarAvailable={radarAvailable} options={options} onChange={change} onAssetBusy={assetBusy} />
-              </FullDemoFold>
-              <FullDemoFold title="Sonido y subtítulos" value={briefValue('Voces del equipo')}>
-                <FullDemoAudio options={options} voiceAvailability={voiceAvailability} onChange={change} />
-                <FullDemoGroup title="Subtítulos">
-                  <SubtitlesPanel
-                    jobId={matchId}
-                    scope={{ kind: 'rounds', rounds: options.rounds ?? null }}
-                    voices={options.audio.voice.enabled}
-                    voicesLabel={FULL_DEMO_VOICE_LABEL}
-                    planAvailability={document?.voice.availability ?? null}
-                    onAvailability={setLibraryVoices}
-                    value={fullDemoSubtitles(options)}
-                    onChange={(next) => change(withFullDemoSubtitles(options, next))}
-                  />
-                </FullDemoGroup>
-              </FullDemoFold>
-              <FullDemoSecondCamera
-                options={options}
-                document={document}
-                candidates={cameraCandidates}
-                loading={cameraLoading}
-                loadError={cameraError}
-                libraryMatchId={libraryMatchId}
-                omitted={capture?.omittedCameras ?? []}
-                onChange={change}
-                onRetryLoad={() => setCameraRetry((count) => count + 1)}
-              />
-              <FullDemoFold title="Ajustes avanzados" value={missingFiles ? 'Faltan archivos' : 'Intro, marca, efectos y pro'}>
-                <FullDemoBumpers options={options} document={document} rounds={orderRounds} onChange={change} onAssetBusy={assetBusy} />
-                <FullDemoBrand options={options} onChange={change} />
-                <FullDemoFold
-                  title={INTRO_DESIGN_LABEL}
-                  value={options.overlays.theme === 'hud' ? INTRO_DESIGNS.hud : INTRO_DESIGNS.neon}
-                  note={options.overlays.scoreboard ? OVERLAYS_NOTE : ONE_ROUND_OVERLAYS_NOTE}
-                >
-                  <FullDemoOverlays options={options} map={match.map} onChange={change} onAssetBusy={assetBusy} />
-                </FullDemoFold>
-                <FullDemoTransitions options={options} onChange={change} />
-                <FullDemoProSettings options={options} players={proPlayers} onChange={change} />
-              </FullDemoFold>
-            </fieldset>
-          ) : null}
-        </div>
-      }
-      inspector={
+                    {editCtaLabel({ capture, editing: editVariant !== null, fallback: PRODUCE_FULL_CTA })}
+                  </Button>
+                )}
+              </>
+            }
+          />
+        }
+      >
         <FullDemoSummary
+          title={match.player ? `La partida de ${match.player}` : PRODUCE_FULL_TITLE}
+          meta={[prettyMapName(match.map), roundsLabel].join(' · ')}
+          length={length}
           estimate={estimate}
           estimatedFromRounds={!capture?.estimate && plannedDuration === null}
           estimatedCapture={!capture?.estimate}
-          durationSeconds={durationSeconds}
-          roundCount={orderRounds.length}
-          briefItems={briefItems}
-          blockers={blockers}
+          blockers={document?.blockers ?? []}
           warnings={dirty ? [] : (document?.warnings ?? [])}
-          assetBusy={busy === 'asset'}
+          notices={
+            <>
+              {editedDate ? (
+                <p className="text-xs text-(--sp-ink-2)">
+                  Editas la versión del {editedDate}. La que ya tienes se queda en Versiones.
+                </p>
+              ) : null}
+              {lowSpace ? (
+                <p role="status" className="text-xs text-(--sp-warning)">
+                  {lowSpace}{' '}
+                  <Link href={STORAGE_HREF} className={LINK_CLASS}>
+                    Liberar espacio en Almacenamiento
+                  </Link>
+                </p>
+              ) : null}
+              {restored ? (
+                <p role="status" className="text-xs text-(--sp-ink-2)">
+                  {PRODUCE_FULL_DRAFT_RESTORED}{' '}
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={startOver}
+                    className={cn(LINK_CLASS, 'disabled:opacity-50')}
+                  >
+                    {PRODUCE_DRAFT_RESET}
+                  </button>
+                </p>
+              ) : null}
+            </>
+          }
         />
-      }
-      inspectorFooter={
-        <FullDemoActionBar
-          planState={compactSummary}
-          status={status}
-          error={shownError}
-          back={back}
-          cta={cta}
-        />
-      }
-    />
+        {options ? (
+          <FullDemoHudThumbnails options={options} map={match.map} hud={hud} disabled={busy !== null} />
+        ) : null}
+      </CreationLayout>
+
+      <FullDemoOptionsPanel
+        panel={panel}
+        videoKind={videoKind}
+        busy={busy !== null}
+        status={
+          <>
+            {[roundsLabel, length, estimate ? formatBytes(estimate.needed_bytes) : null].filter((part) => part !== null).join(' · ')}
+            {busy === 'asset' ? <span role="status" className="mt-1 block">Subiendo y verificando el archivo…</span> : null}
+            {shownError ? <span role="alert" className="mt-1 block text-(--sp-danger)">{shownError}</span> : null}
+          </>
+        }
+        content={
+          options
+            ? {
+                map: match.map,
+                options,
+                document,
+                onChange: change,
+                onAssetBusy: assetBusy,
+                uploadSignal,
+                hud,
+                radarAvailable,
+                proPlayers,
+                recapRounds: recap.map((play) => play.round),
+                orderRounds,
+                missingFiles,
+                voiceAvailability,
+                subtitles,
+                briefItems: fullDemoBriefItems({
+                  options,
+                  voiceAvailability,
+                  hookSkipped: !dirty && document !== null && !document.hook,
+                  cameraSkipped: !dirty && document !== null && options.second_camera?.enabled === true && !document.second_camera,
+                  cameraSummary: {
+                    status: cameraCandidates?.status ?? null,
+                    loading: cameraLoading,
+                    total: visibleCameraChoices.length,
+                    selectedCount: selectedCameraCount,
+                  },
+                }),
+                camera: {
+                  candidates: cameraCandidates,
+                  loading: cameraLoading,
+                  loadError: cameraError,
+                  libraryMatchId,
+                  omitted: capture?.omittedCameras ?? [],
+                  onRetryLoad: () => setCameraRetry((count) => count + 1),
+                },
+                savedStyle: {
+                  hasStyle: channelStyle.hasStyle,
+                  saving: channelStyle.saving,
+                  onApply: () => void channelStyle.applySavedStyle(),
+                  onSave: () => void channelStyle.saveCurrentAsStyle(),
+                },
+              }
+            : null
+        }
+      />
+    </>
   );
 }

@@ -219,6 +219,7 @@ function PlanScheme({ plan, updating }: { plan: CinematicPlan; updating: boolean
             <span className="text-(--sp-ink-3) tabular-nums">{frameClock(plano.frameStart, plan.fps)}</span>
             <span className="text-(--sp-ink-1)">{CINEMATIC_CAMERA_LABEL[plano.camera]}</span>
             <span className="flex min-w-0 flex-col gap-0.5 text-(--sp-ink-2)">
+              {plano.change ? <span className="break-words">{plano.change}</span> : null}
               {accentsIn(plan, plano).map((accent) => (
                 <span key={accent.frame} className="break-words tabular-nums">
                   {`${frameClock(accent.frame, plan.fps)} · Mata a ${accent.victims.join(', ')}`}

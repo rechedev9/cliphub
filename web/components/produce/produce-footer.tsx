@@ -110,9 +110,9 @@ export function ProduceFooter({
           {summary !== null ? (
             <p className="mt-0.5 text-xs wrap-anywhere text-(--sp-ink-1)">{summary}</p>
           ) : (
-            <p className="mt-0.5 text-xs text-(--sp-ink-2)">{hint}</p>
+            <p className="mt-0.5 text-xs text-(--sp-ink-2)">{nextStepContent}</p>
           )}
-          {!busy && (summary !== null || ready) && !(ready && warning) ? (
+          {!busy && summary !== null && !(ready && warning) ? (
             <p role="status" className={ready ? 'sr-only' : 'mt-1 text-xs text-(--sp-ink-2)'}>
               {nextStepContent}
             </p>

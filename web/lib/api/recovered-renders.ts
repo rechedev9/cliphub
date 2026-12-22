@@ -39,6 +39,7 @@ export type RecoveryRender = {
   artifactPrefix?: string;
   segmentIds?: string[];
   editConfig?: EditConfig;
+  warnings?: string[];
 };
 
 export type RecoveredVideo = {
@@ -114,6 +115,7 @@ export function recoveredVideo(
   };
   const hookVariants = buildHookVariantOutputs({ jobId: job.jobId, variant, videoNames: render.videoNames, revision });
   if (hookVariants) video.hookVariants = hookVariants;
+  if (render.warnings?.length) video.warnings = render.warnings;
   if (job.summary?.target?.name) video.targetName = job.summary.target.name;
   if (revision) video.artifactRevision = revision;
   if (cover) {

@@ -29,6 +29,17 @@ test('a plan keeps its planos, its accents and one line per known notice', () =>
   assert.deepEqual(cinematicNotices(proposal.plan), ['Se recorta un hueco sin bajas para no pasar de 60 segundos.']);
 });
 
+test('a covered plano says what it was going to be and why', () => {
+  const at = { frame_start: 0, frame_end: 120 };
+  const changes = [
+    { camera: 'frontal', planned: 'frontal', cover: 'wall', mirrored: true },
+    { camera: 'pov', planned: 'contraplano', cover: 'smoke' },
+    { camera: 'hombro', planned: 'frontal', cover: 'no_mesh' },
+    { camera: 'hombro' },
+  ].map((plano) => parseCinematicProposal(answer({ planos: [{ ...plano, ...at }] }))?.plan.planos[0]?.change);
+  assert.deepEqual(changes, ['Cambia de lado: lo tapa una pared', 'En lugar de contraplano: lo tapa un humo', '', '']);
+});
+
 test('a plan with a part this build cannot draw is refused whole', () => {
   for (const change of [
     { planos: [{ camera: 'dron', frame_start: 0, frame_end: 600 }] },
