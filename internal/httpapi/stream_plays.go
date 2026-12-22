@@ -8,6 +8,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -25,6 +26,8 @@ const (
 	playScanFailed  = "failed"
 )
 
+const playScanKillShare = 0.9
+
 // streamPlayScan is the state of the kill-feed scan of one stream source.
 type streamPlayScan struct {
 	Status    string          `json:"status"`
@@ -33,7 +36,8 @@ type streamPlayScan struct {
 	Error     string          `json:"error,omitempty"`
 	ScannedAt *time.Time      `json:"scanned_at,omitempty"`
 	// Voice is what the voice peak scan did; absent on a scan from before it existed.
-	Voice *voiceScan `json:"voice,omitempty"`
+	Voice         *voiceScan `json:"voice,omitempty"`
+	WarmupChecked bool       `json:"warmup_checked,omitempty"`
 }
 
 // Voice scan outcomes.
@@ -242,14 +246,20 @@ func (h *Handlers) runStreamPlayScan(run streamPlayScanRun) {
 		voiceDone <- voiceResult{peaks: peaks, scan: scan}
 	}()
 	lastReport := 0.0
+	reportable := func(progress float64) bool {
+		if progress-lastReport < 0.01 {
+			return false
+		}
+		lastReport = progress
+		return true
+	}
 	kills, err := vodplays.FindKills(context.Background(), vodplays.FindOptions{
 		FFmpeg:          h.streamFFmpeg,
 		Input:           source,
 		DurationSeconds: duration,
 		OnProgress: func(share float64, found func() []vodplays.Kill) {
-			if share-lastReport >= 0.01 {
-				lastReport = share
-				h.playScans.set(id, runningPlayScan(share, vodplays.GroupPlays(found(), duration)))
+			if progress := share * playScanKillShare; reportable(progress) {
+				h.playScans.set(id, runningPlayScan(progress, vodplays.GroupPlays(found(), duration)))
 			}
 		},
 	})
@@ -264,13 +274,30 @@ func (h *Handlers) runStreamPlayScan(run streamPlayScanRun) {
 	if plays == nil {
 		plays = []vodplays.Play{}
 	}
-	done := streamPlayScan{Status: playScanDone, Progress: 1, Plays: plays, ScannedAt: &now, Voice: &voice.scan}
+	foundPlays := slices.Clone(plays)
+	warmupErr := vodplays.MarkWarmup(context.Background(), vodplays.WarmupOptions{
+		FFmpeg: h.streamFFmpeg,
+		Input:  source,
+		OnProgress: func(share float64) {
+			if progress := playScanKillShare + share*(0.99-playScanKillShare); reportable(progress) {
+				h.playScans.set(id, runningPlayScan(progress, foundPlays))
+			}
+		},
+	}, plays)
+	if warmupErr != nil {
+		log.Printf("httpapi: stream %s warmup check: %v", id, warmupErr)
+	}
+	done := streamPlayScan{Status: playScanDone, Progress: 1, Plays: plays, ScannedAt: &now, Voice: &voice.scan, WarmupChecked: warmupChecked(plays)}
 	if err := h.writeStreamPlays(id, done); err != nil {
 		log.Printf("httpapi: stream %s write plays: %v", id, err)
 		h.playScans.set(id, streamPlayScan{Status: playScanFailed, Plays: []vodplays.Play{}, Error: "No pudimos guardar las jugadas encontradas."})
 		return
 	}
 	h.playScans.clear(id)
+}
+
+func warmupChecked(plays []vodplays.Play) bool {
+	return len(plays) == 0 || slices.ContainsFunc(plays, func(p vodplays.Play) bool { return !p.WarmupUnchecked })
 }
 
 func runningPlayScan(share float64, plays []vodplays.Play) streamPlayScan {
@@ -302,6 +329,9 @@ func (h *Handlers) currentStreamPlayScan(id uuid.UUID) (streamPlayScan, error) {
 		var scan streamPlayScan
 		if err := json.NewDecoder(rc).Decode(&scan); err != nil {
 			return streamPlayScan{}, err
+		}
+		if failed, ok := h.playScans.get(id); ok && failed.Status == playScanFailed {
+			scan.Error = failed.Error
 		}
 		return scan, nil
 	}

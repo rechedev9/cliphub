@@ -156,6 +156,7 @@ export function StreamMomentsStep({
   selectedClipId,
   cardClipId,
   plays,
+  foundPlays,
   activePlayId,
   busy,
   stepper,
@@ -167,7 +168,7 @@ export function StreamMomentsStep({
   onPlayAll,
   onPlaySelected,
   onTogglePlay,
-  onPlaysShown,
+  onPlaysFound,
 }: {
   job: StreamJob;
   plan: StreamEditPlan;
@@ -179,6 +180,7 @@ export function StreamMomentsStep({
   selectedClipId: string | null;
   cardClipId: string | null;
   plays: readonly StreamPlay[];
+  foundPlays: readonly StreamPlay[];
   activePlayId: string | null;
   busy: boolean;
   stepper?: ReactNode;
@@ -190,7 +192,7 @@ export function StreamMomentsStep({
   onPlayAll: () => void;
   onPlaySelected: () => void;
   onTogglePlay: () => void;
-  onPlaysShown: (plays: readonly StreamPlay[]) => void;
+  onPlaysFound: (plays: readonly StreamPlay[]) => void;
 }): ReactNode {
   const isVod = job.source_kind === 'vod';
   const [order, setOrder] = useState<PlayOrder>('best');
@@ -239,7 +241,7 @@ export function StreamMomentsStep({
             {timeline}
             <StreamClipEditor
               clips={plan.clips}
-              plays={plays}
+              plays={foundPlays}
               sourceDuration={sourceDuration}
               selectedClipId={cardClipId}
               shortcutClipId={removableId}
@@ -247,7 +249,7 @@ export function StreamMomentsStep({
               onSelect={moments.selectClip}
               onRemove={moments.removeClip}
               onNudgeEdge={moments.nudgeEdge}
-              onSuggest={(clip) => moments.restoreSuggestedCut(clip, plays)}
+              onSuggest={(clip) => moments.restoreSuggestedCut(clip, foundPlays)}
               disabled={busy}
               onPlay={onPlaySelected}
             />
@@ -307,7 +309,7 @@ export function StreamMomentsStep({
               onAdd={moments.addPlays}
               onWatch={onWatchPlay}
               onJump={moments.selectClip}
-              onPlaysShown={onPlaysShown}
+              onPlaysFound={onPlaysFound}
             />
           ) : (
             <ShortSourcePanel

@@ -45,6 +45,7 @@ import { momentZoomWindow } from '@/lib/streams/moment-edges';
 import { MOMENTS_KEY } from '@/lib/streams/moments-keys';
 import { timelineSeekKeepsPlayback } from '@/lib/streams/timeline';
 import { streamTitle } from '@/lib/streams/title';
+import { withoutWarmup } from '@/lib/streams/warmup';
 import { WorkspaceSplitLayout } from '@/components/ds/workspace-split-layout';
 import { StreamFrameSession } from '@/components/streams/stream-frame-session';
 import { StreamStepsRail, type StreamAutosaveState } from '@/components/streams/stream-steps-rail';
@@ -60,6 +61,7 @@ import { StreamMomentsStep } from '@/components/streams/stream-moments-step';
 import { StreamResultsStep, StreamResultVideo } from '@/components/streams/stream-results-step';
 import { StreamReviewStep } from '@/components/streams/stream-review-step';
 import { useStreamMoments } from '@/components/streams/use-stream-moments';
+import { useIgnoreWarmup } from '@/components/streams/warmup-switch';
 
 export function StreamEditor({
   job,
@@ -158,6 +160,8 @@ export function StreamEditor({
   const groupPlaying = previewGroup && playbackMode === STREAM_PLAYBACK_MODE.selected ? previewGroup : undefined;
   const [previewPlay, setPreviewPlay] = useState<{ play: StreamPlay; range: StreamClipRange } | null>(null);
   const [foundPlays, setFoundPlays] = useState<readonly StreamPlay[]>([]);
+  const [ignoreWarmup] = useIgnoreWarmup();
+  const { plays: shownPlays } = withoutWarmup(foundPlays, ignoreWarmup);
   const [zoomed, setZoomed] = useState(false);
   const cutsStep = activeStep === STREAM_STEP.cuts;
   const previewing = cutsStep && playbackMode === STREAM_PLAYBACK_MODE.selected ? previewPlay : null;
@@ -419,7 +423,7 @@ export function StreamEditor({
   const timeline = (
     <StreamSourceTimeline
       clips={plan.clips}
-      plays={cutsStep && job.source_kind === 'vod' ? foundPlays : []}
+      plays={cutsStep && job.source_kind === 'vod' ? shownPlays : []}
       activePlayId={previewing?.play.id ?? null}
       onWatchPlay={watchPlay}
       label={streamTimelineLabel({
@@ -605,7 +609,8 @@ export function StreamEditor({
           playheadSeconds={previewSeconds}
           selectedClipId={selectedClipId}
           cardClipId={selectedClip?.id ?? null}
-          plays={foundPlays}
+          plays={shownPlays}
+          foundPlays={foundPlays}
           activePlayId={previewing?.play.id ?? null}
           busy={busy}
           stepper={stepsRail}
@@ -617,7 +622,7 @@ export function StreamEditor({
           onPlayAll={playAllMoments}
           onPlaySelected={playSelected}
           onTogglePlay={togglePlay}
-          onPlaysShown={setFoundPlays}
+          onPlaysFound={setFoundPlays}
         />
       ) : (
         <WorkspaceSplitLayout
