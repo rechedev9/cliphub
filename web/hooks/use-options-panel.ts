@@ -10,9 +10,9 @@ export type OptionsPanelState<Id extends string> = {
   setRow: (row: Id | null) => void;
 };
 
-export function useOptionsPanel<Id extends string>(): OptionsPanelState<Id> {
-  const [open, setOpen] = useState(false);
-  const [row, setRow] = useState<Id | null>(null);
+export function useOptionsPanel<Id extends string>(initialRow: Id | null = null): OptionsPanelState<Id> {
+  const [open, setOpen] = useState(initialRow !== null);
+  const [row, setRow] = useState(initialRow);
   const show = useCallback((next?: Id) => {
     setRow(next ?? null);
     setOpen(true);
