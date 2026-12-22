@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   Download,
   Ellipsis,
+  FileJson,
   FolderOpen,
   GitCompareArrows,
   History,
@@ -36,6 +37,7 @@ import { CLIP_SIZE, OUTPUT_TYPE, type ClipSize, type HubModel } from '@/lib/clip
 import { CREATE_AGAIN_LABEL, videoDisplayTitle, videoKind, type VideoKind } from '@/lib/clips/results';
 import { ORPHAN_MATCH_SEGMENT, PRODUCE_FORMAT, editVideoHref, produceHref, publishHref } from '@/lib/clips/routes';
 import { renderVideoFile } from '@/lib/clips/video-file';
+import { DEMO_TIMES_LABEL, demoTimesUrl, downloadDemoTimes } from '@/lib/clips/demo-times';
 import { deleteErrorMessage } from '@/lib/delete-error';
 import { timeAgo } from '@/lib/format';
 import { horizontalHref } from '@/lib/produce/long-video-kind';
@@ -147,6 +149,7 @@ export function ClipCard({
   const player = clip.match?.player ?? video.targetName;
   const title = videoDisplayTitle(video, player);
   const canReveal = playback !== null && video.jobId !== undefined;
+  const timesUrl = demoTimesUrl(video.downloadUrl);
   const notice = changeNotice(video);
   const pubTarget = publicationTargetForVideo({ video });
   const loteBatch = isLote(video);
@@ -252,6 +255,19 @@ export function ClipCard({
               {video.songId ? 'Cambiar música' : 'Añadir música'}
             </DropdownMenuPrimitive.Item>
           ) : null}
+          {timesUrl === null ? null : (
+            <DropdownMenuPrimitive.Item
+              className={MENU_ITEM_CLASS}
+              onSelect={() => {
+                void downloadDemoTimes(timesUrl, title).then((problem) => {
+                  if (problem !== null) toast.error(problem);
+                });
+              }}
+            >
+              <FileJson aria-hidden />
+              {DEMO_TIMES_LABEL}
+            </DropdownMenuPrimitive.Item>
+          )}
           {editTarget ? (
             <>
               <DropdownMenuPrimitive.Item asChild className={MENU_ITEM_CLASS}>

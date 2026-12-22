@@ -115,6 +115,7 @@ func buildManifest(result recording.RecordingResult, opts ManifestOptions) (Mani
 	}
 	logDir := filepath.Join(opts.OutputDir, "logs")
 	manifest := Manifest{
+		demoFacts:         demoFactsFromRecording(result.Plan),
 		Preset:            preset,
 		RecordingResult:   opts.RecordingResultPath,
 		KillPlan:          opts.KillPlanPath,

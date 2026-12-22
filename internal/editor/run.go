@@ -587,6 +587,7 @@ func resultFromManifest(manifest Manifest, dryRun bool) Result {
 	for _, short := range manifest.Shorts {
 		result.Shorts = append(result.Shorts, ShortResult{
 			FullDemo:          short.FullDemo,
+			DemoFacts:         manifest.demoFacts.forShort(short),
 			Index:             short.Index,
 			SegmentID:         short.SegmentID,
 			Preset:            short.Preset,
