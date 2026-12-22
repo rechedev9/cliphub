@@ -34,7 +34,8 @@ export function TeamChoice({
   disabled?: boolean;
   className?: string;
 }): ReactNode {
-  const teams = loading ? null : list.items;
+  const read = list.failure === null ? list.items : [];
+  const teams = loading ? null : read;
   const withMatches = (teams ?? []).filter((team) => team.match_count > 0);
   const offered = onPickPublic === undefined ? [] : publicTeams;
   const empty = teams !== null && withMatches.length === 0 && offered.length === 0;
@@ -44,11 +45,13 @@ export function TeamChoice({
     if (hltv !== undefined) onPickPublic?.(hltv);
     else onPick(value);
   };
-  if (list.failure !== null) {
-    return <LoadErrorState kind={list.failure} title="No se pudieron leer los equipos" onRetry={list.reload} className={className} />;
-  }
+  const failed = list.failure === null ? null : (
+    <LoadErrorState kind={list.failure} title="No se pudieron leer los equipos" onRetry={list.reload} className={className} />
+  );
+  if (failed !== null && offered.length === 0) return failed;
   return (
     <section aria-label="Elige un equipo" className={cn('flex flex-col items-start gap-3', className)}>
+      {failed}
       <p className="measure-read text-body text-fg-2">
         {empty ? 'Aún no hay equipos con partidas analizadas. Importa una demo en Partidas y su equipo aparecerá aquí.' : sentence}
       </p>

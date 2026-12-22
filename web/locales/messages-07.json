@@ -14,6 +14,7 @@
   "No se pudieron leer tus vídeos": ["Could not load your videos", "Не удалось загрузить ваши видео", "Não foi possível carregar seus vídeos"],
   "No se pudo actualizar la lista. Lo que ves puede estar desactualizado.": ["Could not refresh the list. What you see may be out of date.", "Не удалось обновить список. Данные на экране могут быть устаревшими.", "Não foi possível atualizar a lista. O que você vê pode estar desatualizado."],
   "No se pudo leer el playbook": ["Could not load the team playbook", "Не удалось загрузить плейбук команды", "Não foi possível carregar o playbook do time"],
+  "No se pudo leer una parte de tus vídeos.": ["Some of your videos could not be loaded.", "Не удалось загрузить часть ваших видео.", "Não foi possível carregar parte dos seus vídeos."],
   "No se pudo leer la Libreta": ["Could not load the Playbook", "Не удалось загрузить плейбук", "Não foi possível carregar o Caderno de táticas"],
   "transcripción": ["transcription", "расшифровка", "transcrição"],
   "tus {0}": ["your {0}", "ваши {0}", "seus {0}"],

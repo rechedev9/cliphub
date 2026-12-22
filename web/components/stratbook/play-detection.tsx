@@ -87,17 +87,16 @@ export function PlayDetection({ initialTeamId, onSaved }: { initialTeamId?: stri
     }),
   );
 
-  if (list.failure !== null) return <LoadErrorState kind={list.failure} title="No se pudieron leer los equipos" onRetry={list.reload} />;
-
   return (
     <div className="flex flex-col gap-4">
       <p className="measure-read text-body-sm text-fg-2">
         Studio agrupa las rondas de un equipo que comparten las granadas (tipo y zona donde caen) y las posiciones de sus jugadores, en el mismo mapa y lado. Las reglas están debajo de los resultados.
       </p>
+      {list.failure === null ? null : <LoadErrorState kind={list.failure} title="No se pudieron leer los equipos" onRetry={list.reload} />}
       <div className="flex flex-wrap items-center gap-2">
-        <Select value={teamId} onValueChange={(next) => setTeamId(next)}>
+        <Select disabled={teams === null} value={teamId} onValueChange={(next) => setTeamId(next)}>
           <SelectTrigger aria-label="Equipo" className="h-9 min-w-48">
-            <SelectValue placeholder={teams === null ? 'Cargando equipos' : 'Elige un equipo'} />
+            <SelectValue placeholder={teams === null && list.failure === null ? 'Cargando equipos' : 'Elige un equipo'} />
           </SelectTrigger>
           <SelectContent>
             {(teams ?? []).map((team) => (
@@ -112,11 +111,10 @@ export function PlayDetection({ initialTeamId, onSaved }: { initialTeamId?: stri
           <ReportSideSelect value={filters.side} onChange={(side) => setFilters({ ...filters, side })} />
         </div>
       </div>
-      {teamId === '' ? (
+      {teamId === '' && list.failure === null ? (
         <p className="text-body-sm text-fg-2">{teams?.length === 0 ? 'Aún no hay equipos con partidas analizadas.' : 'Elige un equipo para buscar sus jugadas repetidas.'}</p>
-      ) : (
-        <DetectionResult result={result} labels={labels} onSave={setSaving} />
-      )}
+      ) : null}
+      {teamId === '' ? null : <DetectionResult result={result} labels={labels} onSave={setSaving} />}
       {saving === null ? null : (
         <SaveDetectedDialog
           play={saving}

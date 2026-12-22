@@ -180,8 +180,8 @@ function ResultsView(): ReactNode {
   }, [activity, matchesQuery, retryLotes, streamsQuery, videosQuery]);
 
   const queryError = matchesQuery.error ?? videosQuery.error ?? streamsQuery.error ?? activity.error;
-  const hasLoadError =
-    matchesQuery.isError || videosQuery.isError || streamsQuery.isError || activity.isOffline;
+  const listsFailed = queryError !== null;
+  const hasLoadError = listsFailed || activity.isOffline;
   const offline = activity.isOffline || (queryError !== null && isDemoServiceUnavailable(queryError));
 
   useWebMCPLibrary({ model, failed: hasLoadError });
@@ -248,10 +248,10 @@ function ResultsView(): ReactNode {
   const view = contentView({
     shown: (model?.clips.length ?? 0) + streamOutputs + streamWork.length > 0,
     loaded: !unread,
-    failed: hasLoadError,
+    failed: listsFailed,
   });
 
-  if (!mounted || view === 'loading' || (model === null && !hasLoadError)) {
+  if (!mounted || view === 'loading' || (model === null && !listsFailed)) {
     return <ResultsSkeleton />;
   }
 
@@ -260,7 +260,7 @@ function ResultsView(): ReactNode {
       <HubLayout title={PAGE_TITLE} description={PAGE_DESCRIPTION} actions={<NewVideoMenu />}>
         <div className="flex flex-col gap-5">
           <LoadErrorPanel
-            kind={queryError === null ? 'offline' : listFailure(queryError)}
+            kind={listFailure(queryError)}
             title="No se pudieron leer tus vídeos"
             onRetry={onChange}
           />
@@ -305,6 +305,7 @@ function ResultsView(): ReactNode {
         actions={<NewVideoMenu variant={drafts.length === 0 && !draftsQuery.isLoading ? 'secondary' : 'primary'} />}
       >
         <div className="flex flex-col gap-5">
+          {errorBanner}
           {draftShelf}
           {drafts.length === 0 && !draftsQuery.isLoading ? (
             <EmptyState
@@ -373,7 +374,7 @@ function ResultsView(): ReactNode {
           clips={model.clips}
           streams={streams}
           filter={filter}
-          partial={unread && hasLoadError}
+          partial={unread && listsFailed}
           onFilterChange={setFilter}
           onChange={onChange}
           onOpenVisor={openVisor}

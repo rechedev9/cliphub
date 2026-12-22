@@ -78,9 +78,11 @@ function useRolesScope(): { team: string | undefined; map: string | undefined; s
 }
 
 /** The Roles tab: who does what for a team on one map, per side, and the roles written in its plays. */
-export function RoleSheet({ plays, failure, onReload }: { plays: LibraryPlay[] | null; failure: ListFailure | null; onReload: () => void }): ReactNode {
+export function RoleSheet({ plays: read, failure, onReload }: { plays: LibraryPlay[] | null; failure: ListFailure | null; onReload: () => void }): ReactNode {
   const teams = useLibraryTeams();
   const scope = useRolesScope();
+  const pinned = scope.team !== undefined && scope.map !== undefined;
+  const plays = read ?? (pinned ? [] : null);
   const team = scope.team ?? (plays ? busiestTeam(plays) : null) ?? teams[0]?.id ?? NO_TEAM;
   const teamId = team === NO_TEAM ? null : team;
   const roster = useTeamRoster(teamId);
@@ -89,7 +91,7 @@ export function RoleSheet({ plays, failure, onReload }: { plays: LibraryPlay[] |
   // With no plays to go by, open on the map the team plays most, so the suggestion has matches to read.
   const choosing = scope.map === undefined && teamPlays.length === 0 && mainMap === undefined;
 
-  if (failure !== null) return <LoadErrorState kind={failure} title="No se pudo leer la Libreta" onRetry={onReload} />;
+  if (failure !== null && !pinned) return <LoadErrorState kind={failure} title="No se pudo leer la Libreta" onRetry={onReload} />;
   if (plays === null || choosing) {
     return (
       <div role="status" aria-label="Cargando roles" className="flex flex-col gap-3">
@@ -115,7 +117,9 @@ export function RoleSheet({ plays, failure, onReload }: { plays: LibraryPlay[] |
       )}
       <section aria-label="Roles en las jugadas" className="flex flex-col gap-2">
         <h2 className="text-body font-semibold text-fg-1">Roles en las jugadas</h2>
-        <PlayRolesList plays={plays} map={map} team={teamId} teamName={teamName} names={names} />
+        {failure === null ? null : <LoadErrorState kind={failure} title="No se pudo leer la Libreta" onRetry={onReload} />}
+        {failure === null && read === null ? <Skeleton role="status" aria-label="Cargando roles" className="h-24 w-full" /> : null}
+        {read === null ? null : <PlayRolesList plays={read} map={map} team={teamId} teamName={teamName} names={names} />}
       </section>
     </div>
   );
