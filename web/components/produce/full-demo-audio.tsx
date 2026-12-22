@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import type { FullDemoOptions } from '@/lib/full-demo-plan';
 import { FULL_DEMO_VOICE_LABEL, demoHasNoVoices, fullDemoVoiceStatus } from '@/lib/produce/full-demo-brief';
 import { cn } from '@/lib/utils';
-import { FullDemoGain, FullDemoGroup, FullDemoToggle } from './full-demo-fields';
+import { FullDemoGain, FullDemoToggle } from './full-demo-fields';
 
 type Props = { options: FullDemoOptions; voiceAvailability: string | null; onChange: (options: FullDemoOptions) => void };
 
@@ -16,7 +16,8 @@ export function FullDemoAudio({ options, voiceAvailability, onChange }: Props): 
   const noVoices = demoHasNoVoices(voiceAvailability);
   const availability = voice.enabled || status.problem ? status : null;
   return (
-    <FullDemoGroup title="Sonido" note="Audio de partida equilibrado automáticamente, sin música de fondo.">
+    <>
+      <p className="text-xs text-(--sp-ink-2)">Audio de partida equilibrado automáticamente, sin música de fondo.</p>
       <FullDemoToggle
         label={FULL_DEMO_VOICE_LABEL}
         value={voice.enabled && !noVoices}
@@ -42,6 +43,6 @@ export function FullDemoAudio({ options, voiceAvailability, onChange }: Props): 
           onChange={(gain) => change({ voice: { ...voice, gain } })}
         />
       </div>
-    </FullDemoGroup>
+    </>
   );
 }

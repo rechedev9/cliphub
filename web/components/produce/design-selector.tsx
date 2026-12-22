@@ -37,10 +37,11 @@ export function SafeCoverImage({
   );
 }
 
-export type DesignSelectorShape = 'video' | 'band';
+export type DesignSelectorShape = 'video' | 'band' | 'scoreboard';
 
 const SHAPE: Readonly<Record<DesignSelectorShape, { grid: string; thumb: string }>> = {
   video: { grid: 'grid-cols-[repeat(auto-fill,minmax(8rem,1fr))]', thumb: 'aspect-video' },
+  scoreboard: { grid: 'grid-cols-2', thumb: 'aspect-[16/5]' },
   band: { grid: 'grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]', thumb: 'aspect-[628/186]' },
 };
 
@@ -51,6 +52,7 @@ export function DesignSelector({
   disabled = false,
   describedBy,
   backdrop,
+  artwork,
   onSelect,
 }: {
   label: string;
@@ -59,6 +61,7 @@ export function DesignSelector({
   disabled?: boolean;
   describedBy?: string;
   backdrop?: ReactNode;
+  artwork?: (item: DesignGalleryItem) => ReactNode;
   onSelect: (id: string) => void;
 }): ReactNode {
   const labelId = useId();
@@ -132,7 +135,7 @@ export function DesignSelector({
               )}
             >
               {backdrop}
-              <SafeCoverImage src={item.image} className="absolute inset-0 object-contain" />
+              {artwork ? artwork(item) : <SafeCoverImage src={item.image} className="absolute inset-0 object-contain" />}
               {item.selected ? (
                 <span className="absolute top-1 right-1 grid size-5 place-items-center rounded-full bg-(--sp-brand-pulse) text-(--sp-ink-1)">
                   <Check aria-hidden className="size-3.5" />

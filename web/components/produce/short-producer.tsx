@@ -78,6 +78,7 @@ import { featuredStyles } from '@/lib/produce/short-styles';
 import { ShortActions } from './short-actions';
 import { MergedPlaysNote, ShortNotices } from './short-notices';
 import { StylePictures } from './style-pictures';
+import type { VideoKindChoice } from './video-kind-option';
 import { ShortOptionsPanel } from './short-options-panel';
 
 const SPACE_CHECK_DELAY_MS = 800;
@@ -93,6 +94,7 @@ export type ShortProducerProps = {
   format?: RenderFormat;
   editSeed?: ShortEditSeed | null;
   horizontal?: HorizontalDraft | null;
+  videoKind?: VideoKindChoice | undefined;
   stepper?: ReactNode;
   topBanner?: ReactNode;
 };
@@ -107,6 +109,7 @@ export function ShortProducer({
   format = 'short-9x16',
   editSeed = null,
   horizontal = null,
+  videoKind,
   stepper,
   topBanner,
 }: ShortProducerProps): ReactNode {
@@ -169,7 +172,7 @@ export function ShortProducer({
   const selectedIds = useMemo(() => new Set(settings.selectedIds), [settings.selectedIds]);
   const [ownPicture, setOwnPicture] = useState<string | null>(null);
   const [songOpen, setSongOpen] = useState(false);
-  const panel = useOptionsPanel<ShortOptionId>();
+  const panel = useOptionsPanel<ShortOptionId>(videoKind?.justChosen ? 'kind' : null);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [autoPov, setAutoPov] = useState<{ ids: string[]; summary: string | null; notes: Map<string, string> } | null>(null);
@@ -595,6 +598,7 @@ export function ShortProducer({
         }
         jobId={matchId}
         landscape={landscape}
+        videoKind={videoKind}
         multiPov={multiPov}
         blocks={shortOptionBlocks({ multiPov, deathReel, hasKills: killPlays.length > 0, hasDeaths: deathPlays.length > 0 })}
         edit={editConfig}

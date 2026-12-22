@@ -107,6 +107,13 @@ export function parseRoundsParam(value: string | string[] | null | undefined): n
   return unique.length > MAX_SELECTED_ROUNDS ? null : unique;
 }
 
+export function withoutRoundsParam(href: string): string | null {
+  const url = new URL(href);
+  if (!url.searchParams.has(PRODUCE_QUERY.rounds)) return null;
+  url.searchParams.delete(PRODUCE_QUERY.rounds);
+  return url.toString();
+}
+
 /** A flow's producer for a job, limited to some rounds of the match. */
 export function roundsProduceHref(jobId: string, format: ProduceFormat, rounds: readonly number[]): string {
   const base = `${FLOW_HREF[format]}/${encodeURIComponent(jobId)}`;
