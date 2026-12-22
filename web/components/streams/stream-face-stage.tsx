@@ -39,7 +39,7 @@ export function StreamFaceStage({
         <div
           className={cn(
             'flex items-center justify-center [container-type:size] max-sm:h-[42dvh] max-sm:w-full',
-            landscape ? 'min-w-0 flex-1' : 'aspect-[9/16] h-full shrink-0',
+            landscape ? 'min-w-0 flex-1 max-sm:flex-none' : 'aspect-[9/16] h-full shrink-0',
           )}
         >
           <StreamPreview {...preview} className={landscape ? 'w-[min(100cqw,177.78cqh)]' : 'w-[min(100cqw,56.25cqh)]'} />
