@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import { SidebarInset } from '@/components/ui/sidebar';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { ShellSidebarProvider } from '@/components/shell/shell-sidebar-provider';
 import { AppTour } from '@/components/onboarding/app-tour';
 import { AppSidebar } from '@/components/shell/app-sidebar';
@@ -28,7 +29,9 @@ export default async function AppLayout({ children }: { children: ReactNode }): 
           <DesktopNavigation />
           <TelemetryNotice />
           <AppTour />
-          <DesktopShell defaultSidebarOpen={sidebarOpen}>{children}</DesktopShell>
+          <TooltipProvider>
+            <DesktopShell defaultSidebarOpen={sidebarOpen}>{children}</DesktopShell>
+          </TooltipProvider>
         </RouteTitleProvider>
       </StudioProviders>
     );
