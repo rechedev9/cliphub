@@ -11,7 +11,7 @@ export type WorkspaceStepTarget =
   | { readonly href: string }
   | { readonly onSelect: () => void; readonly busy?: boolean; readonly disabled?: boolean; readonly detail?: string };
 
-export type StepPicture = { readonly art: ReactNode; readonly label: string };
+export type StepPicture = { readonly art: ReactNode; readonly label: string; readonly kind?: 'player' };
 
 export type WorkspaceStepperProps = {
   flow: CreateFlow;
@@ -111,10 +111,16 @@ function StepPill({
 
   const pillContent = picture ? (
     <span className="inline-flex min-w-0 items-center gap-2">
-      <span aria-hidden className="h-7 w-12 shrink-0 overflow-hidden rounded-[4px] border border-(--sp-hairline-strong)">
+      <span
+        aria-hidden
+        className={cn(
+          'h-7 shrink-0 overflow-hidden rounded-[4px] border border-(--sp-hairline-strong)',
+          picture.kind === 'player' ? 'grid w-7 place-items-center' : 'w-12',
+        )}
+      >
         {picture.art}
       </span>
-      <span className="text-[13px] font-medium whitespace-nowrap text-(--sp-ink-1)">
+      <span className="max-w-48 truncate text-[13px] font-medium text-(--sp-ink-1)">
         <span className="sr-only">{entry.label}: </span>
         {picture.label}
         <span className="sr-only"> (hecho)</span>
@@ -158,7 +164,8 @@ function StepPill({
   if (target === null) {
     return <span className={baseClass}>{pillContent}</span>;
   }
-  const title = picture ? 'Cambiar la partida' : `Volver al paso ${index + 1}: ${entry.label}`;
+  let title = `Volver al paso ${index + 1}: ${entry.label}`;
+  if (picture) title = picture.kind === 'player' ? 'Cambiar de jugador' : 'Cambiar la partida';
   if ('href' in target) {
     return (
       <Link href={target.href} title={title} className={baseClass}>

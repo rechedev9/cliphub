@@ -13,7 +13,7 @@ export type PickerPlayer = DemoPlayer & { mapsPresent?: number };
 
 export type RosterTone = 'short' | 'full' | 'stream' | 'summary';
 
-const TEAM_META = {
+export const TEAM_META = {
   T: {
     label: 'Terroristas',
     chipClass: 'border-side-t/45 bg-side-t/15 text-side-t',

@@ -41,7 +41,7 @@ var systemTempGoCalls = map[string]int{
 
 var systemTempScriptCalls = map[string]int{
 	"desktop/src/data-folder-access.ts": 1,
-	"desktop/src/report-pdf-window.ts": 1,
+	"desktop/src/report-pdf-window.ts":  1,
 }
 
 var scriptTempCall = regexp.MustCompile(`\btmpdir\(|getPath\(['"]temp['"]\)`)
