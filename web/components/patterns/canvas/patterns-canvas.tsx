@@ -61,7 +61,7 @@ export function PatternsCanvas({
   publicSync: { state: PublicSyncState; retry: () => void };
 }): ReactNode {
   const { team, matches, lineups } = analysis;
-  const teams = useTeamList();
+  const { items: teams } = useTeamList();
   const tactics = useTeamTactics(team.id);
   const control = useTeamScopeControl({ teamId: team.id, tactics, matches, defaultMap: true });
   const { scope, changeScope, setScope } = control;

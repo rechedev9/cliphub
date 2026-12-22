@@ -11,6 +11,7 @@ import { buildHubModel, hubTransitions, sameHubProps, type HubModel } from '@/li
 import { DRAFTS_HREF, PRODUCE_FORMAT, produceHref, RESULTS_HREF, type ProduceFormat } from '@/lib/clips/routes';
 import { isDemoServiceUnavailable } from '@/lib/demo-parse-flow';
 import { prettyMapName } from '@/lib/format';
+import { contentView, listFailure } from '@/lib/list-read';
 import { FLOW_PRODUCE_CTA } from '@/lib/produce/copy';
 import { oneRowPerDemo } from '@/lib/produce/demo-rows';
 import { demoSearchText, libraryOnlyRows, linkedLibraryRows, matchesDemoQuery, type LibraryDemoRow } from '@/lib/produce/library-rows';
@@ -21,7 +22,7 @@ import { useVideos } from '@/lib/studio-query/use-videos';
 import { useStudioActivity } from '@/components/providers/studio-activity-provider';
 import { DemoCard, madeCount } from '@/components/produce/demo-card';
 import { LibraryDemoCard } from '@/components/produce/library-demo-card';
-import { OfflineBanner } from '@/components/produce/workspace-status';
+import { LoadErrorPanel, OfflineBanner } from '@/components/produce/workspace-status';
 import { Badge } from '@/components/ds/badge';
 import { Button } from '@/components/ds/button';
 import { Input } from '@/components/ds/input';
@@ -37,9 +38,11 @@ const FILTER_MIN_DEMOS = 1;
 
 const LIBRARY_QUERY_KEY = ['produce', 'library-demos'] as const;
 
+export type DemoCount = number | 'loading' | 'failed';
+
 type DemoListProps = {
   format: ProduceFormat;
-  onCount?: (count: number) => void;
+  onCount?: (count: DemoCount) => void;
   addTile?: ReactNode;
 };
 
@@ -56,15 +59,11 @@ export function DemoList({ format, onCount, addTile }: DemoListProps): ReactNode
   const prevModelRef = useRef<HubModel | null>(null);
   const lastPrunedKeyRef = useRef<string>('');
 
-  const libraryQuery = useQuery<{ demos: LibraryDemo[]; matches: LibraryMatch[] } | null>({
+  const libraryQuery = useQuery<{ demos: LibraryDemo[]; matches: LibraryMatch[] }>({
     queryKey: LIBRARY_QUERY_KEY,
     queryFn: async () => {
-      try {
-        const [demos, matches] = await Promise.all([listLibraryDemos(), listLibraryMatches()]);
-        return { demos, matches };
-      } catch {
-        return null;
-      }
+      const [demos, matches] = await Promise.all([listLibraryDemos(), listLibraryMatches()]);
+      return { demos, matches };
     },
     staleTime: 15_000,
   });
@@ -98,11 +97,18 @@ export function DemoList({ format, onCount, addTile }: DemoListProps): ReactNode
     }
   }, [matchesQuery.data, streamsQuery.data, pruneOrphans]);
 
+  const total = model === null ? 0 : oneRowPerDemo(model.rows).length + libraryRows.length;
+  const loaded = model !== null && library !== null;
+  const errorObj = matchesQuery.error ?? videosQuery.error ?? libraryQuery.error ?? null;
+  const demosView = contentView({ shown: total > 0, loaded, failed: errorObj !== null });
+
   useEffect(() => {
-    if (!model) {
-      if (matchesQuery.isError || videosQuery.isError) onCount?.(0);
-      return;
-    }
+    if (demosView === 'loading' || demosView === 'failed') onCount?.(demosView);
+    else onCount?.(total);
+  }, [demosView, total, onCount]);
+
+  useEffect(() => {
+    if (!model) return;
     const prev = prevModelRef.current;
     if (prev !== null && !sameHubProps(prev, model)) {
       for (const row of hubTransitions(prev, model).parsed) {
@@ -118,17 +124,23 @@ export function DemoList({ format, onCount, addTile }: DemoListProps): ReactNode
       }
     }
     prevModelRef.current = model;
-    onCount?.(oneRowPerDemo(model.rows).length + libraryRows.length);
-  }, [model, libraryRows.length, format, onCount, router, matchesQuery.isError, videosQuery.isError]);
+  }, [model, format, router]);
 
+  const { refetch: refetchMatches } = matchesQuery;
+  const { refetch: refetchVideos } = videosQuery;
   const refreshAll = useCallback(() => {
     void activity.refresh();
     void queryClient.invalidateQueries({ queryKey: LIBRARY_QUERY_KEY });
   }, [activity, queryClient]);
 
+  const retry = useCallback(() => {
+    refreshAll();
+    void Promise.all([refetchMatches(), refetchVideos()]);
+  }, [refreshAll, refetchMatches, refetchVideos]);
+
   const onTitleSaved = useCallback(
     (saved: LibraryDemo) => {
-      queryClient.setQueryData<{ demos: LibraryDemo[]; matches: LibraryMatch[] } | null>(LIBRARY_QUERY_KEY, (old) => {
+      queryClient.setQueryData<{ demos: LibraryDemo[]; matches: LibraryMatch[] }>(LIBRARY_QUERY_KEY, (old) => {
         if (!old) return old;
         return {
           ...old,
@@ -150,17 +162,16 @@ export function DemoList({ format, onCount, addTile }: DemoListProps): ReactNode
 
   const draftById = useMemo(() => new Map(relevantDrafts.toReversed().map((d) => [d.id, d])), [relevantDrafts]);
 
-  const errorObj = matchesQuery.error ?? videosQuery.error ?? null;
   const offline = errorObj ? isDemoServiceUnavailable(errorObj) : null;
-  const banner = offline === null ? null : <OfflineBanner offline={offline} onRetry={refreshAll} />;
+  const banner = offline === null ? null : <OfflineBanner offline={offline} onRetry={retry} />;
 
-  if (!model || (model.rows.length + libraryRows.length === 0 && relevantDrafts.length === 0)) {
-    return banner;
+  if (demosView === 'failed') {
+    return <LoadErrorPanel kind={listFailure(errorObj)} title="No se pudieron leer tus demos" onRetry={retry} />;
   }
+  if (!model || demosView === 'loading' || (demosView === 'empty' && relevantDrafts.length === 0)) return null;
 
   const rows = oneRowPerDemo(model.rows);
   const anyMade = rows.some((row) => madeCount(row, format) > 0);
-  const total = rows.length + libraryRows.length;
   const filtering = total > FILTER_MIN_DEMOS && query.trim() !== '';
   const cardText = (row: (typeof rows)[number]): string => {
     const entry = linked.get(row.match.id);

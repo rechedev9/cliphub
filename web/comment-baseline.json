@@ -509,7 +509,7 @@
   "hooks/use-references.ts": 5,
   "hooks/use-short-draft.ts": 7,
   "hooks/use-short-edit-seed.ts": 1,
-  "hooks/use-team-analysis.ts": 4,
+  "hooks/use-team-analysis.ts": 3,
   "hooks/use-team-map-counts.ts": 3,
   "hooks/use-team-playbook.ts": 1,
   "hooks/use-team-rounds.ts": 2,
