@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -51,13 +52,14 @@ type Config struct {
 
 // Server is the ClipMind HTTP server.
 type Server struct {
-	cfg      Config
-	accounts *accounts.Service
-	tenants  *tenants
-	limits   *limiter
-	kick     chan struct{}
-	cancel   context.CancelFunc
-	handler  http.Handler
+	cfg        Config
+	accounts   *accounts.Service
+	tenants    *tenants
+	limits     *limiter
+	kick       chan struct{}
+	cancel     context.CancelFunc
+	background sync.WaitGroup
+	handler    http.Handler
 }
 
 // OpenCatalog opens the account catalog in cfg.DataDir, creating the folder and
@@ -104,7 +106,7 @@ func New(cfg Config) (*Server, error) {
 	s := &Server{cfg: cfg, accounts: svc, tenants: ts, limits: newLimiter(cfg.Now), kick: make(chan struct{}, 1), cancel: cancel}
 	go dispatchEmails(ctx, svc, cfg.Mailer, s.kick)
 	if sh.community.Reference != nil {
-		go sh.community.Reference.Run(ctx)
+		s.background.Go(func() { sh.community.Reference.Run(ctx) })
 	}
 	s.handler = s.routes()
 	return s, nil
@@ -116,6 +118,7 @@ func (s *Server) Handler() http.Handler { return s.handler }
 // Close stops the mail dispatcher and closes every database.
 func (s *Server) Close() error {
 	s.cancel()
+	s.background.Wait()
 	s.tenants.closeAll()
 	return s.accounts.Close()
 }

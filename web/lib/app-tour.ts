@@ -189,8 +189,8 @@ export const TOUR_CHAPTERS: readonly TourChapter[] = [
         text: `Añade las jugadas que ${BRAND_NAME} encuentra o marca tus momentos a mano. En Revisar decides qué momentos van juntos en un Short.`,
       },
       {
-        term: 'Ajustar aspecto',
-        text: 'Elige «Cámara + juego», «Cámara doble» o «Solo juego» y encuadra tu facecam.',
+        term: 'Toca tu cara',
+        text: 'Un toque sobre tu cara coloca la cámara. Si no sales en el vídeo, el Short lleva solo la partida.',
       },
       {
         term: 'Extras opcionales',

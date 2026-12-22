@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/rechedev9/cliphub/internal/cinematic"
@@ -75,7 +76,7 @@ func TestRenderKeepsThePlanLength(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if want := tc.size + "," + tc.frames + "\n"; string(probe) != want {
+		if want := tc.size + "," + tc.frames; strings.TrimSpace(string(probe)) != want {
 			t.Fatalf("%s video is %q, want %q", name, probe, want)
 		}
 	}

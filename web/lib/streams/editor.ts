@@ -9,7 +9,7 @@ export const STREAM_STEP = { cuts: 'cuts', layout: 'layout', review: 'review', r
 export type StreamStep = (typeof STREAM_STEP)[keyof typeof STREAM_STEP];
 export const STREAM_STEP_LABEL = {
   cuts: 'Elegir momentos',
-  layout: 'Ajustar aspecto',
+  layout: 'Toca tu cara',
   review: 'Revisar y exportar',
   results: 'Guardar vídeos',
 } as const satisfies Record<StreamStep, string>;
@@ -75,7 +75,7 @@ export function streamEditorSteps({
     {
       key: 'layout',
       ...workflowEntry('layout'),
-      detail: faceReady ? streamVariantLabel(plan) : 'Ajusta la cámara',
+      detail: faceReady ? streamVariantLabel(plan) : 'Toca tu cara',
       done: plan.clips.length > 0 && faceReady,
       optional: false,
       disabled: false,
@@ -134,7 +134,7 @@ export function streamFooterLabels({
   if (step === STREAM_STEP.layout) {
     return {
       count: plan.clips.length ? `${shortsWord(streamShortCount(plan))} · ${momentsFooterText(plan.clips)}` : momentsFooterText(plan.clips),
-      summary: 'En el siguiente paso puedes revisar la edición y el orden de cada momento.',
+      summary: '',
     };
   }
   return { count: shortsWord(streamShortCount(plan)), summary: streamOutputSummary(plan, stale) };
@@ -148,7 +148,7 @@ export function streamPlanBlocker(plan: StreamEditPlan): StreamBlocker | null {
 export function streamBlockerHint(plan: StreamEditPlan): string | null {
   const blocker = streamPlanBlocker(plan);
   if (blocker === 'cuts') return 'Añade un momento para continuar';
-  if (blocker === 'layout') return 'Ajusta y confirma la cámara antes de exportar';
+  if (blocker === 'layout') return 'Toca tu cara antes de exportar';
   return null;
 }
 export function streamCtaLabel({
@@ -168,10 +168,7 @@ export function streamCtaLabel({
 }): string {
   if (rendering) return streamRenderBusyLabel(queued);
   if (activeStep === 'cuts') return 'Continuar al aspecto →';
-  if (activeStep === 'layout')
-    return streamVariantNeedsFaceCrop(plan) && !plan.face_crop_reviewed
-      ? 'Confirmar cámara y continuar →'
-      : 'Revisar Shorts →';
+  if (activeStep === 'layout') return 'Revisar Shorts →';
   if (hasRender && !stale) return 'Ver vídeos terminados →';
   if (streamPlanBlocker(plan) === 'cuts') return 'Elegir momentos →';
   if (streamPlanBlocker(plan) === 'layout') return 'Ajustar cámara →';
