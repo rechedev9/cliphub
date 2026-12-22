@@ -1,0 +1,23 @@
+{
+  ", con gancho inicial": [", with an opening hook", ", с вступлением", ", com gancho inicial"],
+  "Borrador guardado en este equipo": ["Draft saved on this PC", "Черновик сохранён на этом ПК", "Rascunho salvo neste PC"],
+  "CS2 está ocupado: el vídeo entrará en cola.": ["CS2 is busy: the video will join the queue.", "CS2 занят: видео встанет в очередь.", "O CS2 está ocupado: o vídeo entrará na fila."],
+  "CS2 se abrirá a pantalla completa para grabar.": ["CS2 will open in full screen to record.", "Для записи CS2 откроется на весь экран.", "O CS2 abrirá em tela cheia para gravar."],
+  "Con efectos": ["With effects", "С эффектами", "Com efeitos"],
+  "Duración por calcular": ["Length not calculated yet", "Длительность пока не рассчитана", "Duração ainda não calculada"],
+  "Ejemplo": ["Example", "Пример", "Exemplo"],
+  "Falta un vídeo. En «Personalizar», abre «Intro, sponsor y outro» y vuelve a subir la intro, el sponsor o el outro, o desactívalo antes de crear.": ["A video is missing. In Customize, open “Intro, sponsor and outro” and upload the intro, sponsor or outro again, or turn it off before creating.", "Не хватает видео. В разделе «Настроить» откройте «Интро, спонсор и аутро» и заново загрузите интро, спонсора или аутро либо отключите его перед созданием.", "Falta um vídeo. Em Personalizar, abra “Intro, patrocínio e encerramento” e envie de novo a intro, o patrocínio ou o encerramento, ou desative antes de criar."],
+  "Faltan archivos": ["Files are missing", "Не хватает файлов", "Faltam arquivos"],
+  "Grabar con TrueView": ["Record with TrueView", "Записывать с TrueView", "Gravar com TrueView"],
+  "La partida de {0}": ["{0}'s match", "Матч игрока {0}", "A partida de {0}"],
+  "Las rondas de esta partida todavía no están listas para elegirlas.": ["The rounds of this match are not ready to be chosen yet.", "Раунды этого матча пока нельзя выбрать.", "As rodadas desta partida ainda não podem ser escolhidas."],
+  "No se pudo guardar el borrador": ["The draft could not be saved", "Не удалось сохранить черновик", "Não foi possível salvar o rascunho"],
+  "Procesamiento a 1×:": ["Processing at 1×:", "Обработка на 1×:", "Processamento em 1×:"],
+  "Rondas {0}": ["Rounds {0}", "Раунды {0}", "Rodadas {0}"],
+  "Se reutilizarán las capturas guardadas.": ["The saved captures will be reused.", "Сохранённые записи будут использованы повторно.", "As capturas salvas serão reutilizadas."],
+  "Sin efectos": ["Without effects", "Без эффектов", "Sem efeitos"],
+  "Solo las kills del jugador, una detrás de otra.": ["Only the player's kills, one after another.", "Только убийства игрока, одно за другим.", "Só os abates do jogador, um depois do outro."],
+  "Todas las rondas desde la vista del jugador.": ["Every round from the player's view.", "Все раунды глазами игрока.", "Todas as rodadas pela visão do jogador."],
+  "Un plan de cámaras de la partida.": ["A camera plan of the match.", "План камер для матча.", "Um plano de câmeras da partida."],
+  "¿Qué HUD quieres?": ["Which HUD do you want?", "Какой HUD нужен?", "Qual HUD você quer?"]
+}

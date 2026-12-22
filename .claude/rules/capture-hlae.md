@@ -3,6 +3,8 @@ paths:
   - "cmd/zv-recorder/**"
   - "internal/recording/**"
   - "internal/demostart/**"
+  - "internal/cinematic/**"
+  - "internal/cinematiccapture/**"
   - "desktop/src/hlae-*"
   - "desktop/src/runtime-tools.ts"
   - "desktop/scripts/check-hlae-latest.mjs"
@@ -21,6 +23,15 @@ Capture runs CS2 through HLAE (`zv-recorder`). The history is in `docs/incidents
 ## Short capture rate
 
 The selected capture rate belongs to the recording identity. A change between 60 and 120 FPS requires new footage, while a change in the edit alone can reuse compatible footage (TestCaptureNeededAnswersAsTheRecordTaskWould in internal/workers). Velocity ramps keep the timeline length (TestVelocityFramesAndImpactSamples in internal/editor).
+
+## Cinematic pasadas
+
+A Cinemática records the same ticks twice: `pov` and `external` (`cinematic.Pasadas`). `zv-recorder --pasada` takes the file `zv-parser cinematic` writes.
+
+- The external pasada moves the camera through HLAE's `cViewRenderSetupView` in chase mode, because in-eye mode hides the player's body. Its script fails the capture when the hook never applied or the observer left chase mode (`internal/recording/external_camera_test.go`).
+- The camera path is resolved before CS2 opens, against the demo and CS2's own map collision, so a covered camera changes side or kind in the plan and never during the capture (`internal/cinematic/external_test.go`).
+- A stored camera path belongs to one demo, window and `cinematic.RulesVersion`: raise the version when the camera maths change.
+- The simulator proves the script's logic, not the picture. A change to the camera needs one real round.
 
 ## Capture pitfalls
 
