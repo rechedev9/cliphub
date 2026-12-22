@@ -134,6 +134,7 @@ func (h *Handlers) PutStreamEditPlan(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	previous, previousErr := h.currentStreamEditPlan(j)
 	if err := h.streamRepo.SetEditPlan(r.Context(), j.ID, plan); err != nil {
 		if errors.Is(err, streamclips.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "stream job not found")
@@ -145,6 +146,9 @@ func (h *Handlers) PutStreamEditPlan(w http.ResponseWriter, r *http.Request) {
 	if err := h.writeStreamEditPlanArtifact(j.ID, plan); err != nil {
 		internalError(w, "write stream edit plan artifact", err)
 		return
+	}
+	if previousErr == nil && previous.Variant != plan.Variant {
+		h.rememberStreamLayout(plan.Variant)
 	}
 	writeJSON(w, http.StatusOK, plan)
 }
