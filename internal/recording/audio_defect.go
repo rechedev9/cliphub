@@ -24,8 +24,10 @@ func CheckCaptureAudio(ctx context.Context, ffmpegPath string, artifacts []Recor
 		return []string{"audio defect check skipped: ffmpeg not found"}
 	}
 	var clips []int
+	checked := map[string]bool{}
 	for i, artifact := range artifacts {
-		if isUsableSegmentClip(artifact) {
+		if isUsableSegmentClip(artifact) && !checked[artifact.Path] {
+			checked[artifact.Path] = true
 			clips = append(clips, i)
 		}
 	}
@@ -56,9 +58,9 @@ func checkClipAudio(ctx context.Context, ffmpegPath string, clip *RecordingArtif
 		return defects
 	}
 	var source []AudioDefect
-	for _, raw := range artifacts {
-		if raw.Role == "raw" && raw.Type == "audio" && raw.SegmentID == clip.SegmentID && raw.TakeID == clip.TakeID {
-			source = append(source, detect(AudioStageHLAE, raw.Path)...)
+	for _, pair := range segmentMediaPairs(artifacts) {
+		if pair.segmentID == clip.SegmentID && pair.takeID == clip.TakeID {
+			source = detect(AudioStageHLAE, pair.audio.Path)
 		}
 	}
 	found := slices.Clone(source)

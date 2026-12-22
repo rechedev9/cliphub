@@ -155,3 +155,79 @@ func TestCheckCaptureAudioNamesTheFirstStage(t *testing.T) {
 		t.Fatalf("warnings = %q, want %q", result.Warnings, want)
 	}
 }
+
+func TestCheckCaptureAudioComparesASharedClipWithTheTakeThatMadeIt(t *testing.T) {
+	ffmpeg, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Skip("ffmpeg not found")
+	}
+	dir := t.TempDir()
+	take := func(id string, gapAt float64) []RecordingArtifact {
+		x := testSignal(3)
+		insertGap(x, gapAt, 0.012)
+		if err := os.MkdirAll(filepath.Join(dir, id), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		audio, video := filepath.Join(dir, id, "audio.wav"), filepath.Join(dir, id, "video.mp4")
+		if err := os.WriteFile(audio, testWAV(x), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if out, err := exec.Command(ffmpeg, "-v", "error", "-f", "lavfi", "-i", "color=s=64x64:r=10:d=3", "-c:v", "mpeg4", video).CombinedOutput(); err != nil {
+			t.Fatalf("make take video: %v: %s", err, out)
+		}
+		return []RecordingArtifact{
+			{SegmentID: "seg-001", TakeID: id, Role: "raw", Type: "video", Path: video},
+			{SegmentID: "seg-001", TakeID: id, Role: "raw", Type: "audio", Path: audio},
+		}
+	}
+	raw := slices.Concat(take("take0001", 2), take("take0000", 1))
+	plan := RecordingPlan{OutputDir: dir, Segments: []RecordingSegment{{ID: "seg-001"}}}
+	artifacts := append(raw, MuxSegmentClips(context.Background(), plan, raw, ffmpeg, "")...)
+
+	if failures := CheckCaptureAudio(context.Background(), ffmpeg, artifacts); len(failures) != 0 {
+		t.Fatalf("failures = %v", failures)
+	}
+
+	want := []string{"audio defect: gap at 1.000s in take take0000 of segment seg-001, first seen in HLAE audio"}
+	if got := AudioDefectWarnings(artifacts); !slices.Equal(got, want) {
+		t.Fatalf("warnings = %q, want %q", got, want)
+	}
+}
+
+func TestDropMusicSilencesKeepsTheGapsTheMusicDoesNotExplain(t *testing.T) {
+	ffmpeg, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Skip("ffmpeg not found")
+	}
+	track := testSignal(1)
+	insertGap(track, 0.9, 0.1)
+	path := filepath.Join(t.TempDir(), "track.wav")
+	if err := os.WriteFile(path, testWAV(track), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gap := func(start, end float64) AudioDefect {
+		return AudioDefect{Kind: AudioDefectGap, Seconds: start, EndSeconds: end}
+	}
+	click := AudioDefect{Kind: AudioDefectClick, Seconds: 0.95, EndSeconds: 0.95}
+	fault := gap(1.5, 1.52)
+	for _, tc := range []struct {
+		name   string
+		filter string
+		found  []AudioDefect
+		want   []AudioDefect
+	}{
+		{"every loop of the track", "", []AudioDefect{gap(0.9, 1), click, fault, gap(1.9, 2), gap(2.9, 3)}, []AudioDefect{click, fault}},
+		{"a track that starts later", "atrim=start=0.5,asetpts=PTS-STARTPTS", []AudioDefect{gap(0.4, 0.5), gap(0.9, 1), gap(1.4, 1.5)}, []AudioDefect{gap(0.9, 1)}},
+		{"a drop before the kill", "volume='if(between(t,1.4,1.7),0,1)':eval=frame", []AudioDefect{gap(1.43, 1.68)}, []AudioDefect{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := DropMusicSilences(context.Background(), ffmpeg, MusicBed{Path: path, Filter: tc.filter}, tc.found)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Fatalf("kept = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}

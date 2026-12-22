@@ -588,6 +588,13 @@ is unknown; ClipHub has no WASAPI capture. The check reports where a fault is an
 the first stage that has it: the take's HLAE `audio.wav`, the muxed segment or
 the final video. It never holds a video back.
 
+- Attribution goes by what each video uses: a capture fault names the videos whose
+  parts come from that segment, and only those videos say that their capture
+  already had faults. A clip that several takes share is compared once, with the
+  take it was muxed from.
+- A gap in the final video is dropped when the edit made it: a hold or rhythm gap
+  between parts, or a moment where the music, decoded with the loop and filter of
+  the render, was audible just before and falls silent for the whole gap.
 - A gap is 4 to 500 ms at least 14 dB under the audio before it, with audio of
   RMS 0.01 or more abruptly on both sides. A click is a residual of a 16th order
   linear prediction above 0.05 of full scale and 16 times the 5 ms around it.
@@ -597,7 +604,8 @@ the final video. It never holds a video back.
   one-sample jump of 0.4 in 100% of the WAVs and half of the AAC copies.
 - A splice (samples dropped with no abrupt jump) is mostly not detected.
 - In 55 finished renders the only findings were gaps in two compilations, one of
-  them at every loop of its music track: a fault of the render, not of the game.
+  them at every loop of its music track. The music check above came after that
+  measurement and was tried on synthetic tracks only.
 - A recalibration needs the same two measures: clean real captures and inserted
   faults. Do not lower a threshold on synthetic audio alone.
 

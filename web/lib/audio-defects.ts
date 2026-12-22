@@ -1,4 +1,4 @@
-const CAPTURE = /^audio defect: (gap|click) at (\d+\.\d+)s in take (\S+) of segment (\S+), first seen in (HLAE audio|muxed segment)$/;
+const CAPTURE = /^audio defect: (gap|click) at (\d+\.\d+)s in take (\S+) of segment (\S+), first seen in (HLAE audio|muxed segment)(?:; in video (.+))?$/;
 const FINAL = /^audio defect: (gap|click) at (\d+\.\d+)s in video (\S+), (.+)$/;
 
 function defectName(kind: string): string {
@@ -27,4 +27,12 @@ export function describeWarning(warning: string): string {
 
 export function audioDefectLines(warnings: readonly string[]): string[] {
   return warnings.filter((warning) => CAPTURE.test(warning) || FINAL.test(warning)).map(describeWarning);
+}
+
+export function warningsOfVideo(warnings: readonly string[], video: string): string[] {
+  return warnings.filter((warning) => {
+    const capturedFor = CAPTURE.exec(warning)?.[6]?.split(', ');
+    const final = FINAL.exec(warning)?.[3];
+    return (capturedFor?.includes(video) ?? true) && (final === undefined || final === video);
+  });
 }

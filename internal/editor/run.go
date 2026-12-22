@@ -596,6 +596,7 @@ func resultFromManifest(manifest Manifest, dryRun bool) Result {
 			PromptPath:        short.PromptPath,
 			PublishPath:       short.PublishPath,
 			MusicPath:         short.MusicPath,
+			MusicFilter:       strings.TrimSuffix(phonkMusicFilter(short), ","),
 			NarrationSHA256:   short.NarrationSHA256,
 			RhythmPath:        short.RhythmPath,
 			OutputFormat:      short.OutputFormat,

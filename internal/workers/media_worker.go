@@ -1921,7 +1921,7 @@ func (w *RenderWorker) render(ctx context.Context, j job.Job, variant, musicKey 
 			result.Warnings = append(result.Warnings, "ffprobe quality metadata: "+err.Error())
 		}
 	}
-	result.Warnings = slices.Concat(extras.renderWarnings(result), renderAudioWarnings(runCtx, cfg.FFmpegPath, recordingResult, segmentIDs, result.Shorts))
+	result.Warnings = slices.Concat(extras.renderWarnings(result), renderAudioWarnings(runCtx, cfg.FFmpegPath, recordingResult, result.Shorts))
 	if err := writeJSONFile(resultPath, result); err != nil {
 		return fmt.Errorf("write fingerprinted render result: %w", err)
 	}

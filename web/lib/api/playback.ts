@@ -1,6 +1,7 @@
 import type { Video } from './types.ts';
 import type { StreamJob, StreamRenderedOutput } from './streams.ts';
 import { pinCoverRevision } from './render-revision.ts';
+import { warningsOfVideo } from '../audio-defects.ts';
 
 export const PLAYBACK_SOURCE = {
   demo: 'demo',
@@ -112,7 +113,7 @@ export function demoPlaybackItem(video: Video): MediaPlaybackItem | null {
       ? video.downloadUrl
       : `${immutableBase}/videos/${encodeURIComponent(artifactName)}`,
     review: PLAYBACK_REVIEW.ready,
-    warnings: video.warnings ?? [],
+    warnings: warningsOfVideo(video.warnings ?? [], segmentName),
   };
 }
 

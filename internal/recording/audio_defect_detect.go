@@ -44,6 +44,8 @@ type AudioDefect struct {
 	Kind    string  `json:"kind"`
 	Seconds float64 `json:"seconds"`
 	Stage   string  `json:"stage,omitempty"`
+
+	EndSeconds float64 `json:"-"`
 }
 
 type audioSpan struct {
@@ -52,27 +54,55 @@ type audioSpan struct {
 }
 
 func DetectAudioDefects(ctx context.Context, ffmpegPath, path string) ([]AudioDefect, error) {
+	var defects []AudioDefect
+	err := decodeWAV(ctx, ffmpegPath, []string{"-i", path, "-map", "0:a:0"}, func(r io.Reader) error {
+		var err error
+		defects, err = scanWAV(r)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return defects, nil
+}
+
+func decodeWAV(ctx context.Context, ffmpegPath string, input []string, scan func(io.Reader) error) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, ffmpegPath, "-hide_banner", "-nostdin", "-v", "error",
-		"-i", path, "-map", "0:a:0", "-ac", fmt.Sprint(audioChannels), "-c:a", "pcm_s16le", "-f", "wav", "-")
+	args := slices.Concat([]string{"-hide_banner", "-nostdin", "-v", "error"}, input,
+		[]string{"-ac", fmt.Sprint(audioChannels), "-c:a", "pcm_s16le", "-f", "wav", "-"})
+	cmd := exec.CommandContext(ctx, ffmpegPath, args...)
 	var log bytes.Buffer
 	cmd.Stderr = &log
 	out, err := cmd.StdoutPipe()
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if err := cmd.Start(); err != nil {
-		return nil, err
+		return err
 	}
-	defects, scanErr := scanWAV(bufio.NewReader(out))
+	scanErr := scan(bufio.NewReader(out))
 	if scanErr != nil {
 		cancel()
 	}
 	if err := cmd.Wait(); err != nil {
-		return nil, fmt.Errorf("ffmpeg audio decode: %w: %s", err, bytes.TrimSpace(log.Bytes()))
+		return fmt.Errorf("ffmpeg audio decode: %w: %s", err, bytes.TrimSpace(log.Bytes()))
 	}
-	return defects, scanErr
+	return scanErr
+}
+
+func readSamples(r io.Reader, raw []byte, window *[audioChannels][]float64) (bool, error) {
+	n, err := io.ReadFull(r, raw)
+	last := errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)
+	if err != nil && !last {
+		return false, fmt.Errorf("read decoded audio: %w", err)
+	}
+	for i := 0; i+audioChannels*2 <= n; i += audioChannels * 2 {
+		for c := range window {
+			window[c] = append(window[c], float64(int16(binary.LittleEndian.Uint16(raw[i+c*2:])))/32768)
+		}
+	}
+	return last, nil
 }
 
 func scanWAV(r io.Reader) ([]AudioDefect, error) {
@@ -86,15 +116,9 @@ func scanWAV(r io.Reader) ([]AudioDefect, error) {
 	var defects []AudioDefect
 	offset := 0
 	for {
-		n, err := io.ReadFull(r, raw)
-		last := errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)
-		if err != nil && !last {
-			return nil, fmt.Errorf("read decoded audio: %w", err)
-		}
-		for i := 0; i+audioChannels*2 <= n; i += audioChannels * 2 {
-			for c := range window {
-				window[c] = append(window[c], float64(int16(binary.LittleEndian.Uint16(raw[i+c*2:])))/32768)
-			}
+		last, err := readSamples(r, raw, &window)
+		if err != nil {
+			return nil, err
 		}
 		from := 0
 		if offset > 0 {
@@ -108,6 +132,7 @@ func scanWAV(r io.Reader) ([]AudioDefect, error) {
 			at := int(math.Round(defect.Seconds * float64(rate)))
 			if at >= from && at < to {
 				defect.Seconds += float64(offset) / float64(rate)
+				defect.EndSeconds += float64(offset) / float64(rate)
 				defects = append(defects, defect)
 			}
 		}
@@ -158,7 +183,7 @@ func windowDefects(window [audioChannels][]float64, rate int) []AudioDefect {
 	gaps := findGaps(window, rate)
 	var defects []AudioDefect
 	for _, gap := range gaps {
-		defects = append(defects, AudioDefect{Kind: AudioDefectGap, Seconds: float64(gap.start) / float64(rate)})
+		defects = append(defects, AudioDefect{Kind: AudioDefectGap, Seconds: float64(gap.start) / float64(rate), EndSeconds: float64(gap.end) / float64(rate)})
 	}
 	var clicks []int
 	for c := range window {
@@ -171,7 +196,7 @@ func windowDefects(window [audioChannels][]float64, rate int) []AudioDefect {
 	for _, at := range clicks {
 		inGap := slices.ContainsFunc(gaps, func(g audioSpan) bool { return at >= g.start-halo && at <= g.end+halo })
 		if !inGap && at-previous >= merge {
-			defects = append(defects, AudioDefect{Kind: AudioDefectClick, Seconds: float64(at) / float64(rate)})
+			defects = append(defects, AudioDefect{Kind: AudioDefectClick, Seconds: float64(at) / float64(rate), EndSeconds: float64(at) / float64(rate)})
 			previous = at
 		}
 	}
@@ -179,7 +204,7 @@ func windowDefects(window [audioChannels][]float64, rate int) []AudioDefect {
 	return defects
 }
 
-func findGaps(window [audioChannels][]float64, rate int) []audioSpan {
+func envelope(window [audioChannels][]float64, rate int) []float64 {
 	width := int(gapEnvelopeSeconds * float64(rate))
 	if width == 0 {
 		return nil
@@ -194,6 +219,12 @@ func findGaps(window [audioChannels][]float64, rate int) []audioSpan {
 		}
 		power[i] = sum / float64(width*audioChannels)
 	}
+	return power
+}
+
+func findGaps(window [audioChannels][]float64, rate int) []audioSpan {
+	width := int(gapEnvelopeSeconds * float64(rate))
+	power := envelope(window, rate)
 	edge := func(from int) float64 {
 		var sum float64
 		for _, p := range power[from : from+gapEdgeWindows] {

@@ -158,8 +158,9 @@ There is no event stream; the UI polls.
   when `wait_for_job` reports non-fatal capture warnings (e.g. a brief frozen frame stretch).
 - Audio dropouts and clicks never hold a video back. `recording_warnings` carries one `audio defect:`
   line per fault with the take, the second and the first stage that has it (`HLAE audio` or `muxed
-  segment`); `list_videos` returns them, with the faults of the `final video`, in `audio_defects`.
-  Studio shows the same lines in the video player.
+  segment`); `list_videos` returns them in `audio_defects`, each followed by the videos that use that
+  capture, with the faults of the `final video`. Silences the edit makes on purpose are left out.
+  Studio shows each video its own lines in the video player.
 - Library demos have their own states (`queued`, `parsing`, `ready`, `failed`): `wait_for_demo`.
 - In a host with MCP Apps, the tools that start or follow a long job show the progress view
   `ui://cliphub/job-progress`: a bar with the Spanish stage ("Montando corte 17 de 18"), the

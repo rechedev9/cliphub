@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { audioDefectLines, describeWarning } from './audio-defects.ts';
+import { audioDefectLines, describeWarning, warningsOfVideo } from './audio-defects.ts';
 
 test('an audio defect warning names the take, the second and the first stage in Spanish', () => {
   assert.equal(
@@ -28,4 +28,21 @@ test('other render warnings pass through unchanged and stay out of the audio lis
     audioDefectLines(['frozen frame at 00:12.400', 'audio defect: click at 1.000s in video seg-001, first seen in final video']),
     ['Clic de audio en el segundo 1.000 del vídeo seg-001. Aparece primero en el vídeo final.'],
   );
+});
+
+test('a capture defect that names its videos reads the same in Spanish', () => {
+  assert.equal(
+    describeWarning('audio defect: gap at 4.210s in take take0002 of segment seg-003, first seen in HLAE audio; in video hook-none, hook-text'),
+    'Corte de audio en el segundo 4.210 de la toma take0002 (seg-003). Ya estaba en el audio que grabó HLAE.',
+  );
+});
+
+test('each video of a render only shows its own audio defects', () => {
+  const shared = 'frozen frame at 00:12.400';
+  const captureOfFirst = 'audio defect: gap at 1.000s in take take0000 of segment seg-001, first seen in HLAE audio; in video seg-001';
+  const captureOfBoth = 'audio defect: click at 3.000s in take take0002 of segment seg-003, first seen in muxed segment; in video seg-001, seg-002';
+  const finalOfSecond = 'audio defect: gap at 2.000s in video seg-002, first seen in final video';
+  const warnings = [shared, captureOfFirst, captureOfBoth, finalOfSecond];
+  assert.deepEqual(warningsOfVideo(warnings, 'seg-001'), [shared, captureOfFirst, captureOfBoth]);
+  assert.deepEqual(warningsOfVideo(warnings, 'seg-002'), [shared, captureOfBoth, finalOfSecond]);
 });
