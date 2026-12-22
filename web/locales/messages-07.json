@@ -1,4 +1,9 @@
 {
+  "1 jugada del calentamiento fuera.": ["1 warmup play left out.", "Исключён 1 момент из разминки.", "1 jogada do aquecimento ficou de fora."],
+  "Esta búsqueda no ha mirado el calentamiento. Vuelve a buscar las jugadas.": ["This search did not check for warmup. Search for the plays again.", "Этот поиск не проверял разминку. Найдите моменты заново.", "Esta pesquisa não verificou o aquecimento. Pesquise as jogadas novamente."],
+  "Ignorar calentamiento": ["Ignore warmup", "Пропускать разминку", "Ignorar aquecimento"],
+  "Las jugadas del calentamiento salen en la lista.": ["Warmup plays are listed.", "Моменты из разминки есть в списке.", "As jogadas do aquecimento aparecem na lista."],
+  "No se ha dejado fuera ninguna jugada.": ["No plays were left out.", "Ни один момент не исключён.", "Nenhuma jogada ficou de fora."],
   "transcripción": ["transcription", "расшифровка", "transcrição"],
   "tus {0}": ["your {0}", "ваши {0}", "seus {0}"],
   "título generado": ["Generated title", "Сгенерированный заголовок", "Título gerado"],
@@ -100,6 +105,7 @@
   "{0} granadas en {1} rondas": ["{0} grenades in {1} rounds", "{0} гранат в {1} раундах", "{0} granadas em {1} rodadas"],
   "{0} jugadas": ["{0} plays", "Моментов: {0}", "{0} jogadas"],
   "{0} jugadas archivadas no se muestran.": ["{0} archived plays are not shown.", "{0} архивированных моментов не отображается.", "{0} jogadas arquivadas não são mostradas."],
+  "{0} jugadas del calentamiento fuera.": ["{0} warmup plays left out.", "Исключено моментов из разминки: {0}.", "{0} jogadas do aquecimento ficaram de fora."],
   "{0} jugadas repetidas.": ["{0} repeated plays.", "{0} повторных моментов.", "{0} jogadas repetidas."],
   "{0} jugadas · Rondas {1}": ["{0} plays · Rounds {1}", "{0} моментов · Раунды {1}", "{0} jogadas · Rodadas {1}"],
   "{0} la de la ronda {1}": ["{0} wins round {1}", "{0} - раунд {1}", "{0} vence a rodada {1}"],

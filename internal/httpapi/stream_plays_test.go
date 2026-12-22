@@ -72,6 +72,10 @@ func TestStreamPlaysFindTheHighlightedKillAndSummarizeIt(t *testing.T) {
 		t.Fatalf("kill at %.2fs, want about 1s", got)
 	}
 
+	if !scan.WarmupChecked || scan.Plays[0].Warmup {
+		t.Fatalf("warmup checked = %v, warmup = %v; want the match play checked and kept", scan.WarmupChecked, scan.Plays[0].Warmup)
+	}
+
 	requestSummary(t, router, http.MethodPost, id)
 	summary := requestSummary(t, router, http.MethodGet, id)
 	for summary.Status == playScanRunning && time.Now().Before(deadline) {

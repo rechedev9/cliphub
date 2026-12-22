@@ -33,6 +33,7 @@ type fakeStream struct {
 	putQuery    string
 	renderBody  string
 	summaryBody string
+	warmupPlay  string
 }
 
 func (f *fakeStream) connect(t *testing.T) *mcp.ClientSession {
@@ -51,10 +52,10 @@ func (f *fakeStream) connect(t *testing.T) *mcp.ClientSession {
 			_, _ = w.Write([]byte(`{"status":"idle","progress":0,"plays":[]}`))
 			return
 		}
-		_, _ = w.Write([]byte(`{"status":"done","progress":1,"plays":[
+		_, _ = w.Write([]byte(strings.Replace(`{"status":"done","progress":1,"warmup_checked":true,"plays":[
 			{"id":"play-001","label":"Doble","start_seconds":100,"end_seconds":112,"kill_seconds":[104,106],"score":40},
 			{"id":"play-002","label":"Ace","start_seconds":900,"end_seconds":930,"kill_seconds":[905,910,915,920,925],"score":95},
-			{"id":"play-003","label":"Baja","start_seconds":50,"end_seconds":58,"kill_seconds":[54],"score":40}]}`))
+			{"id":"play-003","label":"Baja","start_seconds":50,"end_seconds":58,"kill_seconds":[54],"score":40}]}`, `"id":"`+f.warmupPlay+`",`, `"id":"`+f.warmupPlay+`","warmup":true,`, 1)))
 	})
 	mux.HandleFunc("POST /api/stream-jobs/"+testStreamID+"/plays", func(w http.ResponseWriter, _ *http.Request) {
 		f.mu.Lock()

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Crosshair, Mic, SlidersHorizontal } from 'lucide-react';
 import {
@@ -18,6 +18,7 @@ import { createSlotPool } from '@/lib/streams/slot-pool';
 import { playNumbers } from '@/lib/streams/timeline';
 import { isVoiceOnly, orderPlays, playMoment, rankPlays, type PlayOrder } from '@/lib/streams/plays';
 import { MOMENTS_KEY } from '@/lib/streams/moments-keys';
+import { withoutWarmup } from '@/lib/streams/warmup';
 import { STUDIO_POLL_INTERVALS } from '@/lib/studio-query/activity';
 import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import { useStartStreamPlayScanMutation } from '@/lib/studio-query/use-streams';
@@ -25,6 +26,7 @@ import { useStudioActivity } from '@/components/providers/studio-activity-provid
 import { cn } from '@/lib/utils';
 import { Kbd } from '@/components/streams/kbd';
 import { useSeen } from '@/components/streams/use-seen';
+import { useIgnoreWarmup, WarmupSwitch } from '@/components/streams/warmup-switch';
 import { Badge } from '@/components/ds/badge';
 import { Button } from '@/components/ds/button';
 import { ProgressBar } from '@/components/ds/progress-bar';
@@ -300,6 +302,7 @@ export function StreamDetectedPlays({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const voiceSynced = useRef(false);
   const autoStarted = useRef(false);
+  const [ignoreWarmup, setIgnoreWarmup] = useIgnoreWarmup();
 
   const playsQuery = useQuery<StreamPlayScan>({
     queryKey: studioQueryKeys.streams.plays(jobId),
@@ -344,10 +347,11 @@ export function StreamDetectedPlays({
     start();
   });
 
-  const shownPlays = scan?.status === 'done' ? scan.plays : NO_PLAYS;
+  const foundPlays = scan?.status === 'done' ? scan.plays : NO_PLAYS;
+  const { plays: shownPlays, leftOut } = useMemo(() => withoutWarmup(foundPlays, ignoreWarmup), [foundPlays, ignoreWarmup]);
   useEffect(() => onPlaysShown(shownPlays), [shownPlays, onPlaysShown]);
 
-  const ranked = orderPlays(scan?.plays ?? [], order);
+  const ranked = orderPlays(shownPlays, order);
   const numbers = playNumbers(ranked);
   const tops = topPlayIds(ranked);
   const open = bulkAddPlays(clips, rankPlays(ranked));
@@ -413,7 +417,22 @@ export function StreamDetectedPlays({
         </div>
       ) : null}
 
-      {scan?.status === 'done' && ranked.length === 0 ? (
+      {scan?.status === 'done' && foundPlays.length > 0 ? (
+        <WarmupSwitch
+          ignore={ignoreWarmup}
+          leftOut={leftOut}
+          checked={scan.warmup_checked === true}
+          disabled={disabled}
+          onChange={setIgnoreWarmup}
+        />
+      ) : null}
+      {scan?.status === 'done' && ignoreWarmup && scan.warmup_checked !== true && foundPlays.length > 0 ? (
+        <Button variant="secondary" size="sm" disabled={disabled || startScanMutation.isPending} onClick={start}>
+          Volver a buscar
+        </Button>
+      ) : null}
+
+      {scan?.status === 'done' && foundPlays.length === 0 ? (
         <p className="text-xs text-(--sp-ink-2)">
           No hemos detectado kills en la kill feed (debe verse arriba a la derecha) ni picos de voz. Puedes marcar tus momentos a mano con «Marcar momento aquí».
         </p>

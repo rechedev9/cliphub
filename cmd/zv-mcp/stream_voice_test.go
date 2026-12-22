@@ -18,20 +18,43 @@ func TestDescribePlayScanListsVoicePeaksAndKeepsMarkedOnesPastTheLimit(t *testin
 		},
 		Voice: &tuiclient.StreamVoiceScan{Enabled: true, Sensitivity: 3, Status: "done", Peaks: 2, Mix: true},
 	}
-	out := describePlayScan(scan, 1)
+	out := describePlayScan(scan, 1, false)
 	if out.Total != 4 || len(out.Plays) != 3 || out.Plays[1].PlayID != "voice-001" || out.Plays[2].PlayID != "voice-002" {
 		t.Fatalf("plays = %+v, want the best play and both marked shouts past the limit of 1", out.Plays)
 	}
 	if out.Plays[0].PlayID != "play-001" || !out.Plays[0].VoicePeak || !strings.Contains(out.Plays[0].Note, "raised the score") {
 		t.Fatalf("best play = %+v", out.Plays[0])
 	}
-	out = describePlayScan(scan, 4)
+	out = describePlayScan(scan, 4, false)
 	voice := out.Plays[1]
 	if voice.PlayID != "voice-001" || voice.Kind != "voice_peak" || !voice.Marked || voice.Kills != 0 || !strings.Contains(voice.Note, "no kill") {
 		t.Fatalf("marked peak = %+v", voice)
 	}
 	if !strings.Contains(out.Voice, "2 voice peaks at sensitivity 3") || !strings.Contains(out.Voice, "game mix") {
 		t.Fatalf("voice = %q", out.Voice)
+	}
+}
+
+func TestDescribePlayScanIgnoresWarmup(t *testing.T) {
+	scan := tuiclient.StreamPlayScan{
+		Status: playScanDone, WarmupChecked: true,
+		Plays: []tuiclient.StreamPlay{
+			{ID: "play-001", Kind: "kill", KillSeconds: []float64{10}, Score: 20, EndSeconds: 13, Warmup: true},
+			{ID: "voice-001", Kind: "voice_peak", Marked: true, Score: 30, Warmup: true},
+			{ID: "play-002", Kind: "kill", KillSeconds: []float64{90}, Score: 20, StartSeconds: 84, EndSeconds: 93},
+		},
+	}
+	on := describePlayScan(scan, 20, true)
+	if on.Total != 1 || on.LeftOut != 2 || len(on.Plays) != 1 || on.Plays[0].PlayID != "play-002" || on.Duration != 9 {
+		t.Fatalf("ignoring warmup = %+v, want only play-002 and 2 left out", on)
+	}
+	off := describePlayScan(scan, 20, false)
+	if off.Total != 3 || off.LeftOut != 0 || !off.Plays[0].Warmup {
+		t.Fatalf("listing warmup = %+v, want all 3 back", off)
+	}
+	scan.WarmupChecked = false
+	if note := describePlayScan(scan, 20, true).Note; !strings.Contains(note, "rescan") {
+		t.Fatalf("note = %q, want it to ask for a rescan", note)
 	}
 }
 

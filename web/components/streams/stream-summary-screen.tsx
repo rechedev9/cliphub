@@ -67,7 +67,7 @@ function SummaryPlays({ jobId, title }: { jobId: string; title?: string }): Reac
   });
 
   if (scan?.status === 'done' && scan.plays.length > 0) {
-    return <StreamSummaryCard jobId={jobId} title={title} plays={scan.plays} />;
+    return <StreamSummaryCard jobId={jobId} title={title} plays={scan.plays} warmupChecked={scan.warmup_checked === true} />;
   }
 
   let inspectorContent: ReactNode;

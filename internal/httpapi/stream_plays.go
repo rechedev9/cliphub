@@ -32,7 +32,8 @@ type streamPlayScan struct {
 	Error     string          `json:"error,omitempty"`
 	ScannedAt *time.Time      `json:"scanned_at,omitempty"`
 	// Voice is what the voice peak scan did; absent on a scan from before it existed.
-	Voice *voiceScan `json:"voice,omitempty"`
+	Voice         *voiceScan `json:"voice,omitempty"`
+	WarmupChecked bool       `json:"warmup_checked,omitempty"`
 }
 
 // Voice scan outcomes.
@@ -261,7 +262,11 @@ func (h *Handlers) runStreamPlayScan(run streamPlayScanRun) {
 	if plays == nil {
 		plays = []vodplays.Play{}
 	}
-	done := streamPlayScan{Status: playScanDone, Progress: 1, Plays: plays, ScannedAt: &now, Voice: &voice.scan}
+	warmupErr := vodplays.MarkWarmup(context.Background(), vodplays.WarmupOptions{FFmpeg: h.streamFFmpeg, Input: source}, plays)
+	if warmupErr != nil {
+		log.Printf("httpapi: stream %s warmup check: %v", id, warmupErr)
+	}
+	done := streamPlayScan{Status: playScanDone, Progress: 1, Plays: plays, ScannedAt: &now, Voice: &voice.scan, WarmupChecked: warmupErr == nil}
 	if err := h.writeStreamPlays(id, done); err != nil {
 		log.Printf("httpapi: stream %s write plays: %v", id, err)
 		h.playScans.set(id, streamPlayScan{Status: playScanFailed, Plays: []vodplays.Play{}, Error: "No pudimos guardar las jugadas encontradas."})

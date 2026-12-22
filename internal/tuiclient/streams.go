@@ -110,6 +110,7 @@ type StreamPlay struct {
 	VoiceSeconds []float64 `json:"voice_seconds,omitempty"`
 	VoiceDB      float64   `json:"voice_db,omitempty"`
 	Marked       bool      `json:"marked,omitempty"`
+	Warmup       bool      `json:"warmup,omitempty"`
 }
 
 // StreamVoiceScan is what the voice peak scan did (internal/httpapi voiceScan).
@@ -134,7 +135,8 @@ type StreamPlayScan struct {
 	Plays    []StreamPlay `json:"plays"`
 	Error    string       `json:"error,omitempty"`
 	// Voice is absent on a scan saved before voice peaks.
-	Voice *StreamVoiceScan `json:"voice,omitempty"`
+	Voice         *StreamVoiceScan `json:"voice,omitempty"`
+	WarmupChecked bool             `json:"warmup_checked,omitempty"`
 }
 
 // StreamSummary mirrors GET /api/stream-jobs/{id}/summary: the 16:9 video of every play.

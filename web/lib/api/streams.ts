@@ -221,6 +221,7 @@ export type StreamPlay = {
   voice_db?: number;
   /** A shout loud enough to be on purpose. */
   marked?: boolean;
+  warmup?: boolean;
 };
 
 /** The voice peak settings of a scan; sensitivity runs from 1 (only big shouts) to 5. */
@@ -241,6 +242,7 @@ export type StreamPlayScan = {
   error?: string;
   /** Absent on a scan saved before voice peaks. */
   voice?: StreamVoiceScan;
+  warmup_checked?: boolean;
 };
 
 export type StreamSummary = {
