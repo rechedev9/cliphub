@@ -4,6 +4,7 @@
   "Ignorar calentamiento": ["Ignore warmup", "Пропускать разминку", "Ignorar aquecimento"],
   "Las jugadas del calentamiento salen en la lista.": ["Warmup plays are listed.", "Моменты из разминки есть в списке.", "As jogadas do aquecimento aparecem na lista."],
   "No se ha dejado fuera ninguna jugada.": ["No plays were left out.", "Ни один момент не исключён.", "Nenhuma jogada ficou de fora."],
+  "Horizontal 16:9": ["Landscape 16:9", "Горизонтально 16:9", "Horizontal 16:9"],
   "transcripción": ["transcription", "расшифровка", "transcrição"],
   "tus {0}": ["your {0}", "ваши {0}", "seus {0}"],
   "título generado": ["Generated title", "Сгенерированный заголовок", "Título gerado"],

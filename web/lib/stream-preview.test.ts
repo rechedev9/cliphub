@@ -5,6 +5,7 @@ import {
   clampStreamerBannerPosition,
   keyDropPreviewSourceSeconds,
   resolveStreamerBannerPosition,
+  STREAM_PREVIEW_LAYOUTS,
   STREAMER_BANNER_MAX_POSITION,
   STREAMER_BANNER_MIN_POSITION,
 } from './stream-preview.ts';
@@ -49,4 +50,9 @@ test('the affiliate label shrinks with its length and never grows past the short
   assert.equal(affiliateLabelFontSize('CODE: ZACKCSGO'), '3.68cqw');
   assert.equal(affiliateLabelFontSize('CODIGO: ZACKCSGO'), '3.22cqw');
   assert.equal(affiliateLabelFontSize(''), '4.60cqw');
+});
+
+test('a stored 16:9 plan has a preview layout and a banner position', () => {
+  assert.deepEqual(STREAM_PREVIEW_LAYOUTS['streamer-landscape-16x9'], { gameplay: { width: 1920, height: 1080 } });
+  assert.equal(resolveStreamerBannerPosition('streamer-landscape-16x9'), 0.94);
 });

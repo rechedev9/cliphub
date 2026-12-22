@@ -34,6 +34,7 @@ type fakeStream struct {
 	renderBody  string
 	summaryBody string
 	warmupPlay  string
+	importBody  string
 }
 
 func (f *fakeStream) connect(t *testing.T) *mcp.ClientSession {
@@ -93,6 +94,14 @@ func (f *fakeStream) connect(t *testing.T) *mcp.ClientSession {
 		f.mu.Unlock()
 		w.WriteHeader(http.StatusAccepted)
 		_, _ = w.Write([]byte(`{"id":"` + testStreamID + `","variant":"` + r.PathValue("variant") + `","status":"queued"}`))
+	})
+	mux.HandleFunc("POST /api/stream-jobs", func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		f.mu.Lock()
+		f.importBody = string(body)
+		f.mu.Unlock()
+		w.WriteHeader(http.StatusAccepted)
+		_, _ = w.Write([]byte(`{"id":"` + testStreamID + `","status":"acquiring"}`))
 	})
 	mux.HandleFunc("GET /api/songs", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"songs":[{"id":"song-7","title":"Siete"},{"id":"song-8","title":"Ocho"}]}`))
@@ -244,6 +253,24 @@ func TestRenderStreamRefusesUncheckedFacecamAndEmptyPlans(t *testing.T) {
 	toolFails(t, cs, "render_stream", map[string]any{"id": testStreamID, "variant": "streamer-landscape-16x9", "play_ids": []string{"play-009"}}, "not a play of this stream")
 	toolFails(t, cs, "render_stream", map[string]any{"id": testStreamID, "variant": "square"}, "unknown variant")
 	toolFails(t, cs, "render_stream", map[string]any{"id": testStreamID, "play_ids": []string{"../x"}}, "must come from find_stream_plays")
+}
+
+func TestImportStreamSendsTheNamedLayout(t *testing.T) {
+	const link = "https://www.twitch.tv/videos/2920321742"
+	for variant, want := range map[string]string{
+		"streamer-fullframe-nocam": `{"source_url":"` + link + `","variant":"streamer-fullframe-nocam"}`,
+		"":                         `{"source_url":"` + link + `"}`,
+	} {
+		f := &fakeStream{}
+		var out streamOut
+		callTool(t, f.connect(t), "import_stream", map[string]any{"url": link, "variant": variant}, &out)
+		f.mu.Lock()
+		got := strings.TrimSpace(f.importBody)
+		f.mu.Unlock()
+		if got != want {
+			t.Errorf("variant %q: body = %s, want %s", variant, got, want)
+		}
+	}
 }
 
 func TestCheckStreamImport(t *testing.T) {
