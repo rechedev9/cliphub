@@ -87,6 +87,10 @@ func FullDemoFactsKey(id uuid.UUID) string {
 	return path.Join(JobPrefix(id), "full-demo", "facts.json")
 }
 
+func CinematicExternalKey(id uuid.UUID, round int) string {
+	return path.Join(JobPrefix(id), "cinematic", fmt.Sprintf("external-r%02d.json", round))
+}
+
 func FullDemoPlanKey(id, planID uuid.UUID) string {
 	return path.Join(JobPrefix(id), "full-demo", "plans", planID.String()+".json")
 }

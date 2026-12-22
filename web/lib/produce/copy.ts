@@ -48,8 +48,7 @@ export const PRODUCE_READY_HINT = `Todo preparado. Al crear, ${BRAND_NAME} graba
 /** The long-form flow is "demo completa" everywhere the user reads it; "Full Demo" stays internal. */
 export const PRODUCE_FULL_TITLE = 'Prepara tu demo completa';
 export const PRODUCE_FULL_DRAFT_RESTORED = 'Configuración recuperada de tu última visita.';
-export const PRODUCE_FULL_CTA = 'Crear demo completa';
-export const PRODUCE_FULL_QUEUE_CTA = 'Poner demo completa en cola';
+export const PRODUCE_FULL_CTA = 'Crear vídeo';
 
 /** A poll tick failed while the partida is already on screen: warn, keep the content. */
 export const PRODUCE_POLL_ERROR = 'No se pudo actualizar esta partida. Seguimos mostrando los últimos datos cargados.';
