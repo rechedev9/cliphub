@@ -49,6 +49,7 @@ type importStreamIn struct {
 	Path  string `json:"path,omitempty" jsonschema:"absolute path of a local .mp4 recording of the stream; set url or path"`
 	Title string `json:"title,omitempty" jsonschema:"optional name for the stream in Studio"`
 	Kind  string `json:"kind,omitempty" jsonschema:"vod for a full broadcast or clip for a short clip; empty lets Studio tell from the link"`
+	Variant string `json:"variant,omitempty" jsonschema:"layout name from list_stream_variants for this stream; empty starts it with the last layout the user chose"`
 }
 
 type streamVariantOut struct {
@@ -115,11 +116,13 @@ func registerStreamTools(server *mcp.Server, s *studio) {
 
 	mcp.AddTool(server, &mcp.Tool{Name: "import_stream",
 		Description: "Add a stream to Studio from a Twitch, Kick or YouTube link (VOD or clip) or a local .mp4 recording. " +
-			"A link is downloaded first; follow with wait_for_stream until it is ready, then find_stream_plays."},
+			"A link is downloaded first; follow with wait_for_stream until it is ready, then find_stream_plays. " +
+			"Without variant the stream starts with the layout the user chose last."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in importStreamIn) (*mcp.CallToolResult, streamOut, error) {
 			if err := checkStreamImport(in); err != nil {
 				return nil, streamOut{}, err
 			}
+			opts := tuiclient.StreamImport{Title: in.Title, Kind: in.Kind, Variant: in.Variant}
 			var (
 				res tuiclient.StreamCreateResponse
 				err error
@@ -129,13 +132,13 @@ func registerStreamTools(server *mcp.Server, s *studio) {
 				if cerr != nil {
 					return nil, streamOut{}, toolError(cerr)
 				}
-				res, err = c.CreateStreamJobFromURL(ctx, in.URL, in.Title, in.Kind)
+				res, err = c.CreateStreamJobFromURL(ctx, in.URL, opts)
 			} else {
 				c, cerr := s.uploadClient(ctx)
 				if cerr != nil {
 					return nil, streamOut{}, toolError(cerr)
 				}
-				res, err = c.CreateStreamJobUpload(ctx, in.Path, in.Title)
+				res, err = c.CreateStreamJobUpload(ctx, in.Path, opts)
 			}
 			if err != nil {
 				return nil, streamOut{}, toolError(err)
