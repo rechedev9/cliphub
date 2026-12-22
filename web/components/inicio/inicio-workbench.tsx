@@ -123,6 +123,7 @@ export function InicioWorkbench(): ReactElement {
   const runDemoScan = useCallback(
     async (files: File[], targetFormat: ProduceFormat | null): Promise<void> => {
       setError(null);
+      setPendingMatch(null);
       setBusyLabel(`Extrayendo ${files[0]?.name ?? 'demo'}…`);
       const expanded = await expandDemoUploads(files).catch(() => ({
         ok: false as const,
@@ -338,6 +339,9 @@ export function InicioWorkbench(): ReactElement {
           <MatchDoors
             selected={pendingMatch.source === 'demo' ? pendingMatch.selectedFormat : null}
             onSelect={handleSelectFormat}
+            dragPayloadKind={dragPayloadKind}
+            busy={busy}
+            onDropFiles={handleFilesForTarget}
           />
         ) : (
           <CreationDoors dragPayloadKind={dragPayloadKind} busy={busy} onDropFiles={handleFilesForTarget} />

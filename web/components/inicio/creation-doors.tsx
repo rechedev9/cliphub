@@ -93,7 +93,7 @@ function DoorSample({ id, playing }: { readonly id: PortalTarget; readonly playi
   const path = SAMPLE_PATH[id];
   return (
     <>
-      <img src={`${path}.webp`} alt="" decoding="async" className="absolute inset-0 size-full object-cover" />
+      <img src={`${path}.webp`} alt="" draggable={false} decoding="async" className="absolute inset-0 size-full object-cover" />
       {playing ? (
         <video
           src={`${path}.webm`}
@@ -118,7 +118,7 @@ function DoorArtwork({ id, playing }: { readonly id: PortalTarget; readonly play
   return (
     <span className="sp-door-stream">
       <span className="sp-door-tape">
-        <img src="/inicio/cinta.webp" alt="" decoding="async" className="size-full object-cover" />
+        <img src="/inicio/cinta.webp" alt="" draggable={false} decoding="async" className="size-full object-cover" />
         <span className="sp-door-mark" />
         <span className="sp-door-mark" />
         <span className="sp-door-mark" />
@@ -223,15 +223,17 @@ function DropDoor({
   );
 }
 
+type DoorDropProps = {
+  readonly dragPayloadKind: DragPayloadKind | null;
+  readonly busy: boolean;
+  readonly onDropFiles: (target: PortalTarget, files: File[]) => void;
+};
+
 export function CreationDoors({
   dragPayloadKind,
   busy,
   onDropFiles,
-}: {
-  readonly dragPayloadKind: DragPayloadKind | null;
-  readonly busy: boolean;
-  readonly onDropFiles: (target: PortalTarget, files: File[]) => void;
-}): ReactElement {
+}: DoorDropProps): ReactElement {
   const { playing, handlersFor } = useDoorAttention();
   return (
     <section aria-label="Formatos de creación" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -251,7 +253,10 @@ export function CreationDoors({
 export function MatchDoors({
   selected,
   onSelect,
-}: {
+  dragPayloadKind,
+  busy,
+  onDropFiles,
+}: DoorDropProps & {
   readonly selected: ProduceFormat | null;
   readonly onSelect: (format: ProduceFormat) => void;
 }): ReactElement {
@@ -259,17 +264,19 @@ export function MatchDoors({
   return (
     <section aria-label="Formatos de creación" className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       {MATCH_DOORS.map((door) => (
-        <div key={door.id} data-door={door.id} className="sp-door-slot">
-          <button
-            type="button"
-            aria-pressed={selected === door.id}
-            onClick={() => onSelect(door.id)}
-            className={DOOR_CLASS}
-            {...handlersFor(door.id)}
-          >
-            <DoorFace door={door} playing={playing === door.id} dropping={false} />
-          </button>
-        </div>
+        <DropDoor key={door.id} door={door} dragPayloadKind={dragPayloadKind} busy={busy} onDropFiles={onDropFiles}>
+          {(dropping) => (
+            <button
+              type="button"
+              aria-pressed={selected === door.id}
+              onClick={() => onSelect(door.id)}
+              className={DOOR_CLASS}
+              {...handlersFor(door.id)}
+            >
+              <DoorFace door={door} playing={playing === door.id} dropping={dropping} />
+            </button>
+          )}
+        </DropDoor>
       ))}
     </section>
   );

@@ -44,6 +44,8 @@
   "Los vídeos MP4 se importan en Clips de stream.": ["MP4 videos are imported in Stream clips.", "Видео MP4 импортируются в «Клипы со стримов».", "Os vídeos MP4 são importados em Clipes de transmissão."],
   "No se detectaron archivos para importar.": ["No files to import were detected.", "Файлы для импорта не обнаружены.", "Nenhum arquivo para importar foi detectado."],
   "No se encontró ninguna demo .dem válida.": ["No valid .dem demo was found.", "Подходящая демка .dem не найдена.", "Nenhuma demo .dem válida foi encontrada."],
+  "No se pudieron consultar las partidas de FACEIT. Inténtalo de nuevo más tarde.": ["FACEIT matches could not be checked. Try again later.", "Не удалось проверить матчи FACEIT. Повторите попытку позже.", "Não foi possível consultar as partidas da FACEIT. Tente de novo mais tarde."],
+  "No se pudieron consultar tus partidas de Steam. Inténtalo de nuevo más tarde.": ["Your Steam matches could not be checked. Try again later.", "Не удалось проверить ваши матчи Steam. Повторите попытку позже.", "Não foi possível consultar suas partidas da Steam. Tente de novo mais tarde."],
   "No se pudo analizar la demo importada.": ["The imported demo could not be analyzed.", "Не удалось проанализировать импортированную демку.", "Não foi possível analisar a demo importada."],
   "No se pudo buscar partidas nuevas en este momento.": ["New matches could not be checked right now.", "Сейчас не удалось проверить новые матчи.", "Não foi possível buscar novas partidas agora."],
   "No se pudo cancelar este trabajo.": ["This job could not be canceled.", "Не удалось отменить эту задачу.", "Não foi possível cancelar este trabalho."],

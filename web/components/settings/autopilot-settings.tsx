@@ -153,11 +153,7 @@ export function AutopilotSettings(): ReactNode {
             No se pudo buscar partidas nuevas en este momento.
           </p>
         ) : null}
-        {scanNow.isSuccess ? (
-          <p role="status" className="text-xs text-(--sp-ink-2)">
-            Búsqueda terminada. Las partidas nuevas aparecen en Inicio.
-          </p>
-        ) : null}
+        {scanNow.isSuccess ? <ScanResult warnings={scanNow.data.warnings} /> : null}
 
         {startupSection}
 
@@ -168,6 +164,26 @@ export function AutopilotSettings(): ReactNode {
         ) : null}
       </div>
     </SettingsSection>
+  );
+}
+
+function ScanResult({ warnings }: { readonly warnings: readonly string[] }): ReactNode {
+  if (warnings.length === 0) {
+    return (
+      <p role="status" className="text-xs text-(--sp-ink-2)">
+        Búsqueda terminada. Las partidas nuevas aparecen en Inicio.
+      </p>
+    );
+  }
+  return (
+    <div role="alert" className="text-xs text-(--sp-danger)">
+      {warnings.some((warning) => warning.startsWith('steam')) ? (
+        <p>No se pudieron consultar tus partidas de Steam. Inténtalo de nuevo más tarde.</p>
+      ) : null}
+      {warnings.some((warning) => warning.startsWith('faceit')) ? (
+        <p>No se pudieron consultar las partidas de FACEIT. Inténtalo de nuevo más tarde.</p>
+      ) : null}
+    </div>
   );
 }
 
