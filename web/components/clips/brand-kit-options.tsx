@@ -5,10 +5,10 @@ import type { ReactNode } from 'react';
 import { BRAND_CORNER_LABELS, bannerWindowLabel, type BrandKit } from '@/lib/brand-kit';
 import type { EditConfig } from '@/lib/api/types';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { BrandKitPanel, useBrandKit } from './brand-kit-editor';
+import { BrandKitPanel, useBrandKit, type BrandKitDraftState } from './brand-kit-editor';
 
 /** The Short's brand switches and the editor of the saved kit they copy. */
-export function BrandKitOptions({ value, onChange, disabled = false }: { value: EditConfig; onChange: (next: EditConfig) => void; disabled?: boolean }): ReactNode {
+export function BrandKitOptions({ value, onChange, disabled = false, draftState }: { value: EditConfig; onChange: (next: EditConfig) => void; disabled?: boolean; draftState?: BrandKitDraftState }): ReactNode {
   const { kit, error, setKit } = useBrandKit();
   const watermark = kit?.logo
     ? `Tu logo en la esquina ${BRAND_CORNER_LABELS[kit.watermark_corner].toLowerCase()} al ${Math.round(kit.watermark_opacity * 100)} %.`
@@ -46,7 +46,7 @@ export function BrandKitOptions({ value, onChange, disabled = false }: { value: 
           <p className="text-body-sm text-fg-3">El vídeo usa el kit tal como esté al crearlo: cambiarlo después no altera los vídeos ya hechos.</p>
         </>
       ) : null}
-      <BrandKitPanel kit={kit} error={error} onSaved={setKit} disabled={disabled} />
+      <BrandKitPanel kit={kit} error={error} onSaved={setKit} disabled={disabled} draftState={draftState} />
     </div>
   );
 }

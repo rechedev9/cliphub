@@ -394,30 +394,3 @@ function resolveBrandPart<T>(enabled: boolean, fromKit: T | undefined, fallback:
   if (!enabled) return undefined;
   return fromKit ?? fallback;
 }
-
-export function shortOverlaysSummary(edit: EditConfig): string {
-  const parts: string[] = [];
-  if (edit.killCounter) parts.push('Kill counter');
-  if (edit.verticalHud && edit.format === 'short-9x16' && !edit.deathReel) parts.push('HUD vertical');
-  if ((edit.centeredKillfeed || edit.verticalHud) && edit.format === 'short-9x16' && !edit.deathReel) parts.push('Kill feed centrada');
-  if (edit.radar) parts.push('Radar');
-  if ((edit.hookVariants?.length ?? 0) >= 2) parts.push(`Gancho A/B (${edit.hookVariants?.length})`);
-  else if (edit.hook === 'best_kill') parts.push('Gancho mejor kill');
-  else if (edit.hook === 'text' || edit.hookText) parts.push('Título');
-  if (edit.intro || edit.outro) parts.push('Apertura / cierre');
-  if (edit.playBadges) parts.push('Insignias');
-  if (edit.winProbability) parts.push('Prob. de victoria');
-  if (edit.playerLabels) parts.push('Nombres y vida');
-  if (edit.grenadeTrails) parts.push('Estelas de granadas');
-  if (edit.endCard && edit.format === 'short-9x16') parts.push('Carta de jugador');
-  else if (edit.statsCard && edit.format === 'short-9x16') parts.push('Estadísticas');
-  if (edit.capture120Fps) parts.push('120 FPS');
-  if (edit.impactSound && edit.format === 'short-9x16' && !edit.deathReel) parts.push('Sonido de impacto');
-  if (edit.victimReplay) parts.push('Repetición');
-  if (edit.brandWatermark) parts.push('Marca de agua');
-  if (edit.brandBanner && !edit.keyDropStyle) parts.push('Sponsor');
-  if (edit.subscribeBanner) parts.push('Like y suscripción');
-  if (edit.keyDropStyle) parts.push('Afiliado');
-  if (edit.overlayLanguage === 'en') parts.push('Textos en inglés');
-  return parts.length > 0 ? parts.join(' + ') : 'Solo efectos';
-}
