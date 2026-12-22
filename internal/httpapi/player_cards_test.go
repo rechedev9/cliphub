@@ -32,6 +32,9 @@ import (
 const cardOverlayRendererFlag = "--cliphub-render-overlay"
 
 func TestMain(m *testing.M) {
+	if release := os.Getenv(blockingFFmpegEnv); release != "" {
+		blockUntilReleased(release)
+	}
 	if i := slices.Index(os.Args, cardOverlayRendererFlag); i >= 0 && i+1 < len(os.Args) {
 		if err := fakeHTTPAPIOverlayRender(os.Args[i+1]); err != nil {
 			fmt.Fprintln(os.Stderr, err)

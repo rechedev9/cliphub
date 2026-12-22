@@ -19,6 +19,17 @@ export function DataFolderSettings(): ReactNode {
     body = (
       <div role="status" aria-label="Midiendo la carpeta de datos" className="h-20 w-full animate-pulse rounded-[var(--sp-radius-card)] bg-(--sp-surface-elevated)" />
     );
+  } else if (query.isError && !data) {
+    body = (
+      <Surface level="z1" radius="card" className="flex flex-col items-start gap-2 px-4 py-3">
+        <p role="alert" className="text-[13px] text-(--sp-danger)">
+          {query.error.message}
+        </p>
+        <Button type="button" variant="secondary" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>
+          Reintentar
+        </Button>
+      </Surface>
+    );
   } else if (!data) {
     body = (
       <Surface level="z1" radius="card" className="px-4 py-3 text-[13px] text-(--sp-ink-2)">

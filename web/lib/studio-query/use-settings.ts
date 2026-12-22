@@ -28,7 +28,7 @@ import {
   getDesktopSettingsBridge,
   dataFolderError,
   parseAssistantAccess,
-  parseDataFolder,
+  readDataFolder,
   parseStartupSettings,
   type StudioAppInfo,
   type StudioAssistantAccess,
@@ -287,9 +287,10 @@ export function useDesktopDataFolder() {
     queryKey: studioQueryKeys.settings.desktopDataFolder,
     queryFn: async () => {
       if (!bridge?.getDataFolder) return null;
-      return parseDataFolder(await bridge.getDataFolder());
+      return readDataFolder(await bridge.getDataFolder());
     },
     enabled: isDesktop() && bridge?.getDataFolder !== undefined,
+    retry: false,
   });
 }
 

@@ -4,7 +4,7 @@ import { DataFolderController, type DataFolderQuestion } from './data-folder-con
 import { formatBytes, type DataPaths, type MoveProgress } from './data-folder.ts';
 import { PRODUCT_NAME } from './product-name.ts';
 import { findStrayWorkers } from './studio-jobs.ts';
-import { readMoveBlocker, type OrchestratorTarget } from './studio-work.ts';
+import { markLibraryMove, readMoveBlocker, type OrchestratorTarget } from './studio-work.ts';
 
 export interface DataFolderDesktopOptions {
   paths: DataPaths;
@@ -54,13 +54,19 @@ export function createDataFolderDesktop(options: DataFolderDesktopOptions): Data
     },
     resumeServices: options.resumeServices,
     progress: (progress: MoveProgress) => {
-      const percent = progress.totalBytes === 0 ? 100 : Math.floor(progress.doneBytes * 100 / progress.totalBytes);
+      const percent = progress.totalBytes === 0 ? 100 : Math.min(100, Math.floor(progress.doneBytes * 100 / progress.totalBytes));
       const label = progress.phase === 'copy' ? options.copy.moving : options.copy.verifying;
       const text = `${label} ${percent} % (${formatBytes(progress.totalBytes / 2)})`;
-      options.window()?.setProgressBar(percent < 100 ? percent / 100 : -1);
+      options.window()?.setProgressBar(percent / 100);
       if (text === shown) return;
       shown = text;
       options.status(text);
+    },
+    moveStarted: () => markLibraryMove(true),
+    moveFinished: () => {
+      markLibraryMove(false);
+      shown = '';
+      options.window()?.setProgressBar(-1);
     },
     log: options.log,
   });

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -30,22 +31,22 @@ type storageFileIndex struct {
 }
 
 // startScan launches a PC demo scan unless one is running.
-func (idx *storageFileIndex) startScan(dataDir string) {
+func (idx *storageFileIndex) startScan(excluded []string) {
 	idx.mu.Lock()
 	defer idx.mu.Unlock()
-	idx.startScanLocked(dataDir)
+	idx.startScanLocked(excluded)
 }
 
-func (idx *storageFileIndex) startScanLocked(dataDir string) {
+func (idx *storageFileIndex) startScanLocked(excluded []string) {
 	if idx.scanning {
 		return
 	}
 	idx.scanning = true
-	go idx.runScan(diskfiles.Roots(), dataDir)
+	go idx.runScan(diskfiles.Roots(), excluded)
 }
 
-func (idx *storageFileIndex) runScan(roots []string, dataDir string) {
-	demos := diskfiles.ScanDemos(roots, []string{dataDir})
+func (idx *storageFileIndex) runScan(roots, excluded []string) {
+	demos := diskfiles.ScanDemos(roots, excluded)
 	idx.mu.Lock()
 	defer idx.mu.Unlock()
 	idx.demos = demos
@@ -84,7 +85,7 @@ func (h *Handlers) ListStorageFiles(w http.ResponseWriter, r *http.Request) {
 	idx.mu.Lock()
 	defer idx.mu.Unlock()
 	if idx.scannedAt.IsZero() {
-		idx.startScanLocked(dataDir)
+		idx.startScanLocked(h.demoScanExclusions(dataDir))
 	}
 	demos := append([]diskfiles.File{}, idx.demos...)
 	listed := map[string]diskfiles.File{}
@@ -113,7 +114,7 @@ func (h *Handlers) ScanStorageFiles(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	h.storageFiles.startScan(dataDir)
+	h.storageFiles.startScan(h.demoScanExclusions(dataDir))
 	w.WriteHeader(http.StatusAccepted)
 }
 
@@ -197,6 +198,33 @@ func (h *Handlers) listedStorageFile(w http.ResponseWriter, r *http.Request) (di
 		return diskfiles.File{}, false
 	}
 	return file, true
+}
+
+func (h *Handlers) demoScanExclusions(dataDir string) []string {
+	excluded := []string{dataDir}
+	resolver, ok := h.storage.(storagePathResolver)
+	if !ok {
+		return excluded
+	}
+	jobs, err := resolver.ResolvePath("jobs")
+	if err != nil {
+		return excluded
+	}
+	body, err := os.ReadFile(filepath.Join(filepath.Dir(filepath.Dir(jobs)), "data-location.json"))
+	if err != nil {
+		return excluded
+	}
+	var location struct {
+		Original string `json:"original"`
+	}
+	if err := json.Unmarshal(body, &location); err != nil {
+		log.Printf("httpapi: read the data location: %v", err)
+		return excluded
+	}
+	if location.Original != "" {
+		excluded = append(excluded, location.Original)
+	}
+	return excluded
 }
 
 func (h *Handlers) storageDataDir(w http.ResponseWriter) (string, bool) {

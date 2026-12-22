@@ -79,7 +79,7 @@ import { PRODUCT_NAME } from './product-name';
 import { handleStartupSettingsAction } from './startup-settings';
 import { createAutopilotDesktopRuntime, type AutopilotDesktopRuntime } from './autopilot-desktop';
 import { createDataFolderDesktop } from './data-folder-desktop';
-import { checkDataFolder, dataFolderPaths } from './data-folder';
+import { checkDataFolder, dataFolderPaths, originalLibrary } from './data-folder';
 
 delete process.env.XAI_API_KEY;
 
@@ -287,6 +287,7 @@ const allowedInternalUrls = new Set<string>();
 const RETRY_URL = 'https://retry.cliphub.invalid/';
 const CLOSE_ORPHANS_URL = 'https://close-orphans.cliphub.invalid/';
 const CHOOSE_DATA_URL = 'https://choose-data.cliphub.invalid/';
+const ORIGINAL_DATA_URL = 'https://original-data.cliphub.invalid/';
 
 const windowFile = path.join(app.getPath('userData'), 'window.json');
 
@@ -346,9 +347,9 @@ function createWindow(): BrowserWindow {
       retryBoot();
       return;
     }
-    if (url === CHOOSE_DATA_URL) {
+    if (url === CHOOSE_DATA_URL || url === ORIGINAL_DATA_URL) {
       event.preventDefault();
-      void dataFolder.chooseForMissingDisk().then((linked) => linked && retryBoot());
+      void (url === CHOOSE_DATA_URL ? dataFolder.chooseForMissingDisk() : dataFolder.useOriginalForMissingDisk()).then((linked) => linked && retryBoot());
       return;
     }
     if (url === CLOSE_ORPHANS_URL) {
@@ -408,13 +409,13 @@ function setLoadingStatus(text: string): void {
 }
 
 /** Renders the fatal-error screen as a data: URL, so it never depends on the servers that just failed or died. */
-function showErrorScreen(err: unknown, screen: { title?: string; hint?: string; offerCloseOrphans?: boolean; chooseFolderUrl?: string } = {}): void {
+function showErrorScreen(err: unknown, screen: { title?: string; hint?: string; offerCloseOrphans?: boolean; chooseFolderUrl?: string; originalUrl?: string } = {}): void {
   loadingScreenShowing = false;
   const win = aliveWindow();
   if (win === null) return;
   const html = bootErrorScreenHtml({
     language, title: screen.title || copy.title, message: err, logFile, logTail: logTail(), retryUrl: RETRY_URL, closeOrphansUrl: CLOSE_ORPHANS_URL,
-    offerCloseOrphans: screen.offerCloseOrphans ?? false, chooseFolderUrl: screen.chooseFolderUrl, hint: screen.hint || copy.hint });
+    offerCloseOrphans: screen.offerCloseOrphans ?? false, chooseFolderUrl: screen.chooseFolderUrl, originalUrl: screen.originalUrl, hint: screen.hint || copy.hint });
   const url = 'data:text/html;charset=utf-8,' + encodeURIComponent(html);
   // Only the error screen currently on display is a trusted navigation
   // target; drop whatever the previous error screen (if any) allowed.
@@ -533,7 +534,8 @@ async function runBootAttempt(attempt: BootAttempt): Promise<void> {
   if (missing !== null) {
     activeBootAttempt = null;
     logLine(`[data] the data folder is not available: ${missing}\n`);
-    showErrorScreen(missing, { title: copy.dataMissing, hint: copy.dataHint, chooseFolderUrl: CHOOSE_DATA_URL });
+    const originalUrl = originalLibrary(dataPaths) === null ? undefined : ORIGINAL_DATA_URL;
+    showErrorScreen(missing, { title: copy.dataMissing, hint: copy.dataHint, chooseFolderUrl: CHOOSE_DATA_URL, originalUrl });
     return;
   }
 

@@ -131,6 +131,13 @@ export function parseDataFolder(value: unknown): StudioDataFolder | null {
   };
 }
 
+export function readDataFolder(value: unknown): StudioDataFolder {
+  const folder = parseDataFolder(value);
+  if (folder !== null) return folder;
+  if (isRecord(value) && typeof value.error === 'string' && value.error !== '') throw new Error(value.error);
+  throw new Error('No se pudo leer la carpeta de datos.');
+}
+
 export function dataFolderError(value: unknown): string | null {
   if (isRecord(value) && value.ok === true) return null;
   if (isRecord(value) && typeof value.error === 'string' && value.error !== '') return value.error;

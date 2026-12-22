@@ -37,6 +37,8 @@ function fixture(t: { after(run: () => void): void }, overrides: Partial<DataFol
     pauseServices: async () => { events.push('pause'); },
     resumeServices: () => { events.push('resume'); },
     progress: () => {},
+    moveStarted: () => { events.push('start'); },
+    moveFinished: () => { events.push('finish'); },
     log: () => {},
     ...overrides,
   };
@@ -62,7 +64,7 @@ test('stops the services, moves, restarts them and deletes the original only aft
   assert.equal(app.controller.moving(), true);
   await app.settled;
 
-  assert.deepEqual(app.events, ['pause', 'resume', 'Biblioteca movida']);
+  assert.deepEqual(app.events, ['start', 'pause', 'finish', 'resume', 'Biblioteca movida']);
   assert.equal(currentDataFolder(app.dataDir), app.disk);
   const original = readDataLocation(app.host.paths.locationFile).original ?? '';
   answer = false;
@@ -78,7 +80,7 @@ test('a failed move restarts Studio on the original folder and says so', async (
   await app.controller.choose();
   await app.settled;
 
-  assert.deepEqual(app.events, ['resume', 'No se ha podido mover la biblioteca']);
+  assert.deepEqual(app.events, ['start', 'finish', 'resume', 'No se ha podido mover la biblioteca']);
   assert.equal(currentDataFolder(app.dataDir), app.dataDir);
   assert.equal(app.controller.moving(), false);
 });
@@ -97,4 +99,24 @@ test('choosing a folder for a missing disk takes a library, and an empty one onl
   answer = true;
   assert.equal(await app.controller.chooseForMissingDisk(), true);
   assert.equal(currentDataFolder(app.dataDir), app.disk);
+});
+
+test('a missing disk can be replaced by the original copy after a yes, and a network folder is refused', async (t) => {
+  let answer = false;
+  let picked = '\\\\server\\share';
+  const app = fixture(t, { confirm: async () => answer, pickFolder: async () => picked });
+  assert.equal(await app.controller.chooseForMissingDisk(), false);
+  assert.deepEqual(app.events, ['No se ha podido usar esa carpeta']);
+  answer = true;
+  picked = app.disk;
+  await app.controller.choose();
+  while (app.controller.moving()) await new Promise((resolve) => setTimeout(resolve, 10));
+  fs.renameSync(app.disk, `${app.disk}-unplugged`);
+
+  answer = false;
+  assert.equal(await app.controller.useOriginalForMissingDisk(), false);
+  assert.equal(currentDataFolder(app.dataDir), app.disk);
+  answer = true;
+  assert.equal(await app.controller.useOriginalForMissingDisk(), true);
+  assert.equal(fs.readFileSync(path.join(app.dataDir, 'jobs.db'), 'utf8'), 'database');
 });

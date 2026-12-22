@@ -55,7 +55,7 @@ func (h *Handlers) GetCapabilities(w http.ResponseWriter, _ *http.Request) {
 			"tools":         resolveTools(c.StreamTools),
 		},
 		"faceit":  map[string]any{"enabled": c.FaceitEnabled},
-		"workers": map[string]any{"orphan_risk": orphanRisk(c.OrphanRisk), "busy": c.Activity.busy()},
+		"workers": map[string]any{"orphan_risk": orphanRisk(c.OrphanRisk), "busy": h.busyKinds()},
 		"steam": map[string]any{
 			"enabled":           h.gcConfigured(),
 			"gcConfigured":      h.gcConfigured(),

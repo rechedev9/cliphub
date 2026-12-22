@@ -52,7 +52,7 @@ func TestStorageFilesListThenDeleteOnlyListedFiles(t *testing.T) {
 
 	h := NewHandlers(newFakeRepo(), store, &fakeQueue{})
 	h.storageFiles.scanning = true
-	h.storageFiles.runScan([]string{pcRoot}, dataDir)
+	h.storageFiles.runScan([]string{pcRoot}, []string{dataDir})
 	router := chi.NewRouter()
 	router.Get("/api/storage/files", h.ListStorageFiles)
 	router.Post("/api/storage/files/delete", h.DeleteStorageFile)

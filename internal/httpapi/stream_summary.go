@@ -136,7 +136,11 @@ func (h *Handlers) StartStreamSummary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if h.summaries.startIfIdle(j.ID, playIDs(plays)) {
-		go h.runStreamSummary(j.ID, source, plays, j.Probe.AudioCodec != "")
+		done := h.capabilities.Activity.begin("render")
+		go func() {
+			defer done()
+			h.runStreamSummary(j.ID, source, plays, j.Probe.AudioCodec != "")
+		}()
 	}
 	summary, _ := h.summaries.get(j.ID)
 	writeJSON(w, http.StatusAccepted, summary)

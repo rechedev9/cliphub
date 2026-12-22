@@ -25,6 +25,8 @@ Do not loosen the guard or the cookie to make a test or the browser pane work. D
 
 `ZV_DATA_DIR` is always `<userData>/data`. Ajustes, Carpeta de datos, moves the library by turning that path into a junction to the chosen folder (`desktop/src/data-folder.ts`), so stored absolute paths keep working: never hand a process the junction's target as its data folder. A walk that starts at the data root resolves it first (`storage.FollowLink`), because Go does not walk into a junction. Tests: `desktop/src/data-folder.test.ts`, `TestStorageListsStudioFilesOfALinkedDataFolder`, `TestInterruptedWritesAreRemovedThroughALinkedDataFolder`.
 
+User data is at stake there: a folder is checked before the old link goes, and the original copy is deleted only while the library it was copied to is in use. A move copies the data folder from under Studio, so work that runs outside the job queue counts itself in `httpapi.Activity` (`TestStreamScanAndSummaryCountAsBusyWhileTheyRun`, `TestDemoVoiceAndTranscriptionCountAsBusyWhileTheyRun`).
+
 ## Landing
 
 `landing/` is a public site, separate from the installed app. Baseline Widely available features need no fallback. A newer feature needs feature detection and a fallback of at most 20 lines, with no new dependency.

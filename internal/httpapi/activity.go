@@ -23,11 +23,18 @@ func (a *Activity) track(kind string) func(http.Handler) http.Handler {
 			return next
 		}
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			a.add(kind, 1)
-			defer a.add(kind, -1)
+			defer a.begin(kind)()
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+func (a *Activity) begin(kind string) func() {
+	if a == nil {
+		return func() {}
+	}
+	a.add(kind, 1)
+	return func() { a.add(kind, -1) }
 }
 
 func (a *Activity) add(kind string, delta int) {
@@ -53,4 +60,12 @@ func (a *Activity) busy() []string {
 	a.mu.Unlock()
 	slices.Sort(kinds)
 	return slices.Compact(kinds)
+}
+
+func (h *Handlers) busyKinds() []string {
+	kinds := h.capabilities.Activity.busy()
+	if h.voice != nil && h.voice.deps.Plugin.Dir != "" && h.voice.deps.Plugin.Dir.Unfinished() {
+		kinds = append(kinds, "voice_recording")
+	}
+	return kinds
 }

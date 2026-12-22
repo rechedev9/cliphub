@@ -1,12 +1,18 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { PRODUCT_NAME } from './product-name.ts';
 
 const PARTIAL_MARKER = '.cliphub-move-incomplete';
 const DATABASE_FILE = 'jobs.db';
 export const NEW_FOLDER_NAME = PRODUCT_NAME;
-const SKIPPED_ROOT_ENTRIES = new Set(['tmp', '.cliphub.lock', PARTIAL_MARKER]);
+const LIBRARY_ID_FILE = '.cliphub-library-id';
+const UNCOPIED_ROOT_ENTRIES = ['tmp', '.cliphub.lock', LIBRARY_ID_FILE];
+const SKIPPED_ROOT_ENTRIES = new Set([...UNCOPIED_ROOT_ENTRIES, PARTIAL_MARKER]);
+const BLOCKED_CODES = new Set(['EBUSY', 'EPERM', 'EACCES']);
+const BLOCKED_RETRIES = 20;
+const BLOCKED_RETRY_MS = 250;
 const CHUNK_BYTES = 4 * 1024 * 1024;
 const FREE_SPACE_MARGIN_BYTES = 1024 ** 3;
 
@@ -20,6 +26,17 @@ export interface DataLocation {
   folder: string | null;
   original: string | null;
   switching: boolean;
+  previousOriginal?: string | null;
+}
+
+interface CopiedLibrary {
+  id: string;
+  database: string;
+}
+
+interface Manifest {
+  library: CopiedLibrary;
+  files: CopiedFile[];
 }
 
 export interface CopiedFile {
@@ -71,6 +88,7 @@ export function readDataLocation(locationFile: string): DataLocation {
       folder: textOrNull(Reflect.get(parsed, 'folder')),
       original: textOrNull(Reflect.get(parsed, 'original')),
       switching: Reflect.get(parsed, 'switching') === true,
+      previousOriginal: textOrNull(Reflect.get(parsed, 'previousOriginal')),
     };
   } catch (error) {
     if (errorCode(error) === 'ENOENT') return noLocation();
@@ -79,22 +97,23 @@ export function readDataLocation(locationFile: string): DataLocation {
 }
 
 export function currentDataFolder(dataDir: string): string {
-  if (!isLink(dataDir)) return dataDir;
-  const target = fs.readlinkSync(dataDir).replace(/^\\\\\?\\/, '');
-  return path.resolve(path.dirname(dataDir), target);
+  return isLink(dataDir) ? linkTarget(dataDir) ?? dataDir : dataDir;
 }
 
 export function checkDataFolder(paths: DataPaths): { missing: string | null } {
   recoverInterruptedSwitch(paths);
   const location = readDataLocation(paths.locationFile);
   if (isLink(paths.dataDir)) {
-    const target = currentDataFolder(paths.dataDir);
-    return { missing: hasLibrary(target) ? null : target };
+    if (hasLibrary(paths.dataDir)) return { missing: null };
+    return { missing: linkTarget(paths.dataDir) ?? location.folder ?? paths.dataDir };
   }
   if (location.folder === null) return { missing: null };
   if (isAbsentOrEmpty(paths.dataDir)) {
-    if (!hasLibrary(location.folder)) return { missing: location.folder };
-    linkDataFolder(paths, location.folder);
+    try {
+      linkDataFolder(paths, location.folder);
+    } catch {
+      return { missing: location.folder };
+    }
     return { missing: null };
   }
   writeLocation(paths, { ...location, folder: null });
@@ -106,9 +125,19 @@ export function libraryFolderIn(chosen: string): string | null {
 }
 
 export function linkDataFolder(paths: DataPaths, target: string): void {
+  assertUsableFolder(paths, target);
+  if (!hasLibrary(target)) throw new Error(`${target} no contiene una biblioteca de Studio.`);
+  const previous = isLink(paths.dataDir) ? linkTarget(paths.dataDir) : null;
   removeDataEntry(paths.dataDir);
   fs.mkdirSync(path.dirname(paths.dataDir), { recursive: true });
-  fs.symlinkSync(target, paths.dataDir, 'junction');
+  try {
+    fs.symlinkSync(target, paths.dataDir, 'junction');
+    if (!hasLibrary(paths.dataDir)) throw new Error(`Studio no puede abrir la biblioteca de ${target}. Elige un disco de este PC.`);
+  } catch (error) {
+    removeDataEntry(paths.dataDir);
+    if (previous !== null) fs.symlinkSync(previous, paths.dataDir, 'junction');
+    throw error;
+  }
   const location = readDataLocation(paths.locationFile);
   const original = location.original !== null && fs.existsSync(location.original) && sameFolder(location.original, target)
     ? null
@@ -117,18 +146,45 @@ export function linkDataFolder(paths: DataPaths, target: string): void {
 }
 
 export function startEmptyLibrary(paths: DataPaths, target: string): void {
+  assertUsableFolder(paths, target);
   if (!isAbsentOrEmpty(target)) throw new Error(`${target} ya tiene archivos. Elige una carpeta vacía.`);
   fs.mkdirSync(target, { recursive: true });
   fs.writeFileSync(path.join(target, DATABASE_FILE), '', { flag: 'wx' });
   linkDataFolder(paths, target);
 }
 
-export async function folderBytes(folder: string): Promise<number> {
+export function originalLibrary(paths: DataPaths): string | null {
+  const { original } = readDataLocation(paths.locationFile);
+  return original !== null && hasLibrary(original) ? original : null;
+}
+
+export function useOriginalCopy(paths: DataPaths): void {
+  const original = originalLibrary(paths);
+  if (original === null) throw new Error('No queda ninguna copia original.');
+  if (path.dirname(original) === path.dirname(paths.dataDir)) {
+    removeDataEntry(paths.dataDir);
+    fs.renameSync(original, paths.dataDir);
+    writeLocation(paths, { folder: null, original: null, switching: false });
+  } else {
+    linkDataFolder(paths, original);
+  }
+  fs.rmSync(paths.manifestFile, { force: true });
+}
+
+export function assertUsableFolder(paths: DataPaths, folder: string): void {
+  assertLocalFolder(folder);
+  const existing = nearestExisting(path.resolve(folder));
+  assertWritable(existing);
+  assertLinkable(paths, existing);
+}
+
+export async function folderBytes(folder: string, skippedRootEntries: ReadonlySet<string> = new Set()): Promise<number> {
   const seen = new Set<string>();
   let total = 0;
   const pending = [folder];
   for (let dir = pending.pop(); dir !== undefined; dir = pending.pop()) {
     for (const entry of await fs.promises.readdir(dir, { withFileTypes: true }).catch(ignoreMissing)) {
+      if (dir === folder && skippedRootEntries.has(entry.name)) continue;
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) pending.push(full);
       if (!entry.isFile()) continue;
@@ -144,7 +200,7 @@ export async function folderBytes(folder: string): Promise<number> {
 export async function planMove(options: PlanOptions): Promise<MovePlan> {
   const { paths } = options;
   const chosen = path.resolve(options.chosen);
-  if (chosen.startsWith('\\\\')) throw new Error('Elige una carpeta de un disco de este PC, no de una red.');
+  assertLocalFolder(chosen);
   const source = currentDataFolder(paths.dataDir);
   const target = isAbsentOrEmpty(chosen) || isPartialCopy(chosen) ? chosen : path.join(chosen, NEW_FOLDER_NAME);
   for (const folder of [source, paths.dataDir, ...options.forbidden]) {
@@ -154,13 +210,13 @@ export async function planMove(options: PlanOptions): Promise<MovePlan> {
   if (!isAbsentOrEmpty(target) && !isPartialCopy(target)) {
     throw new Error(`${target} ya tiene archivos. Elige una carpeta vacía.`);
   }
-  const existing = nearestExisting(target);
-  assertWritable(existing);
-  assertLinkable(paths, existing);
-  const bytes = await folderBytes(source);
-  const freeBytes = (options.freeBytes ?? diskFreeBytes)(existing);
-  if (freeBytes < bytes + FREE_SPACE_MARGIN_BYTES) {
-    throw new Error(`No hay espacio libre suficiente: hacen falta ${formatBytes(bytes + FREE_SPACE_MARGIN_BYTES)} y quedan ${formatBytes(freeBytes)}.`);
+  assertUsableFolder(paths, target);
+  const bytes = await folderBytes(source, SKIPPED_ROOT_ENTRIES);
+  const freeBytes = (options.freeBytes ?? diskFreeBytes)(nearestExisting(target));
+  const alreadyThere = isPartialCopy(target) ? await folderBytes(target, SKIPPED_ROOT_ENTRIES) : 0;
+  const neededBytes = Math.max(bytes - alreadyThere, 0) + FREE_SPACE_MARGIN_BYTES;
+  if (freeBytes < neededBytes) {
+    throw new Error(`No hay espacio libre suficiente: hacen falta ${formatBytes(neededBytes)} y quedan ${formatBytes(freeBytes)}.`);
   }
   return { source, target, bytes, freeBytes };
 }
@@ -168,7 +224,6 @@ export async function planMove(options: PlanOptions): Promise<MovePlan> {
 export async function copyLibrary(options: CopyOptions): Promise<CopiedFile[]> {
   const { source, target, bytes } = options.plan;
   const created = !fs.existsSync(target);
-  if (!created) emptyPartialCopy(target);
   if (!isAbsentOrEmpty(target) && !isPartialCopy(target)) throw new Error(`${target} ya tiene archivos. Elige una carpeta vacía.`);
   fs.mkdirSync(target, { recursive: true });
   fs.writeFileSync(path.join(target, PARTIAL_MARKER), '');
@@ -182,20 +237,28 @@ export async function copyLibrary(options: CopyOptions): Promise<CopiedFile[]> {
   }
 }
 
-export function switchDataFolder(paths: DataPaths, plan: MovePlan, copied: readonly CopiedFile[]): void {
+export async function switchDataFolder(paths: DataPaths, plan: MovePlan, copied: readonly CopiedFile[]): Promise<void> {
   const wasLink = isLink(paths.dataDir);
   const original = wasLink ? plan.source : unusedSibling(paths.dataDir);
-  writeJson(paths.manifestFile, copied);
-  writeLocation(paths, { folder: plan.target, original, switching: true });
+  const previousOriginal = readDataLocation(paths.locationFile).original;
+  const manifest: Manifest = { library: stampLibrary(plan.target), files: [...copied] };
+  writeJson(nextManifestFile(paths), manifest);
+  writeLocation(paths, { folder: plan.target, original, switching: true, previousOriginal });
   try {
     if (wasLink) fs.unlinkSync(paths.dataDir);
-    else fs.renameSync(paths.dataDir, original);
+    else await retryWhileBlocked(() => fs.renameSync(paths.dataDir, original));
     fs.symlinkSync(plan.target, paths.dataDir, 'junction');
+    fs.statSync(path.join(paths.dataDir, DATABASE_FILE));
     fs.rmSync(path.join(plan.target, PARTIAL_MARKER), { force: true });
   } catch (error) {
     rollBackSwitch(paths, readDataLocation(paths.locationFile));
-    throw error;
+    throw new Error(
+      `No se ha podido cambiar a la carpeta nueva (${errorCode(error) ?? String(error)}): puede que otro programa tenga abierto algo de la carpeta de datos. `
+      + `La copia verificada se conserva en ${plan.target}. Cierra ese programa y vuelve a elegir esa carpeta: Studio la comprueba y la reutiliza.`,
+      { cause: error },
+    );
   }
+  fs.renameSync(nextManifestFile(paths), paths.manifestFile);
   writeLocation(paths, { folder: plan.target, original, switching: false });
 }
 
@@ -210,9 +273,12 @@ export function deleteOriginalCopy(paths: DataPaths): DeletedOriginal {
     if (isLink(original) || sameFolder(original, paths.dataDir) || isWithin(original, currentDataFolder(paths.dataDir))) {
       throw new Error('La copia original coincide con la carpeta actual; no se borra.');
     }
-    for (const copied of readManifest(paths.manifestFile)) removeIfUnchanged(original, copied);
-    fs.rmSync(path.join(original, 'tmp'), { recursive: true, force: true });
-    fs.rmSync(path.join(original, '.cliphub.lock'), { force: true });
+    const manifest = readManifest(paths.manifestFile);
+    if (!isCopiedLibrary(paths.dataDir, manifest.library)) {
+      throw new Error(`La biblioteca en uso no es la que se copió desde ${original}; no se borra, porque puede ser la única copia.`);
+    }
+    for (const copied of manifest.files) removeIfUnchanged(original, copied);
+    for (const name of UNCOPIED_ROOT_ENTRIES) fs.rmSync(path.join(original, name), { recursive: true, force: true });
   }
   const leftFiles = removeEmptyFolders(original);
   writeLocation(paths, { ...location, original: null });
@@ -249,18 +315,27 @@ async function copyAndVerify(options: CopyOptions, run: CopyRun): Promise<Copied
     doneBytes += bytes;
     options.onProgress({ phase, doneBytes, totalBytes: run.totalBytes });
   };
+  removeExtras(run.target, new Set(entries.map((entry) => entry.file)), new Set(folders));
   for (const folder of folders) fs.mkdirSync(path.join(run.target, folder), { recursive: true });
   for (const entry of entries) {
     options.signal.throwIfAborted();
+    const from = path.join(run.source, entry.file);
     const destination = path.join(run.target, entry.file);
     const linked = first.get(entry.identity);
-    if (linked !== undefined && tryHardLink(path.join(run.target, linked), destination)) continue;
-    const digest = await copyFile({
-      from: path.join(run.source, entry.file), to: destination, signal: options.signal,
-      onBytes: (bytes) => advance('copy', bytes),
-    });
+    if (linked !== undefined) {
+      const existing = path.join(run.target, linked);
+      if (fs.existsSync(destination) && sameFolder(existing, destination)) continue;
+      fs.rmSync(destination, { force: true });
+      if (tryHardLink(existing, destination)) continue;
+    }
+    if (await isSameContent({ from, to: destination, size: entry.size, signal: options.signal })) {
+      advance('copy', entry.size);
+      advance('verify', entry.size);
+    } else {
+      fs.rmSync(destination, { force: true });
+      digests.set(entry.file, await copyFile({ from, to: destination, signal: options.signal, onBytes: (bytes) => advance('copy', bytes) }));
+    }
     await fs.promises.utimes(destination, entry.mtime, entry.mtime);
-    digests.set(entry.file, digest);
     first.set(entry.identity, entry.file);
   }
   options.afterCopy?.();
@@ -300,6 +375,33 @@ function listLibrary(source: string): { entries: CopyEntry[]; folders: string[] 
   };
   walk('');
   return { entries, folders };
+}
+
+interface SameContentOptions {
+  from: string;
+  to: string;
+  size: number;
+  signal: AbortSignal;
+}
+
+async function isSameContent({ from, to, size, signal }: SameContentOptions): Promise<boolean> {
+  const info = fs.statSync(to, { throwIfNoEntry: false });
+  if (info === undefined || info.size !== size) return false;
+  const ignore = (): void => {};
+  return await hashFile(from, signal, ignore) === await hashFile(to, signal, ignore);
+}
+
+function removeExtras(target: string, files: ReadonlySet<string>, folders: ReadonlySet<string>): void {
+  if (!isPartialCopy(target)) return;
+  const walk = (relative: string): void => {
+    for (const entry of fs.readdirSync(path.join(target, relative), { withFileTypes: true })) {
+      if (relative === '' && entry.name === PARTIAL_MARKER) continue;
+      const file = path.join(relative, entry.name);
+      if (entry.isDirectory() && folders.has(file)) walk(file);
+      else if (!entry.isFile() || !files.has(file)) fs.rmSync(path.join(target, file), { recursive: true, force: true });
+    }
+  };
+  walk('');
 }
 
 interface CopyFileOptions {
@@ -371,34 +473,83 @@ function recoverInterruptedSwitch(paths: DataPaths): void {
   const location = readDataLocation(paths.locationFile);
   if (!location.switching) return;
   const switched = isLink(paths.dataDir) && location.folder !== null
-    && currentDataFolder(paths.dataDir) === path.resolve(location.folder) && hasLibrary(location.folder);
+    && linkTarget(paths.dataDir) === path.resolve(location.folder) && hasLibrary(location.folder);
   if (!switched) {
     rollBackSwitch(paths, location);
     return;
   }
-  writeLocation(paths, { ...location, switching: false });
+  if (fs.existsSync(nextManifestFile(paths))) fs.renameSync(nextManifestFile(paths), paths.manifestFile);
+  writeLocation(paths, { folder: location.folder, original: location.original, switching: false });
 }
 
 function rollBackSwitch(paths: DataPaths, location: DataLocation): void {
   const { original } = location;
+  const previous = location.previousOriginal ?? null;
+  fs.rmSync(nextManifestFile(paths), { force: true });
   const renamed = original !== null && path.dirname(original) === path.dirname(paths.dataDir)
     && path.basename(original).startsWith(`${path.basename(paths.dataDir)}-original`);
   if (original !== null && !renamed) {
     removeDataEntry(paths.dataDir);
     fs.symlinkSync(original, paths.dataDir, 'junction');
-    writeLocation(paths, { folder: original, original: null, switching: false });
+    writeLocation(paths, { folder: original, original: previous, switching: false });
     return;
   }
   if (original !== null && fs.existsSync(original)) {
     removeDataEntry(paths.dataDir);
     fs.renameSync(original, paths.dataDir);
   }
-  writeLocation(paths, { folder: null, original: null, switching: false });
+  writeLocation(paths, { folder: null, original: previous, switching: false });
+}
+
+function nextManifestFile(paths: DataPaths): string {
+  return `${paths.manifestFile}.next`;
+}
+
+function stampLibrary(folder: string): CopiedLibrary {
+  const id = randomUUID();
+  fs.writeFileSync(path.join(folder, LIBRARY_ID_FILE), id);
+  return { id, database: fileIdentity(path.join(folder, DATABASE_FILE)) };
+}
+
+function isCopiedLibrary(folder: string, library: CopiedLibrary): boolean {
+  try {
+    return fs.readFileSync(path.join(folder, LIBRARY_ID_FILE), 'utf8') === library.id
+      && fileIdentity(path.join(folder, DATABASE_FILE)) === library.database;
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT') return false;
+    throw error;
+  }
+}
+
+function fileIdentity(file: string): string {
+  const info = fs.statSync(file, { bigint: true });
+  return `${info.dev}:${info.ino}`;
+}
+
+async function retryWhileBlocked(run: () => void): Promise<void> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      run();
+      return;
+    } catch (error) {
+      if (attempt >= BLOCKED_RETRIES || !BLOCKED_CODES.has(errorCode(error) ?? '')) throw error;
+      await delay(BLOCKED_RETRY_MS);
+    }
+  }
 }
 
 function removeDataEntry(dataDir: string): void {
-  if (isLink(dataDir)) fs.unlinkSync(dataDir);
+  if (isLink(dataDir)) removeLink(dataDir);
   else if (fs.existsSync(dataDir)) fs.rmdirSync(dataDir);
+}
+
+function removeLink(link: string): void {
+  try {
+    fs.unlinkSync(link);
+  } catch (error) {
+    if (process.platform !== 'win32') throw error;
+    fs.rmdirSync(link);
+  }
 }
 
 function removeIfUnchanged(root: string, copied: CopiedFile): void {
@@ -442,13 +593,18 @@ function assertWritable(folder: string): void {
 function assertLinkable(paths: DataPaths, folder: string): void {
   const probe = `${paths.locationFile}.link-probe`;
   try {
+    if (isLink(probe)) removeLink(probe);
     fs.symlinkSync(folder, probe, 'junction');
     fs.statSync(probe);
   } catch (error) {
     throw new Error(`Studio no puede usar una biblioteca en ${folder} (${errorCode(error) ?? String(error)}). Elige un disco de este PC.`);
   } finally {
-    if (isLink(probe)) fs.unlinkSync(probe);
+    if (isLink(probe)) removeLink(probe);
   }
+}
+
+function assertLocalFolder(folder: string): void {
+  if (path.resolve(folder).startsWith('\\\\')) throw new Error('Elige una carpeta de un disco de este PC, no de una red.');
 }
 
 function writeLocation(paths: DataPaths, location: DataLocation): void {
@@ -467,10 +623,18 @@ function writeJson(file: string, value: unknown): void {
   fs.renameSync(temp, file);
 }
 
-function readManifest(file: string): CopiedFile[] {
+function readManifest(file: string): Manifest {
   const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
-  if (!Array.isArray(parsed)) throw new Error(`${file} no es válido.`);
-  return parsed.filter(isCopiedFile);
+  const library = fieldOf(parsed, 'library');
+  const files = fieldOf(parsed, 'files');
+  const id = textOrNull(fieldOf(library, 'id'));
+  const database = textOrNull(fieldOf(library, 'database'));
+  if (id === null || database === null || !Array.isArray(files)) throw new Error(`${file} no es válido.`);
+  return { library: { id, database }, files: files.filter(isCopiedFile) };
+}
+
+function fieldOf(value: unknown, key: string): unknown {
+  return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
 }
 
 function isCopiedFile(value: unknown): value is CopiedFile {
@@ -506,7 +670,27 @@ function isLink(file: string): boolean {
   try {
     return fs.lstatSync(file).isSymbolicLink();
   } catch (error) {
+    const code = errorCode(error);
+    if (code !== 'ENOENT' && code !== 'ELOOP') throw error;
+    return isListedAsLink(file);
+  }
+}
+
+function isListedAsLink(file: string): boolean {
+  try {
+    return fs.readdirSync(path.dirname(file), { withFileTypes: true })
+      .some((entry) => entry.name === path.basename(file) && entry.isSymbolicLink());
+  } catch (error) {
     if (errorCode(error) === 'ENOENT') return false;
+    throw error;
+  }
+}
+
+function linkTarget(link: string): string | null {
+  try {
+    return path.resolve(path.dirname(link), fs.readlinkSync(link).replace(/^\\\\\?\\/, ''));
+  } catch (error) {
+    if (['EINVAL', 'ENOENT', 'ELOOP'].includes(errorCode(error) ?? '')) return null;
     throw error;
   }
 }

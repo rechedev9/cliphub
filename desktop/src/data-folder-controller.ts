@@ -1,8 +1,8 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
-  copyLibrary, currentDataFolder, deleteOriginalCopy, folderBytes, formatBytes, isWithin, libraryFolderIn,
-  linkDataFolder, NEW_FOLDER_NAME, planMove, readDataLocation, startEmptyLibrary, switchDataFolder,
+  assertUsableFolder, copyLibrary, currentDataFolder, deleteOriginalCopy, folderBytes, formatBytes, isWithin, libraryFolderIn,
+  linkDataFolder, NEW_FOLDER_NAME, originalLibrary, planMove, readDataLocation, startEmptyLibrary, switchDataFolder, useOriginalCopy,
   type DataPaths, type MovePlan, type MoveProgress,
 } from './data-folder.ts';
 
@@ -22,6 +22,8 @@ export interface DataFolderHost {
   pauseServices(): Promise<void>;
   resumeServices(): void;
   progress(progress: MoveProgress): void;
+  moveStarted(): void;
+  moveFinished(): void;
   log(line: string): void;
 }
 
@@ -81,6 +83,7 @@ export class DataFolderController {
       });
       if (!accepted) return false;
       await this.refuseWhileBusy();
+      this.host.moveStarted();
       setImmediate(() => void this.move(plan));
       return true;
     });
@@ -109,6 +112,7 @@ export class DataFolderController {
     const reply = await this.exclusively(async () => {
       const chosen = await this.host.pickFolder();
       if (chosen === null) return false;
+      assertUsableFolder(this.host.paths, chosen);
       const existing = libraryFolderIn(chosen);
       if (existing !== null) {
         linkDataFolder(this.host.paths, existing);
@@ -131,6 +135,25 @@ export class DataFolderController {
     return linked;
   }
 
+  async useOriginalForMissingDisk(): Promise<boolean> {
+    let linked = false;
+    const reply = await this.exclusively(async () => {
+      const original = originalLibrary(this.host.paths);
+      if (original === null) throw new Error('No queda ninguna copia original.');
+      const accepted = await this.host.confirm({
+        message: '¿Volver a la copia original de la biblioteca?',
+        detail: `Studio usará la copia que quedó en ${original}. Lo que hayas añadido después de moverla no está en esa copia. La carpeta que falta no se toca.`,
+        accept: 'Usar la copia original',
+      });
+      if (!accepted) return false;
+      useOriginalCopy(this.host.paths);
+      linked = true;
+      return false;
+    });
+    if (!reply.ok) this.host.inform('No se ha podido usar la copia original', reply.error);
+    return linked;
+  }
+
   private async move(plan: MovePlan): Promise<void> {
     const { signal } = this.aborter;
     let failure: string | null = null;
@@ -139,13 +162,14 @@ export class DataFolderController {
       await this.host.pauseServices();
       const copied = await copyLibrary({ plan, signal, onProgress: (progress) => this.host.progress(progress) });
       signal.throwIfAborted();
-      switchDataFolder(this.host.paths, plan, copied);
+      await switchDataFolder(this.host.paths, plan, copied);
       this.host.log('[data] library moved\n');
     } catch (error) {
       failure = messageOf(error);
       this.host.log(`[data] move failed: ${String(error)}\n`);
     }
     this.busy = false;
+    this.host.moveFinished();
     if (signal.aborted) return;
     this.host.resumeServices();
     if (failure === null) {
