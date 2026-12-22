@@ -12,13 +12,16 @@ import (
 )
 
 var (
-	ErrSyncConflict = errors.New("unresolved edits on both devices")
-	ErrSyncStale    = errors.New("workspace changed during sync")
+	ErrSyncConflict      = errors.New("unresolved edits on both devices")
+	ErrSyncStale         = errors.New("workspace changed during sync")
+	ErrSyncMissingParent = errors.New("a received row needs a parent from a later page")
+	ErrSyncDeletedParent = fmt.Errorf("%w: deleted here and extended on another device", ErrSyncConflict)
 )
 
 type SyncLink struct {
 	Scope  string
 	Pushed int64
+	More   bool
 }
 
 func (l SyncLink) key(c SyncChange) string {
@@ -54,6 +57,59 @@ func (l SyncLink) checkPendingRows(ctx context.Context, tx *sql.Tx) error {
 func fieldDigest(value any) string {
 	raw, _ := json.Marshal(value)
 	return fmt.Sprintf("%x", sha256.Sum256(raw))
+}
+
+func mergeAdoptedTitle(ctx context.Context, tx *sql.Tx, change SyncChange, adoption SyncAdoption) (SyncChange, error) {
+	if adoption.Table != "library_demos" {
+		return change, nil
+	}
+	var local string
+	if err := tx.QueryRowContext(ctx, `SELECT title FROM library_demos WHERE id = ?`, adoption.To).Scan(&local); err != nil {
+		return change, err
+	}
+	remote, _ := change.Row["title"].(string)
+	if local == "" || local == remote {
+		return change, nil
+	}
+	if remote != "" {
+		return change, fmt.Errorf("%w: library_demos.title", ErrSyncConflict)
+	}
+	change.Row = maps.Clone(change.Row)
+	change.Row["title"] = local
+	return change, nil
+}
+
+func (l SyncLink) missingParent(ctx context.Context, tx *sql.Tx, change SyncChange) error {
+	rows, err := tx.QueryContext(ctx, `SELECT "table", "from" FROM pragma_foreign_key_list(?) WHERE on_delete <> 'SET NULL'`, change.Table)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	parents := map[string]any{}
+	for rows.Next() {
+		var table, column string
+		if err := rows.Scan(&table, &column); err != nil {
+			return err
+		}
+		parents[table] = change.Row[column]
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for table, id := range parents {
+		var deleted bool
+		if err := tx.QueryRowContext(ctx, `SELECT COALESCE((SELECT op = 'delete' FROM sync_changes
+			WHERE tbl = ? AND row_key = json_array(?) AND seq > ? ORDER BY seq DESC LIMIT 1), 0)`, table, id, l.Pushed).Scan(&deleted); err != nil {
+			return err
+		}
+		if deleted {
+			return fmt.Errorf("%w: %s", ErrSyncDeletedParent, change.Table)
+		}
+	}
+	if l.More {
+		return fmt.Errorf("%w: %s", ErrSyncMissingParent, change.Table)
+	}
+	return nil
 }
 
 func (l SyncLink) remember(ctx context.Context, tx *sql.Tx, c SyncChange) error {

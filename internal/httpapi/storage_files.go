@@ -54,6 +54,8 @@ func (idx *storageFileIndex) runScan(roots []string, dataDir string) {
 
 const studioDemoManagedCode = "studio_demo_managed"
 
+var errStorageFileChanged = errors.New("storage file changed since scan")
+
 type storageFileRequest struct {
 	Path string `json:"path"`
 }
@@ -129,6 +131,9 @@ func (h *Handlers) DeleteStorageFile(w http.ResponseWriter, r *http.Request) {
 	}
 	err := h.removeStorageFile(file)
 	switch {
+	case errors.Is(err, errStorageFileChanged):
+		writeCodedError(w, http.StatusConflict, "storage_file_changed", "El archivo ha cambiado desde el último análisis. Pulsa Buscar de nuevo antes de borrarlo.")
+		return
 	case errors.Is(err, generateintent.ErrActiveRun), errors.Is(err, errGenerateRenderActive):
 		writeCodedError(w, http.StatusConflict, generateWorkActive, "job has an active render or generate run; wait for it to settle before deleting the video")
 		return
@@ -149,7 +154,14 @@ func (h *Handlers) DeleteStorageFile(w http.ResponseWriter, r *http.Request) {
 // waits for the job's render or generate run to settle, like DeleteJobCaptures.
 func (h *Handlers) removeStorageFile(file diskfiles.File) error {
 	remove := func() error {
-		for _, path := range append([]string{file.Path}, diskfiles.Siblings(file.Path)...) {
+		if file.Kind == diskfiles.KindDemo && !file.Unchanged() {
+			return errStorageFileChanged
+		}
+		paths := []string{file.Path}
+		if file.Kind != diskfiles.KindDemo {
+			paths = append(paths, diskfiles.Siblings(file.Path)...)
+		}
+		for _, path := range paths {
 			if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 				return err
 			}
