@@ -4,7 +4,6 @@ import type { ReactNode } from 'react';
 import { Music } from 'lucide-react';
 import { Button } from '@/components/ds/button';
 import { Slider } from '@/components/ds/slider';
-import { Surface } from '@/components/ds/surface';
 
 const WAVE_BARS = Array.from(
   { length: 40 },
@@ -14,45 +13,28 @@ const WAVE_BARS = Array.from(
 export const MUSIC_VOLUME = { min: 5, max: 100, step: 5, default: 100 } as const;
 export const GAME_VOLUME_MIN = 0;
 
-export type MusicCardTone = 'short' | 'full' | 'stream' | 'summary';
-
-export type MusicCardProps = {
-  title?: string;
-  tone?: MusicCardTone;
-  decided: boolean;
+export type MusicOptionsProps = {
   songTitle: string | null;
   musicVolume: number;
   gameVolume: number;
   busy: boolean;
   onOpenPicker: () => void;
-  onChooseNone: () => void;
   onClear: () => void;
   onVolumeChange: (volume: number) => void;
   onGameVolumeChange: (volume: number) => void;
 };
 
-export function MusicCard({ title = 'Música', ...props }: MusicCardProps): ReactNode {
-  return (
-    <Surface level="z3" radius="card" aria-label={title} className="flex flex-col gap-3 p-3.5">
-      <h2 className="text-[13px] font-semibold text-(--sp-ink-1)">{title}</h2>
-      <MusicDecision {...props} />
-    </Surface>
-  );
-}
-
-function MusicDecision({
-  decided,
+export function MusicOptions({
   songTitle,
   musicVolume,
   gameVolume,
   busy,
   onOpenPicker,
-  onChooseNone,
   onClear,
   onVolumeChange,
   onGameVolumeChange,
-}: MusicCardProps): ReactNode {
-  if (decided && songTitle) {
+}: MusicOptionsProps): ReactNode {
+  if (songTitle) {
     return (
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
@@ -115,36 +97,13 @@ function MusicDecision({
     );
   }
 
-  if (decided) {
-    return (
-      <div className="flex flex-col gap-2">
-        <p className="text-[13px] font-medium text-(--sp-ink-2)">Sin música</p>
-        <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={onOpenPicker} className="self-start">
-          <Music className="size-3.5 shrink-0" aria-hidden />
-          Elegir un tema
-        </Button>
-      </div>
-    );
-  }
-
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          disabled={busy}
-          onClick={onOpenPicker}
-          className="flex-1"
-        >
-          <Music className="size-3.5 shrink-0" aria-hidden />
-          Elegir un tema
-        </Button>
-        <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onChooseNone}>
-          Sin música
-        </Button>
-      </div>
+      <p className="text-[13px] font-medium text-(--sp-ink-2)">Sin música</p>
+      <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={onOpenPicker} className="self-start">
+        <Music className="size-3.5 shrink-0" aria-hidden />
+        Elegir un tema
+      </Button>
     </div>
   );
 }

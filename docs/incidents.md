@@ -374,10 +374,20 @@ the same measure on fake captures (`source:<id>:frozen-picture`).
   repeated frames. The incident clip has 49 (0.817 s from 8.467 s; the
   refinement hides the first 11). Tolerance 16 already yields legitimate runs
   of 7 frames and tolerance 32 runs of 31, so do not raise the tolerance.
-- The recorder only warns: a motionless POV with nothing animated in view
-  could repeat frames legitimately, and that false positive would fail the
-  same demo on every retry. Make it a failure only after measuring such a
-  scene in a real capture.
+- `recording.EvaluatePictureQuality` decides between failing and flagging. A
+  clip that is mostly black or mostly frozen is invalid: the worker captures it
+  once more and then fails with `capture_picture_invalid`. Any other black
+  stretch of `BlackPictureMinSeconds` (1 s) or frozen stretch of 0.25 s only
+  flags the video (#683): it is stored as `picture_defects` on the segment
+  artifact, so a later partial capture keeps it, and reaches the render
+  warnings, the video player and `list_videos`.
+- A partial freeze only flags because a motionless POV with nothing animated in
+  view could repeat frames legitimately, and that false positive would fail the
+  same demo on every retry. Make it a failure only after measuring such a scene
+  in a real capture.
+- A black frame has a mean luma of 24 or less, HUD included. The 1 s minimum is
+  a guess checked on synthetic clips only: measure real captures before
+  lowering it.
 - The check costs one decode per segment clip, four clips at a time: the 60
   minutes of 1080p60 above took 3 minutes. It is counted in `validation_ms`.
 - To confirm a suspected freeze, read the POV's view angles for those ticks

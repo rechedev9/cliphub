@@ -1,7 +1,6 @@
 {
   "120 FPS · exportación a 60 FPS": ["120 FPS · export at 60 FPS", "120 FPS · экспорт в 60 FPS", "120 FPS · exportação a 60 FPS"],
   "Acentúa el desenfoque y los cambios de foco.": ["Stronger blur and focus pulls.", "Усиливает размытие и смену фокуса.", "Acentua o desfoque e as mudanças de foco."],
-  "Activa 120 FPS en «Textos y gráficos» si quieres una cámara lenta más fluida.": ["Enable 120 FPS in Text and graphics for smoother slow motion.", "Для плавного замедления включите 120 FPS в разделе «Текст и графика».", "Ative 120 FPS em Textos e gráficos para uma câmera lenta mais fluida."],
   "Añade un golpe de graves en las bajas, sin repetirlo en ráfagas rápidas.": ["Add a bass hit on kills, once per rapid burst.", "Добавляет басовый акцент при убийстве, один на быструю серию.", "Adiciona uma batida grave por eliminação, uma só vez em sequências rápidas."],
   "Cambios de foco más marcados y mayor separación entre planos.": ["Stronger focus shifts and more separation between planes.", "Более заметная смена фокуса и чёткое разделение планов.", "Mudanças de foco mais marcantes e maior separação entre planos."],
   "Captura a 120 FPS para una cámara lenta más fluida. Necesita más tiempo y espacio.": ["Record at 120 FPS for smoother slow motion. Takes more time and disk space.", "Запись в 120 FPS для плавного замедления. Требуется больше времени и места на диске.", "Grava a 120 FPS para uma câmera lenta mais fluida. Requer mais tempo e espaço."],

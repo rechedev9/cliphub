@@ -16,7 +16,7 @@ Canonical design system contract for **SocialPro Studio** (desktop) and **Social
 |---|---|---|
 | `Z0 · --sp-canvas` | `#07080a` | Base stage canvas behind workspaces and hubs |
 | `Z1 · --sp-surface-shell` | `#0d0e11` | Fixed sidebar and 40px topbar |
-| `Z2 · --sp-surface-card` | `#131419` | Cards, inspector panels, dropzones, list rows |
+| `Z2 · --sp-surface-card` | `#131419` | Cards, inspector panels, `Personalizar`, dropzones, list rows |
 | `Z3 · --sp-surface-elevated` | `#1b1d24` | Hover states, popovers, `Ctrl+K` palette, Spatial Visor |
 | `--sp-rim-light` | `inset 0 1px 0 rgba(255, 255, 255, 0.10)` | Specular zenith rim light on Z2/Z3 top edges |
 | `--sp-hairline` | `rgba(255, 255, 255, 0.08)` | 1px structural borders without heavy drop shadows |
@@ -34,7 +34,7 @@ Canonical design system contract for **SocialPro Studio** (desktop) and **Social
 
 - **Controls** (`Button`, `Input`, `Select`, `SegmentedControl`, badges): `6px` (`--sp-radius-control`)
 - **Cards & Inputs** (`Surface`, `MediaCard`, `Dropzone`, stage frames): `10px` (`--sp-radius-card`)
-- **Modals & Floating Panels** (`Dialog`, `ConfirmDialog`, `CommandPalette`, popovers): `14px` (`--sp-radius-modal`)
+- **Modals & Floating Panels** (`Dialog`, `ConfirmDialog`, `CommandPalette`, popovers): `14px` (`--sp-radius-modal`). `OptionsPanel` is docked to the right edge, so it has square corners.
 
 ## 3. Typography & Control Grammar
 
@@ -60,12 +60,19 @@ Canonical design system contract for **SocialPro Studio** (desktop) and **Social
 
 ## 5. Media & Layout Archetypes
 
-- **Media Contract:** Grids (`MediaCard`) render zero `<video>` elements — use lazy `<img>` posters (`loading="lazy" decoding="async"`). Strictly at most **1 `<video>` element** mounted in the DOM at any time (in the active Visor or active workspace `StageMonitor`).
-- **3 Mandatory Page Archetypes (`web/components/ds/`):**
-  1. `HubLayout`: Uniform `PageHeader` + single-row filter/toolbar + media-first grid or master-detail view (`Inicio`, `Mis vídeos`, `Jugadores FACEIT`).
-  2. `WorkspaceSplitLayout`: Thin 1-line stepper + 2-column split (elevated `StageMonitor` on the left + scrollable options inspector with sticky CTA footer on the right; zero horizontal scroll at `1280x720`).
-  3. `SettingsLayout`: Left vertical sub-navigation + clean right content panel (`Ajustes`, `Almacenamiento`).
-- **Closed DS Catalog (`web/components/ds/`):** `Surface`, `Button`, `Badge`, `PageHeader`, `SectionHeader`, `MetricPill`, `EmptyState`, `MediaCard`, `Dropzone`, `StageMonitor`, `Input`, `Select`, `Switch`, `Slider`, `SegmentedControl`, `ProgressBar`, `Dialog`, `ConfirmDialog`, `HubLayout`, `WorkspaceSplitLayout`, `SettingsLayout`.
+- **Media Contract:** Grids (`MediaCard`) render zero `<video>` elements — use lazy `<img>` posters (`loading="lazy" decoding="async"`). Strictly at most **1 `<video>` element** mounted in the DOM at any time (in the active Visor, the active workspace `StageMonitor`, or the Inicio door under the pointer or with focus). The Inicio doors fall back to stills whenever `--shell-depth` is `0`.
+- **4 Mandatory Page Archetypes (`web/components/ds/`):**
+  1. `HubLayout`: Uniform `PageHeader` + single-row filter/toolbar + media-first grid or master-detail view (`Mis vídeos`, `Jugadores FACEIT`). `Inicio` is the exception: one question as its H1, three doors with real gameplay (`web/components/inicio/creation-doors.tsx`), one place to drop or paste, and bands below that render only when they have items.
+  2. `CreationLayout`: the creation screens. One question per screen, one primary action, and every option behind `Personalizar`. Thin 1-line stepper, then the example of the result on the left (`stage`) and the answer on the right, with an actions card (`actions`) that stays in view. Without a `stage` it is one centered column. No option sits on the screen itself.
+  3. `WorkspaceSplitLayout`: the earlier creation screen, with a permanent options inspector next to the stage. Only `Demo completa` and `Clips de stream` still use it, until they move to `CreationLayout`. No new screen uses it.
+  4. `SettingsLayout`: Left vertical sub-navigation + clean right content panel (`Ajustes`, `Almacenamiento`).
+- **`Personalizar` (`OptionsPanel` + `OptionRow`):**
+  - It is closed by default and opens over the screen from the right. `OptionsPanelButton` opens it, and `useOptionsPanel` (`web/hooks/use-options-panel.ts`) holds which row is open. A hint on the screen can open it on the row that fixes the problem.
+  - Each option is one row with its name and its current value. One row opens at a time.
+  - An option that is not available keeps its row and says why there (`unavailable`). It is never hidden or greyed out without a reason.
+  - `Escape`, a click outside and `Cerrar` close it, and focus returns to the control that opened it.
+  - A row mounts its content only while it is open. Work that must go on with the panel closed, such as reading the team voices, lives in a hook outside the row.
+- **Closed DS Catalog (`web/components/ds/`):** `Surface`, `Button`, `Badge`, `PageHeader`, `SectionHeader`, `MetricPill`, `EmptyState`, `MediaCard`, `Dropzone`, `StageMonitor`, `Input`, `Select`, `Switch`, `Slider`, `SegmentedControl`, `ProgressBar`, `Dialog`, `ConfirmDialog`, `OptionsPanel`, `OptionRow`, `OptionsPanelButton`, `HubLayout`, `CreationLayout`, `WorkspaceSplitLayout`, `SettingsLayout`.
 - **Desktop Shell (`web/components/shell-desktop/`):**
   - 7 content-creation destinations in 3 groups (`Inicio`, `Mis vídeos` | `Demo completa`, `Short`, `Clips de stream` | `Jugadores FACEIT`) + footer (`Almacenamiento`, `Ajustes`, `CaptureReadiness` pill). No `Consejos`, no duplicate `DEMO`/`VOZ` buttons.
   - Fixed `40px` topbar with sidebar toggle, clean breadcrumb (no orange `/`), `Ctrl+K` creation command palette, persistent job activity pill across all 8 routes, and `?` help trigger.

@@ -1,102 +1,59 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { LibraryApiError } from '@/lib/api/library';
-import { extractDemoVoice, installTranscriber, patchDemoVoiceLine, transcribeDemoVoice } from '@/lib/api/voice';
+import { patchDemoVoiceLine, transcribeDemoVoice } from '@/lib/api/voice';
 import {
   SUBTITLES_LABEL,
-  fetchJobSubtitles,
-  subtitleAvailability,
   subtitleNote,
   subtitleRows,
   toggleHiddenPhrase,
-  type JobSubtitles,
   type PhraseScope,
   type SubtitleChoice,
 } from '@/lib/produce/subtitles';
 import { voiceErrorText } from '@/lib/replay/voice-errors';
-import { useStudioActivity } from '@/components/providers/studio-activity-provider';
 import { Button } from '@/components/ds/button';
 import { PhraseRow, SubtitleToggle, TranscriberStatus } from './subtitle-parts';
+import { useJobSubtitles, type JobSubtitlesOptions, type JobSubtitlesSource } from './use-job-subtitles';
 
-const POLL_MS = 3000;
-const CAPTURE_POLL_MS = 4000;
-
-export type SubtitlesPanelProps = {
-  jobId: string;
+type SubtitleOptionsProps = {
+  source: JobSubtitlesSource;
   scope: PhraseScope;
   voices: boolean;
   voicesLabel: string;
-  planAvailability?: string | null;
   value: SubtitleChoice;
   onChange: (next: SubtitleChoice) => void;
   onVoicesChange?: (voices: boolean) => void;
-  onAvailability?: (availability: string | null) => void;
   disabled?: boolean;
 };
 
-export function SubtitlesPanel({
-  jobId,
+export type SubtitlesPanelProps = Omit<SubtitleOptionsProps, 'source'> & Omit<JobSubtitlesOptions, 'enabled'>;
+
+export function SubtitlesPanel({ jobId, planAvailability, onAvailability, ...props }: SubtitlesPanelProps): ReactNode {
+  const source = useJobSubtitles({
+    jobId,
+    voices: props.voices,
+    voicesLabel: props.voicesLabel,
+    enabled: props.value.enabled,
+    planAvailability,
+    onAvailability,
+  });
+  return <SubtitleOptions source={source} {...props} />;
+}
+
+export function SubtitleOptions({
+  source,
   scope,
   voices,
   voicesLabel,
-  planAvailability = null,
   value,
   onChange,
   onVoicesChange,
-  onAvailability,
   disabled = false,
-}: SubtitlesPanelProps): ReactNode {
-  const queryClient = useQueryClient();
-  const activity = useStudioActivity();
+}: SubtitleOptionsProps): ReactNode {
+  const { subs, loadError, load, matchId, availability, install, installing, installError } = source;
   const [busy, setBusy] = useState(false);
-  const [installing, setInstalling] = useState(false);
-  const [installError, setInstallError] = useState<string | null>(null);
-  const extractedFor = useRef<string | null>(null);
-  const queryKey = useMemo(() => ['produce', 'subtitles', jobId] as const, [jobId]);
-
-  const subsQuery = useQuery<JobSubtitles>({
-    queryKey,
-    queryFn: () => fetchJobSubtitles(jobId),
-    refetchInterval: (q) => {
-      if (!activity.windowActive) return false;
-      const data = q.state.data;
-      const waiting =
-        data !== undefined &&
-        (['queued', 'running'].includes(data.state) ||
-          data.transcriber.state === 'installing' ||
-          data.availability === 'extracting');
-      if (!waiting) return false;
-      return activity.captureActive ? CAPTURE_POLL_MS : POLL_MS;
-    },
-  });
-
-  const subs = subsQuery.data ?? null;
-  const loadError = subsQuery.isError ? 'No se pudieron leer las voces de esta demo.' : null;
-  const load = useCallback(async () => {
-    await queryClient.invalidateQueries({ queryKey });
-  }, [queryClient, queryKey]);
-
-  const checked =
-    planAvailability !== null && planAvailability !== 'not_requested'
-      ? planAvailability
-      : (subs?.availability ?? planAvailability);
-  const availability = subtitleAvailability({ voices, voicesLabel, availability: checked });
-  const reportAvailability = useRef(onAvailability);
-  reportAvailability.current = onAvailability;
-  useEffect(() => {
-    reportAvailability.current?.(checked);
-  }, [checked]);
-
-  const matchId = subs?.match_id ?? null;
-  const unread = subs?.availability === 'not_requested';
-  useEffect(() => {
-    if (matchId === null || !unread || extractedFor.current === matchId) return;
-    extractedFor.current = matchId;
-    void extractDemoVoice(matchId).then(load, () => undefined);
-  }, [load, matchId, unread]);
 
   const run = async (work: () => Promise<unknown>, fallback: string): Promise<void> => {
     setBusy(true);
@@ -109,25 +66,6 @@ export function SubtitlesPanel({
       setBusy(false);
     }
   };
-
-  const install = useCallback(async (): Promise<void> => {
-    setInstalling(true);
-    setInstallError(null);
-    try {
-      await installTranscriber();
-      await load();
-    } catch (error) {
-      setInstallError(voiceErrorText(error instanceof LibraryApiError ? error.code : undefined, 'No se pudo descargar el transcriptor.'));
-    } finally {
-      setInstalling(false);
-    }
-  }, [load]);
-
-  const missing = value.enabled && availability.enabled && subs?.transcriber.state === 'not_installed';
-  useEffect(() => {
-    if (!missing || installing || installError !== null) return;
-    void install();
-  }, [install, installError, installing, missing]);
 
   const rows = subs === null ? [] : subtitleRows(subs.lines, scope, value);
   const note = subs === null || !value.enabled ? null : subtitleNote(subs);
