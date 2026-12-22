@@ -7,6 +7,9 @@ import {
   parseAssistantAccess,
   teamSpeakInstallError,
   type DesktopSettingsBridge,
+  dataFolderError,
+  parseDataFolder,
+  readDataFolder,
 } from './desktop-settings.ts';
 
 function bridge(): DesktopSettingsBridge {
@@ -129,4 +132,18 @@ test('teamSpeakInstallError shows the main process reason or a generic one', () 
   assert.equal(teamSpeakInstallError({ ok: false, error: 'Instala TeamSpeak 3.' }), 'Instala TeamSpeak 3.');
   assert.equal(teamSpeakInstallError(undefined), 'No se pudo abrir el plugin de TeamSpeak.');
   assert.equal(teamSpeakInstallError({ ok: false, error: '' }), 'No se pudo abrir el plugin de TeamSpeak.');
+});
+
+test('reads the data folder reply and keeps a refusal as the message to show', () => {
+  const reply = { ok: true, folder: 'D:\\data', sizeBytes: 2, original: { folder: 'C:\\data', sizeBytes: 1 } };
+  assert.deepEqual(parseDataFolder(reply), { folder: 'D:\\data', sizeBytes: 2, original: { folder: 'C:\\data', sizeBytes: 1 } });
+  assert.equal(parseDataFolder({ ok: false, error: 'x' }), null);
+  assert.equal(dataFolderError({ ok: true }), null);
+  assert.equal(dataFolderError({ ok: false, error: 'Hay un render en marcha.' }), 'Hay un render en marcha.');
+});
+
+test('a data folder that cannot be read keeps the real reason', () => {
+  assert.throws(() => readDataFolder({ ok: false, error: 'EPERM: operation not permitted' }), /EPERM/);
+  assert.throws(() => readDataFolder(undefined), /No se pudo leer la carpeta de datos/);
+  assert.equal(readDataFolder({ ok: true, folder: 'D:', sizeBytes: 1, original: null }).folder, 'D:');
 });

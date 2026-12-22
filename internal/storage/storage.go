@@ -16,6 +16,17 @@ func IsNotExist(err error) bool {
 	return os.IsNotExist(err)
 }
 
+func FollowLink(path string) string {
+	target, err := os.Readlink(path)
+	if err != nil {
+		return path
+	}
+	if filepath.IsAbs(target) {
+		return target
+	}
+	return filepath.Join(filepath.Dir(path), target)
+}
+
 // Storage is the minimal contract for reading and writing artifact blobs.
 type Storage interface {
 	Put(key string, r io.Reader) error

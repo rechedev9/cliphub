@@ -28,14 +28,7 @@ func (h *Handlers) StartVoice(ctx context.Context) {
 			case <-ctx.Done():
 				return
 			case job := <-h.voice.queue:
-				switch {
-				case job.stream:
-					h.transcribeStream(ctx, job.matchID)
-				case job.demo:
-					h.transcribeDemo(ctx, job.matchID)
-				default:
-					h.transcribeMatch(ctx, job)
-				}
+				h.transcribeQueued(ctx, job)
 			}
 		}
 	}()
@@ -49,6 +42,18 @@ func (h *Handlers) StartVoice(ctx context.Context) {
 		h.enqueueTranscript(voiceJob{matchID: id})
 	}
 	h.requeueDemoTranscripts(ctx)
+}
+
+func (h *Handlers) transcribeQueued(ctx context.Context, job voiceJob) {
+	defer h.capabilities.Activity.begin("transcription")()
+	switch {
+	case job.stream:
+		h.transcribeStream(ctx, job.matchID)
+	case job.demo:
+		h.transcribeDemo(ctx, job.matchID)
+	default:
+		h.transcribeMatch(ctx, job)
+	}
 }
 
 // enqueueTranscript queues a match without blocking; a full queue leaves it queued for the next start.
