@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -18,6 +19,24 @@ import (
 	"github.com/rechedev9/cliphub/internal/streamclips"
 	"github.com/rechedev9/cliphub/internal/vodplays"
 )
+
+func TestAFailedRescanKeepsTheSavedPlaysAndSaysWhy(t *testing.T) {
+	files, err := storage.NewLocal(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := NewHandlers(newFakeRepo(), files, &fakeQueue{})
+	id := uuid.New()
+	if err := files.Put(streamclips.PlaysKey(id), strings.NewReader(`{"status":"done","plays":[{"id":"play-001"}]}`)); err != nil {
+		t.Fatal(err)
+	}
+	h.playScans.set(id, streamPlayScan{Status: playScanFailed, Error: "unreadable"})
+
+	scan, err := h.currentStreamPlayScan(id)
+	if err != nil || scan.Status != playScanDone || len(scan.Plays) != 1 || scan.Error != "unreadable" {
+		t.Fatalf("scan = %+v, err = %v; want the saved plays with the error of the last search", scan, err)
+	}
+}
 
 func TestScanCountsAsCheckedForWarmupWhenAnyPlayWasRead(t *testing.T) {
 	read, unread := vodplays.Play{}, vodplays.Play{WarmupUnchecked: true}

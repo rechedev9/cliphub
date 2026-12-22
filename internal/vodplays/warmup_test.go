@@ -96,6 +96,8 @@ func TestMarkWarmupMarksOnlyPlaysWhollyInWarmup(t *testing.T) {
 			{ID: "warmup and match kills", KillSeconds: []float64{8, 14}},
 			{ID: "warmup shout", Kind: VoiceKind, KillSeconds: []float64{}, VoiceSeconds: []float64{4}, Marked: true},
 			{ID: "match shout", Kind: VoiceKind, KillSeconds: []float64{}, VoiceSeconds: []float64{16}, Marked: true},
+			{ID: "shouts across the match start", Kind: VoiceKind, KillSeconds: []float64{}, VoiceSeconds: []float64{4}, EndSeconds: 17, Marked: true},
+			{ID: "kill in the last frames", KillSeconds: []float64{19.8}},
 			{ID: "past the end", KillSeconds: []float64{60}},
 		}
 		var shares []float64
@@ -111,7 +113,7 @@ func TestMarkWarmupMarksOnlyPlaysWhollyInWarmup(t *testing.T) {
 				t.Errorf("%s at %s: unchecked = %v, want %v", plays[i].ID, size, p.WarmupUnchecked, want)
 			}
 		}
-		for i, want := range []bool{true, false, false, true, false, false} {
+		for i, want := range []bool{true, false, false, true, false, false, false, false} {
 			if plays[i].Warmup != want {
 				t.Errorf("%s at %s: warmup = %v, want %v", plays[i].ID, size, plays[i].Warmup, want)
 			}

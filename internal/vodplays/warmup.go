@@ -180,7 +180,7 @@ func MarkWarmup(ctx context.Context, opts WarmupOptions, plays []Play) error {
 func playInWarmup(ctx context.Context, opts WarmupOptions, p Play) (bool, error) {
 	moments := p.KillSeconds
 	if len(moments) == 0 {
-		moments = p.VoiceSeconds
+		moments = voiceMoments(p)
 	}
 	for _, at := range moments {
 		warmup, err := momentInWarmup(ctx, opts, at)
@@ -189,6 +189,15 @@ func playInWarmup(ctx context.Context, opts WarmupOptions, p Play) (bool, error)
 		}
 	}
 	return len(moments) > 0, nil
+}
+
+func voiceMoments(p Play) []float64 {
+	if len(p.VoiceSeconds) == 0 {
+		return nil
+	}
+	first := p.VoiceSeconds[0]
+	last := max(p.VoiceSeconds[len(p.VoiceSeconds)-1], p.EndSeconds-voiceTailSeconds)
+	return []float64{first, last}
 }
 
 func momentInWarmup(ctx context.Context, opts WarmupOptions, at float64) (bool, error) {
@@ -203,8 +212,8 @@ func momentInWarmup(ctx context.Context, opts WarmupOptions, at float64) (bool, 
 		return false, fmt.Errorf("ffmpeg warmup check of %s: %w: %s", opts.Input, err, strings.TrimSpace(stderr.String()))
 	}
 	const size = warmupMoneyWidth * warmupFrameHeight
-	if read := stdout.Len() / size; read < warmupFrames {
-		return false, fmt.Errorf("ffmpeg warmup check of %s at %.3fs: read %d frames, need %d", opts.Input, at, read, warmupFrames)
+	if stdout.Len() < size {
+		return false, fmt.Errorf("ffmpeg warmup check of %s at %.3fs: read no frame", opts.Input, at)
 	}
 	hits := 0
 	for data := stdout.Bytes(); len(data) >= size; data = data[size:] {

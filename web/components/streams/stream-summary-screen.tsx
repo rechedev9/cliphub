@@ -74,7 +74,7 @@ function SummaryPlays({ jobId, title }: { jobId: string; title?: string }): Reac
         plays={scan.plays}
         warmupChecked={scan.warmup_checked === true}
         rescanning={startScanMutation.isPending}
-        rescanError={requestError}
+        rescanError={requestError ?? scan.error ?? null}
         onRescan={start}
       />
     );

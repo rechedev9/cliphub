@@ -312,6 +312,9 @@ func (h *Handlers) currentStreamPlayScan(id uuid.UUID) (streamPlayScan, error) {
 		if err := json.NewDecoder(rc).Decode(&scan); err != nil {
 			return streamPlayScan{}, err
 		}
+		if failed, ok := h.playScans.get(id); ok && failed.Status == playScanFailed {
+			scan.Error = failed.Error
+		}
 		return scan, nil
 	}
 	if !storageNotExist(err) {

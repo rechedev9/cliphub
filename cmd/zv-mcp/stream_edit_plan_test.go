@@ -195,6 +195,19 @@ func TestRenderStreamSummaryRefusesIgnoreWarmupOnAnUncheckedScan(t *testing.T) {
 	toolFails(t, cs, "render_stream_summary", map[string]any{"id": testStreamID, "ignore_warmup": true}, "did not check for warmup")
 }
 
+func TestRescanKeepsTheVoiceSettingsOfTheLastSearch(t *testing.T) {
+	f := &fakeStream{scanStarts: 1, savedVoice: `{"enabled":false,"sensitivity":5,"status":"off"}`}
+	cs := f.connect(t)
+	callTool(t, cs, "find_stream_plays", map[string]any{"id": testStreamID, "rescan": true}, &streamPlaysOut{})
+	if want := `{"voice":false,"voice_sensitivity":5}`; strings.TrimSpace(f.scanBody) != want {
+		t.Errorf("rescan sent %s, want %s", f.scanBody, want)
+	}
+	callTool(t, cs, "find_stream_plays", map[string]any{"id": testStreamID, "rescan": true, "voice": true}, &streamPlaysOut{})
+	if want := `{"voice":true,"voice_sensitivity":5}`; strings.TrimSpace(f.scanBody) != want {
+		t.Errorf("rescan with voice sent %s, want %s", f.scanBody, want)
+	}
+}
+
 func TestRenderStreamSummaryNamesThePlaysNotCheckedForWarmup(t *testing.T) {
 	f := &fakeStream{scanStarts: 1, warmupPlay: "play-001", uncheckedPlay: "play-002"}
 	cs := f.connect(t)

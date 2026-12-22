@@ -36,6 +36,8 @@ type fakeStream struct {
 	warmupPlay       string
 	uncheckedPlay    string
 	warmupNotChecked bool
+	savedVoice       string
+	scanBody         string
 	importBody       string
 }
 
@@ -63,11 +65,16 @@ func (f *fakeStream) connect(t *testing.T) *mcp.ClientSession {
 		if f.warmupNotChecked {
 			body = strings.Replace(body, `"warmup_checked":true,`, "", 1)
 		}
+		if f.savedVoice != "" {
+			body = strings.Replace(body, `"progress":1,`, `"progress":1,"voice":`+f.savedVoice+`,`, 1)
+		}
 		_, _ = w.Write([]byte(body))
 	})
-	mux.HandleFunc("POST /api/stream-jobs/"+testStreamID+"/plays", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("POST /api/stream-jobs/"+testStreamID+"/plays", func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
 		f.mu.Lock()
 		f.scanStarts++
+		f.scanBody = string(body)
 		f.mu.Unlock()
 		w.WriteHeader(http.StatusAccepted)
 		_, _ = w.Write([]byte(`{"status":"running","progress":0,"plays":[]}`))

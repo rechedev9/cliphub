@@ -484,7 +484,7 @@ export function StreamDetectedPlays({
         </ul>
       ) : null}
 
-      {scan?.status === 'failed' || requestError ? (
+      {scan?.status === 'failed' || scan?.error || requestError ? (
         <div className="flex flex-col gap-2">
           <p role="alert" className="text-xs text-(--sp-danger)">
             {requestError ?? scan?.error ?? 'No pudimos buscar jugadas.'}

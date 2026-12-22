@@ -167,6 +167,9 @@ func registerStreamRenderTools(server *mcp.Server, s *studio) {
 			if in.VoiceSensitivity != 0 {
 				opts.VoiceSensitivity = vodplays.VoiceSettings{Sensitivity: in.VoiceSensitivity}.Normalized().Sensitivity
 			}
+			if in.Rescan {
+				opts = keepVoiceSettings(scan, opts)
+			}
 			if scan.Status == playScanIdle || ((in.Rescan || voiceChanged(scan, opts)) && scan.Status != playScanRunning) {
 				if scan, err = c.StartStreamPlayScan(ctx, in.ID, opts); err != nil {
 					return nil, streamPlaysOut{}, toolError(err)
@@ -500,6 +503,19 @@ func describeVoiceScan(v *tuiclient.StreamVoiceScan) string {
 	default:
 		return cleanName(v.Status)
 	}
+}
+
+func keepVoiceSettings(scan tuiclient.StreamPlayScan, opts tuiclient.StreamPlayScanOptions) tuiclient.StreamPlayScanOptions {
+	if scan.Voice == nil {
+		return opts
+	}
+	if opts.Voice == nil {
+		opts.Voice = &scan.Voice.Enabled
+	}
+	if opts.VoiceSensitivity == 0 {
+		opts.VoiceSensitivity = scan.Voice.Sensitivity
+	}
+	return opts
 }
 
 // voiceChanged reports whether a finished scan used other voice settings than the ones asked for.
