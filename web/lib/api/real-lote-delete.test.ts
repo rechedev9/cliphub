@@ -173,6 +173,23 @@ test('deleting a single Short leaves a newer batch with the same selection intac
   } finally { fake.restore(); }
 });
 
+test('Borrar while the style renders removes the card and leaves the files alone', async () => {
+  for (const status of ['queued', 'rendering']) {
+    const disk: Disk = { videos: ['seg-002'], segmentIds: ['seg-002'], separateShorts: false, status };
+    const fake = diskFetch(disk);
+    try {
+      const client = new RealApiClient();
+      for (const segment of ['seg-001', 'seg-002']) {
+        const id = `${JOB}__${segment}`;
+        seedIntent(client, { id, segmentIds: [segment], separateShorts: false });
+        await client.deleteVideo(id);
+        assert.equal(await client.getVideo(id), null);
+      }
+      assert.deepEqual(fake.deletes, []);
+    } finally { fake.restore(); }
+  }
+});
+
 test('a render from before edit documents is deleted only by the one card that can own it', async () => {
   for (const shared of [false, true]) {
     const disk: Disk = { videos: ['seg-001'], segmentIds: [], separateShorts: false, undocumented: true };

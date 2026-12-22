@@ -166,7 +166,7 @@ func TestSyncOfflineDeleteCannotEraseNewWorkspaceNotes(t *testing.T) {
 	}
 	checkSync(t, laptop.client.Sync(ctx))
 	for range 2 {
-		if err := pc.client.Sync(ctx); !errors.Is(err, store.ErrSyncConflict) {
+		if err := pc.client.Sync(ctx); !errors.Is(err, store.ErrSyncDeletedParent) {
 			t.Fatalf("delete should conflict with new notes, got %v", err)
 		}
 		if st := pc.client.Status(ctx); st.Pending == 0 || st.LastError == "" {
@@ -180,6 +180,12 @@ func TestSyncOfflineDeleteCannotEraseNewWorkspaceNotes(t *testing.T) {
 		if got := len(d.notes(t, m.ID.String())); got != count {
 			t.Fatalf("only %d of %d synced notes survived", got, count)
 		}
+	}
+	checkSync(t, laptop.repos.Library.DeleteDemo(ctx, m.DemoID))
+	checkSync(t, laptop.client.Sync(ctx))
+	checkSync(t, pc.client.Sync(ctx))
+	if st := pc.client.Status(ctx); st.Pending != 0 || st.LastError != "" {
+		t.Fatalf("sync did not resume after both devices deleted the match: %+v", st)
 	}
 }
 

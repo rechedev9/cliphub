@@ -65,11 +65,16 @@ export function renderOwnerId(target: { jobId: string; variant: string }, render
   return recoveredVideoId(jobId, variant, render.segmentIds);
 }
 
+export function renderInFlight(render: Pick<RecoveryRender, 'status'>): boolean {
+  return render.status === 'queued' || render.status === 'rendering';
+}
+
 export function ownsRender(
   target: { jobId: string; variant: string; id: string },
   render: RecoveryRender,
   intents: readonly Pick<ReelIntent, 'videoId' | 'jobId' | 'variant'>[],
 ): boolean {
+  if (renderInFlight(render)) return false;
   if (render.editConfig || render.segmentIds) return renderOwnerId(target, render) === target.id;
   return !intents.some((other) => other.videoId !== target.id && other.jobId === target.jobId && (other.variant ?? DEFAULT_VARIANT) === target.variant);
 }

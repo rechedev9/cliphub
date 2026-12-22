@@ -604,6 +604,9 @@ func (c *Client) Run(ctx context.Context, interval time.Duration) {
 
 // syncErrorText is what Ajustes shows; a version mismatch says who has to update.
 func syncErrorText(err error) string {
+	if errors.Is(err, store.ErrSyncDeletedParent) {
+		return "Sincronización pausada: borraste en este PC algo que otro dispositivo ha ampliado, por ejemplo una partida con notas nuevas. No hemos borrado esas notas. Para continuar, guarda lo que quieras conservar y borra ese elemento también en el otro dispositivo. (" + err.Error() + ")"
+	}
 	if errors.Is(err, store.ErrSyncConflict) {
 		return "Sincronización pausada por ediciones incompatibles. Conservamos tus cambios en este PC. Revisa ambas versiones antes de volver a sincronizar. (" + err.Error() + ")"
 	}

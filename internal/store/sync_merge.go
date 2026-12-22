@@ -15,6 +15,7 @@ var (
 	ErrSyncConflict      = errors.New("unresolved edits on both devices")
 	ErrSyncStale         = errors.New("workspace changed during sync")
 	ErrSyncMissingParent = errors.New("a received row needs a parent from a later page")
+	ErrSyncDeletedParent = fmt.Errorf("%w: deleted here and extended on another device", ErrSyncConflict)
 )
 
 type SyncLink struct {
@@ -102,7 +103,7 @@ func (l SyncLink) missingParent(ctx context.Context, tx *sql.Tx, change SyncChan
 			return err
 		}
 		if deleted {
-			return fmt.Errorf("%w: %s", ErrSyncConflict, change.Table)
+			return fmt.Errorf("%w: %s", ErrSyncDeletedParent, change.Table)
 		}
 	}
 	if l.More {
