@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useId, useRef, useState, useSyncExternalStore, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { Upload } from 'lucide-react';
 import {
   BRAND_CORNERS,
@@ -31,18 +31,24 @@ export function useBrandKit(): BrandKitState & { setKit: (kit: BrandKit) => void
   return { ...state, setKit: brandKitStore.setKit };
 }
 
+export type BrandKitDraftState = readonly [BrandKit | null, Dispatch<SetStateAction<BrandKit | null>>];
+
 /** The kit editor once the kit is read, or why it is not there yet. */
-export function BrandKitPanel({ kit, error, onSaved, disabled = false }: {
-  kit: BrandKit | null; error: string | null; onSaved: (kit: BrandKit) => void; disabled?: boolean;
+export function BrandKitPanel({ kit, error, onSaved, disabled = false, draftState }: {
+  kit: BrandKit | null; error: string | null; onSaved: (kit: BrandKit) => void; disabled?: boolean; draftState?: BrandKitDraftState;
 }): ReactNode {
-  if (kit) return <BrandKitEditor kit={kit} onSaved={onSaved} disabled={disabled} />;
+  if (kit) return <BrandKitEditor kit={kit} onSaved={onSaved} disabled={disabled} draftState={draftState} />;
   if (error) return <p role="alert" className="text-body-sm text-destructive">{error}</p>;
   return <p role="status" className="text-body-sm text-fg-3">Cargando el kit de marca…</p>;
 }
 
 /** Edits the saved kit: logo, its corner and opacity, and the sponsor banner with its window. */
-function BrandKitEditor({ kit, onSaved, disabled = false }: { kit: BrandKit; onSaved: (kit: BrandKit) => void; disabled?: boolean }): ReactNode {
-  const [draft, setDraft] = useState<BrandKit>(kit);
+function BrandKitEditor({ kit, onSaved, disabled = false, draftState }: { kit: BrandKit; onSaved: (kit: BrandKit) => void; disabled?: boolean; draftState?: BrandKitDraftState | undefined }): ReactNode {
+  const ownDraft = useState<BrandKit | null>(null);
+  const [unsaved, setUnsaved] = draftState ?? ownDraft;
+  const draft = unsaved ?? kit;
+  const setDraft = (next: BrandKit | ((current: BrandKit) => BrandKit)): void =>
+    setUnsaved((current) => (typeof next === 'function' ? next(current ?? kit) : next));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: 'error' | 'info'; text: string } | null>(null);
   const id = useId();
@@ -73,7 +79,7 @@ function BrandKitEditor({ kit, onSaved, disabled = false }: { kit: BrandKit; onS
     try {
       const saved = await saveBrandKit(ready);
       onSaved(saved);
-      setDraft(saved);
+      setUnsaved(null);
       setMessage({ tone: 'info', text: 'Kit de marca guardado.' });
     } catch (failure) {
       setMessage({ tone: 'error', text: humanErrorText({ error: failure, lead: 'No se pudo guardar el kit de marca.' }) });
