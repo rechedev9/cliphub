@@ -39,6 +39,8 @@ import {
 import { CREATE_FLOW } from '@/lib/produce/create-flow';
 import { LONG_VIDEO_KIND, longVideoKind, longVideoKindHref, longVideoKinds, parseHorizontalParam } from '@/lib/produce/long-video-kind';
 import { isSeriesId } from '@/lib/series-status';
+import { prettyMapName } from '@/lib/format';
+import { MapCover } from '@/components/brand/map-cover';
 import { STUDIO_POLL_INTERVALS } from '@/lib/studio-query/activity';
 import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import { useClips, useDeathClips } from '@/lib/studio-query/use-demos';
@@ -223,6 +225,7 @@ export function ProducePage({
     <WorkspaceStepper
       flow={flowName}
       step={workflowStep(stage)}
+      pictures={[{ art: <MapCover map={match.map} />, label: prettyMapName(match.map) }]}
       targets={stepTargets}
       backHref={backHref}
       backLabel={backLabel}

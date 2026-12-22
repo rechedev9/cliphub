@@ -105,7 +105,7 @@ export const TOUR_CHAPTERS: readonly TourChapter[] = [
         text: 'Arrastra una demo .dem, .dem.zst, .zip o .rar. Si juegas en FACEIT, descarga la demo desde la sala de la partida y cárgala aquí.',
       },
       {
-        term: 'Importar desde Steam',
+        term: 'Desde Steam',
         text: 'Pega el código de partida (CSGO-…), pulsa «Comprobar» y «Descargar demo». Con Steam conectado en Ajustes verás también tus partidas recientes.',
       },
       {

@@ -9,6 +9,7 @@ export type CreationLayoutProps = {
   stageShape?: 'portrait' | 'landscape';
   saveStatus?: ReactNode;
   actions?: ReactNode;
+  wide?: boolean;
   children: ReactNode;
 };
 
@@ -19,6 +20,7 @@ export function CreationLayout({
   stageShape = 'portrait',
   saveStatus,
   actions,
+  wide = false,
   children,
 }: CreationLayoutProps): ReactElement {
   return (
@@ -34,7 +36,7 @@ export function CreationLayout({
       <div
         className={cn(
           'mx-auto grid w-full flex-1 grid-cols-1 items-start gap-6',
-          !stage && 'max-w-2xl',
+          !stage && (wide ? 'max-w-7xl' : 'max-w-2xl'),
           stage && stageShape === 'portrait' && 'max-w-5xl md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]',
           stage && stageShape === 'landscape' && 'max-w-7xl md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]',
         )}

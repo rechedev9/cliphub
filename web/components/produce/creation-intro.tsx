@@ -1,30 +1,9 @@
 import type { ReactElement } from 'react';
-import { Clapperboard, MonitorPlay, Smartphone } from 'lucide-react';
+import { Clapperboard } from 'lucide-react';
 import { MapCover } from '@/components/brand/map-cover';
 import { Surface } from '@/components/ds/surface';
-import type { ProduceFormat } from '@/lib/clips/routes';
 
 const intros = {
-  short: {
-    Icon: Smartphone,
-    label: 'Vertical · 9:16',
-    map: 'de_ancient',
-    steps: [
-      { step: '01', title: 'Suelta o importa tu demo', detail: 'Admite .dem, .dem.zst, .zip, .rar, código CSGO- o enlace directo.' },
-      { step: '02', title: 'Elige jugador y jugadas', detail: 'Detectamos aces, clutches y multikills para montar un Short o un lote.' },
-      { step: '03', title: 'Graba y revisa en Mis vídeos', detail: 'CS2 + HLAE graban el POV real en 9:16 listo para publicar.' },
-    ],
-  },
-  full: {
-    Icon: MonitorPlay,
-    label: 'Panorámico · 16:9',
-    map: 'de_mirage',
-    steps: [
-      { step: '01', title: 'Carga un mapa o serie BO3/BO5', detail: 'Suelta uno o varios archivos .dem, código de Steam o URL.' },
-      { step: '02', title: 'Configura HUD, voz y modo', detail: 'Elige partida completa o resumen de kills, HUD de torneo y audio nivelado.' },
-      { step: '03', title: 'Graba en 16:9 sin cortes', detail: 'Revisa el vídeo en Mis vídeos y prepáralo para YouTube.' },
-    ],
-  },
   stream: {
     Icon: Clapperboard,
     label: 'Twitch · YouTube · Kick · MP4',
@@ -40,7 +19,7 @@ const intros = {
 export function CreationIntro({
   format, title, description,
 }: {
-  format: ProduceFormat | 'stream';
+  format: 'stream';
   title: string;
   description: string;
 }): ReactElement {
