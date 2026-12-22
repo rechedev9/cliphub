@@ -10,6 +10,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/rechedev9/cliphub/internal/recording"
 	"github.com/rechedev9/cliphub/internal/renderplan"
 	"github.com/rechedev9/cliphub/internal/tuiclient"
 )
@@ -19,6 +20,7 @@ const (
 	maxDescriptionRunes = 2000
 	maxTags             = 30
 	maxAlternatives     = 4
+	maxPictureDefects   = 50
 	maxBestTimes        = 5
 	maxTrendTerms       = 10
 )
@@ -44,9 +46,10 @@ type renderNote struct {
 }
 
 type listVideosOut struct {
-	Videos       []videoOut   `json:"videos"`
-	OtherRenders []renderNote `json:"other_renders,omitempty" jsonschema:"variants that are queued, rendering or failed"`
-	Note         string       `json:"note,omitempty"`
+	Videos         []videoOut   `json:"videos"`
+	PictureDefects []string     `json:"picture_defects,omitempty" jsonschema:"black or frozen stretches of the captures used in the finished videos, with the second inside the captured segment; the videos are still delivered"`
+	OtherRenders   []renderNote `json:"other_renders,omitempty" jsonschema:"variants that are queued, rendering or failed"`
+	Note           string       `json:"note,omitempty"`
 }
 
 type publishCopyIn struct {
@@ -128,6 +131,11 @@ func registerVideoTools(server *mcp.Server, s *studio) {
 				if !renderReady(state.Status) {
 					out.OtherRenders = append(out.OtherRenders, renderNote{Variant: cleanName(p.Name), Status: cleanName(state.Status), Error: cleanText(state.Error, maxErrorRunes)})
 					continue
+				}
+				for _, warning := range state.Warnings {
+					if recording.IsPictureDefectWarning(warning) && len(out.PictureDefects) < maxPictureDefects {
+						out.PictureDefects = append(out.PictureDefects, p.Name+": "+cleanText(warning, maxErrorRunes))
+					}
 				}
 				durations := map[string]float64{}
 				if len(state.Videos) > 0 {

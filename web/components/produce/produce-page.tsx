@@ -47,6 +47,7 @@ import { useShortEditSeed } from '@/hooks/use-short-edit-seed';
 import { useStudioActivity } from '@/components/providers/studio-activity-provider';
 import { Badge } from '@/components/ds/badge';
 import { Button } from '@/components/ds/button';
+import { CreationLayout } from '@/components/ds/creation-layout';
 import { EmptyState } from '@/components/ds/empty-state';
 import { ProgressBar } from '@/components/ds/progress-bar';
 import { StageMonitor } from '@/components/ds/stage-monitor';
@@ -93,11 +94,13 @@ export function ProducePage({
   const recBusy = activity.jobs.some((job) => job.stage === 'recording');
   const { stepTargets } = useProduceBack({ jobId: id, format, seriesId });
   const deathsLoadedRef = useRef(false);
+  const deathsSettledRef = useRef(false);
   const [deathPlays, setDeathPlays] = useState<Play[]>([]);
   const [shortPlanJobId, setShortPlanJobId] = useState<string | null>(null);
 
   useEffect(() => {
     deathsLoadedRef.current = false;
+    deathsSettledRef.current = false;
     setDeathPlays([]);
   }, [id, format]);
 
@@ -145,6 +148,7 @@ export function ProducePage({
   useEffect(() => {
     if (!matchReady) {
       deathsLoadedRef.current = false;
+      deathsSettledRef.current = false;
       setDeathPlays([]);
       return;
     }
@@ -153,20 +157,22 @@ export function ProducePage({
       setDeathPlays(nextDeaths);
       deathsLoadedRef.current = true;
     }
-  }, [matchReady, deathClipsQuery.data]);
+    if (!deathClipsQuery.isPending) deathsSettledRef.current = true;
+  }, [matchReady, format, deathClipsQuery.data, deathClipsQuery.isPending]);
 
   useEffect(() => {
     if (matchReady && (plays.length > 0 || deathsLoadedRef.current)) {
       setShortPlanJobId(id);
     }
-  }, [id, matchReady, plays.length]);
+  }, [id, matchReady, plays.length, deathPlays.length]);
 
   const loaded =
     !matchQuery.isPending &&
     (!matchReady ||
       (!clipsQuery.isPending &&
         !recapQuery.isPending &&
-        (format !== PRODUCE_FORMAT.short || deathsLoadedRef.current || !deathClipsQuery.isPending)));
+        (format !== PRODUCE_FORMAT.short || deathsSettledRef.current ||
+          (!deathClipsQuery.isPending && !deathClipsQuery.data?.length))));
 
   if (!loaded) return <ProduceLoading format={format} seriesId={seriesId} />;
 
@@ -490,9 +496,23 @@ export function ProduceLoading({ format, seriesId }: { format: ProduceFormat; se
   const flowName = format === PRODUCE_FORMAT.full ? CREATE_FLOW.full : CREATE_FLOW.short;
   const backHref = seriesId ? seriesHref(seriesId, format) : flowHref(format);
   const backLabel = seriesId ? 'Serie' : FLOW_TITLE[format];
+  const stepper = <WorkspaceStepper flow={flowName} step={2} backHref={backHref} backLabel={backLabel} />;
+  if (format === PRODUCE_FORMAT.short) {
+    return (
+      <CreationLayout
+        stepper={stepper}
+        stage={<div className="h-[60dvh] animate-pulse rounded-[var(--sp-radius-card)] bg-(--sp-surface-card)" />}
+      >
+        <div className="flex flex-col gap-4" role="status" aria-label="Cargando la partida">
+          <div className="h-40 animate-pulse rounded-[var(--sp-radius-card)] bg-(--sp-surface-card)" />
+          <div className="h-56 animate-pulse rounded-[var(--sp-radius-card)] bg-(--sp-surface-card)" />
+        </div>
+      </CreationLayout>
+    );
+  }
   return (
     <WorkspaceSplitLayout
-      stepper={<WorkspaceStepper flow={flowName} step={2} backHref={backHref} backLabel={backLabel} />}
+      stepper={stepper}
       stage={
         <div className="flex flex-col gap-4" role="status" aria-label="Cargando la partida">
           <div className="h-24 animate-pulse rounded-[var(--sp-radius-card)] bg-(--sp-surface-card)" />

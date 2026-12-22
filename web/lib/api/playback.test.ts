@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { demoPlaybackItem, PLAYBACK_REVIEW, streamPlaybackItem } from './playback.ts';
+import { DEFAULT_EDIT_CONFIG } from './reel-store.ts';
 import type { StreamJob, StreamRenderedOutput } from './streams.ts';
 import type { Video } from './types.ts';
 
@@ -104,4 +105,15 @@ test('a Short imported from the retired cloud plays from its own download route'
   assert.equal(item?.playbackUrl, video.downloadUrl);
   assert.equal(item?.jobId, video.id);
   assert.equal(item?.artifactName, 'short-01.mp4');
+});
+
+test('a batch Short carries the picture warnings of its own play only', () => {
+  const black = (segment: string): string => `segment ${segment} picture black for 3.000s from 2.000s (180 dark frames); the capture did not draw the game`;
+  const batch: Video = {
+    id: 'lote-1', jobId: 'job-1', title: 'Lote', map: 'de_mirage', score: '', mode: 'clean', variant: 'viral-60-clean', status: 'ready', createdAt: 1,
+    downloadUrl: '/api/demos/job-1/renders/viral-60-clean/videos/seg-001.mp4',
+    editConfig: { ...DEFAULT_EDIT_CONFIG, separateShorts: true },
+    warnings: [black('seg-001'), black('seg-004')],
+  };
+  assert.deepEqual(demoPlaybackItem(batch)?.warnings, [black('seg-001')]);
 });

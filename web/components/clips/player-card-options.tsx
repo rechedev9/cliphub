@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Download, Upload } from 'lucide-react';
 import type { EditConfig } from '@/lib/api/types';
 import { humanErrorText } from '@/lib/human-error';
+import { useLateFailure } from '@/hooks/use-late-failure';
 import {
   PLAYER_CARD_SLOTS,
   fetchPlayerCardInfo,
@@ -44,6 +45,7 @@ export function PlayerCardOptions({ value, onChange, disabled = false, jobId, bl
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const fail = useLateFailure(setMessage);
   const id = useId();
 
   useEffect(() => {
@@ -62,7 +64,7 @@ export function PlayerCardOptions({ value, onChange, disabled = false, jobId, bl
       await change();
       setVersion((current) => current + 1);
     } catch (failure) {
-      setMessage(humanErrorText({ error: failure, lead: 'No se pudo cambiar la imagen.' }));
+      fail(humanErrorText({ error: failure, lead: 'No se pudo cambiar la imagen.' }));
     } finally {
       setBusy(false);
     }
