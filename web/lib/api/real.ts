@@ -1,5 +1,5 @@
 import type { ApiClient, ScanDemoOptions } from './client.ts';
-import { pinCoverRevision, pinRenderRevision, renderRevisionFromPrefix } from './render-revision.ts';
+import { pinCoverRevision, pinRenderRevision } from './render-revision.ts';
 import { applyMusicChoice, musicChoicesEqual, titleWithMusicSuffix, type MusicChoice } from './reel-music.ts';
 import type { Match, Play, Song, Video, FeedItem, RenderMode, DemoPlayer, Preset, EditConfig, CaptureReadiness, CaptureTool, CaptureStatus, RosterMatch, ScannedDemo, SeriesDemo, JobStatusView } from './types.ts';
 import { JOB_WAIT_TIMEOUT_CODE, MATCH_STATUS_FAILED, PLAN_READY_STATUSES, ROSTER_READY_STATUSES, SCAN_PENDING_STATUSES } from './types.ts';
@@ -8,11 +8,11 @@ import { readMomentScores, withMomentScores } from './moment-scores.ts';
 import { MISMATCH_REDRIVE_FAILURE_REASON, parseFailureReason } from './failure-reason.ts';
 import { FULL_DEMO_PLANNER_VERSION } from '../full-demo-plan.ts';
 import { reelStyleLabel } from './reel-style-label.ts';
-import { canHaveRenderState, decideReelReconcile, isDurableAdmissionFailure, jobReconcileFacts, retryReelAction, shouldReconcileVideoStatus, viewForJobGone, viewForLatch, viewForReadyWithoutVideo, viewForRecordAdmission, viewForRenderAdmission, type RedrivenRevision, type ReelAction, type ReelView } from './reel-reconcile.ts';
+import { canHaveRenderState, decideReelReconcile, isDurableAdmissionFailure, jobReconcileFacts, musicChoiceFromEffective, retryReelAction, shouldReconcileVideoStatus, viewForJobGone, viewForLatch, viewForReadyWithoutVideo, viewForRecordAdmission, viewForRenderAdmission, type RedrivenRevision, type ReelAction, type ReelView } from './reel-reconcile.ts';
 import { loadReelIntents, saveReelIntents, videoFromIntent, withAdmissionFailure, DEFAULT_VARIANT, DEFAULT_EDIT_CONFIG, type AdmissionFailure, type ReelIntent } from './reel-store.ts';
 import { buildEditRequest, editConfigsEqual } from './edit-request.ts';
 import { autoShortsTitle, reelIdentity, shouldReuseReelIntent, fullDemoIntentConflict, withAutoShortsCount } from './reel-identity.ts';
-import { applyEffectiveRenderMusic, buildHookVariantOutputs, clearVideoArtifactUrls, hasHookVariants, hydrateVideoFromIntent, type EffectiveRenderMusic } from './render-hydration.ts';
+import { applyEffectiveRenderMusic, buildHookVariantOutputs, clearVideoArtifactUrls, hasHookVariants, hydrateVideoFromIntent } from './render-hydration.ts';
 import { dataPlane, type DataPlane } from './dataplane.ts';
 import { uploadForm } from './upload.ts';
 import { parsePublishAssistant, type PublishAssistant } from './publish-assistant.ts';
@@ -25,6 +25,7 @@ import {
   type IndexedJob,
   type SeriesSummary,
 } from './jobs-index.ts';
+import { artifactNamesOf, currentVideoNames, deleteSupersededRender, OwnRenders, type ArtifactNames } from './own-render.ts';
 import { reconcileReels } from './reconcile-batch.ts';
 import { recoveredVideo, recoveryProbes, type RecoveredVideo } from './recovered-renders.ts';
 import { importedVideo, importedVideoId, isImportedVideo, parseImportedVideos, type ImportedVideo } from './imported-videos.ts';
@@ -141,12 +142,6 @@ function renderSegmentIdsRequest(intent: ReelIntent): string[] | undefined {
   return intent.editConfig.matchRecap && intent.segmentIds.length === 0 ? undefined : intent.segmentIds;
 }
 
-function musicChoiceFromEffective(music: EffectiveRenderMusic | undefined): MusicChoice | undefined {
-  if (!music) return undefined;
-  if (music.mode === 'clean') return {};
-  return { songId: music.songId, musicVolume: music.musicVolume, gameVolume: music.gameVolume };
-}
-
 function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) throw new DOMException('La creación se canceló.', 'AbortError');
 }
@@ -160,7 +155,8 @@ export class RealApiClient implements ApiClient {
   private readonly jobGoneTicks = new Map<string, number>();
   private readonly readyWithoutVideoTicks = new Map<string, number>();
   private readonly captures = new RecordAdmissions();
-  private readonly artifactNames = new Map<string, { video: string; videos?: string[]; cover?: string; covers?: string[]; revision?: string; coverVersion?: string }>();
+  private readonly artifactNames = new Map<string, ArtifactNames>();
+  private readonly ownRenders = new OwnRenders();
   private readonly seriesMatches = new Map<string, RosterMatch>();
   private readonly redrivenRevisions = new Map<string, RedrivenRevision>();
   private readonly driveLatch = new Map<string, { failureReason: string; retryAction: ReelAction }>();
@@ -694,17 +690,22 @@ export class RealApiClient implements ApiClient {
     const intent = this.intents.get(id);
     const recovered = this.recovered.get(id);
     if (!intent && recovered) {
-      const target = { jobId: recovered.jobId, variant: recovered.variant, id };
-      await this.deleteRenderVideos({ ...target, names: isLote(recovered.video) ? await this.currentLoteNames(target) : [recovered.videoName] });
+      const target = { jobId: recovered.jobId, variant: recovered.variant };
+      if (!(await deleteSupersededRender(target, recovered.video, await this.fetchRenderStatus(target.jobId, target.variant)))) {
+        await this.deleteRenderVideos({ ...target, names: isLote(recovered.video) ? await this.currentLoteNames({ ...target, id }) : [recovered.videoName] });
+      }
       this.recovered.delete(id);
       return;
     }
     if (!intent) return;
-    const variant = variantOf(intent);
-    const names = isLote(intent)
-      ? await this.currentLoteNames({ jobId: intent.jobId, variant, id })
-      : await this.resolveArtifactNames(intent, variant);
-    await this.deleteRenderVideos({ jobId: intent.jobId, variant, names });
+    const target = { jobId: intent.jobId, variant: variantOf(intent) };
+    const current = await this.fetchRenderStatus(target.jobId, target.variant);
+    if (!(await deleteSupersededRender(target, this.reels.get(id), current))) {
+      const names = isLote(intent)
+        ? await this.currentLoteNames({ ...target, id })
+        : currentVideoNames(current, { jobId: target.jobId, id });
+      await this.deleteRenderVideos({ ...target, names });
+    }
     this.artifactNames.delete(id);
     this.intents.delete(id);
     this.reels.delete(id);
@@ -862,21 +863,16 @@ export class RealApiClient implements ApiClient {
       return;
     }
     this.jobGoneTicks.delete(intent.videoId);
-    const render = await this.renderForReconcile(intent, job.status, prefetched);
-    // Use the editor's real artifact names instead of guessing from segment ids.
-    if (render.videoName) {
-      const names: { video: string; videos?: string[]; cover?: string; covers?: string[]; revision?: string; coverVersion?: string } = { video: render.videoName, ...(render.videoNames && render.videoNames.length > 1 ? { videos: render.videoNames } : {}) };
-      if (intent.editConfig.fullDemo) names.revision = renderRevisionFromPrefix(render.artifactPrefix, intent.jobId, variantOf(intent));
-      if (render.coverNames && render.coverNames.length > 0) {
-        names.covers = render.coverNames;
-        names.cover = render.coverName ?? render.coverNames[0];
-      } else if (render.coverName) {
-        names.cover = render.coverName;
-        names.covers = [render.coverName];
-      }
-      if (names.cover) names.coverVersion = render.selectedCovers?.[names.cover]?.updatedAt;
-      this.artifactNames.set(intent.videoId, names);
+    const current = await this.renderForReconcile(intent, job.status, prefetched);
+    const own = this.asked.has(intent.videoId) ? null : await this.ownRenders.find(intent, current);
+    const render = own ?? current;
+    if (own) {
+      this.driveLatch.delete(intent.videoId);
+      this.keepAdmissionFailure(intent.videoId, undefined);
     }
+    // Use the editor's real artifact names instead of guessing from segment ids.
+    const names = artifactNamesOf(render, { jobId: intent.jobId, variant: variantOf(intent) });
+    if (names) this.artifactNames.set(intent.videoId, names);
     // Job/render state would re-derive `record` every tick; the latch holds until an explicit action.
     const latched = this.driveLatch.get(intent.videoId);
     if (latched !== undefined) {
