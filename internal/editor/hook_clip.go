@@ -87,7 +87,27 @@ func attachBestKillHook(result recording.RecordingResult, short ShortEdit) Short
 	if !ok {
 		return short
 	}
-	short = withMainPart(result, short)
+	if len(short.Parts) == 0 {
+		main := ShortPart{
+			SegmentID:       short.SegmentID,
+			Input:           short.Input,
+			SourceArtifact:  short.SourceArtifact,
+			DurationSeconds: short.DurationSeconds,
+			Kills:           slices.Clone(short.Kills),
+			Player:          short.Player,
+		}
+		for _, seg := range result.Plan.Segments {
+			if seg.ID == short.SegmentID {
+				main.TickStart = seg.TickStart
+				main.TickEnd = seg.TickEnd
+				main.CaptureTickStart = recording.EffectiveRecordStartTick(seg, result.Plan.Tickrate)
+				main.CaptureTickEnd = recording.EffectiveRecordEndTick(seg, result.Plan)
+				break
+			}
+		}
+		short.Parts = []ShortPart{main}
+		short.Tickrate = result.Plan.Tickrate
+	}
 	hookDur := compilationPartDuration(short, hookPart)
 	parts := slices.Clone(short.Parts)
 	for i := range parts {

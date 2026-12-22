@@ -141,8 +141,7 @@
               "victim": "opponent-4",
               "victim_side": "T"
             }
-          ],
-          "player": "target"
+          ]
         },
         {
           "segment_id": "seg-004-victim",
@@ -408,8 +407,7 @@
               "victim_side": "T",
               "headshot": true
             }
-          ],
-          "player": "target"
+          ]
         },
         {
           "segment_id": "seg-011-victim",
@@ -657,8 +655,7 @@
               "victim_side": "T",
               "headshot": true
             }
-          ],
-          "player": "target"
+          ]
         },
         {
           "segment_id": "seg-002-victim",

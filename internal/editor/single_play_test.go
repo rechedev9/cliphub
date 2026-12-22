@@ -43,8 +43,8 @@ func TestAShortOfOnePlayCarriesTheTeamCommsAndSubtitulos(t *testing.T) {
 		hook            string
 		wantParts       int
 	}{
-		{name: "voice and subtítulos", voice: voiceDir, captions: phrases, wantParts: 1},
-		{name: "only subtítulos", captions: phrases, wantParts: 1},
+		{name: "voice and subtítulos", voice: voiceDir, captions: phrases, wantParts: 0},
+		{name: "only subtítulos", captions: phrases, wantParts: 0},
 		{name: "with a victim replay", voice: voiceDir, captions: phrases, replay: true, wantParts: 2},
 		{name: "with a best kill hook", voice: voiceDir, captions: phrases, hook: HookModeBestKill, wantParts: 2},
 		{name: "neither", wantParts: 0},
@@ -112,5 +112,39 @@ func TestAHorizontalShortOfOnePlayKeepsItsMusicWithTheTeamComms(t *testing.T) {
 	command := strings.Join(BuildFFmpegCommand("ffmpeg", manifest.Shorts[0]), " ")
 	if !strings.Contains(command, "song.wav") || !strings.Contains(command, "mate.ogg") || strings.Contains(command, "concat-list.txt") {
 		t.Fatalf("command misses the song or the team voice, or joins a concat list:\n%s", command)
+	}
+}
+
+func TestAHorizontalReplayOfOnePlayKeepsTheCommsSilentAndDrawsSubtitulosOnce(t *testing.T) {
+	dir := t.TempDir()
+	recorded := replayFixture(dir)
+	play := recorded.Plan.Segments[0]
+	voiceDir := filepath.Join(dir, "voice")
+	writeTestJSON(t, filepath.Join(voiceDir, "voice-index.json"), voicecomms.Index{Tickrate: 64, Tracks: []voicecomms.Track{{Path: filepath.Join(voiceDir, "mate.ogg")}}})
+	phrases := writeTestJSON(t, filepath.Join(dir, "subtitles.json"), subtitles.Track{Phrases: []subtitles.Phrase{
+		{ID: "a", Speaker: "mate", Text: "rotamos a B", StartTick: play.TickStart + 64, EndTick: play.TickStart + 192},
+	}})
+	out := filepath.Join(dir, "shorts")
+	if _, err := Run(context.Background(), Config{
+		RecordingResultPath: writeRecordingResult(t, dir, recorded), OutputDir: out, FFmpegPath: "missing-ffmpeg", DryRun: true,
+		SegmentIDs: []string{play.ID}, VoiceDir: voiceDir, SubtitlesPath: phrases, VictimReplay: true,
+		Preset: PresetGameplayPOV60, OutputFormat: OutputFormatLandscape16x9,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	body, err := os.ReadFile(filepath.Join(out, "edit-manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var manifest Manifest
+	if err := json.Unmarshal(body, &manifest); err != nil {
+		t.Fatal(err)
+	}
+	command := strings.Join(BuildFFmpegCommand("ffmpeg", manifest.Shorts[0]), " ")
+	if got := strings.Count(command, ":a]atrim=start="); got != 1 {
+		t.Errorf("the team voice plays in %d parts, want only the play and not its replay:\n%s", got, command)
+	}
+	if got := strings.Count(command, ".subtitles.ass"); got != 1 {
+		t.Errorf("the subtítulos are drawn %d times, want once:\n%s", got, command)
 	}
 }

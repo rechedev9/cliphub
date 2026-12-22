@@ -1,51 +1,50 @@
 package editor
 
 import (
-	"slices"
+	"fmt"
+	"strings"
 
 	"github.com/rechedev9/cliphub/internal/recording"
 )
-
-func withMainPart(result recording.RecordingResult, short ShortEdit) ShortEdit {
-	if len(short.Parts) > 0 {
-		return short
-	}
-	main := ShortPart{
-		SegmentID:       short.SegmentID,
-		Input:           short.Input,
-		SourceArtifact:  short.SourceArtifact,
-		DurationSeconds: short.DurationSeconds,
-		Kills:           slices.Clone(short.Kills),
-		Player:          short.Player,
-	}
-	for _, seg := range result.Plan.Segments {
-		if seg.ID == short.SegmentID {
-			main.TickStart = seg.TickStart
-			main.TickEnd = seg.TickEnd
-			main.CaptureTickStart = recording.EffectiveRecordStartTick(seg, result.Plan.Tickrate)
-			main.CaptureTickEnd = recording.EffectiveRecordEndTick(seg, result.Plan)
-			break
-		}
-	}
-	short.Parts = []ShortPart{main}
-	short.Tickrate = result.Plan.Tickrate
-	return short
-}
 
 func withTeamComms(result recording.RecordingResult, short ShortEdit, voiceDir string) ShortEdit {
 	tracks, tickrate := loadVoiceTracks(voiceDir)
 	if len(tracks) == 0 && short.Overlays.Subtitles == nil {
 		return short
 	}
-	short = withMainPart(result, short)
-	short.VoiceTracks, short.VoiceTickrate = tracks, tickrate
+	for _, seg := range result.Plan.Segments {
+		if seg.ID != short.SegmentID {
+			continue
+		}
+		short.VoiceTracks, short.VoiceTickrate, short.Tickrate = tracks, tickrate, result.Plan.Tickrate
+		short.CommsPart = &ShortPart{
+			SegmentID:        seg.ID,
+			TickStart:        seg.TickStart,
+			TickEnd:          seg.TickEnd,
+			CaptureTickStart: recording.EffectiveRecordStartTick(seg, result.Plan.Tickrate),
+			CaptureTickEnd:   recording.EffectiveRecordEndTick(seg, result.Plan),
+			DurationSeconds:  short.DurationSeconds,
+		}
+		break
+	}
 	return short
 }
 
-func isOnePlay(short ShortEdit) bool {
-	return len(short.Parts) == 1 && short.Parts[0].SegmentID == short.SegmentID
+func commsParts(short ShortEdit) []ShortPart {
+	if len(short.Parts) == 0 && short.CommsPart != nil {
+		return []ShortPart{*short.CommsPart}
+	}
+	return short.Parts
 }
 
-func joinsNativeParts(short ShortEdit) bool {
-	return isFullDemoNative(short.Preset, short.OutputFormat, len(short.Parts) > 0) && !isOnePlay(short)
+func singleClipComms(short ShortEdit, bed string) string {
+	if len(short.VoiceTracks) == 0 || short.CommsPart == nil {
+		return bed
+	}
+	source := strings.TrimSuffix(bed+"aformat=channel_layouts=stereo,aresample=48000", ",")
+	mix := voiceMixFilter(short, 0, *short.CommsPart, "game0", short.DurationSeconds)
+	if mix == "" {
+		return bed
+	}
+	return fmt.Sprintf("%s[game0];%s;[pav0]", source, mix)
 }

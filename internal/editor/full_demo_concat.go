@@ -14,7 +14,7 @@ func fullDemoConcatListPath(short ShortEdit) string {
 }
 
 func writeFullDemoConcatList(short ShortEdit) error {
-	if !joinsNativeParts(short) {
+	if !isFullDemoNative(short.Preset, short.OutputFormat, len(short.Parts) > 0) {
 		return nil
 	}
 	list, err := fullDemoConcatList(short)
@@ -125,6 +125,8 @@ func fullDemoCompilationFilter(short ShortEdit) string {
 	partShort := short
 	partShort.Effects = nil
 	partShort.Parts = nil
+	partShort.KillfeedASS, partShort.VerticalHUDASS, partShort.SubtitlesASS = "", "", ""
+	partShort.NarrationASS = ""
 	clauses := []string{
 		fmt.Sprintf("[0:v]%s[vgeom]", VideoFilter(partShort)),
 	}
@@ -157,7 +159,7 @@ func fullDemoVoiceMixFilter(short ShortEdit) string {
 			partDuration := compilationPartDuration(short, part)
 			start, end := voiceMixWindow(part, short.VoiceTickrate, partDuration)
 			lab := fmt.Sprintf("vt%d_%d", t, i)
-			if end <= start {
+			if end <= start || isSlowMotion(part) || isVictimReplayPart(part) || part.IsHook {
 				clauses = append(clauses, fmt.Sprintf(
 					"anullsrc=channel_layout=stereo:sample_rate=48000:d=%.6f[%s]",
 					partDuration, lab,

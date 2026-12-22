@@ -18,7 +18,7 @@ func BuildFFmpegCommand(ffmpegPath string, short ShortEdit) []string {
 	if len(short.Parts) > 0 {
 		return BuildCompilationFFmpegCommand(ffmpegPath, short)
 	}
-	if short.MusicPath != "" || short.NarrationAudio != "" {
+	if short.MusicPath != "" || short.NarrationAudio != "" || len(short.VoiceTracks) > 0 {
 		return buildMixedFFmpegCommand(ffmpegPath, short)
 	}
 	command := []string{
@@ -104,7 +104,17 @@ func buildMixedFFmpegCommand(ffmpegPath string, short ShortEdit) []string {
 	}
 	if short.MusicPath != "" {
 		command = append(command, "-stream_loop", "-1", "-i", short.MusicPath)
-		bed += fmt.Sprintf("%svolume=%.2f[game];[1:a]%svolume=%.2f[music];", phonkGameFilter(short), gameMixVolume(short), phonkMusicFilter(short), musicMixVolume(short)) + musicBed
+	}
+	for _, track := range short.VoiceTracks {
+		command = append(command, "-i", track)
+	}
+	bed = singleClipComms(short, bed)
+	if short.MusicPath != "" {
+		volume := gameMixVolume(short)
+		if short.GameVolume != nil && len(short.VoiceTracks) > 0 {
+			volume = 1
+		}
+		bed += fmt.Sprintf("%svolume=%.2f[game];[1:a]%svolume=%.2f[music];", phonkGameFilter(short), volume, phonkMusicFilter(short), musicMixVolume(short)) + musicBed
 	}
 	command = appendBrandImageInputs(command, short)
 	if short.NarrationAudio != "" {
@@ -261,7 +271,7 @@ func appendAudioCodecArgs(command []string) []string {
 }
 
 func BuildCompilationFFmpegCommand(ffmpegPath string, short ShortEdit) []string {
-	if joinsNativeParts(short) {
+	if isFullDemoNative(short.Preset, short.OutputFormat, len(short.Parts) > 0) {
 		return buildFullDemoCompilationCommand(ffmpegPath, short)
 	}
 	if ffmpegPath == "" {
@@ -325,10 +335,8 @@ func CompilationFilter(short ShortEdit) string {
 	fps := outputFPS(short)
 	cursorFrame := 0
 	for i, part := range short.Parts {
-		if !isOnePlay(short) {
-			partShort.SegmentOrdinal = i + 1
-			partShort.SegmentTotal = len(short.Parts)
-		}
+		partShort.SegmentOrdinal = i + 1
+		partShort.SegmentTotal = len(short.Parts)
 		world := ""
 		if !isVictimReplayPart(part) && !part.IsHook {
 			world = worldOverlayFilter(short, part.SegmentID)
@@ -697,7 +705,7 @@ func runFFmpegOutput(ctx context.Context, command []string, label string) (strin
 }
 
 func voiceInputStart(short ShortEdit) int {
-	n := len(short.Parts)
+	n := max(1, len(short.Parts))
 	if short.MusicPath != "" {
 		n++
 	}
