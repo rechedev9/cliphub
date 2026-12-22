@@ -39,7 +39,7 @@ export function rankByJugadas<P extends Jugadas>(players: readonly P[]): RankedP
   });
 }
 
-export function jugadaReason(player: Jugadas): string {
+export function jugadaReason(player: Jugadas, isSeries = false): string {
   const aces = player.rounds5k ?? 0;
   const fours = player.rounds4k ?? 0;
   const threes = player.rounds3k ?? 0;
@@ -49,5 +49,5 @@ export function jugadaReason(player: Jugadas): string {
   if (fours > 1) return `Rondas de 4 kills: ${fours}`;
   if (threes === 1) return 'Hizo una ronda de 3 kills';
   if (threes > 1) return `Rondas de 3 kills: ${threes}`;
-  return `Kills en la partida: ${player.kills}`;
+  return isSeries ? `Kills en la serie: ${player.kills}` : `Kills en la partida: ${player.kills}`;
 }

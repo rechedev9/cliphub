@@ -519,7 +519,7 @@ function playerStepPicture(match: Match): StepPicture | null {
   return {
     kind: 'player',
     art: <span className="text-[11px] font-semibold text-(--sp-ink-1)">{names.length > 1 ? names.length : playerInitial(names[0])}</span>,
-    label: names.join(', '),
+    label: match.player ?? names[0],
   };
 }
 

@@ -32,6 +32,7 @@ export type PlayerPickerProps = {
 
 const QUESTION = '¿Quién sale en el vídeo?';
 const TEAM_HELP = 'Marca de 2 a 5 del mismo equipo.';
+const RECOMMENDED = 'Recomendado';
 const CARD_CLASS = cn(
   'cursor-pointer rounded-[var(--sp-radius-card)] border bg-(--sp-surface-card) transition-colors duration-150',
   'hover:border-(--sp-hairline-strong) hover:bg-(--sp-surface-elevated)',
@@ -118,6 +119,13 @@ export function PlayerPicker({
   const pickTeam = (steamIds: readonly string[]) =>
     setTeam(steamIds.flatMap((id) => byId.get(id) ?? []).slice(0, MAX_POV_PLAYERS));
 
+  const missingMaps = (p: PickerPlayer): ReactNode =>
+    isSeries && p.mapsPresent !== undefined && p.mapsPresent < (seriesMapCount ?? 0) ? (
+      <span className="font-mono text-xs text-(--sp-ink-3)">
+        {p.mapsPresent}/{seriesMapCount} mapas
+      </span>
+    ) : null;
+
   const picture = (p: PickerPlayer, size: number) => {
     const found = faceitById.get(p.steamId);
     return <PlayerAvatar nickname={nameOf(p)} playerID={found?.playerId ?? ''} avatar={found?.avatar} size={size} />;
@@ -163,7 +171,8 @@ export function PlayerPicker({
           <span className="flex min-w-0 flex-1 flex-col gap-1">
             <span className="text-[20px] font-semibold text-(--sp-ink-1) [overflow-wrap:anywhere]">{nameOf(best.player)}</span>
             <Stars count={best.stars} />
-            <span className="text-[13px] text-(--sp-ink-2)">{jugadaReason(best.player)}</span>
+            <span className="text-[13px] text-(--sp-ink-2)">{jugadaReason(best.player, isSeries)}</span>
+            {missingMaps(best.player)}
           </span>
           <span className="inline-flex shrink-0 items-center gap-2 rounded-[var(--sp-radius-control)] bg-(--sp-cta-bg) px-4 py-2 text-[13px] font-semibold text-(--sp-cta-fg)">
             Elegir
@@ -182,7 +191,7 @@ export function PlayerPicker({
               onSelectTeam={multi ? pickTeam : undefined}
               selectable={new Set(byId.keys())}
               recommended={best.player.steamId}
-              recommendedLabel="Recomendado"
+              recommendedLabel={RECOMMENDED}
             />
           ) : (
             <div className="grid items-start gap-4 xl:grid-cols-2">
@@ -197,7 +206,7 @@ export function PlayerPicker({
                   tone={tone}
                   chosen={chosen}
                   recommendedId={best.player.steamId}
-                  recommendedLabel="Recomendado"
+                  recommendedLabel={RECOMMENDED}
                   seriesMapCount={isSeries ? (seriesMapCount ?? 0) : null}
                   multi={multi}
                   showMvp={players.some((p) => p.mvps > 0)}
@@ -233,6 +242,7 @@ export function PlayerPicker({
                     {picture(p, 40)}
                     <span className="max-w-full text-[13px] font-semibold text-(--sp-ink-1) [overflow-wrap:anywhere]">{nameOf(p)}</span>
                     <Stars count={starsOf.get(p.steamId) ?? 1} />
+                    {missingMaps(p)}
                   </button>
                 ))}
             </div>

@@ -383,10 +383,6 @@ export function DemoFlow({ format, query }: { format: ProduceFormat; query: Demo
       description = `Escaneando ${scanRows.length} demos de la serie…`;
     } else {
       title = seriesTitle(mapCount);
-      description =
-        stage === 'picking'
-          ? `Elige al jugador para buscar sus jugadas en ${scannedRows.map(rowLabel).join(', ')}.`
-          : 'Analizando las jugadas del jugador en cada mapa…';
     }
   } else if (stage === 'picking' || stage === 'parsing') {
     title = PICK_TITLE;

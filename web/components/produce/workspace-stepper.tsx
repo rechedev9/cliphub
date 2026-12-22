@@ -120,7 +120,7 @@ function StepPill({
       >
         {picture.art}
       </span>
-      <span className="text-[13px] font-medium whitespace-nowrap text-(--sp-ink-1)">
+      <span className="max-w-48 truncate text-[13px] font-medium text-(--sp-ink-1)">
         <span className="sr-only">{entry.label}: </span>
         {picture.label}
         <span className="sr-only"> (hecho)</span>

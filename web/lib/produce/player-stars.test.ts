@@ -35,4 +35,5 @@ test('the reason names the biggest jugada of the player', () => {
   assert.equal(jugadaReason(player('a', { rounds5k: 1, rounds4k: 2 })), 'Hizo un ace');
   assert.equal(jugadaReason(player('a', { rounds3k: 2 })), 'Rondas de 3 kills: 2');
   assert.equal(jugadaReason(player('a', { kills: 12 })), 'Kills en la partida: 12');
+  assert.equal(jugadaReason(player('a', { kills: 40 }), true), 'Kills en la serie: 40');
 });

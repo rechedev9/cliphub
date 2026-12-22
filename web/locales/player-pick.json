@@ -9,6 +9,7 @@
   "Hizo un ace": ["Got an ace", "Сделал эйс", "Fez um ace"],
   "Hizo una ronda de 3 kills": ["Had a 3-kill round", "Сделал 3 убийства за раунд", "Fez uma rodada de 3 abates"],
   "Hizo una ronda de 4 kills": ["Had a 4-kill round", "Сделал 4 убийства за раунд", "Fez uma rodada de 4 abates"],
+  "Kills en la serie: {0}": ["Kills in the series: {0}", "Убийств за серию: {0}", "Abates na série: {0}"],
   "Kills en la partida: {0}": ["Kills in the match: {0}", "Убийств за матч: {0}", "Abates na partida: {0}"],
   "Marca de 2 a 5 del mismo equipo.": ["Select 2 to 5 players from the same team.", "Отметьте от 2 до 5 игроков одной команды.", "Marque de 2 a 5 do mesmo time."],
   "No se pueden leer los jugadores de esta demo.": ["The players in this demo cannot be read.", "Не удаётся прочитать игроков этой демки.", "Não é possível ler os jogadores desta demo."],
