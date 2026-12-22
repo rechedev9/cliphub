@@ -50,7 +50,7 @@ export async function planSeriesShort(jobId: string): Promise<SeriesShortPlan> {
   const variant = selectShortsFormat(SHORT_FORMAT, settings.variant, presets).variant;
   const preset = presets.find((item) => item.name === variant) ?? null;
   const edit = withPresetLimits(shapeSettings(settings, deathReel), preset);
-  const { selectedPlays } = timelineSelection(deathReel ? deathPlays : plays, {
+  const { selectedPlays, recorded } = timelineSelection(deathReel ? deathPlays : plays, {
     selectedIds: new Set(settings.selectedIds),
     preRollSeconds: preRollOf(edit),
     manual: settings.manualOrder,
@@ -65,6 +65,8 @@ export async function planSeriesShort(jobId: string): Promise<SeriesShortPlan> {
   else if (missingAffiliateCode(edit)) problem = 'Falta tu código en «Banner afiliado».';
   else if (edit.separateShorts === true && selectedPlays.length > AUTO_SHORTS_MAX_LIMIT) {
     problem = `Máximo ${AUTO_SHORTS_MAX_LIMIT} Shorts por mapa.`;
+  } else if (edit.separateShorts === true && recorded.length < selectedPlays.length) {
+    problem = 'Hay jugadas que se unen al ampliar el inicio. Abre este mapa y quita las que se solapan.';
   }
   const { songId, musicVolume, gameVolume } = settings;
   const request: CreateVideoRequest | null = problem !== null || preset === null ? null : {

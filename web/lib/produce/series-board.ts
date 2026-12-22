@@ -42,8 +42,17 @@ export function seriesPov(matches: readonly Match[], seriesId: string): SeriesPo
   return best?.pov ?? null;
 }
 
-export function seriesReadySummary(states: readonly SeriesMapState[]): string {
-  const ready = states.filter((state) => state === SERIES_MAP_STATE.ready).length;
-  if (ready === states.length) return ready === 1 ? '1 mapa listo' : `${ready} mapas listos`;
-  return `${ready} de ${states.length} mapas listos`;
+export function seriesMapCount(demos: readonly { part: number | null }[]): number {
+  return demos.filter((demo) => demo.part === null || demo.part === 1).length;
+}
+
+export function seriesMapSummary(maps: readonly { map: string; state: SeriesMapState }[]): { total: number; ready: number } {
+  const ready = new Map<string, boolean>();
+  for (const { map, state } of maps) ready.set(map, (ready.get(map) ?? true) && state === SERIES_MAP_STATE.ready);
+  return { total: ready.size, ready: [...ready.values()].filter(Boolean).length };
+}
+
+export function seriesReadySummary({ total, ready }: { total: number; ready: number }): string {
+  if (ready !== total) return `${ready} de ${total} mapas listos`;
+  return total === 1 ? '1 mapa listo' : `${total} mapas listos`;
 }

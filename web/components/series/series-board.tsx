@@ -17,6 +17,8 @@ import { isSeriesId, seriesReelIsActive, seriesTitle } from '@/lib/series-status
 import {
   SERIES_MAP_STATE,
   seriesBoardDemos,
+  seriesMapCount,
+  seriesMapSummary,
   seriesPov,
   seriesReadySummary,
   type SeriesBoardDemo,
@@ -98,25 +100,23 @@ function latestReels(videos: readonly Video[], format: ProduceFormat): ReadonlyM
   return byJob;
 }
 
-function noun(format: ProduceFormat, count: number): string {
-  if (format === PRODUCE_FORMAT.short) return count === 1 ? 'Short' : 'Shorts';
-  return count === 1 ? 'vídeo' : 'vídeos';
-}
-
 function createLabel(format: ProduceFormat, count: number, rendering: boolean): string {
-  if (count > 0) return `Crear ${count} ${noun(format, count)}`;
+  const short = format === PRODUCE_FORMAT.short;
+  if (count === 1) return short ? 'Crear 1 Short' : 'Crear 1 vídeo';
+  if (count > 1) return short ? `Crear ${count} Shorts` : `Crear ${count} vídeos`;
   return rendering ? 'Creando…' : 'Nada que crear';
 }
 
-function detailOf(demo: SeriesBoardDemo, format: ProduceFormat, plan: SeriesShortPlan | undefined): string {
+function detailOf({ demo, format, plan, failed }: { demo: SeriesBoardDemo; format: ProduceFormat; plan: SeriesShortPlan | undefined; failed: boolean }): string {
   if (format !== PRODUCE_FORMAT.short) {
     return demo.match ? `Partida entera · ${demo.match.rounds} rondas` : 'Partida entera';
   }
+  if (failed) return 'No se pudieron leer las jugadas.';
   if (!plan) return 'Preparando jugadas…';
   return `${plan.playCount} ${plan.playCount === 1 ? 'jugada' : 'jugadas'} · ${formatClock(plan.seconds)}`;
 }
 
-function SeriesReady({ id, format, demos }: { id: string; format: ProduceFormat; demos: SeriesBoardDemo[] }): ReactNode {
+function SeriesReady({ id, format, demos: listed }: { id: string; format: ProduceFormat; demos: SeriesBoardDemo[] }): ReactNode {
   const router = useRouter();
   const queryClient = useQueryClient();
   const short = format === PRODUCE_FORMAT.short;
@@ -129,6 +129,7 @@ function SeriesReady({ id, format, demos }: { id: string; format: ProduceFormat;
   const [working, setWorking] = useState<ReadonlySet<string>>(new Set());
   const [problems, setProblems] = useState<ReadonlyMap<string, string>>(new Map());
   const [compileOpen, setCompileOpen] = useState(false);
+  const demos = listed.map((demo) => (working.has(demo.jobId) ? { ...demo, state: SERIES_MAP_STATE.analyzing } : demo));
 
   const matches = matchesQuery.data ?? [];
   const pov = seriesPov(matches, id);
@@ -170,6 +171,13 @@ function SeriesReady({ id, format, demos }: { id: string; format: ProduceFormat;
     if (reel && reel.status !== 'failed') return false;
     return !short || Boolean(planOf.get(demo.jobId)?.request);
   });
+  const failedPlans = new Map(
+    ready.flatMap((demo, index) => {
+      const query = shortPlans[index];
+      return query?.isError ? [[demo.jobId, () => void query.refetch()] as const] : [];
+    }),
+  );
+  const allMade = demos.every((demo) => reels.get(demo.jobId)?.status === 'ready');
   const made = demos.flatMap((demo) => {
     const reel = reels.get(demo.jobId);
     return reel ? [reel] : [];
@@ -179,7 +187,8 @@ function SeriesReady({ id, format, demos }: { id: string; format: ProduceFormat;
   const join = useSeriesJoin({
     key: `cliphub.series-join.v1:${id}:${format}`,
     candidates,
-    waiting: rendering || creating || pending.length > 0 || videosQuery.data === undefined,
+    source: made.map((video) => `${video.id}:${video.createdAt}:${video.downloadUrl ?? ''}`).join(),
+    waiting: !allMade || creating,
   });
   const capture = useCaptureGate({ jobId: pending[0]?.jobId ?? '', captureNeeded: pending.length > 0, hideDiskWarning: false });
   const desktop = currentEdition() === 'desktop';
@@ -247,7 +256,7 @@ function SeriesReady({ id, format, demos }: { id: string; format: ProduceFormat;
     setCreating(false);
   }
 
-  if (unpicked.length === demos.length && rosterOf.size === demos.length) {
+  if (unpicked.length === demos.length && rosterOf.size === demos.length && working.size === 0 && problems.size === 0) {
     const aggregated = aggregateGroupedSeriesRoster(
       demos.map((demo) => ({ fileName: demo.fileName, jobId: demo.jobId, players: rosterOf.get(demo.jobId) ?? [] })),
     );
@@ -255,7 +264,7 @@ function SeriesReady({ id, format, demos }: { id: string; format: ProduceFormat;
       <PlayerPicker
         players={aggregated}
         help="Se elige una vez para toda la serie."
-        seriesMapCount={demos.length}
+        seriesMapCount={seriesMapCount(demos)}
         tone={format}
         onOtherMatch={() => router.push(flowHref(format))}
         onPick={(steamId) => {
@@ -267,11 +276,21 @@ function SeriesReady({ id, format, demos }: { id: string; format: ProduceFormat;
     );
   }
 
+  const summary = seriesMapSummary(demos.map((demo, index) => ({ map: demo.match?.map ?? String(index), state: demo.state })));
+
   return (
     <div className="flex flex-col gap-5">
+      {videosQuery.isError && !videosQuery.data ? (
+        <p role="alert" className="flex items-center gap-2 text-xs text-(--sp-danger)">
+          No se pudieron leer tus vídeos.
+          <Button type="button" variant="secondary" size="sm" onClick={() => void videosQuery.refetch()}>
+            Reintentar
+          </Button>
+        </p>
+      ) : null}
       <PageHeader
-        title={seriesTitle(demos.length)}
-        description={[pov?.name, seriesReadySummary(demos.map((demo) => demo.state)), 'Un vídeo por mapa'].filter(Boolean).join(' · ')}
+        title={seriesTitle(seriesMapCount(demos))}
+        description={[pov?.name, seriesReadySummary(summary), 'Un vídeo por mapa'].filter(Boolean).join(' · ')}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {desktop && candidates.length >= 2 ? (
@@ -300,7 +319,8 @@ function SeriesReady({ id, format, demos }: { id: string; format: ProduceFormat;
               player={matchOf.get(demo.jobId)?.player}
               reel={reels.get(demo.jobId)}
               reelHref={reelHref(reels.get(demo.jobId))}
-              detail={detailOf(demo, format, planOf.get(demo.jobId))}
+              detail={detailOf({ demo, format, plan: planOf.get(demo.jobId), failed: failedPlans.has(demo.jobId) })}
+              onRetry={failedPlans.get(demo.jobId) ?? null}
               problem={problems.get(demo.jobId) ?? planOf.get(demo.jobId)?.problem ?? null}
               editHref={produceHref(demo.jobId, format, id)}
               editLabel={short ? 'Cambiar jugadas' : 'Ajustar'}
@@ -321,7 +341,7 @@ function SeriesReady({ id, format, demos }: { id: string; format: ProduceFormat;
               type="button"
               variant="primary"
               size="lg"
-              disabled={pending.length === 0}
+              disabled={pending.length === 0 || videosQuery.data === undefined}
               loading={creating}
               loadingText="Poniendo en cola…"
               onClick={() => void createAll()}

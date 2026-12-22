@@ -42,10 +42,12 @@ function write(key: string, value: Saved): boolean {
 export function useSeriesJoin({
   key,
   candidates,
+  source,
   waiting,
 }: {
   key: string;
   candidates: readonly CompileCandidate[];
+  source: string;
   waiting: boolean;
 }): SeriesJoin {
   const [saved, setSaved] = useState<Saved>({ wanted: false });
@@ -53,7 +55,6 @@ export function useSeriesJoin({
   const [joining, setJoining] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const running = useRef(false);
-  const source = candidates.map((candidate) => candidate.id).join(',');
 
   useEffect(() => {
     setSaved(read(key));
@@ -91,14 +92,16 @@ export function useSeriesJoin({
         if (!body || typeof body !== 'object' || !('video_id' in body) || typeof body.video_id !== 'string') {
           throw new Error('compile');
         }
-        store({ wanted: true, videoId: body.video_id, source });
+        const next = { wanted: read(key).wanted, videoId: body.video_id, source };
+        setSaved(next);
+        write(key, next);
       })
       .catch(() => setFailed(source))
       .finally(() => {
         running.current = false;
         setJoining(false);
       });
-  }, [loaded, saved.wanted, waiting, done, failed, source, candidates, store]);
+  }, [loaded, saved.wanted, waiting, done, failed, source, candidates, key]);
 
   const download = useCallback(async () => {
     if (saved.videoId === undefined) return;

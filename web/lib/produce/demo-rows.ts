@@ -34,7 +34,9 @@ export function oneRowPerDemo(rows: readonly HubMatch[]): DemoRowGroup[] {
     else group.push(row);
   }
   return Array.from(groups.values(), (group) => {
-    const shown = group.find((row) => row.stage === HUB_ROW_STAGE.ready) ?? group[0];
+    const inSeries = group.filter((row) => row.match.seriesId !== undefined);
+    const candidates = inSeries.length > 0 ? inSeries : group;
+    const shown = candidates.find((row) => row.stage === HUB_ROW_STAGE.ready) ?? candidates[0] ?? group[0];
     return {
       ...shown,
       shorts: group.flatMap((row) => row.shorts).sort(byNewest),

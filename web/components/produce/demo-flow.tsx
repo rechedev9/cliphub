@@ -179,30 +179,24 @@ export function DemoFlow({ format, query }: { format: ProduceFormat; query: Demo
       setStage('scanning');
 
       let sawOffline = false;
-      const settle = files.map((file, i) =>
-        scanDemoMutation
+      const rows: ScanRow[] = [];
+      for (const [i, file] of files.entries()) {
+        const row = await scanDemoMutation
           .mutateAsync({ file, opts: { seriesId: sid } })
           .then((scan): ScanRow => {
             if (scan.players.length === 0) return { fileName: file.name, status: 'error', reason: ZERO_PLAYERS_HINT };
-            const row: ScanRow = { fileName: file.name, status: 'scanned', jobId: scan.jobId, players: scan.players };
-            if (scan.match) row.match = scan.match;
-            return row;
+            const scanned: ScanRow = { fileName: file.name, status: 'scanned', jobId: scan.jobId, players: scan.players };
+            if (scan.match) scanned.match = scan.match;
+            return scanned;
           })
           .catch((err): ScanRow => {
             if (isDemoServiceUnavailable(err)) sawOffline = true;
             return { fileName: file.name, status: 'error', reason: demoScanError(err) };
-          })
-          .then((row) => {
-            setScanRows((prev) => {
-              const next = [...prev];
-              next[i] = row;
-              return next;
-            });
-            return row;
-          }),
-      );
+          });
+        rows.push(row);
+        setScanRows((prev) => prev.map((current, index) => (index === i ? row : current)));
+      }
 
-      const rows = await Promise.all(settle);
       const scanned = rows.filter((r) => r.status === 'scanned');
       const failed = rows.filter((r) => r.status === 'error');
 

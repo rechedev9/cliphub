@@ -9,7 +9,13 @@ import { seriesHref, type ProduceFormat } from '@/lib/clips/routes';
 import { deleteErrorMessage } from '@/lib/delete-error';
 import { matchDateLabel, prettyMapName } from '@/lib/format';
 import type { DemoRowGroup } from '@/lib/produce/demo-rows';
-import { SERIES_MAP_STATE, seriesMapState, seriesReadySummary, type SeriesMapState } from '@/lib/produce/series-board';
+import {
+  SERIES_MAP_STATE,
+  seriesMapState,
+  seriesMapSummary,
+  seriesReadySummary,
+  type SeriesMapState,
+} from '@/lib/produce/series-board';
 import { seriesTitle } from '@/lib/series-status';
 import { cn } from '@/lib/utils';
 import { MapCover } from '@/components/brand/map-cover';
@@ -35,9 +41,10 @@ export function SeriesTile({
   onDelete: () => Promise<void>;
 }): ReactNode {
   const [deleting, setDeleting] = useState(false);
-  const title = seriesTitle(rows.length);
-  const maps = rows.map((row) => ({ row, state: seriesMapState(row.match.status ?? '') }));
-  const summary = seriesReadySummary(maps.map((map) => map.state));
+  const maps = rows.map((row) => ({ row, map: row.match.map, state: seriesMapState(row.match.status ?? '') }));
+  const counted = seriesMapSummary(maps);
+  const title = seriesTitle(counted.total);
+  const summary = seriesReadySummary(counted);
   const [first] = rows;
 
   const confirmDelete = async () => {
@@ -108,7 +115,7 @@ export function SeriesTile({
         open={deleting}
         onOpenChange={setDeleting}
         title="¿Borrar la serie?"
-        description={`Se borran las demos de sus ${rows.length} mapas en Crear y sus vídeos. No se puede deshacer.`}
+        description={`Se borran las demos de sus ${counted.total} mapas en Crear y sus vídeos. No se puede deshacer.`}
         confirmLabel="Borrar"
         pendingLabel="Borrando…"
         onConfirm={confirmDelete}

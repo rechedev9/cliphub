@@ -1,18 +1,5 @@
-import { seriesStatusIsForgeable, seriesStatusIsPending } from './series-status.ts';
-
 /** File-name tokens used to group HLTV `-pN` parts of one map. */
 export type ParsedSeriesFileName = { base: string; mapOrder: number | null; part: number | null };
-
-/** Map-level status: forgeable wins, then pending, then failed. */
-export function representativeSeriesStatus(statuses: readonly string[]): string {
-  const forgeable = statuses.find(seriesStatusIsForgeable);
-  if (forgeable !== undefined) return forgeable;
-  const pending = statuses.find(seriesStatusIsPending);
-  if (pending !== undefined) return pending;
-  const failed = statuses.find((status) => status === 'failed');
-  if (failed !== undefined) return failed;
-  return statuses[0] ?? 'scanned';
-}
 
 /** A logical map card: one map's parts, sorted, plus its series-ordering key. */
 export type SeriesGroup<T> = { key: string; mapOrder: number | null; demos: T[] };

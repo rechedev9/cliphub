@@ -24,6 +24,7 @@ export type SeriesMapCardProps = {
   editHref: string;
   editLabel: string;
   roster: DemoPlayer[] | null;
+  onRetry: (() => void) | null;
   busy: boolean;
   onPickPlayer: (steamId: string) => void;
   onAddAgain: (file: File) => void;
@@ -88,7 +89,7 @@ export function SeriesMapCard(props: SeriesMapCardProps): ReactNode {
   );
 }
 
-function CardBody({ demo, pov, player, detail, problem, editHref, editLabel, roster, busy, onPickPlayer, onAddAgain }: SeriesMapCardProps): ReactNode {
+function CardBody({ demo, pov, player, detail, problem, editHref, editLabel, roster, onRetry, busy, onPickPlayer, onAddAgain }: SeriesMapCardProps): ReactNode {
   const file = useRef<HTMLInputElement | null>(null);
   if (demo.state === SERIES_MAP_STATE.analyzing) {
     return (
@@ -156,6 +157,11 @@ function CardBody({ demo, pov, player, detail, problem, editHref, editLabel, ros
         <p role="alert" className="text-(--sp-warning)">
           {problem}
         </p>
+      ) : null}
+      {onRetry ? (
+        <Button type="button" variant="secondary" size="sm" onClick={onRetry}>
+          Reintentar
+        </Button>
       ) : null}
       <Button asChild variant="secondary" size="sm">
         <Link href={editHref}>{editLabel}</Link>
