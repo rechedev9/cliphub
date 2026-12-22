@@ -2,7 +2,8 @@
 
 import type { ComponentProps, ReactNode } from 'react';
 import { Pause, Play } from 'lucide-react';
-import type { NormalizedRect } from '@/lib/api/streams';
+import { streamVariantMeta, type NormalizedRect } from '@/lib/api/streams';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ds/button';
 import { CropPicker } from '@/components/streams/crop-picker';
 import { useStreamFrame } from '@/components/streams/stream-frame-session';
@@ -26,16 +27,22 @@ export function StreamFaceStage({
   onRetry: () => void;
 }): ReactNode {
   const { hasFrame } = useStreamFrame();
+  const { landscape } = streamVariantMeta(preview.variant);
   return (
     <div className="flex flex-col gap-2" data-stream-face-stage>
-      <div className="flex h-[clamp(220px,52dvh,640px)] items-stretch justify-center gap-4">
+      <div className="flex items-stretch justify-center gap-4 max-sm:flex-col sm:h-[clamp(220px,52dvh,640px)]">
         {face ? (
-          <div className="flex min-w-0 flex-1">
+          <div className="flex min-w-0 flex-1 max-sm:h-[30dvh] max-sm:flex-none">
             <CropPicker {...face} />
           </div>
         ) : null}
-        <div className="flex aspect-[9/16] h-full shrink-0 items-center justify-center [container-type:size] max-sm:hidden">
-          <StreamPreview {...preview} className="aspect-[9/16] w-[min(100cqw,56.25cqh)]" />
+        <div
+          className={cn(
+            'flex items-center justify-center [container-type:size] max-sm:h-[42dvh] max-sm:w-full',
+            landscape ? 'min-w-0 flex-1' : 'aspect-[9/16] h-full shrink-0',
+          )}
+        >
+          <StreamPreview {...preview} className={landscape ? 'w-[min(100cqw,177.78cqh)]' : 'w-[min(100cqw,56.25cqh)]'} />
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">

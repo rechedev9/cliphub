@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { streamVariantMeta, type StreamEditPlan, type StreamJob, type StreamVariant } from '@/lib/api/streams';
 import { isKeyDropBannerStyle, type Song } from '@/lib/api/types';
 import { killFeedDefaultPosition } from '@/lib/streams/kill-feed';
@@ -72,7 +72,11 @@ export function StreamLookStep({
   renderKey,
   onSubtitlesStale,
   onPlanChange,
+  cameraVariant,
+  onCameraVariantChange,
 }: {
+  cameraVariant: StreamVariant;
+  onCameraVariantChange: (variant: StreamVariant) => void;
   job: StreamJob;
   plan: StreamEditPlan;
   subtitlesVideo: StreamSubtitlesVideo | null;
@@ -103,15 +107,13 @@ export function StreamLookStep({
   const resetKillFeedPosition = () => onPlanChange({ ...plan, kill_feed: { centered: killFeed.centered } });
   const stretches = plan.clips.map(clipStretch);
   const withoutCamera = plan.variant === 'streamer-fullframe-nocam';
-  const [cameraVariant, setCameraVariant] = useState<StreamVariant>(
-    variantMeta.needsFaceCrop ? plan.variant : 'streamer-vertical-stack-40-60',
-  );
   const toggleCamera = () => {
-    if (variantMeta.needsFaceCrop) setCameraVariant(plan.variant);
+    if (variantMeta.needsFaceCrop) onCameraVariantChange(plan.variant);
     setVariant(withoutCamera ? cameraVariant : 'streamer-fullframe-nocam');
   };
   let help = 'Un toque coloca la cámara; arrastra el marco o su esquina para ajustarla.';
   if (!variantMeta.needsFaceCrop) help = 'El Short llevará solo la partida.';
+  if (variantMeta.landscape) help = 'El vídeo horizontal lleva solo la partida.';
 
   return (
     <>

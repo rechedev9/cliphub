@@ -1,6 +1,7 @@
 {
   "1 jugada del calentamiento fuera.": ["1 warmup play left out.", "Исключён 1 момент из разминки.", "1 jogada do aquecimento ficou de fora."],
   "El Short llevará solo la partida.": ["The Short will show only the game.", "В Short будет только игра.", "O Short terá só a partida."],
+  "El vídeo horizontal lleva solo la partida.": ["The horizontal video shows only the game.", "В горизонтальном видео только игра.", "O vídeo horizontal leva só a partida."],
   "Esta búsqueda no ha mirado el calentamiento. Vuelve a buscar las jugadas.": ["This search did not check for warmup. Search for the plays again.", "Этот поиск не проверял разминку. Найдите моменты заново.", "Esta pesquisa não verificou o aquecimento. Pesquise as jogadas novamente."],
   "Falta tocar tu cara": ["Your face still needs a tap", "Нужно нажать на лицо", "Falta tocar no seu rosto"],
   "Ignorar calentamiento": ["Ignore warmup", "Пропускать разминку", "Ignorar aquecimento"],

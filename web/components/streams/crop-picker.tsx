@@ -62,7 +62,7 @@ export function CropPicker({
       ? { x: 0.5, y: 0.5 }
       : { x: (event.clientX - box.left) / box.width, y: (event.clientY - box.top) / box.height };
     focusBoxRef.current = !placed;
-    onChange(faceCropAt(point, placed ? safeRect : undefined));
+    onChange(faceCropAt(point, safeRect));
   };
   const safeRect = gameplay && sourceAspectRatio
     ? gameplayFrame({ width: frame.sourceWidth, height: frame.sourceHeight }, rect)
@@ -170,7 +170,7 @@ export function CropPicker({
         {!gameplay ? (
           <button
             type="button"
-            disabled={disabled}
+            disabled={disabled || !frame.hasFrame}
             tabIndex={placed ? -1 : 0}
             aria-label="Toca tu cara"
             data-face-tap

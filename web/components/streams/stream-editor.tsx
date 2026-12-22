@@ -10,6 +10,7 @@ import {
   type StreamJob,
   type StreamPlay,
   type StreamRenderState,
+  type StreamVariant,
 } from '@/lib/api/streams';
 import { isKeyDropBannerStyle } from '@/lib/api/types';
 import { streamPlaybackItem } from '@/lib/api/playback';
@@ -174,6 +175,9 @@ export function StreamEditor({
   const [ignoreWarmup] = useIgnoreWarmup();
   const { plays: shownPlays } = withoutWarmup(foundPlays, ignoreWarmup);
   const [zoomed, setZoomed] = useState(false);
+  const [cameraVariant, setCameraVariant] = useState<StreamVariant>(
+    variantMeta.needsFaceCrop ? plan.variant : 'streamer-vertical-stack-40-60',
+  );
   const cutsStep = activeStep === STREAM_STEP.cuts;
   const previewing = cutsStep && playbackMode === STREAM_PLAYBACK_MODE.selected ? previewPlay : null;
   const groupClips = groupPlaying?.clips;
@@ -541,6 +545,8 @@ export function StreamEditor({
         songs={songs}
         busy={busy}
         onPlanChange={onPlanChange}
+        cameraVariant={cameraVariant}
+        onCameraVariantChange={setCameraVariant}
         renderKey={renderKey}
         onSubtitlesStale={reportSubtitlesStale}
         subtitlesVideo={selectedShort ? { id: selectedShort.id, windows: selectedShort.clips.map(clipStretch) } : null}
