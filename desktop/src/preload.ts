@@ -43,7 +43,7 @@ contextBridge.exposeInMainWorld('cliphubSettings', {
     return ipcRenderer.invoke(STUDIO_SETTINGS_CHANNEL, { action: 'teamspeak-plugin-install' });
   },
   fixCapture: (fix: unknown): Promise<unknown> => {
-    if (!userIsActive()) return Promise.resolve({ ok: false, error: 'El arreglo se lanza desde un clic.' });
+    if (!userIsActive()) return Promise.resolve({ ok: false, error: 'failed' });
     return ipcRenderer.invoke(STUDIO_SETTINGS_CHANNEL, { action: 'capture-fix', fix });
   },
   getStartupSettings: (): Promise<unknown> => ipcRenderer.invoke(STUDIO_SETTINGS_CHANNEL, { action: 'startup-status' }),

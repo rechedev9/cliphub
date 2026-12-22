@@ -17,7 +17,7 @@ test('a located cs2.exe reaches the next boot and any other file is refused', as
     savedCS2File: path.join(dir, 'saved.txt'),
     pickCS2: async () => picked,
     openSteam: async () => {},
-    restart: () => { restarts += 1; },
+    restart: async () => { restarts += 1; },
     logLine: () => {},
   };
   assert.equal((await runCaptureFix('locate-cs2', host)).ok, false);
@@ -26,7 +26,8 @@ test('a located cs2.exe reaches the next boot and any other file is refused', as
   picked = cs2;
   assert.equal((await runCaptureFix('locate-cs2', host)).ok, true);
   assert.deepEqual(savedCS2Environment(host.savedCS2File, {}), { ZV_CS2_PATH: cs2 });
-  assert.deepEqual(savedCS2Environment(host.savedCS2File, { ZV_CS2_PATH: 'x' }), {});
+  assert.deepEqual(savedCS2Environment(host.savedCS2File, { ZV_CS2_PATH: cs2 }), {});
+  assert.deepEqual(savedCS2Environment(host.savedCS2File, { ZV_CS2_PATH: path.join(dir, 'gone', 'cs2.exe') }), { ZV_CS2_PATH: cs2 });
   assert.equal(restarts, 1);
   fs.rmSync(dir, { recursive: true, force: true });
 });

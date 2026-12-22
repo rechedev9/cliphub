@@ -9,6 +9,7 @@ import { BOOT_SURFACE, bootErrorScreenHtml } from './boot-error-screen';
 import { createOrphanBootActions } from './orphan-orchestrators';
 import { StreamDownloads } from './stream-downloads';
 import { guardStudioClose } from './studio-close';
+import { closePrompt, readOrchestratorWork, WORK_UNREADABLE } from './studio-work';
 import {
   createBootSecurityCapabilities,
   installProxyCapabilityCookie,
@@ -783,7 +784,13 @@ function captureFixHost(): Parameters<typeof runCaptureFix>[1] {
       });
       return picked.canceled ? null : (picked.filePaths[0] ?? null);
     },
-    restart: () => {
+    restart: async () => {
+      const win = aliveWindow();
+      const work = await readOrchestratorWork(activeAgentSession, (error) => logLine(`[capture] could not read running work: ${error}\n`));
+      if (win !== null && work !== null && work !== WORK_UNREADABLE) {
+        const answer = await dialog.showMessageBox(win, closePrompt(work));
+        if (answer.response !== 1) return;
+      }
       restartRequested = true;
       app.quit();
     },

@@ -491,7 +491,7 @@ export function FullPovProducer({
   const roundsLabel = roundCount > 0 ? `${roundCount} ${roundCount === 1 ? 'ronda' : 'rondas'}` : 'Todas las rondas';
   const assetBusy = (value: boolean): void => setBusy(value ? 'asset' : null);
   const lowSpace = spaceWarning(capture?.space ?? (newSpace?.key === workKey ? newSpace.space : null));
-  const captureControl = useCaptureGate({ jobId: matchId, captureNeeded: capture?.needed !== false, hideDiskWarning: lowSpace !== null });
+  const captureControl = useCaptureGate({ jobId: matchId, captureNeeded: editVariant === null || capture?.needed === true, hideDiskWarning: lowSpace !== null });
   const editNote = editVariant !== null && capture !== null ? captureNote(capture, roundCount) : null;
   const shownError = error ?? (showMissing && missingFiles ? FULL_DEMO_MISSING_FILES : null);
   let help = editNote ?? 'CS2 se abrirá a pantalla completa para grabar.';
@@ -519,7 +519,7 @@ export function FullPovProducer({
         }
         actions={
           <FullDemoActionBar
-            help={captureControl.gate.state !== 'ready' || (options === null && error !== null) ? null : help}
+            help={(captureControl.gate.state !== 'ready' && busy === null) || (options === null && error !== null) ? null : help}
             error={shownError}
             back={back}
             cta={

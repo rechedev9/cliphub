@@ -19,6 +19,12 @@ const FIX_LABELS: Record<CaptureFix, string> = {
   recheck: 'Volver a comprobar',
 };
 
+function fixError(code: unknown): string | null {
+  if (code === 'not-cs2') return 'Ese archivo no es cs2.exe.';
+  if (code === 'open-steam') return 'No se pudo abrir Steam.';
+  return typeof code === 'string' ? 'No se pudo aplicar el arreglo.' : null;
+}
+
 export type CaptureGateControl = {
   readonly gate: CaptureGate;
   readonly fixing: boolean;
@@ -45,8 +51,8 @@ export function useCaptureGate({
       const bridge = getDesktopSettingsBridge();
       if (kind !== 'recheck' && bridge?.fixCapture) {
         const reply = await bridge.fixCapture(kind);
-        const error = typeof reply === 'object' && reply !== null && 'error' in reply ? reply.error : null;
-        if (typeof error === 'string') toast.error(error);
+        const error = fixError(typeof reply === 'object' && reply !== null && 'error' in reply ? reply.error : null);
+        if (error !== null) toast.error(error);
       }
       await preflight.refetch();
     } finally {
@@ -67,11 +73,16 @@ export function useCaptureGate({
   };
 }
 
-function Detail({ warning }: { readonly warning: CaptureWarning }): ReactNode {
+function Detail({ warning, onFix }: { readonly warning: CaptureWarning; readonly onFix: (fix: CaptureFix) => void }): ReactNode {
   return (
     <details className="min-w-0 text-xs text-(--sp-ink-2)">
       <summary className={cn('cursor-pointer truncate text-(--sp-warning)', DS_FOCUS_RING)}>{warning.sentence}</summary>
       <p className="pt-1 leading-relaxed wrap-anywhere">{warning.detail}</p>
+      {warning.code === 'cs2_updated_since_boot' ? (
+        <Button type="button" variant="secondary" size="sm" onClick={() => onFix('restart-studio')}>
+          {FIX_LABELS['restart-studio']}
+        </Button>
+      ) : null}
       {warning.code === 'low_disk_space' ? (
         <Link href={STORAGE_HREF} className={cn('text-(--sp-ink-1) underline underline-offset-4', DS_FOCUS_RING)}>
           Abrir Almacenamiento
@@ -99,7 +110,7 @@ export function CaptureGateSlot({
   return (
     <div className="flex min-w-40 flex-1 flex-col gap-1.5">
       {gate.warnings.map((warning) => (
-        <Detail key={warning.code} warning={warning} />
+        <Detail key={warning.code} warning={warning} onFix={onFix} />
       ))}
       {gate.state === 'ready' ? (
         <div className="flex justify-end">{children}</div>

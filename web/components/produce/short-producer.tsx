@@ -294,7 +294,7 @@ export function ShortProducer({
     };
   }, [captureSeconds, renderSeconds]);
   const lowSpace = renderSeconds > 0 ? spaceWarning(space) : null;
-  const capture = useCaptureGate({ jobId: matchId, captureNeeded: needsCapture !== false, hideDiskWarning: lowSpace !== null });
+  const capture = useCaptureGate({ jobId: matchId, captureNeeded: editSeed === null && horizontal === null ? true : needsCapture === true, hideDiskWarning: lowSpace !== null });
 
   function toggleSelect(playId: string): void {
     if (busy) return;
