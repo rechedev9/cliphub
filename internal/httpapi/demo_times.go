@@ -30,6 +30,7 @@ func (h *Handlers) GetRenderDemoTimes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var result editor.Result
+	var videoKey string
 	if revision := r.URL.Query().Get("revision"); revision != "" {
 		revisionID, err := uuid.Parse(revision)
 		if err != nil || revisionID == uuid.Nil {
@@ -47,6 +48,12 @@ func (h *Handlers) GetRenderDemoTimes(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		defer rc.Close()
+		video, err := renderplan.NewRenderVariantRevisionArtifactRef(j.ID, variant, revisionID, renderplan.RenderVariantArtifactVideo, name)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		videoKey = video.Key
 		if err := json.NewDecoder(rc).Decode(&result); err != nil {
 			internalError(w, "decode render result", err)
 			return
@@ -62,6 +69,30 @@ func (h *Handlers) GetRenderDemoTimes(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		result = current
+		video, err := snapshot.artifactRef(renderplan.RenderVariantArtifactVideo, name)
+		if err != nil {
+			internalError(w, "resolve current render video for demo times", err)
+			return
+		}
+		videoKey = video.Key
+		if snapshot.state != nil && snapshot.state.Status != renderplan.RenderVariantStatusReady &&
+			snapshot.state.Status != renderplan.RenderVariantStatusReview {
+			writeError(w, http.StatusConflict, "render is not ready")
+			return
+		}
+	}
+	video, err := h.storage.Open(videoKey)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "render video not found")
+		return
+	}
+	if err := video.Close(); err != nil {
+		internalError(w, "close render video", err)
+		return
+	}
+	if result.Error != "" {
+		writeError(w, http.StatusConflict, "render is not ready")
+		return
 	}
 	var fallback editor.DemoFacts
 	if j.KillPlan != nil {

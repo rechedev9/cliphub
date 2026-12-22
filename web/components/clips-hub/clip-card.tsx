@@ -37,7 +37,7 @@ import { CLIP_SIZE, OUTPUT_TYPE, type ClipSize, type HubModel } from '@/lib/clip
 import { CREATE_AGAIN_LABEL, videoDisplayTitle, videoKind, type VideoKind } from '@/lib/clips/results';
 import { ORPHAN_MATCH_SEGMENT, PRODUCE_FORMAT, editVideoHref, produceHref, publishHref } from '@/lib/clips/routes';
 import { renderVideoFile } from '@/lib/clips/video-file';
-import { DEMO_TIMES_LABEL, demoTimesUrl, downloadDemoTimes } from '@/lib/clips/demo-times';
+import { DEMO_TIMES_LABEL, demoTimesUrl } from '@/lib/clips/demo-times';
 import { deleteErrorMessage } from '@/lib/delete-error';
 import { timeAgo } from '@/lib/format';
 import { horizontalHref } from '@/lib/produce/long-video-kind';
@@ -65,6 +65,7 @@ import { MediaCard } from '@/components/ds/media-card';
 import { Surface } from '@/components/ds/surface';
 import { LibraryMusicDialog } from '@/components/videos/library-music-dialog';
 import { ThumbnailPickerDialog } from '@/components/videos/thumbnail-picker';
+import { DemoTimesDialog, exportDemoTimes } from '@/components/videos/demo-times-dialog';
 import { VideoVersionsDialog } from '@/components/videos/video-versions-dialog';
 
 type HubClip = HubModel['clips'][number];
@@ -132,6 +133,7 @@ export function ClipCard({
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [thumbPickerOpen, setThumbPickerOpen] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
+  const [timesOpen, setTimesOpen] = useState(false);
 
   const deleteMutation = useDeleteVideoMutation();
   const retryMutation = useRetryVideoMutation();
@@ -153,6 +155,7 @@ export function ClipCard({
   const notice = changeNotice(video);
   const pubTarget = publicationTargetForVideo({ video });
   const loteBatch = isLote(video);
+  const severalVideos = loteBatch || (video.hookVariants?.length ?? 0) >= 2;
   const lotePublications = loteBatch
     ? publications.filter(
         (pub) =>
@@ -259,9 +262,8 @@ export function ClipCard({
             <DropdownMenuPrimitive.Item
               className={MENU_ITEM_CLASS}
               onSelect={() => {
-                void downloadDemoTimes(timesUrl, title).then((problem) => {
-                  if (problem !== null) toast.error(problem);
-                });
+                if (severalVideos) setTimesOpen(true);
+                else exportDemoTimes(timesUrl, title);
               }}
             >
               <FileJson aria-hidden />
@@ -380,6 +382,9 @@ export function ClipCard({
         pendingLabel="Borrando…"
         onConfirm={handleDelete}
       />
+      {severalVideos ? (
+        <DemoTimesDialog open={timesOpen} onOpenChange={setTimesOpen} video={video} title={title} />
+      ) : null}
       {canChangeMusic ? (
         <LibraryMusicDialog open={musicOpen} video={video} onOpenChange={setMusicOpen} onApplied={onChange} />
       ) : null}

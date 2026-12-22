@@ -98,8 +98,27 @@ func TestDemoTimesOfAVideoRenderedWithoutDemoFacts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := demoRows(fresh), []string{"play 0.000-5.000 r9 22186-22406 MartinezSa"}; !reflect.DeepEqual(got, want) {
-		t.Fatalf("single clip = %q, want %q", got, want)
+	want = []string{
+		"play 0.000-3.438 r9 22186-22406 MartinezSa",
+		"tail 3.438-5.000 r0 none ",
+	}
+	if got := demoRows(fresh); !reflect.DeepEqual(got, want) || fresh.Complete || len(fresh.Notes) == 0 {
+		t.Fatalf("single clip = %q complete=%v, want %q and incomplete", got, fresh.Complete, want)
+	}
+}
+
+func TestDemoTimesKeepTheWholeClipWithinCaptureJitter(t *testing.T) {
+	t.Parallel()
+	short := ShortResult{
+		SegmentID: "seg-001", DurationSeconds: 6.04,
+		DemoFacts: &DemoFacts{Tickrate: 64, Clips: []DemoClip{{SegmentID: "seg-001", StartTick: 1000, EndTick: 1384}}},
+	}
+	times, err := BuildDemoTimes(short, DemoFacts{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := demoRows(times), []string{"play 0.000-6.040 r0 1000-1384 "}; !reflect.DeepEqual(got, want) || !times.Complete {
+		t.Fatalf("stretches = %q complete=%v, want %q", got, times.Complete, want)
 	}
 }
 

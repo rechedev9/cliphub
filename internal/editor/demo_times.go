@@ -18,8 +18,11 @@ const (
 	DemoStretchFreeze       = "freeze"
 	DemoStretchGap          = "gap"
 	DemoStretchCover        = "cover"
+	DemoStretchTail         = "tail"
 
 	demoHookSuffix = "-hook"
+
+	demoCaptureJitterSeconds = 0.05
 )
 
 var ErrNoDemoTimes = errors.New("this video was made before ClipHub saved which demo ticks each clip shows; render it again to export them")
@@ -189,7 +192,14 @@ type demoSpan struct {
 
 func (t *DemoTimes) addSpan(span demoSpan) {
 	length := span.videoSeconds * span.speed
-	points := []float64{0, length}
+	played := length
+	if span.endTick > 0 {
+		window := max(0, float64(span.endTick-span.startTick)/float64(t.Tickrate)-span.sourceStart)
+		if length-window > demoCaptureJitterSeconds*span.speed {
+			played = window
+		}
+	}
+	points := []float64{0, played}
 	windows := velocityWindows(span.velocityKillTimes, length)
 	for _, w := range windows {
 		for step := -3; step <= 3; step++ {
@@ -214,7 +224,7 @@ func (t *DemoTimes) addSpan(span demoSpan) {
 	}
 	from := 0.0
 	for _, to := range points {
-		if to <= from+1e-6 || to > length+1e-6 {
+		if to <= from+1e-6 || to > played+1e-6 {
 			continue
 		}
 		start, end := tickAt(from), tickAt(to)
@@ -230,6 +240,10 @@ func (t *DemoTimes) addSpan(span demoSpan) {
 		}
 		t.Stretches = append(t.Stretches, stretch)
 		from = to
+	}
+	if played < length {
+		t.incomplete("some footage runs past the last saved demo tick of its clip")
+		t.addSilent(DemoStretchTail, span.videoStart+warp(played), span.videoStart+warp(length))
 	}
 }
 
