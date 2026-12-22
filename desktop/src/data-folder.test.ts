@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
+import mutableFs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { syncBuiltinESMExports } from 'node:module';
 import {
   checkDataFolder, copyLibrary, currentDataFolder, deleteOriginalCopy, linkDataFolder, originalLibrary, planMove,
   readDataLocation, startEmptyLibrary, switchDataFolder, useOriginalCopy, type DataPaths, type MovePlan,
@@ -73,7 +76,7 @@ test('a move keeps every stored absolute path working and leaves the original un
   assert.equal(fs.existsSync(path.join(target, 'cliphub-tmp')), false);
   const original = readDataLocation(app.paths.locationFile).original ?? '';
   assert.equal(read(original, 'demos', 'one.dem'), 'demo bytes');
-  assert.deepEqual(checkDataFolder(app.paths), { missing: null });
+  assert.deepEqual(checkDataFolder(app.paths), { missing: null, setAside: null });
 
   assert.deepEqual(deleteOriginalCopy(app.paths), { leftFiles: 0 });
   assert.equal(fs.existsSync(original), false);
@@ -128,7 +131,7 @@ test('a crash between removing the old entry and linking the new one rolls back'
     else fs.renameSync(dataDir, original);
     fs.writeFileSync(locationFile, JSON.stringify({ folder: path.join(app.root, 'new'), original, switching: true }));
 
-    assert.deepEqual(checkDataFolder(app.paths), { missing: null });
+    assert.deepEqual(checkDataFolder(app.paths), { missing: null, setAside: null });
     assert.equal(currentDataFolder(dataDir), previous);
     assert.equal(read(dataDir, 'jobs.db'), 'database');
   }
@@ -154,12 +157,17 @@ test('a switch that another program blocks leaves the original folder in place',
   const untouched = path.join(movePlan.target, 'jobs', 'one', 'renders', 'video.mp4');
   const born = fs.statSync(untouched, { bigint: true }).birthtimeNs;
   fs.writeFileSync(kept, 'demo bytez');
-  write(path.join(movePlan.target, 'leftover.bin'), 'gone from the library');
+  fs.rmSync(path.join(app.paths.dataDir, 'jobs', 'one', 'manifest.json'));
+  write(path.join(movePlan.target, 'photos', 'holiday.jpg'), 'mine');
+  await assert.rejects(move(app, app.disk), /no son de Studio, como photos/);
+  await assert.rejects(copy(movePlan), /no son de Studio, como photos/);
+  assert.equal(read(movePlan.target, 'photos', 'holiday.jpg'), 'mine');
+  fs.rmSync(path.join(movePlan.target, 'photos'), { recursive: true });
   assert.equal((await move(app, app.disk)).target, movePlan.target);
 
   assert.equal(read(app.paths.dataDir, 'demos', 'one.dem'), 'demo bytes');
   assert.equal(fs.statSync(untouched, { bigint: true }).birthtimeNs, born);
-  assert.equal(fs.existsSync(path.join(movePlan.target, 'leftover.bin')), false);
+  assert.equal(fs.existsSync(path.join(movePlan.target, 'jobs', 'one', 'manifest.json')), false);
 });
 
 test('a switch waits a few seconds for another program to let go of the folder', { skip: process.platform !== 'win32' }, async (t) => {
@@ -213,7 +221,7 @@ test('a folder Studio cannot open is refused and the link stays', { skip: proces
   assert.throws(() => startEmptyLibrary(app.paths, path.join(share, 'new')), /red/);
 
   assert.equal(currentDataFolder(app.paths.dataDir), target);
-  assert.deepEqual(checkDataFolder(app.paths), { missing: null });
+  assert.deepEqual(checkDataFolder(app.paths), { missing: null, setAside: null });
 });
 
 test('a link that cannot be opened is reported as missing and can be replaced', { skip: process.platform !== 'win32' }, async (t) => {
@@ -224,11 +232,11 @@ test('a link that cannot be opened is reported as missing and can be replaced', 
   fs.symlinkSync(broken, app.paths.dataDir, 'junction');
   fs.writeFileSync(app.paths.locationFile, JSON.stringify({ folder: broken, original: null, switching: false }));
 
-  assert.deepEqual(checkDataFolder(app.paths), { missing: broken });
-  assert.deepEqual(checkDataFolder(app.paths), { missing: broken });
+  assert.deepEqual(checkDataFolder(app.paths), { missing: broken, setAside: null });
+  assert.deepEqual(checkDataFolder(app.paths), { missing: broken, setAside: null });
   linkDataFolder(app.paths, target);
 
-  assert.deepEqual(checkDataFolder(app.paths), { missing: null });
+  assert.deepEqual(checkDataFolder(app.paths), { missing: null, setAside: null });
   assert.equal(read(app.paths.dataDir, 'demos', 'one.dem'), 'demo bytes');
 });
 
@@ -239,11 +247,11 @@ test('the original copy can take the place of a missing disk', async (t) => {
     const { target } = movedTwice ? await move(app, path.join(app.root, 'second')) : first;
     assert.notEqual(originalLibrary(app.paths), null);
     fs.renameSync(target, `${target}-unplugged`);
-    assert.deepEqual(checkDataFolder(app.paths), { missing: target });
+    assert.deepEqual(checkDataFolder(app.paths), { missing: target, setAside: null });
 
     useOriginalCopy(app.paths);
 
-    assert.deepEqual(checkDataFolder(app.paths), { missing: null });
+    assert.deepEqual(checkDataFolder(app.paths), { missing: null, setAside: null });
     assert.equal(read(app.paths.dataDir, 'demos', 'one.dem'), 'demo bytes');
     assert.equal(currentDataFolder(app.paths.dataDir), movedTwice ? first.target : app.paths.dataDir);
     assert.equal(originalLibrary(app.paths), null);
@@ -262,7 +270,7 @@ test('a second move that does not finish keeps the first original copy deletable
     folder: path.join(app.root, 'new'), original: first.target, switching: true, previousOriginal: original,
   }));
 
-  assert.deepEqual(checkDataFolder(app.paths), { missing: null });
+  assert.deepEqual(checkDataFolder(app.paths), { missing: null, setAside: null });
 
   assert.equal(currentDataFolder(dataDir), first.target);
   assert.equal(readDataLocation(locationFile).original, original);
@@ -364,8 +372,8 @@ test('clearing a partial copy does not follow a link in it', async (t) => {
   const movePlan = await plan(app, app.disk);
   write(path.join(movePlan.target, '.cliphub-move-incomplete'), '');
   link(elsewhere, path.join(movePlan.target, 'extra'));
-  await copy(movePlan);
-  assert.equal(fs.existsSync(path.join(movePlan.target, 'extra')), false);
+  await assert.rejects(copy(movePlan), /no son de Studio, como extra/);
+  fs.unlinkSync(path.join(movePlan.target, 'extra'));
   await assert.rejects(copy(movePlan, { afterCopy: () => {
     link(elsewhere, path.join(movePlan.target, 'later'));
     write(path.join(app.paths.dataDir, 'late.json'), '{}');
@@ -380,19 +388,19 @@ test('a missing disk is reported and never replaced by an empty library', async 
   const unplugged = `${target}-unplugged`;
   fs.renameSync(target, unplugged);
 
-  assert.deepEqual(checkDataFolder(app.paths), { missing: target });
+  assert.deepEqual(checkDataFolder(app.paths), { missing: target, setAside: null });
   fs.mkdirSync(target);
-  assert.deepEqual(checkDataFolder(app.paths), { missing: target });
+  assert.deepEqual(checkDataFolder(app.paths), { missing: target, setAside: null });
   fs.unlinkSync(app.paths.dataDir);
   fs.mkdirSync(app.paths.dataDir);
-  assert.deepEqual(checkDataFolder(app.paths), { missing: target });
+  assert.deepEqual(checkDataFolder(app.paths), { missing: target, setAside: null });
   assert.throws(() => deleteOriginalCopy(app.paths), /no está disponible/);
 
   linkDataFolder(app.paths, unplugged);
-  assert.deepEqual(checkDataFolder(app.paths), { missing: null });
+  assert.deepEqual(checkDataFolder(app.paths), { missing: null, setAside: null });
   const fresh = path.join(app.root, 'fresh');
   startEmptyLibrary(app.paths, fresh);
-  assert.deepEqual(checkDataFolder(app.paths), { missing: null });
+  assert.deepEqual(checkDataFolder(app.paths), { missing: null, setAside: null });
   assert.equal(currentDataFolder(app.paths.dataDir), fresh);
 });
 
@@ -407,4 +415,97 @@ test('a move is refused without space, inside Studio or into a folder with files
   await assert.rejects(plan(app, app.disk), /ya tiene archivos/);
   fs.rmSync(path.join(app.disk, 'SocialPro Studio'), { recursive: true });
   assert.equal((await plan(app, app.disk)).target, path.join(app.disk, 'SocialPro Studio'));
+});
+
+test('files found in place of the lost link are set aside and the moved library comes back', async (t) => {
+  const app = studio(t);
+  const { dataDir } = app.paths;
+  const { target } = await move(app, app.disk);
+  fs.unlinkSync(dataDir);
+  write(path.join(dataDir, 'voice-plugin', 'take.wav'), 'recorded before the start');
+  fs.renameSync(target, `${target}-unplugged`);
+  assert.deepEqual(checkDataFolder(app.paths), { missing: target, setAside: null });
+  assert.equal(read(dataDir, 'voice-plugin', 'take.wav'), 'recorded before the start');
+  fs.renameSync(`${target}-unplugged`, target);
+
+  assert.deepEqual(checkDataFolder(app.paths), { missing: null, setAside: `${dataDir}-apartada` });
+
+  assert.equal(currentDataFolder(dataDir), target);
+  assert.equal(read(`${dataDir}-apartada`, 'voice-plugin', 'take.wav'), 'recorded before the start');
+});
+
+test('an original copy whose deletion stopped halfway is not offered as a library', async (t) => {
+  const app = studio(t);
+  await move(app, app.disk);
+  const original = readDataLocation(app.paths.locationFile).original ?? '';
+  const demo = path.join(original, 'demos', 'one.dem');
+  const unlink = fs.unlinkSync;
+  t.mock.method(mutableFs, 'unlinkSync', (file: fs.PathLike) => {
+    if (file === demo) throw Object.assign(new Error('open elsewhere'), { code: 'EBUSY' });
+    unlink(file);
+  });
+  syncBuiltinESMExports();
+  try {
+    assert.throws(() => deleteOriginalCopy(app.paths), /open elsewhere/);
+  } finally {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  }
+
+  assert.equal(originalLibrary(app.paths), null);
+  assert.deepEqual(deleteOriginalCopy(app.paths), { leftFiles: 0 });
+});
+
+test('an original library that was used again after the move is not deleted', async (t) => {
+  const app = studio(t);
+  await move(app, app.disk);
+  const original = readDataLocation(app.paths.locationFile).original ?? '';
+  write(path.join(original, 'jobs.db'), 'database with a new match');
+
+  assert.throws(() => deleteOriginalCopy(app.paths), /ha cambiado desde que se copió/);
+  assert.equal(read(original, 'demos', 'one.dem'), 'demo bytes');
+});
+
+test('a failed copy into a new folder says why and leaves nothing behind', async (t) => {
+  const app = studio(t);
+  const target = path.join(app.disk, 'new');
+  const movePlan = await plan(app, target);
+
+  await assert.rejects(copy(movePlan, { afterCopy: () => write(path.join(app.paths.dataDir, 'late.json'), '{}') }), /ha cambiado/);
+
+  assert.equal(fs.existsSync(target), false);
+});
+
+test('a move that is done is not reported as failed when its record cannot be written', async (t) => {
+  const app = studio(t);
+  const movePlan = await plan(app, app.disk);
+  const copied = await copy(movePlan);
+  fs.mkdirSync(path.join(app.paths.manifestFile, 'in-the-way'), { recursive: true });
+
+  assert.notEqual(await switchDataFolder(app.paths, movePlan, copied), null);
+
+  assert.equal(currentDataFolder(app.paths.dataDir), movePlan.target);
+  fs.rmSync(app.paths.manifestFile, { recursive: true });
+  assert.deepEqual(checkDataFolder(app.paths), { missing: null, setAside: null });
+  assert.deepEqual(deleteOriginalCopy(app.paths), { leftFiles: 0 });
+});
+
+test('the moved library is readable only by this user, the system and administrators', { skip: process.platform !== 'win32' }, async (t) => {
+  const app = studio(t);
+  const everyone = '*S-1-1-0:(OI)(CI)F';
+  assert.equal(spawnSync('icacls', [app.disk, '/grant', everyone]).status, 0);
+  const sharedWithEveryone = (file: string): boolean => {
+    const saved = path.join(app.root, 'acl.txt');
+    assert.equal(spawnSync('icacls', [file, '/save', saved]).status, 0);
+    return fs.readFileSync(saved, 'utf16le').includes(';;;WD)');
+  };
+  write(path.join(app.disk, 'probe'), '');
+  assert.equal(sharedWithEveryone(path.join(app.disk, 'probe')), true);
+  fs.rmSync(path.join(app.disk, 'probe'));
+
+  const { target, restricted } = await move(app, app.disk);
+
+  assert.equal(restricted, true);
+  assert.equal(sharedWithEveryone(target), false);
+  assert.equal(sharedWithEveryone(path.join(target, 'jobs.db')), false);
 });

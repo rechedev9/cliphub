@@ -120,3 +120,27 @@ test('a missing disk can be replaced by the original copy after a yes, and a net
   assert.equal(await app.controller.useOriginalForMissingDisk(), true);
   assert.equal(fs.readFileSync(path.join(app.dataDir, 'jobs.db'), 'utf8'), 'database');
 });
+
+test('a folder that already holds a library is opened instead of receiving a copy', async (t) => {
+  let picked = '';
+  const app = fixture(t, { pickFolder: async () => picked });
+  picked = app.disk;
+  await app.controller.choose();
+  await app.settled;
+  const fresh = path.join(path.dirname(app.disk), 'fresh');
+  fs.mkdirSync(fresh);
+  fs.renameSync(app.disk, `${app.disk}-unplugged`);
+  picked = fresh;
+  assert.equal(await app.controller.chooseForMissingDisk(), true);
+  fs.renameSync(`${app.disk}-unplugged`, app.disk);
+  app.events.length = 0;
+
+  picked = app.disk;
+  assert.deepEqual(await app.controller.choose(), { ok: true });
+  while (app.controller.moving()) await new Promise((resolve) => setTimeout(resolve, 10));
+
+  assert.deepEqual(app.events, ['start', 'pause', 'finish', 'resume', 'Biblioteca cambiada']);
+  assert.equal(currentDataFolder(app.dataDir), app.disk);
+  assert.equal(fs.readFileSync(path.join(app.dataDir, 'jobs.db'), 'utf8'), 'database');
+  assert.equal(fs.existsSync(path.join(fresh, 'jobs.db')), true);
+});

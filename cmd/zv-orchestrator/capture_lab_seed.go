@@ -17,6 +17,7 @@ import (
 	"github.com/rechedev9/cliphub/internal/editor"
 	"github.com/rechedev9/cliphub/internal/job"
 	"github.com/rechedev9/cliphub/internal/killplan"
+	"github.com/rechedev9/cliphub/internal/pathguard"
 	"github.com/rechedev9/cliphub/internal/recording"
 	"github.com/rechedev9/cliphub/internal/renderplan"
 	"github.com/rechedev9/cliphub/internal/rules"
@@ -299,7 +300,7 @@ func captureLabContainedFile(root, base, path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	root, err = filepath.EvalSymlinks(root)
+	root, err = pathguard.Resolve(root)
 	if err != nil {
 		return "", fmt.Errorf("resolve evidence root: %w", err)
 	}
@@ -310,7 +311,7 @@ func captureLabContainedFile(root, base, path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	path, err = filepath.EvalSymlinks(path)
+	path, err = pathguard.Resolve(path)
 	if err != nil {
 		return "", fmt.Errorf("resolve file: %w", err)
 	}

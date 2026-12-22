@@ -34,6 +34,8 @@ export interface DataFolderStatus {
   original: { folder: string; sizeBytes: number } | null;
 }
 
+const UNRESTRICTED = '\n\nEste disco no permite limitar el acceso: otras cuentas de Windows de este PC podrán leer la biblioteca, con tus claves de Steam y ClipMind.';
+
 export type DataFolderReply = { ok: true } | { ok: false; error: string };
 
 export class DataFolderController {
@@ -73,12 +75,14 @@ export class DataFolderController {
       await this.refuseWhileBusy();
       const chosen = await this.host.pickFolder();
       if (chosen === null) return false;
+      const existing = this.otherLibraryIn(chosen);
+      if (existing !== null) return this.offerExisting(existing);
       const plan = await planMove({ paths: this.host.paths, chosen, forbidden: this.host.forbidden });
       const pending = readDataLocation(this.host.paths.locationFile).original;
       const kept = pending === null ? '' : `\n\nLa copia anterior en ${pending} se quedará en el disco.`;
       const accepted = await this.host.confirm({
         message: `¿Mover la biblioteca a ${plan.target}?`,
-        detail: `Se copiarán ${formatBytes(plan.bytes)} (quedan ${formatBytes(plan.freeBytes)} libres). Studio no se puede usar mientras copia. La carpeta actual se conserva hasta que la borres.${kept}`,
+        detail: `Se copiarán ${formatBytes(plan.bytes)} (quedan ${formatBytes(plan.freeBytes)} libres). Studio no se puede usar mientras copia. La carpeta actual se conserva hasta que la borres.${kept}${plan.restricted ? '' : UNRESTRICTED}`,
         accept: 'Mover',
       });
       if (!accepted) return false;
@@ -115,7 +119,7 @@ export class DataFolderController {
       assertUsableFolder(this.host.paths, chosen);
       const existing = libraryFolderIn(chosen);
       if (existing !== null) {
-        linkDataFolder(this.host.paths, existing);
+        this.reportSetAside(linkDataFolder(this.host.paths, existing));
         linked = true;
         return false;
       }
@@ -127,7 +131,7 @@ export class DataFolderController {
         accept: 'Empezar vacía',
       });
       if (!accepted) return false;
-      startEmptyLibrary(this.host.paths, target);
+      this.reportSetAside(startEmptyLibrary(this.host.paths, target));
       linked = true;
       return false;
     });
@@ -146,12 +150,59 @@ export class DataFolderController {
         accept: 'Usar la copia original',
       });
       if (!accepted) return false;
-      useOriginalCopy(this.host.paths);
+      this.reportSetAside(useOriginalCopy(this.host.paths));
       linked = true;
       return false;
     });
     if (!reply.ok) this.host.inform('No se ha podido usar la copia original', reply.error);
     return linked;
+  }
+
+  reportSetAside(folder: string | null): void {
+    if (folder === null) return;
+    this.host.log(`[data] files found in place of the library link were kept in ${folder}\n`);
+    this.host.inform('Archivos apartados', `Studio encontró archivos sueltos donde va la biblioteca y los ha guardado en ${folder}.`);
+  }
+
+  private otherLibraryIn(chosen: string): string | null {
+    const { dataDir } = this.host.paths;
+    const existing = libraryFolderIn(chosen);
+    const current = currentDataFolder(dataDir);
+    if (existing === null || path.resolve(current) === path.resolve(dataDir) || path.relative(current, existing) === '') return null;
+    return this.host.forbidden.some((folder) => isWithin(folder, existing)) ? null : existing;
+  }
+
+  private async offerExisting(existing: string): Promise<boolean> {
+    assertUsableFolder(this.host.paths, existing);
+    const accepted = await this.host.confirm({
+      message: `¿Usar la biblioteca de ${existing}?`,
+      detail: `Esa carpeta ya contiene una biblioteca de Studio. Studio la abrirá sin copiar nada, y la biblioteca actual se quedará en ${currentDataFolder(this.host.paths.dataDir)}.`,
+      accept: 'Usar esa biblioteca',
+    });
+    if (!accepted) return false;
+    await this.refuseWhileBusy();
+    this.host.moveStarted();
+    setImmediate(() => void this.openExisting(existing));
+    return true;
+  }
+
+  private async openExisting(existing: string): Promise<void> {
+    let failure: string | null = null;
+    try {
+      await this.host.pauseServices();
+      this.aborter.signal.throwIfAborted();
+      linkDataFolder(this.host.paths, existing);
+      this.host.log('[data] switched to an existing library\n');
+    } catch (error) {
+      failure = messageOf(error);
+      this.host.log(`[data] switch failed: ${String(error)}\n`);
+    }
+    this.busy = false;
+    this.host.moveFinished();
+    if (this.aborter.signal.aborted) return;
+    this.host.resumeServices();
+    if (failure === null) this.host.inform('Biblioteca cambiada', `Studio usa ahora ${existing}.`);
+    else this.host.inform('No se ha podido cambiar de biblioteca', failure);
   }
 
   private async move(plan: MovePlan): Promise<void> {
@@ -162,7 +213,8 @@ export class DataFolderController {
       await this.host.pauseServices();
       const copied = await copyLibrary({ plan, signal, onProgress: (progress) => this.host.progress(progress) });
       signal.throwIfAborted();
-      await switchDataFolder(this.host.paths, plan, copied);
+      const deferred = await switchDataFolder(this.host.paths, plan, copied);
+      if (deferred !== null) this.host.log(`[data] the switch is done and is recorded on the next start: ${deferred}\n`);
       this.host.log('[data] library moved\n');
     } catch (error) {
       failure = messageOf(error);

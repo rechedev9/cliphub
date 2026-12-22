@@ -2,7 +2,9 @@ package recording
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -61,6 +63,33 @@ func TestValidateRecordingAttemptAcceptsRelativeOutputDirectory(t *testing.T) {
 
 	if err := ValidateRecordingAttempt(plan, outDir, result); err != nil {
 		t.Fatalf("ValidateRecordingAttempt with relative output directory error = %v", err)
+	}
+}
+
+func TestValidateRecordingAttemptAcceptsAnOutputBehindALinkedDataFolder(t *testing.T) {
+	root := t.TempDir()
+	real, linked := filepath.Join(root, "disk"), filepath.Join(root, "data")
+	if err := os.Mkdir(real, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	linkFolder(t, real, linked)
+	plan, result, outDir := validAttemptInDir(t, filepath.Join(linked, "attempt"))
+
+	if err := ValidateRecordingAttempt(plan, outDir, result); err != nil {
+		t.Fatalf("a capture in a moved library was refused: %v", err)
+	}
+}
+
+func linkFolder(t *testing.T, target, link string) {
+	t.Helper()
+	if runtime.GOOS != "windows" {
+		if err := os.Symlink(target, link); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	if out, err := exec.Command("cmd", "/c", "mklink", "/J", link, target).CombinedOutput(); err != nil {
+		t.Fatalf("junction: %v: %s", err, out)
 	}
 }
 

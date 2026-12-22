@@ -530,7 +530,9 @@ async function runBootAttempt(attempt: BootAttempt): Promise<void> {
   allowedOrigins.clear();
   allowedInternalUrls.clear();
 
-  const { missing } = checkDataFolder(dataPaths);
+  const { missing, setAside } = checkDataFolder(dataPaths);
+  dataFolder.reportSetAside(setAside);
+  telemetryJournal.followLibrary(missing === null);
   if (missing !== null) {
     activeBootAttempt = null;
     logLine(`[data] the data folder is not available: ${missing}\n`);
@@ -722,16 +724,13 @@ const dataFolder = createDataFolderDesktop({
   window: aliveWindow, orchestrator: () => activeAgentSession, status: setLoadingStatus, copy, log: logLine,
   stopServices: async () => {
     if (booting || !stopActiveBootAttempt()) return false;
-    telemetryJournal.stop();
-    const win = aliveWindow();
-    if (win !== null) await win.loadFile(loadingHtmlPath);
+    telemetryJournal.poll();
+    telemetryJournal.followLibrary(false);
+    await aliveWindow()?.loadFile(loadingHtmlPath);
     loadingScreenShowing = true;
     return true;
   },
-  resumeServices: () => {
-    telemetryJournal.start();
-    retryBoot();
-  },
+  resumeServices: retryBoot,
 });
 
 function runBoot(): void {

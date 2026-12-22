@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { canRestrictIn, restrictToThisUser } from './data-folder-access.ts';
 import { PRODUCT_NAME } from './product-name.ts';
 
 const PARTIAL_MARKER = '.cliphub-move-incomplete';
@@ -55,6 +56,12 @@ export interface MovePlan {
   target: string;
   bytes: number;
   freeBytes: number;
+  restricted: boolean;
+}
+
+export interface DataFolderCheck {
+  missing: string | null;
+  setAside: string | null;
 }
 
 export interface MoveProgress {
@@ -105,35 +112,34 @@ export function currentDataFolder(dataDir: string): string {
   return isLink(dataDir) ? linkTarget(dataDir) ?? dataDir : dataDir;
 }
 
-export function checkDataFolder(paths: DataPaths): { missing: string | null } {
+export function checkDataFolder(paths: DataPaths): DataFolderCheck {
   recoverInterruptedSwitch(paths);
   const location = readDataLocation(paths.locationFile);
   if (isLink(paths.dataDir)) {
-    if (hasLibrary(paths.dataDir)) return { missing: null };
-    return { missing: linkTarget(paths.dataDir) ?? location.folder ?? paths.dataDir };
+    if (hasLibrary(paths.dataDir)) return { missing: null, setAside: null };
+    return { missing: linkTarget(paths.dataDir) ?? location.folder ?? paths.dataDir, setAside: null };
   }
-  if (location.folder === null) return { missing: null };
-  if (isAbsentOrEmpty(paths.dataDir)) {
+  if (location.folder === null) return { missing: null, setAside: null };
+  if (!hasLibrary(paths.dataDir)) {
     try {
-      linkDataFolder(paths, location.folder);
+      return { missing: null, setAside: linkDataFolder(paths, location.folder) };
     } catch {
-      return { missing: location.folder };
+      return { missing: location.folder, setAside: null };
     }
-    return { missing: null };
   }
   writeLocation(paths, { ...location, folder: null });
-  return { missing: null };
+  return { missing: null, setAside: null };
 }
 
 export function libraryFolderIn(chosen: string): string | null {
   return [chosen, path.join(chosen, NEW_FOLDER_NAME)].find(hasLibrary) ?? null;
 }
 
-export function linkDataFolder(paths: DataPaths, target: string): void {
+export function linkDataFolder(paths: DataPaths, target: string): string | null {
   assertUsableFolder(paths, target);
   if (!hasLibrary(target)) throw new Error(`${target} no contiene una biblioteca de Studio.`);
   const previous = isLink(paths.dataDir) ? linkTarget(paths.dataDir) : null;
-  removeDataEntry(paths.dataDir);
+  const setAside = clearDataEntry(paths.dataDir);
   fs.mkdirSync(path.dirname(paths.dataDir), { recursive: true });
   try {
     fs.symlinkSync(target, paths.dataDir, 'junction');
@@ -141,6 +147,7 @@ export function linkDataFolder(paths: DataPaths, target: string): void {
   } catch (error) {
     removeDataEntry(paths.dataDir);
     if (previous !== null) fs.symlinkSync(previous, paths.dataDir, 'junction');
+    if (setAside !== null) fs.renameSync(setAside, paths.dataDir);
     throw error;
   }
   const location = readDataLocation(paths.locationFile);
@@ -148,14 +155,17 @@ export function linkDataFolder(paths: DataPaths, target: string): void {
     ? null
     : location.original;
   writeLocation(paths, { folder: target, original, switching: false });
+  return setAside;
 }
 
-export function startEmptyLibrary(paths: DataPaths, target: string): void {
+export function startEmptyLibrary(paths: DataPaths, target: string): string | null {
   assertUsableFolder(paths, target);
   if (!isAbsentOrEmpty(target)) throw new Error(`${target} ya tiene archivos. Elige una carpeta vacía.`);
+  const restricted = canRestrictIn(nearestExisting(path.resolve(target)));
   fs.mkdirSync(target, { recursive: true });
+  if (restricted) restrictToThisUser(target);
   fs.writeFileSync(path.join(target, DATABASE_FILE), '', { flag: 'wx' });
-  linkDataFolder(paths, target);
+  return linkDataFolder(paths, target);
 }
 
 export function originalLibrary(paths: DataPaths): string | null {
@@ -163,17 +173,19 @@ export function originalLibrary(paths: DataPaths): string | null {
   return original !== null && hasLibrary(original) ? original : null;
 }
 
-export function useOriginalCopy(paths: DataPaths): void {
+export function useOriginalCopy(paths: DataPaths): string | null {
   const original = originalLibrary(paths);
   if (original === null) throw new Error('No queda ninguna copia original.');
+  let setAside: string | null;
   if (path.dirname(original) === path.dirname(paths.dataDir)) {
-    removeDataEntry(paths.dataDir);
+    setAside = clearDataEntry(paths.dataDir);
     fs.renameSync(original, paths.dataDir);
     writeLocation(paths, { folder: null, original: null, switching: false });
   } else {
-    linkDataFolder(paths, original);
+    setAside = linkDataFolder(paths, original);
   }
   fs.rmSync(paths.manifestFile, { force: true });
+  return setAside;
 }
 
 export function assertUsableFolder(paths: DataPaths, folder: string): void {
@@ -207,7 +219,8 @@ export async function planMove(options: PlanOptions): Promise<MovePlan> {
   const chosen = path.resolve(options.chosen);
   assertLocalFolder(chosen);
   const source = currentDataFolder(paths.dataDir);
-  const target = isAbsentOrEmpty(chosen) || isPartialCopy(chosen) ? chosen : path.join(chosen, NEW_FOLDER_NAME);
+  const isDisk = path.dirname(chosen) === chosen;
+  const target = !isDisk && (isAbsentOrEmpty(chosen) || isPartialCopy(chosen)) ? chosen : path.join(chosen, NEW_FOLDER_NAME);
   for (const folder of [source, paths.dataDir, ...options.forbidden]) {
     if (isWithin(folder, target)) throw new Error(`La carpeta no puede estar dentro de ${folder}.`);
   }
@@ -216,6 +229,8 @@ export async function planMove(options: PlanOptions): Promise<MovePlan> {
     throw new Error(`${target} ya tiene archivos. Elige una carpeta vacía.`);
   }
   assertUsableFolder(paths, target);
+  assertOnlyCopiedFiles(target, listLibrary(source));
+  const restricted = canRestrictIn(nearestExisting(target));
   const skipped = skippedRootEntries(source);
   const bytes = await folderBytes(source, skipped);
   const freeBytes = (options.freeBytes ?? diskFreeBytes)(nearestExisting(target));
@@ -224,28 +239,32 @@ export async function planMove(options: PlanOptions): Promise<MovePlan> {
   if (freeBytes < neededBytes) {
     throw new Error(`No hay espacio libre suficiente: hacen falta ${formatBytes(neededBytes)} y quedan ${formatBytes(freeBytes)}.`);
   }
-  return { source, target, bytes, freeBytes };
+  return { source, target, bytes, freeBytes, restricted };
 }
 
 export async function copyLibrary(options: CopyOptions): Promise<LibraryCopy> {
   const { source, target, bytes } = options.plan;
   const created = !fs.existsSync(target);
   if (!isAbsentOrEmpty(target) && !isPartialCopy(target)) throw new Error(`${target} ya tiene archivos. Elige una carpeta vacía.`);
+  const library = listLibrary(source);
+  assertOnlyCopiedFiles(target, library);
   fs.mkdirSync(target, { recursive: true });
-  fs.writeFileSync(path.join(target, PARTIAL_MARKER), '');
+  if (options.plan.restricted) restrictToThisUser(target);
+  const known = knownCopies(target, library);
+  writeJson(path.join(target, PARTIAL_MARKER), [...known]);
   try {
-    return await copyAndVerify(options, { source, target, totalBytes: bytes * 2 });
+    return await copyAndVerify(options, { source, target, library, known, totalBytes: bytes * 2 });
   } catch (error) {
-    emptyPartialCopy(target);
-    if (created) fs.rmdirSync(target);
-    else fs.rmSync(path.join(target, PARTIAL_MARKER), { force: true });
+    removeCopies(target, known, new Set());
+    fs.rmSync(path.join(target, PARTIAL_MARKER), { force: true });
+    if (created && isAbsentOrEmpty(target)) fs.rmdirSync(target);
     throw error;
   }
 }
 
-export async function switchDataFolder(paths: DataPaths, plan: MovePlan, copied: LibraryCopy): Promise<void> {
+export async function switchDataFolder(paths: DataPaths, plan: MovePlan, copied: LibraryCopy): Promise<string | null> {
   const wasLink = isLink(paths.dataDir);
-  const original = wasLink ? plan.source : unusedSibling(paths.dataDir);
+  const original = wasLink ? plan.source : unusedSibling(paths.dataDir, 'original');
   const previousOriginal = readDataLocation(paths.locationFile).original;
   const manifest: Manifest = { library: stampLibrary(plan.target), ...copied };
   writeJson(nextManifestFile(paths), manifest);
@@ -264,8 +283,13 @@ export async function switchDataFolder(paths: DataPaths, plan: MovePlan, copied:
       { cause: error },
     );
   }
-  fs.renameSync(nextManifestFile(paths), paths.manifestFile);
-  writeLocation(paths, { folder: plan.target, original, switching: false });
+  try {
+    await retryWhileBlocked(() => fs.renameSync(nextManifestFile(paths), paths.manifestFile));
+    await retryWhileBlocked(() => writeLocation(paths, { folder: plan.target, original, switching: false }));
+    return null;
+  } catch (error) {
+    return String(error);
+  }
 }
 
 export function deleteOriginalCopy(paths: DataPaths): DeletedOriginal {
@@ -283,6 +307,8 @@ export function deleteOriginalCopy(paths: DataPaths): DeletedOriginal {
     if (!isCopiedLibrary(paths.dataDir, manifest.library)) {
       throw new Error(`La biblioteca en uso no es la que se copió desde ${original}; no se borra, porque puede ser la única copia.`);
     }
+    for (const copied of manifest.files.filter(({ file }) => file === DATABASE_FILE)) removeIfUnchanged(original, copied);
+    if (hasLibrary(original)) throw new Error(`La biblioteca de ${original} ha cambiado desde que se copió; no se borra.`);
     for (const copied of manifest.files) removeIfUnchanged(original, copied);
     for (const name of UNCOPIED_ROOT_ENTRIES) removeTree(path.join(original, name));
     if (manifest.studioTemp && isStudioTemp(original)) removeTree(path.join(original, STUDIO_TEMP_FOLDER));
@@ -299,9 +325,17 @@ export function formatBytes(bytes: number): string {
   return `${Math.ceil(bytes / 1024 ** 2)} MB`;
 }
 
+interface Library {
+  entries: CopyEntry[];
+  folders: string[];
+  studioTemp: boolean;
+}
+
 interface CopyRun {
   source: string;
   target: string;
+  library: Library;
+  known: ReadonlySet<string>;
   totalBytes: number;
 }
 
@@ -314,7 +348,7 @@ interface CopyEntry {
 }
 
 async function copyAndVerify(options: CopyOptions, run: CopyRun): Promise<LibraryCopy> {
-  const { entries, folders, studioTemp } = listLibrary(run.source);
+  const { entries, folders, studioTemp } = run.library;
   const first = new Map<string, string>();
   const digests = new Map<string, string>();
   let doneBytes = 0;
@@ -322,7 +356,7 @@ async function copyAndVerify(options: CopyOptions, run: CopyRun): Promise<Librar
     doneBytes += bytes;
     options.onProgress({ phase, doneBytes, totalBytes: run.totalBytes });
   };
-  removeExtras(run.target, new Set(entries.map((entry) => entry.file)), new Set(folders));
+  removeCopies(run.target, run.known, libraryNames(run.library));
   for (const folder of folders) fs.mkdirSync(path.join(run.target, folder), { recursive: true });
   for (const entry of entries) {
     options.signal.throwIfAborted();
@@ -369,7 +403,7 @@ function skippedRootEntries(library: string): ReadonlySet<string> {
   return new Set([...UNCOPIED_ROOT_ENTRIES, PARTIAL_MARKER, ...(isStudioTemp(library) ? [STUDIO_TEMP_FOLDER] : [])]);
 }
 
-function listLibrary(source: string): { entries: CopyEntry[]; folders: string[]; studioTemp: boolean } {
+function listLibrary(source: string): Library {
   const skipped = skippedRootEntries(source);
   const entries: CopyEntry[] = [];
   const folders: string[] = [];
@@ -409,14 +443,50 @@ async function isSameContent({ from, to, size, signal }: SameContentOptions): Pr
   return await hashFile(from, signal, ignore) === await hashFile(to, signal, ignore);
 }
 
-function removeExtras(target: string, files: ReadonlySet<string>, folders: ReadonlySet<string>): void {
+function libraryNames({ entries, folders }: Library): Set<string> {
+  return new Set([...entries.map((entry) => entry.file), ...folders]);
+}
+
+function knownCopies(target: string, library: Library): Set<string> {
+  const known = libraryNames(library).add(LIBRARY_ID_FILE);
+  if (!isPartialCopy(target)) return known;
+  try {
+    const recorded: unknown = JSON.parse(fs.readFileSync(path.join(target, PARTIAL_MARKER), 'utf8'));
+    if (Array.isArray(recorded)) for (const name of recorded) if (typeof name === 'string') known.add(path.normalize(name));
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+  }
+  return known;
+}
+
+function assertOnlyCopiedFiles(target: string, library: Library): void {
   if (!isPartialCopy(target)) return;
+  const known = knownCopies(target, library);
   const walk = (relative: string): void => {
     for (const entry of fs.readdirSync(path.join(target, relative), { withFileTypes: true })) {
-      if (relative === '' && entry.name === PARTIAL_MARKER) continue;
       const file = path.join(relative, entry.name);
-      if (entry.isDirectory() && folders.has(file)) walk(file);
-      else if (!entry.isFile() || !files.has(file)) removeTree(path.join(target, file));
+      if (file === PARTIAL_MARKER || file === `${PARTIAL_MARKER}.tmp`) continue;
+      if (!known.has(file) || (!entry.isFile() && !entry.isDirectory())) {
+        throw new Error(`En ${target} hay archivos que no son de Studio, como ${file}. Muévelos a otra carpeta y vuelve a elegirla.`);
+      }
+      if (entry.isDirectory()) walk(file);
+    }
+  };
+  walk('');
+}
+
+function removeCopies(target: string, known: ReadonlySet<string>, keep: ReadonlySet<string>): void {
+  const walk = (relative: string): void => {
+    for (const entry of fs.readdirSync(path.join(target, relative), { withFileTypes: true })) {
+      const file = path.join(relative, entry.name);
+      if (!known.has(file)) continue;
+      const full = path.join(target, file);
+      if (entry.isDirectory()) {
+        walk(file);
+        if (!keep.has(file) && isAbsentOrEmpty(full)) fs.rmdirSync(full);
+      } else if (entry.isFile() && !keep.has(file)) {
+        fs.unlinkSync(full);
+      }
     }
   };
   walk('');
@@ -556,6 +626,17 @@ async function retryWhileBlocked(run: () => void): Promise<void> {
   }
 }
 
+function clearDataEntry(dataDir: string): string | null {
+  if (isLink(dataDir) || isAbsentOrEmpty(dataDir)) {
+    removeDataEntry(dataDir);
+    return null;
+  }
+  if (hasLibrary(dataDir)) throw new Error(`${dataDir} contiene otra biblioteca de Studio.`);
+  const setAside = unusedSibling(dataDir, 'apartada');
+  fs.renameSync(dataDir, setAside);
+  return setAside;
+}
+
 function removeDataEntry(dataDir: string): void {
   if (isLink(dataDir)) removeLink(dataDir);
   else if (fs.existsSync(dataDir)) fs.rmdirSync(dataDir);
@@ -604,13 +685,6 @@ function removeEmptyFolders(folder: string): number {
   }
   if (left === 0) fs.rmdirSync(folder);
   return left;
-}
-
-function emptyPartialCopy(target: string): void {
-  if (!isPartialCopy(target)) return;
-  for (const name of fs.readdirSync(target)) {
-    if (name !== PARTIAL_MARKER) removeTree(path.join(target, name));
-  }
 }
 
 function assertWritable(folder: string): void {
@@ -677,9 +751,9 @@ function isCopiedFile(value: unknown): value is CopiedFile {
     && typeof Reflect.get(value, 'mtimeMs') === 'number';
 }
 
-function unusedSibling(dataDir: string): string {
-  let candidate = `${dataDir}-original`;
-  for (let index = 2; fs.existsSync(candidate); index += 1) candidate = `${dataDir}-original-${index}`;
+function unusedSibling(dataDir: string, suffix: string): string {
+  let candidate = `${dataDir}-${suffix}`;
+  for (let index = 2; fs.existsSync(candidate); index += 1) candidate = `${dataDir}-${suffix}-${index}`;
   return candidate;
 }
 
