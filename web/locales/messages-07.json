@@ -3,6 +3,7 @@
   "Aparece primero en el vídeo final.": ["It first appears in the final video.", "Впервые появляется в итоговом видео.", "Aparece primeiro no vídeo final."],
   "Clic de audio": ["Audio click", "Щелчок в звуке", "Estalo no áudio"],
   "Corte de audio": ["Audio dropout", "Пропадание звука", "Falha de áudio"],
+  "Horizontal 16:9": ["Landscape 16:9", "Горизонтально 16:9", "Horizontal 16:9"],
   "La captura de este vídeo ya tenía fallos de audio.": ["The capture of this video already had audio faults.", "В записи этого видео уже были дефекты звука.", "A captura deste vídeo já tinha falhas de áudio."],
   "Ya estaba en el audio que grabó HLAE.": ["It was already in the audio HLAE recorded.", "Он уже был в звуке, записанном HLAE.", "Já estava no áudio gravado pelo HLAE."],
   "transcripción": ["transcription", "расшифровка", "transcrição"],

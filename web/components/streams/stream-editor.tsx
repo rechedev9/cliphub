@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  STREAM_VARIANTS,
+  streamVariantMeta,
   streamsApi,
   type NormalizedRect,
   type StreamClipRange,
@@ -87,7 +87,7 @@ export function StreamEditor({
   onBack: () => void;
 }): ReactNode {
   const videoSrc = streamsApi.sourceUrl(job.id);
-  const variantMeta = STREAM_VARIANTS.find((v) => v.value === plan.variant) ?? STREAM_VARIANTS[0];
+  const variantMeta = streamVariantMeta(plan.variant);
   const planStale = useMemo(
     () => renderedPlan !== null && planFingerprint(renderedPlan) !== planFingerprint(plan),
     [renderedPlan, plan],
@@ -362,7 +362,7 @@ export function StreamEditor({
 
   const monitor = (
     <StreamMonitor
-      cropEditor={activeStep === STREAM_STEP.layout ? cropEditor : undefined}
+      cropEditor={activeStep === STREAM_STEP.layout && !variantMeta.landscape ? cropEditor : undefined}
       preview={{
         variant: plan.variant,
         faceCrop,
@@ -564,6 +564,7 @@ export function StreamEditor({
         hasRender={hasRender}
         stale={stale}
         variantLabel={variantMeta.label}
+        landscape={variantMeta.landscape}
         selectedClipId={resultClip?.clip_id}
         onSelect={setSelectedClipId}
         onPreviewOpenChange={setResultPreviewOpen}

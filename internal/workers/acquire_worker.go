@@ -187,8 +187,13 @@ func (w *AcquireWorker) acquire(ctx context.Context, j streamclips.Job) error {
 	if err := w.repo.SetAcquired(ctx, j.ID, probe, sha, discoveredTitle); err != nil {
 		return fmt.Errorf("mark stream job acquired: %w", err)
 	}
-	// Seed the default edit plan artifact so GetStreamEditPlan has something
-	// to serve immediately, mirroring the multipart upload path.
+	planned, err := w.storage.Exists(streamclips.EditPlanKey(j.ID))
+	if err != nil {
+		return fmt.Errorf("check stream edit plan: %w", err)
+	}
+	if planned {
+		return nil
+	}
 	plan := streamclips.DefaultEditPlan()
 	if kind, err := vodfetch.ClassifySource(j.SourceURL); err == nil && (kind == vodfetch.SourceKickClip || kind == vodfetch.SourceKickVOD) {
 		plan.StreamerBanner.Platform = streamclips.StreamerBannerPlatformKick
