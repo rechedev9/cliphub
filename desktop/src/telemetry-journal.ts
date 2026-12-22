@@ -67,6 +67,7 @@ export class TelemetryJournal {
   private readonly cursorPath: string;
   private readonly log: (message: string) => void;
   private timer: NodeJS.Timeout | null = null;
+  private libraryAway = false;
   private cursors: JournalCursors;
   private persistedCursors: string | null = null;
 
@@ -80,8 +81,22 @@ export class TelemetryJournal {
     this.cursors = this.loadCursors();
   }
 
+  followLibrary(available: boolean): void {
+    if (!available) {
+      this.stop();
+      this.libraryAway = true;
+      return;
+    }
+    if (!this.libraryAway) return;
+    this.libraryAway = false;
+    this.cursors.errors = cursorInLibrary(this.errorJournalPath, this.cursors.errors);
+    this.cursors.spans = cursorInLibrary(this.spanJournalPath, this.cursors.spans);
+    if (this.cursors.funnel !== undefined) this.cursors.funnel = cursorInLibrary(this.funnelJournalPath, this.cursors.funnel);
+    this.start();
+  }
+
   start(): void {
-    if (this.timer !== null) return;
+    if (this.timer !== null || this.libraryAway) return;
     this.poll();
     this.timer = setInterval(() => this.poll(), POLL_INTERVAL_MS);
     this.timer.unref();
@@ -272,6 +287,10 @@ function readCompleteLines(filePath: string, cursor: JournalCursor, handle: (lin
   } finally {
     if (descriptor !== null) fs.closeSync(descriptor);
   }
+}
+
+function cursorInLibrary(filePath: string, cursor: JournalCursor): JournalCursor {
+  return fileSnapshot(filePath)?.identity === cursor.identity ? cursor : cursorAtEnd(filePath);
 }
 
 function cursorAtEnd(filePath: string): JournalCursor {

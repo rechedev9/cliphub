@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+
+	"github.com/rechedev9/cliphub/internal/storage"
 )
 
 var supportCodePattern = regexp.MustCompile(`^CH(?:-[A-F0-9]{4}){5}$`)
@@ -35,6 +37,17 @@ func (s *studio) reportEvidence() reportEvidence {
 		ev.logPath = logPath
 	}
 	return ev
+}
+
+func (s *studio) dataFolder() string {
+	if s.upstream != "" {
+		return ""
+	}
+	dir := filepath.Join(filepath.Dir(s.sessionPath), "data")
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		return ""
+	}
+	return storage.FollowLink(dir)
 }
 
 func fileExists(path string) bool {

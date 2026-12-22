@@ -112,7 +112,10 @@ func (h *Handlers) runProFollowSync(ctx context.Context, wake <-chan struct{}) {
 		case <-time.After(wait):
 		}
 		wait = proFollowEvery
-		if n, err := h.syncProFollows(ctx); err != nil && ctx.Err() == nil {
+		done := h.capabilities.Activity.begin("import")
+		n, err := h.syncProFollows(ctx)
+		done()
+		if err != nil && ctx.Err() == nil {
 			log.Printf("httpapi: pro follow sync: %v", err)
 		} else if n > 0 {
 			log.Printf("httpapi: pro follow sync imported %d maps", n)

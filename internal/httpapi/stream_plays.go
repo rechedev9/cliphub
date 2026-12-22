@@ -172,7 +172,11 @@ func (h *Handlers) StartStreamPlayScan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if h.playScans.startIfIdle(j.ID) {
-		go h.runStreamPlayScan(streamPlayScanRun{id: j.ID, source: source, probe: j.Probe, voice: body.settings()})
+		done := h.capabilities.Activity.begin("scan")
+		go func(run streamPlayScanRun) {
+			defer done()
+			h.runStreamPlayScan(run)
+		}(streamPlayScanRun{id: j.ID, source: source, probe: j.Probe, voice: body.settings()})
 	}
 	scan, _ := h.playScans.get(j.ID)
 	writeJSON(w, http.StatusAccepted, scan)

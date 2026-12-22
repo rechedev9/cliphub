@@ -175,7 +175,11 @@ func (h *Handlers) startDemoVoice(ctx context.Context, m library.Match) bool {
 	defer h.voice.mu.Unlock()
 	if h.voice.demoJobs[m.DemoID] != demoVoiceExtracting {
 		h.voice.demoJobs[m.DemoID] = demoVoiceExtracting
-		go h.extractDemoVoice(h.voice.lifetimeLocked(), demoVoiceSource{match: m, path: demoPath})
+		done := h.capabilities.Activity.begin("voice")
+		go func(ctx context.Context) {
+			defer done()
+			h.extractDemoVoice(ctx, demoVoiceSource{match: m, path: demoPath})
+		}(h.voice.lifetimeLocked())
 	}
 	return true
 }

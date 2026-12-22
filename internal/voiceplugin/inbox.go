@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -63,6 +64,20 @@ func (d Dir) Finished() ([]Found, []error) {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out, errs
+}
+
+func (d Dir) Unfinished() bool {
+	entries, err := os.ReadDir(d.Inbox())
+	if err != nil {
+		return !errors.Is(err, os.ErrNotExist)
+	}
+	return slices.ContainsFunc(entries, func(e os.DirEntry) bool {
+		if !e.IsDir() || !ValidID(e.Name()) {
+			return false
+		}
+		m, _ := ReadManifest(filepath.Join(d.Inbox(), e.Name()))
+		return m.State == StateRecording
+	})
 }
 
 // Publish writes studio.ini, which tells the plugin where Studio's web server listens.

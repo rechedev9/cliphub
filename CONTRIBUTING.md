@@ -17,8 +17,9 @@ The bar is the same evidence our pull requests carry: what happened, who it hurt
    `studio_status`: it returns `studio_version`, `support_code` and `log_path`, plus
    `auto_approve_starts` and `auto_approve_deletes`, worth citing when the problem is an approval, `orphan_risk`,
    worth citing when an update refuses to install or Studio does not start, `boot_issues`, worth citing
-   when music tracks are missing or an assistant cannot reach Studio, and `preflight`, worth citing
-   when a capture fails or blocks. Without MCP, or
+   when music tracks are missing or an assistant cannot reach Studio, `preflight`, worth citing
+   when a capture fails or blocks, and `data_folder`, worth citing (with the user name replaced) when files are
+   missing or a disk fails. Without MCP, or
    when `studio_status` fails because Studio is closed or assistant access is off, ask the user;
    the version and support code are in Studio, Ajustes.
 

@@ -14,6 +14,8 @@ export interface BootErrorScreen {
   retryUrl: string;
   closeOrphansUrl: string;
   offerCloseOrphans: boolean;
+  chooseFolderUrl?: string;
+  originalUrl?: string;
 }
 
 export function bootErrorScreenHtml(screen: BootErrorScreen): string {
@@ -26,6 +28,12 @@ export function bootErrorScreenHtml(screen: BootErrorScreen): string {
   const closeOrphans = screen.offerCloseOrphans
     ? `<a class="retry" href="${screen.closeOrphansUrl}">${close[language]}</a> `
     : '';
+  const chooseFolder = screen.chooseFolderUrl
+    ? `<a class="retry" href="${screen.chooseFolderUrl}">${copy.chooseFolder}</a> `
+    : '';
+  const useOriginal = screen.originalUrl
+    ? `<a class="retry" href="${screen.originalUrl}">${copy.useOriginal}</a> `
+    : '';
   return `<!doctype html><html lang="${language}"><head><meta charset="utf-8">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
     <style>
@@ -37,7 +45,7 @@ export function bootErrorScreenHtml(screen: BootErrorScreen): string {
       <h2>${escapeHtml(screen.title)}</h2>
       <p>${escapeHtml(screen.message)}</p>
       <p style="color:#b9babd">${screen.hint} ${copy.log}: ${escapeHtml(screen.logFile)}</p>
-      ${closeOrphans}<a class="retry" href="${screen.retryUrl}">${copy.retry}</a>
+      ${closeOrphans}${chooseFolder}${useOriginal}<a class="retry" href="${screen.retryUrl}">${copy.retry}</a>
       <pre style="background:#1a1b1d;border:1px solid #2a2b2e;border-radius:6px;padding:1rem;overflow:auto;max-height:40vh;font-size:12px">${screen.logTail}</pre>
     </body></html>`;
 }

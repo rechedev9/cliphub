@@ -116,6 +116,7 @@ export const studioQueryKeys = {
     desktopTelemetry: ['settings', 'desktop-telemetry'] as const,
     desktopAssistant: ['settings', 'desktop-assistant'] as const,
     desktopStartup: ['settings', 'desktop-startup'] as const,
+    desktopDataFolder: ['settings', 'desktop-data-folder'] as const,
     autopilot: ['settings', 'autopilot'] as const,
   },
   autopilot: {
