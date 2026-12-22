@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -79,20 +80,51 @@ func TestRenderWorkerDeliversTheVideoWithItsPictureDefects(t *testing.T) {
 	}
 }
 
-func TestRenderPictureWarningsOnlyNameClipsInTheVideo(t *testing.T) {
+func TestRenderPictureWarningsSkipAReplayTheVideoLacks(t *testing.T) {
 	captured := recording.RecordingResult{Artifacts: []recording.RecordingArtifact{
 		{SegmentID: "seg-001", PictureDefects: blackStretch()},
 		{SegmentID: "seg-001-victim", PictureDefects: blackStretch()},
-		{SegmentID: "seg-002", PictureDefects: blackStretch()},
 	}}
-	if got := renderPictureWarnings(captured, []string{"seg-001"}, false); !slices.Equal(got, []string{blackStretchWarning}) {
-		t.Fatalf("warnings without the replay = %q", got)
+	got, err := renderPictureWarnings(captured, renderplan.EditRequest{})
+	if err != nil || !slices.Equal(got, []string{blackStretchWarning}) {
+		t.Fatalf("warnings without the replay = %q, %v", got, err)
 	}
-	if got := renderPictureWarnings(captured, []string{"seg-001"}, true); len(got) != 2 {
-		t.Fatalf("warnings with the replay = %q, want the play and its replay", got)
+	if got, err = renderPictureWarnings(captured, renderplan.EditRequest{VictimReplay: true}); err != nil || len(got) != 2 {
+		t.Fatalf("warnings with the replay = %q, %v, want the play and its replay", got, err)
 	}
-	if got := renderPictureWarnings(captured, nil, false); len(got) != 2 {
-		t.Fatalf("warnings of every play = %q, want seg-001 and seg-002", got)
+}
+
+func TestFullDemoPictureWarningsOnlyNameWhatThePlanPlays(t *testing.T) {
+	old, published, on := publishedCameraResult(t, func(s recording.RecordingSegment) int { return s.TickEnd })
+	cameraID := on.SecondCamera.Windows[0].ID
+	for i := range published.Artifacts {
+		if published.Artifacts[i].SegmentID != "" {
+			published.Artifacts[i].PictureDefects = []recording.PictureDefect{{Kind: recording.PictureDefectFrozen, StartSeconds: 0, Seconds: 0.5, Frames: 30}}
+		}
+	}
+	camera := func(warnings []string) bool {
+		return slices.ContainsFunc(warnings, func(w string) bool { return strings.HasPrefix(w, "segment "+cameraID+" ") })
+	}
+
+	withCamera := cameraSnapshot(on)
+	got, err := renderPictureWarnings(published, renderplan.EditRequest{FullDemo: &withCamera})
+	if err != nil || !camera(got) || len(got) <= len(on.SecondCamera.Windows) {
+		t.Fatalf("warnings with the camera = %q, %v, want rounds and camera", got, err)
+	}
+	withoutCamera := cameraSnapshot(*old.Plan.FullDemo)
+	if got, err = renderPictureWarnings(published, renderplan.EditRequest{FullDemo: &withoutCamera}); err != nil || camera(got) || len(got) == 0 {
+		t.Fatalf("warnings without the camera = %q, %v, want only rounds", got, err)
+	}
+
+	effective, err := effectiveFullDemo(published, withoutCamera)
+	if err != nil {
+		t.Fatal(err)
+	}
+	trimmed := effective
+	trimmed.Rounds = slices.Clone(effective.Rounds[:1])
+	trimmed.Rounds[0].RequestedStartTick += published.Plan.Tickrate
+	if got, err = published.FullDemoPictureWarnings(trimmed); err != nil || len(got) != 0 {
+		t.Fatalf("warnings = %q, %v, want none for dropped rounds and a trimmed start", got, err)
 	}
 }
 

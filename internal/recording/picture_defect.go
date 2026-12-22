@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+
+	"github.com/rechedev9/cliphub/internal/recapplan"
 )
 
 const (
@@ -86,4 +88,39 @@ func PictureDefectWarnings(artifact RecordingArtifact) []string {
 			artifact.SegmentID, defect.Kind, defect.Seconds, defect.StartSeconds, detail))
 	}
 	return warnings
+}
+
+func (r RecordingResult) FullDemoPictureWarnings(effective recapplan.Document) ([]string, error) {
+	var warnings []string
+	add := func(id string, startTick, endTick int) error {
+		segment, found := r.captureSegment(id)
+		if !found || r.Plan.Tickrate <= 0 {
+			return fmt.Errorf("picture warnings: no capture window for %s", id)
+		}
+		from := float64(startTick-segment.TickStart) / float64(r.Plan.Tickrate)
+		to := float64(endTick-segment.TickStart) / float64(r.Plan.Tickrate)
+		for _, artifact := range r.Artifacts {
+			if artifact.SegmentID != id {
+				continue
+			}
+			artifact.PictureDefects = slices.DeleteFunc(slices.Clone(artifact.PictureDefects), func(d PictureDefect) bool {
+				return d.StartSeconds >= to || d.StartSeconds+d.Seconds <= from
+			})
+			warnings = append(warnings, PictureDefectWarnings(artifact)...)
+		}
+		return nil
+	}
+	for _, round := range effective.Rounds {
+		if err := add(round.ID, round.RequestedStartTick, round.EffectiveEndTick); err != nil {
+			return nil, err
+		}
+	}
+	if effective.SecondCamera != nil {
+		for _, window := range effective.SecondCamera.Windows {
+			if err := add(window.ID, window.StartTick, window.EndTick); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return warnings, nil
 }

@@ -158,7 +158,8 @@ There is no event stream; the UI polls.
   when `wait_for_job` reports non-fatal capture warnings (e.g. a brief frozen frame stretch).
 - A capture that is black for 1 s or frozen for 0.25 s, but not in most of the segment, never holds the
   video back. `list_videos` returns those stretches in `picture_defects`, with the second inside the
-  captured segment, and Studio shows them in the video player.
+  captured segment, and Studio shows them in the video player. Rendering again reuses that capture;
+  for a Full Demo, `delete_captures` first makes the next render record it again.
 - Library demos have their own states (`queued`, `parsing`, `ready`, `failed`): `wait_for_demo`.
 - In a host with MCP Apps, the tools that start or follow a long job show the progress view
   `ui://cliphub/job-progress`: a bar with the Spanish stage ("Montando corte 17 de 18"), the

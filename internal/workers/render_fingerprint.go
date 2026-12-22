@@ -99,7 +99,6 @@ func (w *RenderWorker) awaitRenderExtras(ctx context.Context, j job.Job, edit re
 
 type renderExtrasInput struct {
 	captured    recording.RecordingResult
-	segmentIDs  []string
 	job         job.Job
 	edit        renderplan.EditRequest
 	fingerprint string
@@ -107,7 +106,11 @@ type renderExtrasInput struct {
 
 func (w *RenderWorker) fingerprintRenderExtras(ctx context.Context, in renderExtrasInput) (renderExtras, string, error) {
 	extras := w.awaitRenderExtras(ctx, in.job, in.edit)
-	extras.Warnings = append(extras.Warnings, renderPictureWarnings(in.captured, in.segmentIDs, in.edit.VictimReplay)...)
+	pictureWarnings, err := renderPictureWarnings(in.captured, in.edit)
+	if err != nil {
+		return renderExtras{}, "", err
+	}
+	extras.Warnings = append(extras.Warnings, pictureWarnings...)
 	fingerprint, err := extras.fingerprint(in.fingerprint)
 	return extras, fingerprint, err
 }

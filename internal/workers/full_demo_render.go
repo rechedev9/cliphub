@@ -171,6 +171,14 @@ func (w *RenderWorker) releaseFullDemoCaptures(ctx context.Context, rendered uui
 	}
 }
 
+func effectiveFullDemo(result recording.RecordingResult, snapshot recapplan.Snapshot) (recapplan.Document, error) {
+	effective, err := recapplan.ApplyCertifiedEnds(snapshot, result.FullDemoEvidence.CertifiedEnds)
+	if err != nil {
+		return recapplan.Document{}, err
+	}
+	return recapplan.WithCameraEvidence(effective, result.UsableFullDemoCameras(effective))
+}
+
 func fullDemoRenderFingerprint(result recording.RecordingResult, variant string, snapshot recapplan.Snapshot) (string, error) {
 	if err := recording.ValidateUploadResult(result); err != nil {
 		return "", err
@@ -178,11 +186,8 @@ func fullDemoRenderFingerprint(result recording.RecordingResult, variant string,
 	if result.FullDemoEvidence == nil {
 		return "", fmt.Errorf("pov_contract_failed: missing Full Demo capture evidence")
 	}
-	effective, err := recapplan.ApplyCertifiedEnds(snapshot, result.FullDemoEvidence.CertifiedEnds)
+	effective, err := effectiveFullDemo(result, snapshot)
 	if err != nil {
-		return "", err
-	}
-	if effective, err = recapplan.WithCameraEvidence(effective, result.UsableFullDemoCameras(effective)); err != nil {
 		return "", err
 	}
 	if err := result.ValidateFullDemoFrames(effective); err != nil {
