@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"syscall"
 
+	"github.com/rechedev9/cliphub/internal/tempenv"
 	"golang.org/x/sys/windows"
 )
 
@@ -34,9 +35,14 @@ func Roots() []string {
 // Reveal opens File Explorer with path selected. The command line is built by hand
 // because Explorer splits an unquoted path at a comma.
 func Reveal(path string) error {
+	// explorer.exe exits 1 even when it opened the window, so its error is ignored.
+	_ = revealCommand(path).Run()
+	return nil
+}
+
+func revealCommand(path string) *exec.Cmd {
 	cmd := exec.Command("explorer.exe")
 	cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: `explorer.exe /select,"` + path + `"`}
-	// explorer.exe exits 1 even when it opened the window, so its error is ignored.
-	_ = cmd.Run()
-	return nil
+	cmd.Env = tempenv.Original()
+	return cmd
 }
