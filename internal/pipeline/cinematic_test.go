@@ -27,7 +27,9 @@ func TestCinematicPipelineGolden(t *testing.T) {
 	out := strings.Builder{}
 	for _, command := range commands {
 		for _, arg := range command.Args {
-			out.WriteString(strings.ReplaceAll(filepath.ToSlash(arg), ";", ";\n") + "\n")
+			kept := strings.ReplaceAll(arg, `\'`, "\x00")
+			slashed := strings.ReplaceAll(filepath.ToSlash(kept), "\x00", `\'`)
+			out.WriteString(strings.ReplaceAll(slashed, ";", ";\n") + "\n")
 		}
 		out.WriteString("\n")
 	}
