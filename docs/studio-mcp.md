@@ -161,6 +161,10 @@ There is no event stream; the UI polls.
   a slow PC, so close heavy programs and import again), and `demo_incompatible`, `pov_demo` and
   `truncated_demo` (the demo itself: another demo or a full download). Also check `recording_warnings`
   when `wait_for_job` reports non-fatal capture warnings (e.g. a brief frozen frame stretch).
+- A capture that is black for 1 s or frozen for 0.25 s, but not in most of the segment, never holds the
+  video back. `list_videos` returns those stretches in `picture_defects`, with the second inside the
+  captured segment, and Studio shows them in the video player. Rendering again reuses that capture;
+  for a Full Demo, `delete_captures` first makes the next render record it again.
 - Library demos have their own states (`queued`, `parsing`, `ready`, `failed`): `wait_for_demo`.
 - In a host with MCP Apps, the tools that start or follow a long job show the progress view
   `ui://cliphub/job-progress`: a bar with the Spanish stage ("Montando corte 17 de 18"), the
@@ -252,7 +256,7 @@ Read:
 | `plan_cinematic` | `GET /api/jobs/{id}/cinematic/plan` (`round`, `song_id`, `intensity`, `cards`, `counter`): the plan of a Cinemática (`internal/cinematic`, [ADR 0006](adr/0006-cinematica-deterministic-plan.md)) and the rounds that can have one. The first plan of a round reads the player's path and the smokes from the demo and tests every outside camera against CS2's own map collision (`internal/cinematiccapture`), then stores the result with the job; a plano a wall or a smoke covers names what it was (`planned`) and why it changed (`cover`), `no_map_mesh` means CS2's map could not be read and `cameras_unchecked` that the demo could not. It makes no video yet, so the tool, its instructions, the route and the Cinemática kind of Vídeos largos exist only with `ZV_CINEMATICA_PREVIEW=1` in the environment of Studio and of `zv-mcp` |
 | `find_player_moments` | `GET /api/library/matches?steamid=`, `POST /api/library/demos/{id}/jobs` and the filtered `GET /api/jobs/{id}/moments` per match; one player's plays between two dates (`from`, `to`) and on one map, up to 10 matches per call; a match still parsing comes back `pending` |
 | `list_presets` | `GET /api/presets` |
-| `list_videos` | `GET /api/jobs/{id}/renders/{variant}` per preset; MP4 links through the UI origin, since a URL cannot carry the token header |
+| `list_videos` | `GET /api/jobs/{id}/renders/{variant}` per preset; MP4 links through the UI origin, since a URL cannot carry the token header; `picture_defects` from the render warnings |
 | `list_all_videos` | `GET /api/jobs` (newest 30 by default, at most 100), then `GET /api/jobs/batch-status` for every job and preset in calls of 100, and `GET /api/stream-jobs` for the same number of streams: finished videos with MP4 links, renders still running or failed, jobs whose parse or capture failed, and rendered stream moments. `GET /api/imported-videos` adds the Shorts imported from the old cloud, each with its `GET /api/imported-videos/{id}/{name}` MP4 link |
 | `publish_copy` | `GET .../videos/{name}/publish-assistant`: title, description, tags, `alternative_titles` (up to 4), the recommended copies (the suggested one and up to 4 alternatives) with score and rationale, keywords, the 5 best publish times across the schedule days, and trending terms (or why they are missing) |
 | `list_thumbnail_frames` | `GET /api/jobs/{id}/renders/{variant}/covers/{name}/candidates`: kill moments (`ShortEdit.Kills`) of a finished video with timestamps, weapon/victim/headshot/clutch facts and preview image URLs (`.../candidates/{index}`), plus the active selection (`selected_index`, `selected_time_seconds`) |
