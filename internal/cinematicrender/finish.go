@@ -144,7 +144,7 @@ func finishArgs(plan cinematic.Plan, f finishing) []string {
 		graph = append(graph, whole)
 		mix = "[game][music]amix=inputs=2:normalize=0:duration=first"
 	}
-	graph = append(graph, audio, fmt.Sprintf("%s,alimiter=limit=0.84:level=false:latency=true,atrim=start=%s:end=%s,asetpts=PTS-STARTPTS[a]", mix, number(start), number(end)))
+	graph = append(graph, audio, fmt.Sprintf("%s,alimiter=limit=0.79:level=false:latency=true,atrim=start=%s:end=%s,asetpts=PTS-STARTPTS[a]", mix, number(start), number(end)))
 	args = append(args, "-filter_complex", strings.Join(graph, ";"), "-map", "[v]", "-map", "[a]", "-r", strconv.Itoa(cinematic.OutputFPS))
 	args = videoencode.AppendH264(args, f.encoder, deliveryEncoder, deliveryCRF)
 	return append(args, "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", f.out)

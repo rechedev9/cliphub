@@ -243,7 +243,7 @@ work/planos.txt
 -filter_complex
 [0:v]eq=contrast=1.030000:saturation=1.100000:gamma=1.050000,vignette=angle=0.392699,zoompan=z='1.012000+0.050000*(between(on,154,165)*(1-(on-154)/12)+between(on,617,628)*(1-(on-617)/12))':x='iw/2-iw/zoom/2+7.000000*sin(on*2.4)*(between(on,154,163)*(1-(on-154)/10)+between(on,617,626)*(1-(on-617)/10))':y='ih/2-ih/zoom/2+5.000000*cos(on*3.1)*(between(on,154,163)*(1-(on-154)/10)+between(on,617,626)*(1-(on-617)/10))':d=1:s=1920x1080:fps=60,rgbashift=rh=6:bh=-6:enable='between(n,154,159)+between(n,617,622)',eq=brightness=0.120000:enable='between(n,154,157)+between(n,617,620)',noise=alls=5:allf=t:all_seed=7,subtitles=filename=\'work/cards.ass\':fontsdir=\'fonts\',trim=start_frame=0:end_frame=720,setpts=PTS-STARTPTS,format=yuv420p[v];
 [0:a]loudnorm=I=-17:TP=-2:LRA=11,aresample=48000[game];
-[game]anull,alimiter=limit=0.84:level=false:latency=true,atrim=start=0.000000:end=12.000000,asetpts=PTS-STARTPTS[a]
+[game]anull,alimiter=limit=0.79:level=false:latency=true,atrim=start=0.000000:end=12.000000,asetpts=PTS-STARTPTS[a]
 -map
 [v]
 -map
