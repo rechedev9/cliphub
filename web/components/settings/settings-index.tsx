@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { Activity, BarChart2, Bot, ChevronDown, Info, Languages, Mic, Radar, RefreshCw, ShieldCheck, Video } from 'lucide-react';
+import { Activity, BarChart2, Bot, ChevronDown, HardDrive, Info, Languages, Mic, Radar, RefreshCw, ShieldCheck, Video } from 'lucide-react';
 import type { CaptureStatus } from '@/lib/api/types';
 import { VOICE_SETTINGS_ANCHOR } from '@/lib/nav-groups';
 import { BRAND_NAME, PRODUCT_NAME } from '@/lib/product-name';
@@ -15,6 +15,7 @@ import { SettingsLayout, type SettingsNavItem } from '@/components/ds/settings-l
 import { Surface } from '@/components/ds/surface';
 import { AssistantSettings } from './assistant-settings';
 import { AutopilotSettings } from './autopilot-settings';
+import { DataFolderSettings } from './data-folder-settings';
 import { SettingsSection } from './settings-section';
 import { SteamAccount } from './steam-account';
 import { LanguageSettings } from './language-settings';
@@ -33,6 +34,7 @@ const DESKTOP_SECTION_IDS = [
   'youtube',
   VOICE_SETTINGS_ANCHOR,
   'assistants',
+  'data-folder',
   'telemetry-settings',
   'studio',
 ] as const;
@@ -47,6 +49,7 @@ const HASH_TO_SECTION: Record<string, DesktopSectionId> = {
   youtube: 'youtube',
   [VOICE_SETTINGS_ANCHOR]: VOICE_SETTINGS_ANCHOR,
   assistants: 'assistants',
+  'data-folder': 'data-folder',
   'telemetry-settings': 'telemetry-settings',
   'telemetry-settings-title': 'telemetry-settings',
   studio: 'studio',
@@ -146,6 +149,7 @@ export function DesktopSettings(): ReactNode {
     { id: 'youtube', label: 'YouTube', icon: <BarChart2 aria-hidden />, badge: status(youtube?.connected, { yes: 'Conectado', no: 'Sin conectar' }) },
     { id: VOICE_SETTINGS_ANCHOR, label: 'TeamSpeak y voz', icon: <Mic aria-hidden />, badge: status(voice && voice.game_state === 'installed', { yes: 'Listo', no: 'Sin configurar' }) },
     { id: 'assistants', label: 'Asistente IA', icon: <Bot aria-hidden />, badge: status(assistant?.enabled, { yes: 'Activo', no: 'Desactivado' }) },
+    { id: 'data-folder', label: 'Carpeta de datos', icon: <HardDrive aria-hidden /> },
     { id: 'telemetry-settings', label: 'Telemetría', icon: <Activity aria-hidden /> },
     { id: 'studio', label: 'Actualizaciones e info', icon: <Info aria-hidden /> },
   ];
@@ -172,6 +176,9 @@ export function DesktopSettings(): ReactNode {
       break;
     case 'assistants':
       panel = <AssistantSettings />;
+      break;
+    case 'data-folder':
+      panel = <DataFolderSettings />;
       break;
     case 'telemetry-settings':
       panel = <TelemetrySettings />;

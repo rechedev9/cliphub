@@ -387,7 +387,7 @@ func run() error {
 		httpapi.WithStreamFFmpeg(cfg.FFmpegPath),
 		httpapi.WithMusicDir(cfg.MusicDir),
 		httpapi.WithLabBundles(labBundles, filepath.Join(cfg.DataDir, "lab")),
-		httpapi.WithCapabilities(cfg.captureCapabilities(captureSource)),
+		httpapi.WithCapabilities(withActivity(cfg.captureCapabilities(captureSource), inline.Busy)),
 		httpapi.WithKeepFullDemoCaptures(cfg.KeepDemoCaptures),
 		httpapi.WithGenerateIntentStore(generateIntents),
 		httpapi.WithPublishAssistantTrends(youtubeTrends),

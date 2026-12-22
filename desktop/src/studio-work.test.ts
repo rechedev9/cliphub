@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { closePrompt, readRunningWork, WORK_UNREADABLE, type WorkFetch } from './studio-work.ts';
+import {
+  closePrompt, readRunningWork, WORK_UNREADABLE, type WorkFetch, markLibraryMove, readMoveBlocker, readOrchestratorWork,
+} from './studio-work.ts';
 
 const ORCH = 'http://127.0.0.1:4100';
 
@@ -65,4 +67,21 @@ test('the question names the work and offers Cancelar first', () => {
   assert.equal(prompt.cancelId, 0);
   assert.equal(closePrompt('capture').message, 'Hay una grabación en marcha. Si cierras, se cancela.');
   assert.equal(closePrompt('download').message, 'Hay una descarga en marcha. Si cierras, se cancela.');
+});
+
+test('a library move counts as running work, so closing or quitting asks first', async (t) => {
+  markLibraryMove(true);
+  t.after(() => markLibraryMove(false));
+  assert.equal(await readOrchestratorWork(null, () => {}), 'move');
+  markLibraryMove(false);
+  assert.equal(await readOrchestratorWork(null, () => {}), null);
+});
+
+test('a move names what blocks it, starting with an unfinished TeamSpeak recording', async () => {
+  const blocked = (busy: string[]) => readMoveBlocker({
+    orchestratorUrl: 'http://127.0.0.1:1', token: 'token',
+    fetch: async () => ({ ok: true, json: async () => ({ workers: { busy } }) }),
+  });
+  assert.match(await blocked(['scan', 'voice_recording']) ?? '', /grabación de voz de TeamSpeak sin terminar/);
+  for (const kind of ['scan', 'voice', 'transcription']) assert.match(await blocked([kind]) ?? '', /en marcha/);
 });
