@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { getDesktopSettingsBridge } from '@/lib/desktop-settings';
 import {
   useAutopilotSettings,
+  useScanAutopilotMutation,
   useUpdateAutopilotSettingsMutation,
 } from '@/lib/studio-query/use-autopilot';
 import {
@@ -11,6 +12,7 @@ import {
   useUpdateDesktopStartupSettingsMutation,
 } from '@/lib/studio-query/use-settings';
 import { Badge } from '@/components/ds/badge';
+import { Button } from '@/components/ds/button';
 import { Select } from '@/components/ds/select';
 import { Surface } from '@/components/ds/surface';
 import { Switch } from '@/components/ds/switch';
@@ -22,6 +24,7 @@ export function AutopilotSettings(): ReactNode {
   const bridge = getDesktopSettingsBridge();
   const autopilotQuery = useAutopilotSettings();
   const updateAutopilot = useUpdateAutopilotSettingsMutation();
+  const scanNow = useScanAutopilotMutation();
   const startupQuery = useDesktopStartupSettings();
   const updateStartup = useUpdateDesktopStartupSettingsMutation();
 
@@ -108,22 +111,33 @@ export function AutopilotSettings(): ReactNode {
                   Cada cuántos minutos comprobar si hay partidas nuevas.
                 </p>
               </div>
-              <Select
-                aria-labelledby="autopilot-interval-label"
-                className="w-36 shrink-0"
-                value={String(autopilot.scanIntervalMinutes)}
-                disabled={updateAutopilot.isPending || !autopilot.enabled}
-                onChange={(event) => {
-                  const nextInterval = Number(event.target.value);
-                  void updateAutopilot.mutateAsync({ ...autopilot, scanIntervalMinutes: nextInterval }).catch(() => {});
-                }}
-              >
-                {SCAN_INTERVAL_OPTIONS.map((minutes) => (
-                  <option key={minutes} value={String(minutes)}>
-                    Cada {minutes} min
-                  </option>
-                ))}
-              </Select>
+              <div className="flex shrink-0 items-center gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  loading={scanNow.isPending}
+                  loadingText="Buscando…"
+                  onClick={() => scanNow.mutate()}
+                >
+                  Buscar ahora
+                </Button>
+                <Select
+                  aria-labelledby="autopilot-interval-label"
+                  className="w-36"
+                  value={String(autopilot.scanIntervalMinutes)}
+                  disabled={updateAutopilot.isPending || !autopilot.enabled}
+                  onChange={(event) => {
+                    const nextInterval = Number(event.target.value);
+                    void updateAutopilot.mutateAsync({ ...autopilot, scanIntervalMinutes: nextInterval }).catch(() => {});
+                  }}
+                >
+                  {SCAN_INTERVAL_OPTIONS.map((minutes) => (
+                    <option key={minutes} value={String(minutes)}>
+                      Cada {minutes} min
+                    </option>
+                  ))}
+                </Select>
+              </div>
             </Surface>
           </>
         ) : (
@@ -134,6 +148,13 @@ export function AutopilotSettings(): ReactNode {
           </Surface>
         )}
 
+        {scanNow.isError ? (
+          <p role="alert" className="text-xs text-(--sp-danger)">
+            No se pudo buscar partidas nuevas en este momento.
+          </p>
+        ) : null}
+        {scanNow.isSuccess ? <ScanResult warnings={scanNow.data.warnings} /> : null}
+
         {startupSection}
 
         {updateAutopilot.isError || updateStartup.isError ? (
@@ -143,6 +164,26 @@ export function AutopilotSettings(): ReactNode {
         ) : null}
       </div>
     </SettingsSection>
+  );
+}
+
+function ScanResult({ warnings }: { readonly warnings: readonly string[] }): ReactNode {
+  if (warnings.length === 0) {
+    return (
+      <p role="status" className="text-xs text-(--sp-ink-2)">
+        Búsqueda terminada. Las partidas nuevas aparecen en Inicio.
+      </p>
+    );
+  }
+  return (
+    <div role="alert" className="text-xs text-(--sp-danger)">
+      {warnings.some((warning) => warning.startsWith('steam')) ? (
+        <p>No se pudieron consultar tus partidas de Steam. Inténtalo de nuevo más tarde.</p>
+      ) : null}
+      {warnings.some((warning) => warning.startsWith('faceit')) ? (
+        <p>No se pudieron consultar las partidas de FACEIT. Inténtalo de nuevo más tarde.</p>
+      ) : null}
+    </div>
   );
 }
 

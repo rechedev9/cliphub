@@ -13,14 +13,15 @@ import {
 } from '@/lib/brand-kit';
 import type { FullDemoOptions } from '@/lib/full-demo-plan';
 import { Button } from '@/components/ds/button';
-import { BrandKitPanel, useBrandKit } from '@/components/clips/brand-kit-editor';
-import { FullDemoGroup } from './full-demo-fields';
+import { BrandKitPanel, useBrandKit, type BrandKitDraftState } from '@/components/clips/brand-kit-editor';
 
 export function FullDemoBrand({
   options,
+  draftState,
   onChange,
 }: {
   options: FullDemoOptions;
+  draftState: BrandKitDraftState;
   onChange: (options: FullDemoOptions) => void;
 }): ReactNode {
   const { kit, error, setKit } = useBrandKit();
@@ -57,10 +58,10 @@ export function FullDemoBrand({
   const bannerDetail = bannerText(brand.banner, kitBanner !== undefined);
 
   return (
-    <FullDemoGroup
-      title="Kit de marca"
-      note="Tu logo como marca de agua y tu banner de sponsor sobre las rondas. Tus clips de intro, sponsor y cierre quedan como los subiste."
-    >
+    <>
+      <p className="text-xs text-(--sp-ink-2)">
+        Tu logo como marca de agua y tu banner de sponsor sobre las rondas. Tus clips de intro, sponsor y cierre quedan como los subiste.
+      </p>
       <div className="grid min-w-0 gap-3">
         <BrandCheck
           id={`${id}-watermark`}
@@ -86,9 +87,9 @@ export function FullDemoBrand({
             </Button>
           </div>
         ) : null}
-        <BrandKitPanel kit={kit} error={error} onSaved={setKit} />
+        <BrandKitPanel kit={kit} error={error} onSaved={setKit} draftState={draftState} />
       </div>
-    </FullDemoGroup>
+    </>
   );
 }
 
