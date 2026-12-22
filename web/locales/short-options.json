@@ -25,6 +25,7 @@
   "Guardado en este PC": ["Saved on this PC", "Сохранено на этом ПК", "Salvo neste PC"],
   "Guardar como mi estilo": ["Save as my style", "Сохранить как мой стиль", "Salvar como meu estilo"],
   "La kill feed centrada y el HUD vertical muestran kills, así que no salen en un Short de muertes.": ["The centered kill feed and the vertical HUD show kills, so a Short of deaths does not have them.", "Лента убийств по центру и вертикальный HUD показывают убийства, поэтому в Short со смертями их нет.", "O feed de abates centralizado e o HUD vertical mostram abates, então não aparecem em um Short de mortes."],
+  "La repetición muestra una kill desde la víctima, así que no sale en un Short de muertes.": ["The replay shows a kill from the victim’s view, so a Short of deaths does not include it.", "Повтор показывает убийство глазами жертвы, поэтому в Short со смертями его нет.", "O replay mostra um abate pela visão da vítima, por isso não aparece em um Short de mortes."],
   "Like y suscripción": ["Like and subscribe", "Лайк и подписка", "Curtir e inscrever-se"],
   "Los efectos y gráficos se muestran con datos de ejemplo. Tus jugadas se verán al grabar.": ["Effects and graphics use sample data. Your plays appear when recorded.", "Эффекты и графика показаны на примере. Ваши моменты появятся при записи.", "Os efeitos e gráficos usam dados de exemplo. Suas jogadas aparecem ao gravar."],
   "Lote de Shorts": ["Batch of Shorts", "Серия Shorts", "Lote de Shorts"],

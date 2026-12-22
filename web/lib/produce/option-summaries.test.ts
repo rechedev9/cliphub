@@ -27,6 +27,8 @@ test('every option the match or the current choice rules out carries a reason', 
 
 test('a row names what the video will carry, not a setting the format drops', () => {
   assert.equal(overlaysSummary({ ...base, verticalHud: true, centeredKillfeed: true, deathReel: true }), overlaysSummary(base));
+  assert.equal(overlaysSummary({ ...base, victimReplay: true, deathReel: true }), overlaysSummary(base));
+  assert.equal(cardsSummary({ ...base, coverCard: 'resumen', coverStrategy: 'no-cover' }), cardsSummary(base));
   assert.match(overlaysSummary({ ...base, verticalHud: true }), /HUD vertical · Kill feed centrada/);
   assert.match(textsSummary({ ...base, playBadges: true, overlayLanguage: 'en' }), /Insignias · Textos en inglés/);
 });

@@ -94,11 +94,13 @@ export function ProducePage({
   const recBusy = activity.jobs.some((job) => job.stage === 'recording');
   const { stepTargets } = useProduceBack({ jobId: id, format, seriesId });
   const deathsLoadedRef = useRef(false);
+  const deathsSettledRef = useRef(false);
   const [deathPlays, setDeathPlays] = useState<Play[]>([]);
   const [shortPlanJobId, setShortPlanJobId] = useState<string | null>(null);
 
   useEffect(() => {
     deathsLoadedRef.current = false;
+    deathsSettledRef.current = false;
     setDeathPlays([]);
   }, [id, format]);
 
@@ -146,6 +148,7 @@ export function ProducePage({
   useEffect(() => {
     if (!matchReady) {
       deathsLoadedRef.current = false;
+      deathsSettledRef.current = false;
       setDeathPlays([]);
       return;
     }
@@ -154,7 +157,8 @@ export function ProducePage({
       setDeathPlays(nextDeaths);
       deathsLoadedRef.current = true;
     }
-  }, [matchReady, format, deathClipsQuery.data]);
+    if (!deathClipsQuery.isPending) deathsSettledRef.current = true;
+  }, [matchReady, format, deathClipsQuery.data, deathClipsQuery.isPending]);
 
   useEffect(() => {
     if (matchReady && (plays.length > 0 || deathsLoadedRef.current)) {
@@ -167,7 +171,7 @@ export function ProducePage({
     (!matchReady ||
       (!clipsQuery.isPending &&
         !recapQuery.isPending &&
-        (format !== PRODUCE_FORMAT.short || deathsLoadedRef.current ||
+        (format !== PRODUCE_FORMAT.short || deathsSettledRef.current ||
           (!deathClipsQuery.isPending && !deathClipsQuery.data?.length))));
 
   if (!loaded) return <ProduceLoading format={format} seriesId={seriesId} />;

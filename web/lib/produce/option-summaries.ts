@@ -114,7 +114,7 @@ export function overlaysSummary(edit: EditConfig): string {
   const verticalHud = edit.verticalHud === true && isKillShort(edit);
   return joined(
     [
-      edit.victimReplay === true && 'Repetición',
+      edit.victimReplay === true && !edit.deathReel && 'Repetición',
       edit.playerLabels === true && 'Nombres y vida',
       edit.grenadeTrails === true && 'Estelas de granadas',
       edit.radar === true && 'Radar',
@@ -130,7 +130,7 @@ export function cardsSummary(edit: EditConfig): string {
     [
       Boolean(edit.openingCard) && 'Carta de apertura',
       Boolean(edit.endCard) && 'Carta final',
-      Boolean(edit.coverCard) && 'Carta en la portada',
+      Boolean(edit.coverCard) && edit.coverStrategy !== 'no-cover' && 'Carta en la portada',
       edit.statsCard === true && !edit.endCard && 'Estadísticas',
     ],
     'Sin cartas',

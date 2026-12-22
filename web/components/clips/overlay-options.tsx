@@ -18,6 +18,7 @@ function speedLabel(speed: number): string {
 
 export function OverlayOptions({ value, onChange, disabled, verticalHud, radar }: OverlayOptionsProps): ReactNode {
   const portraitShort = value.format === 'short-9x16' && !value.deathReel;
+  const replay = value.victimReplay === true && !value.deathReel;
   const hudFeed = portraitShort && verticalHud && value.verticalHud === true;
   const replayExtra = Math.round(victimReplaySeconds({ victimReplay: true, victimReplaySpeed: value.victimReplaySpeed ?? DEFAULT_VICTIM_REPLAY_SPEED }));
   let killfeedNote = `${BRAND_NAME} dibuja tus kills en el centro, arriba del Short, en lugar de la kill feed de CS2.`;
@@ -28,9 +29,9 @@ export function OverlayOptions({ value, onChange, disabled, verticalHud, radar }
       <OptionBlock label="Repetición">
         <ToggleGroup
           type="multiple"
-          value={value.victimReplay ? ['victim-replay'] : []}
+          value={replay ? ['victim-replay'] : []}
           onValueChange={(items) => onChange({ ...value, victimReplay: items.includes('victim-replay') })}
-          disabled={disabled}
+          disabled={disabled || value.deathReel === true}
           variant="outline"
           spacing={CHIP_SPACING}
           className="flex-wrap"
@@ -40,7 +41,10 @@ export function OverlayOptions({ value, onChange, disabled, verticalHud, radar }
             Desde la víctima
           </ToggleGroupItem>
         </ToggleGroup>
-        {value.victimReplay ? (
+        {value.deathReel ? (
+          <p className="text-body-sm text-fg-3">La repetición muestra una kill desde la víctima, así que no sale en un Short de muertes.</p>
+        ) : null}
+        {replay ? (
           <>
             <span className="text-meta text-fg-3">Velocidad · elige una</span>
             <ToggleGroup

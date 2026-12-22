@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState, useSyncExternalStore, type Dispatch, type ReactNode, type SetStateAction } from 'react';
+import { useCallback, useId, useRef, useState, useSyncExternalStore, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { Upload } from 'lucide-react';
 import {
   BRAND_CORNERS,
@@ -17,6 +17,7 @@ import {
 } from '@/lib/brand-kit';
 import { createBrandKitStore, type BrandKitState } from '@/lib/brand-kit-store';
 import { humanErrorText } from '@/lib/human-error';
+import { useLateFailure } from '@/hooks/use-late-failure';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -51,6 +52,8 @@ function BrandKitEditor({ kit, onSaved, disabled = false, draftState }: { kit: B
     setUnsaved((current) => (typeof next === 'function' ? next(current ?? kit) : next));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: 'error' | 'info'; text: string } | null>(null);
+  const showFailure = useCallback((text: string) => setMessage({ tone: 'error', text }), []);
+  const fail = useLateFailure(showFailure);
   const id = useId();
   const ready = trimmedName(draft);
   const dirty = JSON.stringify(ready) !== JSON.stringify(kit);
@@ -63,7 +66,7 @@ function BrandKitEditor({ kit, onSaved, disabled = false, draftState }: { kit: B
       const image = await uploadBrandImage(file);
       setDraft((current) => ({ ...current, [field]: image }));
     } catch (failure) {
-      setMessage({ tone: 'error', text: humanErrorText({ error: failure, lead: 'No se pudo subir la imagen.' }) });
+      fail(humanErrorText({ error: failure, lead: 'No se pudo subir la imagen.' }));
     } finally { setBusy(false); }
   }
 
@@ -79,10 +82,10 @@ function BrandKitEditor({ kit, onSaved, disabled = false, draftState }: { kit: B
     try {
       const saved = await saveBrandKit(ready);
       onSaved(saved);
-      setUnsaved(null);
+      setUnsaved((current) => (current === unsaved ? null : current));
       setMessage({ tone: 'info', text: 'Kit de marca guardado.' });
     } catch (failure) {
-      setMessage({ tone: 'error', text: humanErrorText({ error: failure, lead: 'No se pudo guardar el kit de marca.' }) });
+      fail(humanErrorText({ error: failure, lead: 'No se pudo guardar el kit de marca.' }));
     } finally { setBusy(false); }
   }
 
