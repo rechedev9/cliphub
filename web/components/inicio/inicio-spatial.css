@@ -1,160 +1,144 @@
-html[data-edition="desktop"] .sp-dock-glow.sp-stage-glow::before {
-  inset: -8% -2%;
+html[data-edition="desktop"] .sp-door-slot {
+  display: flex;
+  min-width: 0;
+  transition: opacity 180ms ease-out;
 }
 
-html[data-edition="desktop"] .sp-dock-card {
-  position: relative;
-  transition:
-    border-color 180ms ease-out,
-    background-color 180ms ease-out,
-    opacity 180ms ease-out,
-    box-shadow 220ms ease-out;
-}
-
-html[data-edition="desktop"] .sp-dock-card[data-portal-state="magnetic"] {
-  border-color: var(--sp-hairline-strong);
-  box-shadow: var(--sp-rim-light), 0 0 0 1px rgba(255, 255, 255, 0.08);
-}
-
-html[data-edition="desktop"] .sp-dock-card[data-portal-state="hovered"] {
-  border-color: rgba(255, 90, 31, 0.72);
-  box-shadow: var(--sp-rim-light), 0 0 0 1px rgba(255, 90, 31, 0.32), 0 22px 44px -22px rgba(255, 90, 31, 0.45);
-}
-
-html[data-edition="desktop"] .sp-dock-card[data-portal-state="receded"] {
+html[data-edition="desktop"] .sp-door-slot[data-drop-state="receded"] {
   opacity: 0.42;
 }
 
-html[data-edition="desktop"] [data-resume] ~ section .sp-dock-stage {
-  display: none;
-}
-
-html[data-edition="desktop"] .sp-dock-stage {
-  position: relative;
-  height: 11.25rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  border-radius: calc(var(--sp-radius-card) - 1px) calc(var(--sp-radius-card) - 1px) 0 0;
-  background: radial-gradient(circle at 50% 30%, rgba(255, 255, 255, 0.045) 0%, transparent 72%), var(--sp-canvas);
-  border-bottom: 1px solid var(--sp-hairline);
-}
-
-html[data-edition="desktop"] .sp-dock-object {
-  transform-style: preserve-3d;
-  transform: perspective(1100px)
-    rotateX(calc(var(--sp-tilt-x, 0deg) * var(--shell-depth)))
-    rotateY(calc(var(--sp-tilt-y, 0deg) * var(--shell-depth)))
-    translateZ(calc(var(--sp-lift-z, 0px) * var(--shell-depth)));
-  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-html[data-edition="desktop"] .sp-dock-layer-back {
-  transform: translateZ(calc(-10px * var(--shell-depth)));
-}
-
-html[data-edition="desktop"] .sp-dock-layer-mid {
-  transform: translateZ(calc(8px * var(--shell-depth)));
-}
-
-html[data-edition="desktop"] .sp-dock-layer-front {
-  transform: translateZ(calc(20px * var(--shell-depth)));
-}
-
-html[data-edition="desktop"] .sp-dock-monitor {
-  position: relative;
-  width: 12.75rem;
-  height: 7.25rem;
-  border-radius: 9px;
-  border: 1px solid var(--sp-hairline-strong);
-  background: linear-gradient(160deg, var(--sp-surface-elevated) 0%, var(--sp-surface-shell) 100%);
-  box-shadow: var(--sp-rim-light), 0 18px 34px -18px rgba(0, 0, 0, 0.85);
-  padding: 6px;
-}
-
-html[data-edition="desktop"] .sp-dock-monitor-screen {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  border-radius: 5px;
+html[data-edition="desktop"] .sp-door {
   border: 1px solid var(--sp-hairline);
-  background: radial-gradient(ellipse at 55% 42%, rgba(255, 90, 31, 0.14) 0%, transparent 65%), var(--sp-canvas);
-  overflow: hidden;
+  border-radius: var(--sp-radius-card);
+  background: var(--sp-surface-card);
+  box-shadow: var(--sp-rim-light);
+  cursor: pointer;
+  transition:
+    border-color 180ms ease-out,
+    background-color 180ms ease-out;
 }
 
-html[data-edition="desktop"] .sp-dock-monitor-stand {
-  width: 3.5rem;
-  height: 0.45rem;
-  margin: 0.45rem auto 0;
-  border-radius: 999px;
-  border: 1px solid var(--sp-hairline);
+html[data-edition="desktop"] .sp-door:hover,
+html[data-edition="desktop"] .sp-door:focus-visible,
+html[data-edition="desktop"] .sp-door-slot[data-drop-state="accepting"] .sp-door {
+  border-color: var(--sp-hairline-strong);
   background: var(--sp-surface-elevated);
 }
 
-html[data-edition="desktop"] .sp-dock-phone {
-  position: relative;
-  width: 5.35rem;
-  height: 9.25rem;
-  border-radius: 14px;
-  border: 1px solid var(--sp-hairline-strong);
-  background: linear-gradient(165deg, var(--sp-surface-elevated) 0%, var(--sp-surface-shell) 100%);
-  box-shadow: var(--sp-rim-light), 0 18px 34px -18px rgba(0, 0, 0, 0.85);
-  padding: 6px;
+html[data-edition="desktop"] .sp-door[aria-pressed="true"] {
+  border-color: var(--sp-ink-1);
 }
 
-html[data-edition="desktop"] .sp-dock-phone-screen {
-  position: relative;
+html[data-edition="desktop"] .sp-door-slot[data-drop-state="hovered"] .sp-door {
+  border-color: var(--sp-brand-pulse);
+}
+
+html[data-edition="desktop"] .sp-door-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
-  height: 100%;
-  border-radius: 9px;
-  border: 1px solid var(--sp-hairline);
-  background: radial-gradient(ellipse at 50% 38%, rgba(255, 255, 255, 0.1) 0%, transparent 65%), var(--sp-canvas);
+  height: clamp(11rem, 40vh, 24rem);
+  padding: 0.875rem;
   overflow: hidden;
+  border-bottom: 1px solid var(--sp-hairline);
+  background: var(--sp-canvas);
 }
 
-html[data-edition="desktop"] .sp-dock-console {
+html[data-edition="desktop"] .sp-door-screen,
+html[data-edition="desktop"] .sp-door-phone {
   position: relative;
-  width: 12.75rem;
-  height: 7.5rem;
-  border-radius: 10px;
-  border: 1px solid var(--sp-hairline-strong);
-  background: linear-gradient(160deg, var(--sp-surface-elevated) 0%, var(--sp-surface-shell) 100%);
-  box-shadow: var(--sp-rim-light), 0 18px 34px -18px rgba(0, 0, 0, 0.85);
-  padding: 9px;
+  display: block;
+  overflow: hidden;
+  outline: 1px solid var(--sp-hairline-strong);
+}
+
+html[data-edition="desktop"] .sp-door-screen {
+  width: 100%;
+  max-width: 32rem;
+  max-height: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+}
+
+html[data-edition="desktop"] .sp-door-phone {
+  height: 100%;
+  aspect-ratio: 9 / 16;
+  border-radius: 14px;
+  outline-width: 3px;
+}
+
+html[data-edition="desktop"] .sp-door-stream {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  height: 100%;
 }
 
-html[data-edition="desktop"][data-capture-active="true"] .sp-dock-object,
-html[data-edition="desktop"][data-window-activity="inactive"] .sp-dock-object,
-html[data-edition="desktop"][data-capture-active="true"] .sp-dock-layer-back,
-html[data-edition="desktop"][data-window-activity="inactive"] .sp-dock-layer-back,
-html[data-edition="desktop"][data-capture-active="true"] .sp-dock-layer-mid,
-html[data-edition="desktop"][data-window-activity="inactive"] .sp-dock-layer-mid,
-html[data-edition="desktop"][data-capture-active="true"] .sp-dock-layer-front,
-html[data-edition="desktop"][data-window-activity="inactive"] .sp-dock-layer-front {
-  transform: none;
-  transition: none;
+html[data-edition="desktop"] .sp-door-tape {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 100%;
+  aspect-ratio: 1344 / 108;
+  border-radius: 4px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  html[data-edition="desktop"] .sp-dock-object,
-  html[data-edition="desktop"] .sp-dock-layer-back,
-  html[data-edition="desktop"] .sp-dock-layer-mid,
-  html[data-edition="desktop"] .sp-dock-layer-front {
-    transform: none;
-    transition: none;
-  }
+html[data-edition="desktop"] .sp-door-tape img {
+  border-radius: inherit;
+  filter: brightness(0.5);
 }
 
-@media (forced-colors: active) {
-  html[data-edition="desktop"] .sp-dock-object,
-  html[data-edition="desktop"] .sp-dock-layer-back,
-  html[data-edition="desktop"] .sp-dock-layer-mid,
-  html[data-edition="desktop"] .sp-dock-layer-front {
-    transform: none;
-    transition: none;
-  }
+html[data-edition="desktop"] .sp-door-mark {
+  position: absolute;
+  inset-block: -3px;
+  width: 9.5%;
+  border: 2px solid var(--sp-ink-1);
+  border-radius: 4px;
+  backdrop-filter: brightness(2);
+}
+
+html[data-edition="desktop"] .sp-door-mark:nth-of-type(1) {
+  left: 13.6%;
+}
+
+html[data-edition="desktop"] .sp-door-mark:nth-of-type(2) {
+  left: 60.8%;
+}
+
+html[data-edition="desktop"] .sp-door-mark:nth-of-type(3) {
+  left: 80.5%;
+}
+
+html[data-edition="desktop"] .sp-door-cuts {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  width: 100%;
+  min-height: 0;
+  container-type: size;
+}
+
+html[data-edition="desktop"] .sp-door-cuts-sheet {
+  position: relative;
+  display: block;
+  width: min(100cqw, 168.75cqh);
+  aspect-ratio: 27 / 16;
+}
+
+html[data-edition="desktop"] .sp-door-cut-frames {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+html[data-edition="desktop"] .sp-door-cut-frames > span {
+  overflow: hidden;
+  border: 4px solid var(--sp-canvas);
+  border-block-width: 0;
+  box-shadow: inset 0 0 0 1px var(--sp-hairline-strong);
 }
