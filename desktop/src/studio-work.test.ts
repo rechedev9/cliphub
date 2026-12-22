@@ -9,7 +9,9 @@ const ORCH = 'http://127.0.0.1:4100';
 function serving(jobs: unknown, streams: unknown, seen: string[] = [], cinematics: unknown = { jobs: [] }): WorkFetch {
   return async (url, init) => {
     seen.push(`${url} ${init.headers['X-ClipHub-Token']}`);
-    const body = url.includes('/api/stream-jobs') ? streams : url.includes('/api/cinematic/') ? cinematics : jobs;
+    let body = jobs;
+    if (url.includes('/api/stream-jobs')) body = streams;
+    if (url.includes('/api/cinematic/')) body = cinematics;
     if (body instanceof Error) throw body;
     return { ok: true, json: async () => body };
   };
