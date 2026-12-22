@@ -1,7 +1,7 @@
 import type { EditConfig, Video } from './types.ts';
 import type { IndexedJob } from './jobs-index.ts';
 import { canHaveRenderState } from './reel-reconcile.ts';
-import { DEFAULT_EDIT_CONFIG, FULL_DEMO_REEL_SUFFIX } from './reel-store.ts';
+import { DEFAULT_EDIT_CONFIG, DEFAULT_VARIANT, FULL_DEMO_REEL_SUFFIX, type ReelIntent } from './reel-store.ts';
 import { pinCoverRevision, pinRenderRevision, renderRevisionFromPrefix } from './render-revision.ts';
 import { dataPlane } from './dataplane.ts';
 import { autoShortsTitle, reelPlaysSuffix } from './reel-identity.ts';
@@ -63,6 +63,15 @@ export function renderOwnerId(target: { jobId: string; variant: string }, render
     return `${jobId}__${reelPlaysSuffix(render.segmentIds, edit)}`;
   }
   return recoveredVideoId(jobId, variant, render.segmentIds);
+}
+
+export function ownsRender(
+  target: { jobId: string; variant: string; id: string },
+  render: RecoveryRender,
+  intents: readonly Pick<ReelIntent, 'videoId' | 'jobId' | 'variant'>[],
+): boolean {
+  if (render.editConfig || render.segmentIds) return renderOwnerId(target, render) === target.id;
+  return !intents.some((other) => other.videoId !== target.id && other.jobId === target.jobId && (other.variant ?? DEFAULT_VARIANT) === target.variant);
 }
 
 /** Jobs whose renders are worth one read: they may hold render state and were not read at this status yet. */

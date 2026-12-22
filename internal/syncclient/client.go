@@ -421,12 +421,15 @@ func (c *Client) syncOnce(ctx context.Context) error {
 }
 
 func (c *Client) pull(ctx context.Context, access string) error {
+	after := c.st.PullCursor
+	var held []store.SyncChange
+	waiting := false
 	for {
 		var batch struct {
 			Changes []store.SyncChange `json:"changes"`
 			Next    json.Number        `json:"next"`
 		}
-		path := fmt.Sprintf("/api/sync/changes?after=%d&limit=%d", c.st.PullCursor, batchSize)
+		path := fmt.Sprintf("/api/sync/changes?after=%d&limit=%d", after, batchSize)
 		if err := c.doJSON(ctx, http.MethodGet, path, access, nil, &batch); err != nil {
 			return err
 		}
@@ -434,22 +437,30 @@ func (c *Client) pull(ctx context.Context, access string) error {
 		if err != nil {
 			return err
 		}
-		if len(batch.Changes) > 0 {
-			if err := c.applyPulled(ctx, batch.Changes); err != nil {
+		more := next > after
+		after = next
+		held = append(held, batch.Changes...)
+		if waiting && more {
+			continue
+		}
+		if len(held) > 0 {
+			err := c.applyPulled(ctx, held, more)
+			if errors.Is(err, store.ErrSyncMissingParent) {
+				waiting = true
+				continue
+			}
+			if err != nil {
 				return err
 			}
 		}
-		moved := next > c.st.PullCursor
+		held = nil
 		c.mu.Lock()
-		c.st.PullCursor = next
+		c.st.PullCursor = after
 		c.mu.Unlock()
-		if len(batch.Changes) == 0 && !moved {
-			return nil
-		}
 		if err := c.save(); err != nil {
 			return err
 		}
-		if !moved {
+		if !more {
 			return nil
 		}
 	}

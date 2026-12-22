@@ -12,13 +12,15 @@ import (
 )
 
 var (
-	ErrSyncConflict = errors.New("unresolved edits on both devices")
-	ErrSyncStale    = errors.New("workspace changed during sync")
+	ErrSyncConflict      = errors.New("unresolved edits on both devices")
+	ErrSyncStale         = errors.New("workspace changed during sync")
+	ErrSyncMissingParent = errors.New("a received row needs a parent from a later page")
 )
 
 type SyncLink struct {
 	Scope  string
 	Pushed int64
+	More   bool
 }
 
 func (l SyncLink) key(c SyncChange) string {
@@ -74,6 +76,39 @@ func mergeAdoptedTitle(ctx context.Context, tx *sql.Tx, change SyncChange, adopt
 	change.Row = maps.Clone(change.Row)
 	change.Row["title"] = local
 	return change, nil
+}
+
+func (l SyncLink) missingParent(ctx context.Context, tx *sql.Tx, change SyncChange) error {
+	rows, err := tx.QueryContext(ctx, `SELECT "table", "from" FROM pragma_foreign_key_list(?) WHERE on_delete <> 'SET NULL'`, change.Table)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	parents := map[string]any{}
+	for rows.Next() {
+		var table, column string
+		if err := rows.Scan(&table, &column); err != nil {
+			return err
+		}
+		parents[table] = change.Row[column]
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for table, id := range parents {
+		var deleted bool
+		if err := tx.QueryRowContext(ctx, `SELECT COALESCE((SELECT op = 'delete' FROM sync_changes
+			WHERE tbl = ? AND row_key = json_array(?) AND seq > ? ORDER BY seq DESC LIMIT 1), 0)`, table, id, l.Pushed).Scan(&deleted); err != nil {
+			return err
+		}
+		if deleted {
+			return fmt.Errorf("%w: %s", ErrSyncConflict, change.Table)
+		}
+	}
+	if l.More {
+		return fmt.Errorf("%w: %s", ErrSyncMissingParent, change.Table)
+	}
+	return nil
 }
 
 func (l SyncLink) remember(ctx context.Context, tx *sql.Tx, c SyncChange) error {

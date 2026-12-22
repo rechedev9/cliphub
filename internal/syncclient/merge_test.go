@@ -223,3 +223,54 @@ func TestSyncTwinDemoTitle(t *testing.T) {
 		})
 	}
 }
+
+func TestSyncFreshDeviceReceivesAParentLoggedAfterItsChild(t *testing.T) {
+	ctx := t.Context()
+	login := syncLogin(t)
+	pc := newDevice(t, "PC")
+	m := pc.addMatch(t, strings.Repeat("ef", 32))
+	const count = 510
+	for i := range count {
+		n := library.Annotation{MatchID: m.ID, Round: 1, Tick: 100 + i, Text: "note"}
+		checkSync(t, pc.repos.Library.CreateAnnotation(ctx, &n))
+	}
+	pc.join(t, login)
+	team := library.Team{Name: "Late team"}
+	checkSync(t, pc.repos.Library.CreateTeam(ctx, &team))
+	if _, err := pc.repos.DB().ExecContext(ctx, `UPDATE library_match_teams SET team_id = ? WHERE match_id = ?`, team.ID.String(), m.ID.String()); err != nil {
+		t.Fatal(err)
+	}
+	checkSync(t, pc.client.Sync(ctx))
+	fresh := newDevice(t, "Fresh")
+	fresh.join(t, login)
+	if got := len(fresh.notes(t, m.ID.String())); got != count {
+		t.Fatalf("fresh device has %d of %d notes", got, count)
+	}
+	var linked int
+	checkSync(t, fresh.repos.DB().QueryRowContext(ctx, `SELECT COUNT(*) FROM library_match_teams WHERE team_id = ?`, team.ID.String()).Scan(&linked))
+	if linked == 0 {
+		t.Fatal("the match lost its team")
+	}
+}
+
+func TestSyncOfflineTeamDeleteDoesNotPauseOnAnOptionalLink(t *testing.T) {
+	ctx := t.Context()
+	login := syncLogin(t)
+	pc, laptop := newDevice(t, "PC"), newDevice(t, "Laptop")
+	m := pc.addMatch(t, strings.Repeat("ce", 32))
+	team := library.Team{Name: "Old team"}
+	checkSync(t, pc.repos.Library.CreateTeam(ctx, &team))
+	pc.join(t, login)
+	laptop.join(t, login)
+	if _, err := laptop.repos.DB().ExecContext(ctx, `UPDATE library_match_teams SET team_id = ? WHERE match_id = ?`, team.ID.String(), m.ID.String()); err != nil {
+		t.Fatal(err)
+	}
+	checkSync(t, laptop.client.Sync(ctx))
+	if _, err := pc.repos.DB().ExecContext(ctx, `DELETE FROM library_teams WHERE id = ?`, team.ID.String()); err != nil {
+		t.Fatal(err)
+	}
+	checkSync(t, pc.client.Sync(ctx))
+	if st := pc.client.Status(ctx); st.Pending != 0 || st.LastError != "" {
+		t.Fatalf("sync paused on an optional link: %+v", st)
+	}
+}

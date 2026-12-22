@@ -26,7 +26,7 @@ import {
   type SeriesSummary,
 } from './jobs-index.ts';
 import { reconcileReels } from './reconcile-batch.ts';
-import { recoveredVideo, recoveryProbes, renderOwnerId, type RecoveredVideo } from './recovered-renders.ts';
+import { recoveredVideo, recoveryProbes, renderOwnerId, ownsRender, type RecoveredVideo } from './recovered-renders.ts';
 import { importedVideo, importedVideoId, isImportedVideo, parseImportedVideos, type ImportedVideo } from './imported-videos.ts';
 import { ifNoneMatchInit, readConditionalJSON, type ConditionalJSONCache } from './conditional-json.ts';
 import { RecentRead } from './recent-read.ts';
@@ -1052,7 +1052,7 @@ export class RealApiClient implements ApiClient {
   private async currentVideoNames(target: { jobId: string; variant: string; id: string }): Promise<string[]> {
     const render = await this.fetchRenderStatus(target.jobId, target.variant);
     if (render.status === 'queued' || render.status === 'rendering') throw new Error('Espera a que termine el render.');
-    if (renderOwnerId(target, render) !== target.id) return [];
+    if (!ownsRender(target, render, [...this.intents.values()])) return [];
     return render.videoNames ?? [];
   }
 

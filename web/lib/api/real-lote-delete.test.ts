@@ -11,7 +11,7 @@ const LOTE = ['seg-001', 'seg-004', 'seg-007'];
 const LOTE_ID = `${JOB}__auto__${LOTE.join('_')}`;
 
 type Seedable = { intents: Map<string, ReelIntent>; reels: Map<string, Video>; recovered: Map<string, RecoveredVideo> };
-type Disk = { videos: string[]; segmentIds: string[]; separateShorts: boolean; status?: string };
+type Disk = { videos: string[]; segmentIds: string[]; separateShorts: boolean; status?: string; undocumented?: boolean };
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -58,7 +58,7 @@ function diskFetch(disk: Disk): { deletes: string[]; restore: () => void } {
         format: 'short-9x16', kill_effect: 'punch-in', transition: 'flash', cover_strategy: 'generated-gameplay',
         intro: false, outro: false, hook_text: false, kill_counter: false, separate_shorts: disk.separateShorts,
       };
-      const render = { status: disk.status ?? 'ready', videos: disk.videos, segment_ids: disk.segmentIds, edit };
+      const render = { status: disk.status ?? 'ready', videos: disk.videos, ...(disk.undocumented ? {} : { segment_ids: disk.segmentIds, edit }) };
       return url === RENDER_URL ? json(render) : json({ items: [{ job_id: JOB, variant: DEFAULT_VARIANT, job: { status: 'done' }, render }] });
     }
     if (method === 'GET' && url === '/api/demos/jobs') return json({ jobs: [] });
@@ -171,6 +171,20 @@ test('deleting a single Short leaves a newer batch with the same selection intac
     await client.deleteVideo(id);
     assert.deepEqual(fake.deletes, []);
   } finally { fake.restore(); }
+});
+
+test('a render from before edit documents is deleted only by the one card that can own it', async () => {
+  for (const shared of [false, true]) {
+    const disk: Disk = { videos: ['seg-001'], segmentIds: [], separateShorts: false, undocumented: true };
+    const fake = diskFetch(disk);
+    try {
+      const client = new RealApiClient();
+      seedIntent(client, { id: `${JOB}__seg-001`, segmentIds: ['seg-001'], separateShorts: false });
+      if (shared) seedIntent(client, { id: `${JOB}__seg-002`, segmentIds: ['seg-002'], separateShorts: false });
+      await client.deleteVideo(`${JOB}__seg-001`);
+      assert.deepEqual(fake.deletes, shared ? [] : ['seg-001']);
+    } finally { fake.restore(); }
+  }
 });
 
 test('Borrar on one Short of a lote deletes only that Short and the card counts the ones left', async () => {
