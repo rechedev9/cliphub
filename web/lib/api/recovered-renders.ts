@@ -96,7 +96,7 @@ export function recoveredVideo(
   const title = full ? 'Demo completa' : `${selection} - ${reelStyleLabel(variant, editConfig)}`;
 
   const dp = dataPlane();
-  const revision = long ? renderRevisionFromPrefix(render.artifactPrefix, job.jobId, variant) : undefined;
+  const revision = renderRevisionFromPrefix(render.artifactPrefix, job.jobId, variant);
   const cover = render.coverName ?? render.coverNames?.[0];
   const created = job.createdAt ? Date.parse(job.createdAt) : Number.NaN;
   const video: Video = {

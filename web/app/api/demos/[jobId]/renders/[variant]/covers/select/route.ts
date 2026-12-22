@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { MAX_RENDER_CONTROL_BODY_BYTES, readBoundedText } from '@/lib/api/bounded-request-body';
+import { pinRenderRevision, requestedRenderRevision } from '@/lib/api/render-revision';
 import { callOrchestrator, forwardError, jobUrl, mutationHeaders, serviceUnavailable } from '../../../../../_lib';
 
 export const runtime = 'nodejs';
@@ -12,7 +13,11 @@ export async function POST(
 ): Promise<Response> {
   const { jobId, variant } = await params;
   if (!VARIANT_RE.test(variant)) return NextResponse.json({ error: 'invalid variant' }, { status: 400 });
-  const url = jobUrl(jobId, `/renders/${variant}/covers/select`);
+  if (requestedRenderRevision(request) === null) {
+    return NextResponse.json({ code: 'invalid_revision', error: 'invalid revision' }, { status: 400 });
+  }
+  const revision = new URL(request.url).searchParams.get('revision');
+  const url = jobUrl(jobId, pinRenderRevision(`/renders/${variant}/covers/select`, revision ?? undefined));
   if (!url) return NextResponse.json({ error: 'invalid job id' }, { status: 400 });
   const incoming = await readBoundedText(request, MAX_RENDER_CONTROL_BODY_BYTES);
   if (!incoming.ok) return NextResponse.json({ error: incoming.error }, { status: incoming.status });
