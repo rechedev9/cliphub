@@ -67,7 +67,8 @@ import { CapturePreflightBanner } from '@/components/produce/capture-preflight-b
 import { LongVideoKindSwitch } from '@/components/produce/long-video-kind-switch';
 import { ShortProducer } from '@/components/produce/short-producer';
 import { useProduceBack } from '@/components/produce/use-produce-back';
-import { WorkspaceStepper } from '@/components/produce/workspace-stepper';
+import { WorkspaceStepper, type StepPicture } from '@/components/produce/workspace-stepper';
+import { playerInitial } from '@/lib/api/faceit-avatar';
 
 const FAST_POLL_MS = 1500;
 const CAPTURE_POLL_MS = 4000;
@@ -239,7 +240,7 @@ export function ProducePage({
     <WorkspaceStepper
       flow={flowName}
       step={workflowStep(stage)}
-      pictures={[{ art: <MapCover map={match.map} />, label: prettyMapName(match.map) }]}
+      pictures={[{ art: <MapCover map={match.map} />, label: prettyMapName(match.map) }, playerStepPicture(match)]}
       targets={stepTargets}
       backHref={backHref}
       backLabel={backLabel}
@@ -510,6 +511,16 @@ function ExitButton({
       </Link>
     </Button>
   );
+}
+
+function playerStepPicture(match: Match): StepPicture | null {
+  const names = match.povPlayers?.map((p) => p.name) ?? (match.player ? [match.player] : []);
+  if (names.length === 0) return null;
+  return {
+    kind: 'player',
+    art: <span className="text-[11px] font-semibold text-(--sp-ink-1)">{names.length > 1 ? names.length : playerInitial(names[0])}</span>,
+    label: names.join(', '),
+  };
 }
 
 function workflowStep(stage: HubRowStage): number {

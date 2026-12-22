@@ -21,7 +21,6 @@ import {
   type ProduceFormat,
 } from '@/lib/clips/routes';
 import {
-  DEMO_EMPTY_ROSTER_HINT,
   DEMO_SCAN_FAIL_HINT,
   DEMO_SERVICE_OFFLINE_HINT,
   demoParseError,
@@ -45,10 +44,10 @@ import { Button } from '@/components/ds/button';
 import { EmptyState } from '@/components/ds/empty-state';
 import { Surface } from '@/components/ds/surface';
 import { WorkspaceSplitLayout } from '@/components/ds/workspace-split-layout';
+import { CreationLayout } from '@/components/ds/creation-layout';
 import {
   ErrorBanner,
   ParseRowList,
-  ScannedDemoLine,
   ScanRowList,
   SingleDemoProgress,
   type ParseRow,
@@ -65,15 +64,8 @@ const IMPORT_POLL_MS = 1500;
 const IMPORT_RETRY_MS = 10000;
 const FACEIT_WAIT_MS = 4000;
 const ZERO_PLAYERS_HINT = 'Sin jugadores. ¿Seguro que es una demo de CS2?';
-const PICK_TITLE = '¿De quién es el vídeo?';
-const PICK_DESCRIPTION = {
-  short: 'Un jugador, o de 2 a 5 del mismo equipo para mezclar sus jugadas. Después podrás revisar el contenido antes de crearlo.',
-  full: 'Elige un jugador para grabar la partida entera desde su vista o un resumen con sus kills, o de 2 a 5 del mismo equipo para un resumen con sus mejores jugadas.',
-} as const;
-const PICK_SHARED_NOTE = {
-  short: 'El jugador que elijas también queda elegido para la demo completa de esta partida. Puedes cambiarlo desde la tarjeta de la demo.',
-  full: 'El jugador que elijas también queda elegido para los Shorts de esta partida. Puedes cambiarlo desde la tarjeta de la demo.',
-} as const satisfies Record<ProduceFormat, string>;
+const PICK_TITLE = '¿Quién sale en el vídeo?';
+const PICK_HELP = 'Con un clic pasas al siguiente paso.';
 const SERIES_NOTE = 'En una serie prepararás un vídeo por mapa después del análisis.';
 
 async function readLibraryMatch(jobId: string): Promise<LibraryMatch | null> {
@@ -146,10 +138,6 @@ export function DemoFlow({ format, query }: { format: ProduceFormat; query: Demo
       try {
         const scan = await scanDemoMutation.mutateAsync({ file, opts: { onUploadProgress: setUpload } });
         setUpload(null);
-        if (scan.players.length === 0) {
-          reset(DEMO_EMPTY_ROSTER_HINT);
-          return;
-        }
         setJobId(scan.jobId);
         setPlayers(scan.players);
         setMatch(scan.match ?? null);
@@ -369,8 +357,6 @@ export function DemoFlow({ format, query }: { format: ProduceFormat; query: Demo
       setResumeFailure('error');
     } else if (scan.status !== MATCH_STATUS_SCANNED) {
       router.replace(produceHref(resumeJobId, format));
-    } else if (scan.players.length === 0) {
-      setResumeFailure('error');
     } else {
       setJobId(resumeJobId);
       setPlayers(scan.players);
@@ -390,7 +376,7 @@ export function DemoFlow({ format, query }: { format: ProduceFormat; query: Demo
   if (resuming) {
     title = PICK_TITLE;
     if (resumeFailure !== null) description = 'No pudimos recuperar los jugadores de esta partida.';
-    else description = PICK_DESCRIPTION[format];
+    else description = PICK_HELP;
   } else if (seriesMode) {
     if (stage === 'scanning') {
       title = 'Escaneando la serie';
@@ -404,7 +390,7 @@ export function DemoFlow({ format, query }: { format: ProduceFormat; query: Demo
     }
   } else if (stage === 'picking' || stage === 'parsing') {
     title = PICK_TITLE;
-    description = PICK_DESCRIPTION[format];
+    description = PICK_HELP;
   }
 
   if (stage === 'parsing') {
@@ -502,66 +488,34 @@ export function DemoFlow({ format, query }: { format: ProduceFormat; query: Demo
   const pickingReady = stage === 'picking' && (seriesMode || (faceitReady && originReady && libraryReady));
 
   if (pickingReady) {
-    const pickerProps = seriesMode
-      ? {
-          players: aggregated,
-          purpose: (format === PRODUCE_FORMAT.full ? 'full-demo' : 'highlights') as 'full-demo' | 'highlights',
-          allowDestinationSwitch: false,
-          onPick: onPickSeries,
-          seriesMapCount: mapCount,
-          onCancel: leave,
-          tone: format,
-        }
-      : {
-          players,
-          purpose: (format === PRODUCE_FORMAT.full ? 'full-demo' : 'highlights') as 'full-demo' | 'highlights',
-          tone: format,
-          allowDestinationSwitch: false,
-          onPick: (steamId: string) => onPickPlayers([steamId]),
-          onPickMany: onPickPlayers,
-          match: match ?? undefined,
-          onCancel: leave,
-          faceit: faceitShown,
-          initialPick: originShown,
-          library: libraryShown,
-        };
-
     return (
-      <PlayerPicker
-        {...pickerProps}
-        renderSplit={({ stage: rostersStage, inspector: pickerInspector, inspectorFooter: pickerFooter }) => (
-          <WorkspaceSplitLayout
-            stepper={stepper}
-            stage={
-              <div className="flex flex-col gap-4">
-                {warningBanner}
-                {error ? <ErrorBanner message={error} /> : null}
-                {rostersStage}
-              </div>
-            }
-            inspector={
-              <div className="flex flex-col gap-4">
-                <header className="flex flex-col gap-1.5 border-b border-(--sp-hairline) pb-3">
-                  <h1 className="text-[18px] font-semibold tracking-[-0.02em] text-(--sp-ink-1)">{title}</h1>
-                  <p className="text-xs leading-relaxed text-(--sp-ink-2)">{description}</p>
-                  {!seriesMode ? (
-                    <ScannedDemoLine
-                      fileName={fileName}
-                      match={match}
-                      library={libraryShown}
-                      withScore={faceitShown !== null}
-                    />
-                  ) : null}
-                  {!seriesMode ? <p className="text-xs text-(--sp-ink-3)">{PICK_SHARED_NOTE[format]}</p> : null}
-                  {seriesMode ? <p className="text-xs text-(--sp-ink-3)">{SERIES_NOTE}</p> : null}
-                </header>
-                {pickerInspector}
-              </div>
-            }
-            inspectorFooter={pickerFooter}
+      <CreationLayout wide stepper={stepper}>
+        {warningBanner}
+        {error ? <ErrorBanner message={error} /> : null}
+        {seriesMode ? (
+          <PlayerPicker
+            players={aggregated}
+            help={SERIES_NOTE}
+            onPick={onPickSeries}
+            onOtherMatch={leave}
+            seriesMapCount={mapCount}
+            tone={format}
+          />
+        ) : (
+          <PlayerPicker
+            players={players}
+            help={PICK_HELP}
+            onPick={(steamId) => onPickPlayers([steamId])}
+            onPickMany={onPickPlayers}
+            onOtherMatch={leave}
+            match={match ?? undefined}
+            tone={format}
+            faceit={faceitShown}
+            initialPick={originShown}
+            library={libraryShown}
           />
         )}
-      />
+      </CreationLayout>
     );
   }
 
