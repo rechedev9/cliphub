@@ -18,7 +18,7 @@ const SOURCE_SUFFIXES = ['.ts', '.tsx', '/index.ts'];
 registerHooks({
   resolve(specifier, context, nextResolve) {
     if (context.parentURL?.includes('/node_modules/')) return nextResolve(specifier, context);
-    if (specifier.startsWith('next/')) return nextResolve(`${specifier}.js`, context);
+    if (specifier.startsWith('next/') && !specifier.endsWith('.js')) return nextResolve(`${specifier}.js`, context);
     const isAlias = specifier.startsWith('@/');
     if (!isAlias && !specifier.startsWith('.')) return nextResolve(specifier, context);
     const target = isAlias ? new URL(specifier.slice(2), WEB_ROOT).href : specifier;
