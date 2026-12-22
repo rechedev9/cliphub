@@ -210,7 +210,7 @@ parse_timeout (the scan or analysis ran out of time twice on a slow PC; close he
 demo_incompatible, pov_demo and truncated_demo (the demo itself: use another one).
 Studio checks the game audio for dropouts and clicks. recording_warnings (wait_for_job) names the take, the second and
 the first stage (HLAE audio or muxed segment) of each "audio defect:"; list_videos audio_defects adds the ones in the
-finished video. They never hold the video back: tell the user where they are.
+finished video, and "could not check" there means unknown, not clean. They never hold the video back: tell the user where they are.
 list_all_videos lists the videos of every recent job and stream (Mis vídeos) and the Shorts imported from the old cloud
 (delete_imported_video removes one); retry_video renders a failed Short
 again from its last finished version and change_video_music changes a Short's music, both without a new capture.

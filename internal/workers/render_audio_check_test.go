@@ -62,7 +62,9 @@ func TestRenderWorkerDeliversTheVideoWithItsAudioDefects(t *testing.T) {
 		edit     renderplan.EditRequest
 		segments []string
 		defects  []recording.AudioDefect
-		want     []string
+
+		unchecked bool
+		want      []string
 	}{
 		{
 			name: "clean capture",
@@ -70,10 +72,16 @@ func TestRenderWorkerDeliversTheVideoWithItsAudioDefects(t *testing.T) {
 			want: []string{"audio defect: gap at 1.000s in video seg-001, first seen in final video"},
 		},
 		{
+			name:      "capture recorded before the check existed",
+			plan:      minimalKillPlan(),
+			unchecked: true,
+			want:      []string{"audio defect: gap at 1.000s in video seg-001, seen in final video; its capture was not checked"},
+		},
+		{
 			name:    "defective capture",
 			plan:    minimalKillPlan(),
 			defects: []recording.AudioDefect{{Kind: recording.AudioDefectClick, Seconds: 2, Stage: recording.AudioStageHLAE}},
-			want:    []string{captured, "audio defect: gap at 1.000s in video seg-001, seen in final video; its capture already has audio defects"},
+			want:    []string{"audio defect: gap at 1.000s in video seg-001, seen in final video; its capture already has audio defects", captured},
 		},
 		{
 			name:     "defective capture of a play merged by the pre-roll",
@@ -81,7 +89,7 @@ func TestRenderWorkerDeliversTheVideoWithItsAudioDefects(t *testing.T) {
 			edit:     renderplan.EditRequest{PreRollSeconds: 8},
 			segments: []string{"seg-002"},
 			defects:  []recording.AudioDefect{{Kind: recording.AudioDefectClick, Seconds: 2, Stage: recording.AudioStageHLAE}},
-			want:     []string{captured, "audio defect: gap at 1.000s in video seg-001, seen in final video; its capture already has audio defects"},
+			want:     []string{"audio defect: gap at 1.000s in video seg-001, seen in final video; its capture already has audio defects", captured},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -100,6 +108,7 @@ func TestRenderWorkerDeliversTheVideoWithItsAudioDefects(t *testing.T) {
 			}
 			result.Artifacts[0].TakeID = "take0000"
 			result.Artifacts[0].AudioDefects = tc.defects
+			result.Artifacts[0].AudioChecked = !tc.unchecked
 			putJSON(t, store, recording.ResultArtifactKey(id), result)
 			_ = store.Put(mustSegmentClipKey(t, id, "seg-001"), bytes.NewReader([]byte("clip")))
 
@@ -183,7 +192,7 @@ func TestRenderAudioWarningsBlameOnlyTheCaptureOfEachShort(t *testing.T) {
 		t.Skip("ffmpeg not found")
 	}
 	clip := func(id string, defects ...recording.AudioDefect) recording.RecordingArtifact {
-		return recording.RecordingArtifact{SegmentID: id, TakeID: "take0000", Role: "segment", Type: "video", AudioDefects: defects}
+		return recording.RecordingArtifact{SegmentID: id, TakeID: "take0000", Role: "segment", Type: "video", AudioDefects: defects, AudioChecked: true}
 	}
 	captured := recording.RecordingResult{Artifacts: []recording.RecordingArtifact{
 		clip("seg-001"),
@@ -200,13 +209,13 @@ func TestRenderAudioWarningsBlameOnlyTheCaptureOfEachShort(t *testing.T) {
 		{SegmentID: "hook-none", PublishPath: writeTone(t, "c.wav", 5), Parts: []editor.ShortPart{{SegmentID: "seg-002"}}},
 	}
 
-	got := renderAudioWarnings(context.Background(), "", captured, shorts)
+	got := renderAudioCheck{captured: captured, shorts: shorts}.warnings(context.Background())
 
 	want := []string{
-		"audio defect: click at 2.000s in take take0000 of segment seg-002, first seen in HLAE audio; in video hook-text, hook-none",
-		"audio defect: gap at 1.000s in take take0000 of segment seg-002-victim, first seen in muxed segment; in video hook-text",
 		"audio defect: gap at 1.000s in video seg-001, first seen in final video",
 		"audio defect: gap at 1.000s in video hook-text, seen in final video; its capture already has audio defects",
+		"audio defect: click at 2.000s in take take0000 of segment seg-002, first seen in HLAE audio; in video hook-text, hook-none",
+		"audio defect: gap at 1.000s in take take0000 of segment seg-002-victim, first seen in muxed segment; in video hook-text",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("audio warnings = %q, want %q", got, want)
@@ -214,29 +223,87 @@ func TestRenderAudioWarningsBlameOnlyTheCaptureOfEachShort(t *testing.T) {
 }
 
 func TestRenderAudioWarningsSkipTheSilencesOfTheEdit(t *testing.T) {
-	if _, err := exec.LookPath("ffmpeg"); err != nil {
+	ffmpeg, err := exec.LookPath("ffmpeg")
+	if err != nil {
 		t.Skip("ffmpeg not found")
 	}
-	held := []editor.ShortPart{{SegmentID: "seg-001", DurationSeconds: 1, HoldAfterSeconds: 0.012}, {SegmentID: "seg-002", TimelineStartSeconds: 1.012, DurationSeconds: 1.988}}
-	synced := []editor.ShortPart{{SegmentID: "seg-001", DurationSeconds: 1}, {SegmentID: "seg-002", TimelineStartSeconds: 1.012, GapBeforeSeconds: 0.012, DurationSeconds: 1.988}}
+	filtered := func(name, filter string) string {
+		path := filepath.Join(t.TempDir(), name)
+		if out, err := exec.Command(ffmpeg, "-v", "error", "-i", writeTone(t, "tone.wav", 9), "-af", filter, path).CombinedOutput(); err != nil {
+			t.Fatalf("make %s: %v: %s", name, err, out)
+		}
+		return path
+	}
+	oneGap := writeTone(t, "video.wav", 1)
+	longGap := filtered("long.wav", "asetnsamples=48,volume='if(between(t,1.001,1.7005),0,1)':eval=frame")
+	endCard := filtered("end.m4a", "atrim=end=2.001,apad=pad_dur=0.8")
+	parts := func(cut, gap, hold float64) []editor.ShortPart {
+		return []editor.ShortPart{
+			{SegmentID: "seg-001", DurationSeconds: cut, HoldAfterSeconds: hold},
+			{SegmentID: "seg-002", TimelineStartSeconds: cut + gap + hold, GapBeforeSeconds: gap, DurationSeconds: 1},
+		}
+	}
 	unknown := []string{"audio defect: gap at 1.000s in video seg-001, first seen in final video"}
 	for _, tc := range []struct {
 		name  string
+		video string
 		music string
 		parts []editor.ShortPart
 		want  []string
 	}{
-		{name: "music that stops there", music: writeTone(t, "track.wav", 1)},
-		{name: "music that keeps playing", music: writeTone(t, "track.wav", 2), want: unknown},
-		{name: "hold after a part", parts: held},
-		{name: "rhythm gap before a part", parts: synced},
-		{name: "plain cut", parts: []editor.ShortPart{{SegmentID: "seg-001", DurationSeconds: 1}, {SegmentID: "seg-002", TimelineStartSeconds: 1, DurationSeconds: 2}}, want: unknown},
+		{name: "music that stops there", video: oneGap, music: writeTone(t, "track.wav", 1)},
+		{name: "music that keeps playing", video: oneGap, music: writeTone(t, "track.wav", 2), want: unknown},
+		{name: "unreadable music", video: oneGap, music: "missing.mp3", want: append([]string{"audio defect: could not check the music of video seg-001"}, unknown...)},
+		{name: "hold after a part", video: oneGap, parts: parts(1, 0, 0.012)},
+		{name: "rhythm gap before a part", video: oneGap, parts: parts(1, 0.012, 0)},
+		{name: "rhythm gap too long to be a dropout", video: longGap, parts: parts(1.001, 0.7, 0)},
+		{name: "end card held in silence", video: endCard, parts: []editor.ShortPart{{SegmentID: "seg-001", DurationSeconds: 2.001, HoldAfterSeconds: 0.8}}},
+		{name: "plain cut", video: oneGap, parts: parts(1, 0, 0), want: unknown},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			short := editor.ShortResult{SegmentID: "seg-001", PublishPath: writeTone(t, "video.wav", 1), MusicPath: tc.music, Parts: tc.parts}
-			if got := renderAudioWarnings(context.Background(), "", recording.RecordingResult{}, []editor.ShortResult{short}); !slices.Equal(got, tc.want) {
+			captured := recording.RecordingResult{Artifacts: []recording.RecordingArtifact{{SegmentID: "seg-001", AudioChecked: true}, {SegmentID: "seg-002", AudioChecked: true}}}
+			short := editor.ShortResult{SegmentID: "seg-001", PublishPath: tc.video, MusicPath: tc.music, Parts: tc.parts}
+			got := renderAudioCheck{captured: captured, shorts: []editor.ShortResult{short}}.warnings(context.Background())
+			if !slices.Equal(got, tc.want) {
 				t.Fatalf("audio warnings = %q, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestRenderAudioWarningsReportAVideoThatCannotBeChecked(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "broken.mp4")
+	if err := os.WriteFile(path, []byte("not a video"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got := renderAudioCheck{shorts: []editor.ShortResult{{SegmentID: "seg-001", PublishPath: path}}}.warnings(context.Background())
+	if want := []string{"audio defect: could not check video seg-001"}; !slices.Equal(got, want) {
+		t.Fatalf("audio warnings = %q, want %q", got, want)
+	}
+}
+
+func TestCaptureDefectsCountOnlyInsideTheSourceWindow(t *testing.T) {
+	artifact := recording.RecordingArtifact{SegmentID: "seg-001"}
+	fullDemo := &editor.FullDemoRenderEvidence{}
+	fullDemo.Effective.Clock.TickRate = 64
+	hook := editor.ShortResult{Parts: []editor.ShortPart{{SourceArtifact: artifact, SourceStartSeconds: 5, DurationSeconds: 2}}}
+	split := editor.ShortResult{FullDemo: fullDemo, Parts: []editor.ShortPart{{SourceArtifact: artifact, TickStart: 1280, CaptureTickStart: 640, DurationSeconds: 5}}}
+	for _, tc := range []struct {
+		name  string
+		short editor.ShortResult
+		at    float64
+		want  bool
+	}{
+		{"inside a tail trimmed clip", editor.ShortResult{SourceArtifact: artifact, DurationSeconds: 9}, 8, true},
+		{"after a tail trimmed clip", editor.ShortResult{SourceArtifact: artifact, DurationSeconds: 9}, 13.2, false},
+		{"before a hook clip", hook, 1, false},
+		{"inside a hook clip", hook, 6, true},
+		{"slow motion reads less source", editor.ShortResult{Parts: []editor.ShortPart{{SourceArtifact: artifact, DurationSeconds: 4, Speed: 0.5}}}, 3, false},
+		{"later part of a split round", split, 12, true},
+		{"cut out of a split round", split, 4, false},
+	} {
+		if got := usesCaptureSecond(tc.short, "seg-001", tc.at); got != tc.want {
+			t.Errorf("%s: used = %v, want %v", tc.name, got, tc.want)
+		}
 	}
 }

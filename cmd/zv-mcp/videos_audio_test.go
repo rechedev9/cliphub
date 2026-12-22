@@ -37,3 +37,14 @@ func TestListVideosReportsAudioDefectsOfDeliveredVideos(t *testing.T) {
 		t.Fatalf("list_videos = %+v, want the video with %q", out, want)
 	}
 }
+
+func TestAudioDefectsSayWhenTheListIsCut(t *testing.T) {
+	warnings := make([]string, maxAudioDefects+3)
+	for i := range warnings {
+		warnings[i] = "audio defect: could not check video seg-001"
+	}
+	got := audioDefects("viral-60-clean", warnings)
+	if want := "viral-60-clean: audio defect: 3 more not listed"; len(got) != maxAudioDefects+1 || got[maxAudioDefects] != want {
+		t.Fatalf("last of %d lines = %q, want %q", len(got), got[len(got)-1], want)
+	}
+}

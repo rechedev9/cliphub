@@ -159,7 +159,8 @@ There is no event stream; the UI polls.
 - Audio dropouts and clicks never hold a video back. `recording_warnings` carries one `audio defect:`
   line per fault with the take, the second and the first stage that has it (`HLAE audio` or `muxed
   segment`); `list_videos` returns them in `audio_defects`, each followed by the videos that use that
-  capture, with the faults of the `final video`. Silences the edit makes on purpose are left out.
+  capture, after the faults of the `final video`. An `audio defect: could not check` line means the
+  video or its music was not checked, not that it is clean. Silences the edit makes on purpose are left out.
   Studio shows each video its own lines in the video player.
 - Library demos have their own states (`queued`, `parsing`, `ready`, `failed`): `wait_for_demo`.
 - In a host with MCP Apps, the tools that start or follow a long job show the progress view

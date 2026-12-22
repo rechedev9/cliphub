@@ -10,10 +10,11 @@ import (
 )
 
 const (
-	silenceEdgeSeconds = 0.03
+	editEdgeSeconds    = 0.03
+	musicClickSeconds  = 0.01
 	musicLeadWindows   = 50
 	musicMinAudibleRMS = 0.003
-	musicTailSeconds   = 0.1
+	musicTailSeconds   = 1
 	musicDecodeRate    = "48000"
 )
 
@@ -22,26 +23,48 @@ type MusicBed struct {
 	Filter string
 }
 
-func (d AudioDefect) Within(start, end float64) bool {
-	return d.Seconds >= start-silenceEdgeSeconds && d.EndSeconds <= end+silenceEdgeSeconds
+func (d AudioDefect) MadeBySilence(start, end float64) bool {
+	if d.Kind == AudioDefectClick {
+		return d.AtCut(start) || d.AtCut(end)
+	}
+	return d.Seconds >= start-editEdgeSeconds && d.EndSeconds <= end+editEdgeSeconds
 }
 
-func DropMusicSilences(ctx context.Context, ffmpegPath string, bed MusicBed, defects []AudioDefect) ([]AudioDefect, error) {
-	last := 0.0
-	for _, defect := range defects {
-		if defect.Kind == AudioDefectGap {
-			last = max(last, defect.EndSeconds)
-		}
-	}
-	if last == 0 {
+func (d AudioDefect) AtCut(seconds float64) bool {
+	return d.Kind == AudioDefectClick && math.Abs(d.Seconds-seconds) <= editEdgeSeconds
+}
+
+func DropMusicDefects(ctx context.Context, ffmpegPath string, bed MusicBed, defects []AudioDefect) ([]AudioDefect, error) {
+	if len(defects) == 0 {
 		return defects, nil
 	}
-	levels, err := musicLevels(ctx, ffmpegPath, bed, last+musicTailSeconds)
-	if err != nil {
+	last := 0.0
+	for _, defect := range defects {
+		last = max(last, defect.EndSeconds)
+	}
+	args := []string{"-stream_loop", "-1", "-i", bed.Path, "-map", "0:a:0", "-af", cmp.Or(bed.Filter, "anull"),
+		"-ar", musicDecodeRate, "-t", fmt.Sprintf("%.3f", last+musicTailSeconds)}
+	var levels []float64
+	if err := decodeWAV(ctx, ffmpegPath, args, func(r io.Reader) (err error) {
+		levels, err = audioLevels(r)
+		return err
+	}); err != nil {
+		return defects, err
+	}
+	var own []AudioDefect
+	if err := decodeWAV(ctx, ffmpegPath, args, func(r io.Reader) (err error) {
+		own, err = scanWAV(r)
+		return err
+	}); err != nil {
 		return defects, err
 	}
 	return slices.DeleteFunc(slices.Clone(defects), func(defect AudioDefect) bool {
-		return defect.Kind == AudioDefectGap && wentSilent(levels, defect)
+		if defect.Kind == AudioDefectGap {
+			return wentSilent(levels, defect)
+		}
+		return slices.ContainsFunc(own, func(o AudioDefect) bool {
+			return o.Kind == AudioDefectClick && math.Abs(o.Seconds-defect.Seconds) <= musicClickSeconds
+		})
 	}), nil
 }
 
@@ -56,29 +79,24 @@ func wentSilent(levels []float64, gap AudioDefect) bool {
 	return before >= musicMinAudibleRMS && during <= before*gapDropRatio
 }
 
-func musicLevels(ctx context.Context, ffmpegPath string, bed MusicBed, seconds float64) ([]float64, error) {
-	args := []string{"-stream_loop", "-1", "-i", bed.Path, "-map", "0:a:0", "-af", cmp.Or(bed.Filter, "anull"),
-		"-ar", musicDecodeRate, "-t", fmt.Sprintf("%.3f", seconds)}
+func audioLevels(r io.Reader) ([]float64, error) {
+	rate, err := readWAVHeader(r)
+	if err != nil {
+		return nil, err
+	}
 	var levels []float64
-	err := decodeWAV(ctx, ffmpegPath, args, func(r io.Reader) error {
-		rate, err := readWAVHeader(r)
+	raw := make([]byte, rate*audioChannels*2)
+	for {
+		var second [audioChannels][]float64
+		last, err := readSamples(r, raw, &second)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		raw := make([]byte, rate*audioChannels*2)
-		for {
-			var second [audioChannels][]float64
-			last, err := readSamples(r, raw, &second)
-			if err != nil {
-				return err
-			}
-			for _, power := range envelope(second, rate) {
-				levels = append(levels, math.Sqrt(power))
-			}
-			if last {
-				return nil
-			}
+		for _, power := range envelope(second, rate) {
+			levels = append(levels, math.Sqrt(power))
 		}
-	})
-	return levels, err
+		if last {
+			return levels, nil
+		}
+	}
 }

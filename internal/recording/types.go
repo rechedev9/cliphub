@@ -252,6 +252,7 @@ type RecordingArtifact struct {
 	Channels             int           `json:"channels,omitempty"`
 	ProbeError           string        `json:"probe_error,omitempty"`
 	AudioDefects         []AudioDefect `json:"audio_defects,omitempty"`
+	AudioChecked         bool          `json:"audio_checked,omitempty"`
 }
 
 // RecordingResult is the file emitted by zv-recorder after a run.

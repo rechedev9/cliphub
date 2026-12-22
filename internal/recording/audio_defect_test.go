@@ -194,7 +194,7 @@ func TestCheckCaptureAudioComparesASharedClipWithTheTakeThatMadeIt(t *testing.T)
 	}
 }
 
-func TestDropMusicSilencesKeepsTheGapsTheMusicDoesNotExplain(t *testing.T) {
+func TestDropMusicDefectsKeepsTheOnesTheMusicDoesNotExplain(t *testing.T) {
 	ffmpeg, err := exec.LookPath("ffmpeg")
 	if err != nil {
 		t.Skip("ffmpeg not found")
@@ -221,7 +221,7 @@ func TestDropMusicSilencesKeepsTheGapsTheMusicDoesNotExplain(t *testing.T) {
 		{"a drop before the kill", "volume='if(between(t,1.4,1.7),0,1)':eval=frame", []AudioDefect{gap(1.43, 1.68)}, []AudioDefect{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := DropMusicSilences(context.Background(), ffmpeg, MusicBed{Path: path, Filter: tc.filter}, tc.found)
+			got, err := DropMusicDefects(context.Background(), ffmpeg, MusicBed{Path: path, Filter: tc.filter}, tc.found)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -229,5 +229,65 @@ func TestDropMusicSilencesKeepsTheGapsTheMusicDoesNotExplain(t *testing.T) {
 				t.Fatalf("kept = %+v, want %+v", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestScanAcceptsAudioThatIsCutAtTheEndOfTheFile(t *testing.T) {
+	x := testSignal(3)
+	x[len(x)-1] = 0.6
+	padded := append(slices.Clone(x), make([]float64, 512)...)
+	for _, signal := range [][]float64{x, padded} {
+		got, err := scanWAV(bytes.NewReader(testWAV(signal)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertDefects(t, got)
+	}
+}
+
+func TestDropMusicDefectsDropsTheClicksOfTheTrack(t *testing.T) {
+	ffmpeg, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Skip("ffmpeg not found")
+	}
+	track := testSignal(2)
+	insertStep(track, 0.5)
+	path := filepath.Join(t.TempDir(), "track.wav")
+	if err := os.WriteFile(path, testWAV(track), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	click := func(at float64) AudioDefect {
+		return AudioDefect{Kind: AudioDefectClick, Seconds: at, EndSeconds: at}
+	}
+	got, err := DropMusicDefects(context.Background(), ffmpeg, MusicBed{Path: path}, []AudioDefect{click(0.5), click(1.3), click(2.5)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertDefects(t, got, click(1.3))
+}
+
+func TestCheckCaptureAudioTellsUncheckedFromClean(t *testing.T) {
+	ffmpeg, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Skip("ffmpeg not found")
+	}
+	dir := t.TempDir()
+	x := testSignal(3)
+	insertGap(x, 1, 0.012)
+	clip := filepath.Join(dir, "seg-001.wav")
+	if err := os.WriteFile(clip, testWAV(x), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	artifacts := []RecordingArtifact{
+		{SegmentID: "seg-001", TakeID: "take0000", Role: "raw", Type: "audio", Path: filepath.Join(dir, "missing.wav")},
+		{SegmentID: "seg-001", TakeID: "take0000", Role: "segment", Type: "video", Path: clip, SizeBytes: 1},
+		{SegmentID: "seg-002", TakeID: "take0001", Role: "segment", Type: "video", Path: filepath.Join(dir, "missing.mp4"), SizeBytes: 1},
+	}
+	if failures := CheckCaptureAudio(context.Background(), ffmpeg, artifacts); len(failures) != 2 {
+		t.Fatalf("failures = %q, want one for the WAV and one for the clip", failures)
+	}
+	assertDefects(t, artifacts[1].AudioDefects, AudioDefect{Kind: AudioDefectGap, Seconds: 1, Stage: audioStageSegmentOnly})
+	if !artifacts[1].AudioChecked || artifacts[2].AudioChecked {
+		t.Fatalf("checked = %v, %v, want true, false", artifacts[1].AudioChecked, artifacts[2].AudioChecked)
 	}
 }

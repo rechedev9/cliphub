@@ -15,8 +15,10 @@ const (
 	AudioStageSegment = "muxed segment"
 	AudioStageFinal   = "final video"
 
+	audioStageSegmentOnly = "muxed segment, HLAE audio not checked"
+
 	audioStageMatchSeconds = 0.05
-	maxAudioDefects        = 50
+	MaxAudioDefects        = 50
 )
 
 func CheckCaptureAudio(ctx context.Context, ffmpegPath string, artifacts []RecordingArtifact) []string {
@@ -47,7 +49,7 @@ func CheckCaptureAudio(ctx context.Context, ffmpegPath string, artifacts []Recor
 
 func checkClipAudio(ctx context.Context, ffmpegPath string, clip *RecordingArtifact, artifacts []RecordingArtifact) []string {
 	var failures []string
-	detect := func(stage, path string) []AudioDefect {
+	detect := func(stage, path string) ([]AudioDefect, bool) {
 		defects, err := DetectAudioDefects(ctx, ffmpegPath, path)
 		if err != nil {
 			failures = append(failures, fmt.Sprintf("audio check failed for the %s of segment %s: %v", stage, clip.SegmentID, err))
@@ -55,16 +57,21 @@ func checkClipAudio(ctx context.Context, ffmpegPath string, clip *RecordingArtif
 		for i := range defects {
 			defects[i].Stage = stage
 		}
-		return defects
+		return defects, err == nil
 	}
 	var source []AudioDefect
+	stage := audioStageSegmentOnly
 	for _, pair := range segmentMediaPairs(artifacts) {
 		if pair.segmentID == clip.SegmentID && pair.takeID == clip.TakeID {
-			source = detect(AudioStageHLAE, pair.audio.Path)
+			var checked bool
+			if source, checked = detect(AudioStageHLAE, pair.audio.Path); checked {
+				stage = AudioStageSegment
+			}
 		}
 	}
 	found := slices.Clone(source)
-	for _, defect := range detect(AudioStageSegment, clip.Path) {
+	muxed, checked := detect(stage, clip.Path)
+	for _, defect := range muxed {
 		inSource := slices.ContainsFunc(source, func(s AudioDefect) bool {
 			return max(s.Seconds-defect.Seconds, defect.Seconds-s.Seconds) <= audioStageMatchSeconds
 		})
@@ -72,7 +79,8 @@ func checkClipAudio(ctx context.Context, ffmpegPath string, clip *RecordingArtif
 			found = append(found, defect)
 		}
 	}
-	clip.AudioDefects = found[:min(len(found), maxAudioDefects)]
+	clip.AudioChecked = checked
+	clip.AudioDefects = found[:min(len(found), MaxAudioDefects)]
 	return failures
 }
 

@@ -38,6 +38,7 @@ const (
 	clickFloorRMS       = 0.0005
 	clickMergeSeconds   = 0.05
 	clickGapHaloSeconds = 0.005
+	clickFileEndSeconds = 0.03
 )
 
 type AudioDefect struct {
@@ -137,7 +138,10 @@ func scanWAV(r io.Reader) ([]AudioDefect, error) {
 			}
 		}
 		if last {
-			return defects, nil
+			end := float64(offset+len(window[0])) / float64(rate)
+			return slices.DeleteFunc(defects, func(defect AudioDefect) bool {
+				return defect.Kind == AudioDefectClick && defect.Seconds > end-clickFileEndSeconds
+			}), nil
 		}
 		drop := len(window[0]) - 2*margin
 		for c := range window {

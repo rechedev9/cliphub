@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"net/url"
 	"slices"
 	"strings"
@@ -187,9 +188,12 @@ func registerVideoTools(server *mcp.Server, s *studio) {
 func audioDefects(variant string, warnings []string) []string {
 	var out []string
 	for _, w := range warnings {
-		if strings.HasPrefix(w, recording.AudioDefectPrefix) && len(out) < maxAudioDefects {
+		if strings.HasPrefix(w, recording.AudioDefectPrefix) {
 			out = append(out, variant+": "+cleanText(w, maxErrorRunes))
 		}
+	}
+	if more := len(out) - maxAudioDefects; more > 0 {
+		out = append(out[:maxAudioDefects], fmt.Sprintf("%s: %s%d more not listed", variant, recording.AudioDefectPrefix, more))
 	}
 	return out
 }
