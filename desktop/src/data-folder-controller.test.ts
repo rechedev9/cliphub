@@ -23,7 +23,6 @@ function fixture(t: { after(run: () => void): void }, overrides: Partial<DataFol
   fs.mkdirSync(dataDir, { recursive: true });
   fs.writeFileSync(path.join(dataDir, 'jobs.db'), 'database');
   const disk = path.join(root, 'disk');
-  fs.mkdirSync(disk);
   const events: string[] = [];
   let settle = (): void => {};
   const settled = new Promise<void>((resolve) => { settle = resolve; });
@@ -90,6 +89,7 @@ test('choosing a folder for a missing disk takes a library, and an empty one onl
   const app = fixture(t, { confirm: async () => answer });
   assert.equal(await app.controller.chooseForMissingDisk(), false);
   assert.equal(currentDataFolder(app.dataDir), app.dataDir);
+  fs.mkdirSync(app.disk);
   fs.writeFileSync(path.join(app.disk, 'jobs.db'), 'moved');
   fs.rmSync(app.dataDir, { recursive: true });
 
@@ -98,7 +98,7 @@ test('choosing a folder for a missing disk takes a library, and an empty one onl
   fs.rmSync(path.join(app.disk, 'jobs.db'));
   answer = true;
   assert.equal(await app.controller.chooseForMissingDisk(), true);
-  assert.equal(currentDataFolder(app.dataDir), app.disk);
+  assert.equal(currentDataFolder(app.dataDir), path.join(app.disk, 'SocialPro Studio'));
 });
 
 test('a missing disk can be replaced by the original copy after a yes, and a network folder is refused', async (t) => {
@@ -119,6 +119,37 @@ test('a missing disk can be replaced by the original copy after a yes, and a net
   answer = true;
   assert.equal(await app.controller.useOriginalForMissingDisk(), true);
   assert.equal(fs.readFileSync(path.join(app.dataDir, 'jobs.db'), 'utf8'), 'database');
+});
+
+test('the moved library is offered again after going back to the original copy', async (t) => {
+  let picked = '';
+  const app = fixture(t, { pickFolder: async () => picked });
+  picked = app.disk;
+  const profile = path.dirname(app.dataDir);
+  await app.controller.choose();
+  await app.settled;
+  fs.writeFileSync(path.join(app.disk, 'jobs.db'), 'database with new matches');
+  fs.renameSync(app.disk, `${app.disk}-unplugged`);
+  assert.equal(await app.controller.useOriginalForMissingDisk(), true);
+  assert.equal(currentDataFolder(app.dataDir), app.dataDir);
+  fs.renameSync(`${app.disk}-unplugged`, app.disk);
+  app.events.length = 0;
+
+  assert.deepEqual(await app.controller.choose(), { ok: true });
+  while (app.controller.moving()) await new Promise((resolve) => setTimeout(resolve, 10));
+
+  assert.deepEqual(app.events, ['start', 'pause', 'finish', 'resume', 'Biblioteca cambiada']);
+  assert.equal(fs.readFileSync(path.join(app.dataDir, 'jobs.db'), 'utf8'), 'database with new matches');
+  assert.equal(fs.readFileSync(path.join(profile, 'data-original', 'jobs.db'), 'utf8'), 'database');
+  assert.equal(readDataLocation(app.host.paths.locationFile).original, path.join(profile, 'data-original'));
+  assert.equal((await app.controller.deleteOriginal()).ok, false);
+
+  picked = path.join(profile, 'data-original');
+  assert.deepEqual(await app.controller.choose(), { ok: true });
+  while (app.controller.moving()) await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(currentDataFolder(app.dataDir), app.dataDir);
+  assert.equal(fs.readFileSync(path.join(app.dataDir, 'jobs.db'), 'utf8'), 'database');
+  assert.equal(fs.readFileSync(path.join(app.disk, 'jobs.db'), 'utf8'), 'database with new matches');
 });
 
 test('a folder that already holds a library is opened instead of receiving a copy', async (t) => {
@@ -142,5 +173,5 @@ test('a folder that already holds a library is opened instead of receiving a cop
   assert.deepEqual(app.events, ['start', 'pause', 'finish', 'resume', 'Biblioteca cambiada']);
   assert.equal(currentDataFolder(app.dataDir), app.disk);
   assert.equal(fs.readFileSync(path.join(app.dataDir, 'jobs.db'), 'utf8'), 'database');
-  assert.equal(fs.existsSync(path.join(fresh, 'jobs.db')), true);
+  assert.equal(fs.existsSync(path.join(fresh, 'SocialPro Studio', 'jobs.db')), true);
 });

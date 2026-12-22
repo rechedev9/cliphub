@@ -2,11 +2,10 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, type ReactElement } from 'react';
-import { ArrowRight, Clapperboard, Film, Sparkles } from 'lucide-react';
-import { demoPlaybackItem } from '@/lib/api/playback';
+import { ArrowRight, Clapperboard, Film } from 'lucide-react';
 import type { Video } from '@/lib/api/types';
 import { videoDisplayTitle, videoKind, type VideoKind } from '@/lib/clips/results';
-import { DRAFTS_HREF, FACEIT_PLAYERS_HREF, RESULTS_HREF, SHORTS_HREF, demoVisorEntryId, visorHref } from '@/lib/clips/routes';
+import { DRAFTS_HREF, RESULTS_HREF, demoVisorEntryId, visorHref } from '@/lib/clips/routes';
 import { prettyMapName, timeAgo } from '@/lib/format';
 import { draftCards } from '@/lib/studio-query/draft-cards';
 import { useMatches } from '@/lib/studio-query/use-demos';
@@ -14,13 +13,10 @@ import { useRecentDrafts } from '@/lib/studio-query/use-drafts';
 import { useStreamJobs } from '@/lib/studio-query/use-streams';
 import { useRecentVideos } from '@/lib/studio-query/use-videos';
 import { MapCover } from '@/components/brand/map-cover';
-import { useStudioActivity } from '@/components/providers/studio-activity-provider';
 import { Badge } from '@/components/ds/badge';
 import { Button } from '@/components/ds/button';
-import { EmptyState } from '@/components/ds/empty-state';
 import { MediaCard } from '@/components/ds/media-card';
 import { SectionHeader } from '@/components/ds/section-header';
-import { Surface } from '@/components/ds/surface';
 
 const VIDEO_KIND_LABEL: Record<VideoKind, string> = {
   short: 'Short',
@@ -29,12 +25,6 @@ const VIDEO_KIND_LABEL: Record<VideoKind, string> = {
   stream: 'Clip de stream',
 };
 
-const ONBOARDING_STEPS = [
-  { step: '01', title: 'Suelta una demo o pega un enlace', detail: 'Admite .dem, .zip, .rar, .mp4, Twitch, YouTube, Kick y códigos CSGO-.' },
-  { step: '02', title: 'Elige jugador o momentos', detail: 'Prepara jugadas para Short 9:16 o configura tu Demo completa en 16:9.' },
-  { step: '03', title: 'Graba y revisa en Mis vídeos', detail: 'Revisa el resultado en el Visor y prepara la publicación.' },
-] as const;
-
 type RecentCardItem = {
   readonly key: string;
   readonly sortAt: number;
@@ -42,10 +32,10 @@ type RecentCardItem = {
   readonly subtitle: string;
   readonly href: string;
   readonly posterUrl?: string;
-  readonly videoUrl?: string;
   readonly map?: string;
   readonly kindLabel: string;
   readonly isDraft: boolean;
+  readonly isStream: boolean;
 };
 
 function hasKnownMap(map: string | undefined): map is string {
@@ -69,15 +59,14 @@ function buildVideoCard(video: Video): RecentCardItem {
     subtitle: subtitleParts.join(' · ') || 'Vídeo terminado',
     href: isShort ? visorHref(demoVisorEntryId(video.id)) : RESULTS_HREF,
     posterUrl: video.thumbnailUrl,
-    videoUrl: demoPlaybackItem(video)?.playbackUrl,
     map: video.map,
     kindLabel: VIDEO_KIND_LABEL[kind],
     isDraft: false,
+    isStream: false,
   };
 }
 
-export function RecentItemsBand({ mode = 'recent' }: { mode?: 'recent' | 'onboarding' }): ReactElement | null {
-  const activity = useStudioActivity();
+export function RecentItemsBand(): ReactElement | null {
   const videosQuery = useRecentVideos(12);
   const draftsQuery = useRecentDrafts(8);
   const matchesQuery = useMatches();
@@ -103,70 +92,19 @@ export function RecentItemsBand({ mode = 'recent' }: { mode?: 'recent' | 'onboar
       .filter((video) => video.status === 'ready')
       .slice(0, 6)
       .map(buildVideoCard);
-    const drafts = draftCards({ drafts: draftsQuery.data ?? [], matches: matchesQuery.data, streams: streamsQuery.data });
+    const drafts = draftCards({ drafts: draftsQuery.data ?? [], matches: matchesQuery.data, streams: streamsQuery.data })
+      .map((draft) => ({ ...draft, isStream: draft.kind === 'stream' }));
 
     return [...drafts, ...readyVideos].slice(0, 4);
   }, [draftsQuery.data, matchesQuery.data, streamsQuery.data, videosQuery.data]);
 
-  const loadingInitial = videosQuery.isLoading && draftsQuery.isLoading;
-  if (loadingInitial) {
-    if (mode === 'onboarding') return null;
-    return (
-      <section aria-label="Cargando recientes" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Surface level="z2" className="h-44 animate-pulse" />
-        <Surface level="z2" className="h-44 animate-pulse" />
-      </section>
-    );
-  }
-
-  if (items.length === 0) {
-    if (mode !== 'onboarding' || activity.jobs.length > 0) return null;
-    return (
-      <section aria-labelledby="inicio-onboarding-heading" className="flex flex-col gap-3">
-        <div id="inicio-onboarding-heading">
-          <EmptyState
-            icon={<Sparkles />}
-            title="Tu mesa de montaje está lista"
-            description="Suelta una demo .dem en cualquiera de los formatos de arriba o pega un enlace de directo para empezar tu primer vídeo."
-            action={
-              <Button asChild variant="primary" size="md">
-                <Link href={SHORTS_HREF}>
-                  Crear primer Short
-                  <ArrowRight aria-hidden className="size-4" />
-                </Link>
-              </Button>
-            }
-            secondaryAction={
-              <Button asChild variant="secondary" size="md">
-                <Link href={FACEIT_PLAYERS_HREF}>Buscar demos en FACEIT</Link>
-              </Button>
-            }
-          />
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-          {ONBOARDING_STEPS.map((item) => (
-            <Surface key={item.step} level="z2" className="flex flex-col gap-1.5 p-4">
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-xs text-(--sp-ink-3) tabular-nums">{item.step}</span>
-                <h3 className="text-[13px] font-semibold text-(--sp-ink-1)">{item.title}</h3>
-              </div>
-              <p className="text-xs leading-relaxed text-(--sp-ink-2)">{item.detail}</p>
-            </Surface>
-          ))}
-        </div>
-      </section>
-    );
-  }
-
-  if (mode !== 'recent') return null;
+  if (items.length === 0) return null;
 
   return (
-    <section data-resume aria-labelledby="inicio-recent-heading" className="flex flex-col gap-3">
+    <section aria-labelledby="inicio-recent-heading" className="flex flex-col gap-3">
       <div id="inicio-recent-heading">
         <SectionHeader
           title={items.some((item) => item.isDraft) ? 'Continúa donde lo dejaste' : 'Recientes'}
-          description="Últimos vídeos terminados y borradores listos para retomar."
           actions={
             <Button asChild variant="ghost" size="sm">
               <Link href={items.every((item) => item.isDraft) ? DRAFTS_HREF : RESULTS_HREF}>
@@ -186,7 +124,6 @@ export function RecentItemsBand({ mode = 'recent' }: { mode?: 'recent' | 'onboar
             subtitle={item.subtitle}
             aspect="16:9"
             posterUrl={item.posterUrl}
-            videoUrl={item.videoUrl}
             posterAlt={item.title}
             href={item.href}
             status={
@@ -206,7 +143,7 @@ export function RecentItemsBand({ mode = 'recent' }: { mode?: 'recent' | 'onboar
                 <MapCover map={item.map} />
               ) : (
                 <div className="grid size-full place-items-center bg-(--sp-surface-shell) text-(--sp-ink-3)">
-                  {item.kindLabel === 'Clips de stream' ? (
+                  {item.isStream ? (
                     <Clapperboard aria-hidden className="size-6" />
                   ) : (
                     <Film aria-hidden className="size-6" />

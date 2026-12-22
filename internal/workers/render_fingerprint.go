@@ -9,6 +9,7 @@ import (
 	"os"
 	"slices"
 
+	"github.com/rechedev9/cliphub/internal/customhud"
 	"github.com/rechedev9/cliphub/internal/editor"
 	"github.com/rechedev9/cliphub/internal/job"
 	"github.com/rechedev9/cliphub/internal/killplan"
@@ -34,6 +35,7 @@ type renderFingerprintInput struct {
 	Music         renderMusicInput          `json:"music"`
 	Recording     recording.RecordingResult `json:"recording"`
 	KillPlan      killplan.Plan             `json:"kill_plan"`
+	VerticalHUD   string                    `json:"vertical_hud_renderer,omitempty"`
 }
 
 func renderInputFingerprint(result recording.RecordingResult, plan *killplan.Plan, variant, musicKey, musicPath string, effectiveMusicVolume float64, gameVolume *float64, edit renderplan.EditRequest) (string, error) {
@@ -65,6 +67,9 @@ func renderInputFingerprint(result recording.RecordingResult, plan *killplan.Pla
 		Music:         music,
 		Recording:     result,
 		KillPlan:      *plan,
+	}
+	if edit.VerticalHUD {
+		doc.VerticalHUD = customhud.Version
 	}
 	b, err := json.Marshal(doc)
 	if err != nil {
@@ -98,6 +103,7 @@ func (w *RenderWorker) awaitRenderExtras(ctx context.Context, j job.Job, edit re
 }
 
 type renderExtrasInput struct {
+	captured    recording.RecordingResult
 	job         job.Job
 	edit        renderplan.EditRequest
 	fingerprint string
@@ -105,6 +111,11 @@ type renderExtrasInput struct {
 
 func (w *RenderWorker) fingerprintRenderExtras(ctx context.Context, in renderExtrasInput) (renderExtras, string, error) {
 	extras := w.awaitRenderExtras(ctx, in.job, in.edit)
+	pictureWarnings, err := renderPictureWarnings(in.captured, in.edit)
+	if err != nil {
+		return renderExtras{}, "", err
+	}
+	extras.Warnings = append(extras.Warnings, pictureWarnings...)
 	fingerprint, err := extras.fingerprint(in.fingerprint)
 	return extras, fingerprint, err
 }

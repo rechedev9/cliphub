@@ -1,8 +1,8 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
-  assertUsableFolder, copyLibrary, currentDataFolder, deleteOriginalCopy, folderBytes, formatBytes, isWithin, libraryFolderIn,
-  linkDataFolder, NEW_FOLDER_NAME, originalLibrary, planMove, readDataLocation, startEmptyLibrary, switchDataFolder, useOriginalCopy,
+  assertUsableFolder, canRestrictLibrary, copyLibrary, currentDataFolder, deleteOriginalCopy, folderAfterOpeningAnother, folderBytes,
+  formatBytes, isKeptLibrary, isWithin, libraryFolderIn, linkDataFolder, newLibraryFolder, openOtherLibrary, originalLibrary, planMove, readDataLocation, startEmptyLibrary, switchDataFolder, useOriginalCopy,
   type DataPaths, type MovePlan, type MoveProgress,
 } from './data-folder.ts';
 
@@ -123,11 +123,11 @@ export class DataFolderController {
         linked = true;
         return false;
       }
-      const target = fs.readdirSync(chosen).length === 0 ? chosen : path.join(chosen, NEW_FOLDER_NAME);
+      const target = newLibraryFolder(chosen);
       if (this.host.forbidden.some((folder) => isWithin(folder, target))) throw new Error('Elige una carpeta fuera de Studio.');
       const accepted = await this.host.confirm({
         message: 'Esa carpeta no contiene una biblioteca de Studio',
-        detail: `¿Empezar una biblioteca vacía en ${target}? Tus partidas y vídeos seguirán en la otra carpeta.`,
+        detail: `¿Empezar una biblioteca vacía en ${target}? Tus partidas y vídeos seguirán en la otra carpeta.${canRestrictLibrary(target) ? '' : UNRESTRICTED}`,
         accept: 'Empezar vacía',
       });
       if (!accepted) return false;
@@ -168,7 +168,8 @@ export class DataFolderController {
     const { dataDir } = this.host.paths;
     const existing = libraryFolderIn(chosen);
     const current = currentDataFolder(dataDir);
-    if (existing === null || path.resolve(current) === path.resolve(dataDir) || path.relative(current, existing) === '') return null;
+    if (existing === null || path.relative(current, existing) === '') return null;
+    if (isKeptLibrary(this.host.paths, existing)) return existing;
     return this.host.forbidden.some((folder) => isWithin(folder, existing)) ? null : existing;
   }
 
@@ -176,7 +177,7 @@ export class DataFolderController {
     assertUsableFolder(this.host.paths, existing);
     const accepted = await this.host.confirm({
       message: `¿Usar la biblioteca de ${existing}?`,
-      detail: `Esa carpeta ya contiene una biblioteca de Studio. Studio la abrirá sin copiar nada, y la biblioteca actual se quedará en ${currentDataFolder(this.host.paths.dataDir)}.`,
+      detail: `Esa carpeta ya contiene una biblioteca de Studio. Studio la abrirá sin copiar nada, y la biblioteca actual se quedará en ${folderAfterOpeningAnother(this.host.paths)}.`,
       accept: 'Usar esa biblioteca',
     });
     if (!accepted) return false;
@@ -191,7 +192,7 @@ export class DataFolderController {
     try {
       await this.host.pauseServices();
       this.aborter.signal.throwIfAborted();
-      linkDataFolder(this.host.paths, existing);
+      await openOtherLibrary(this.host.paths, existing);
       this.host.log('[data] switched to an existing library\n');
     } catch (error) {
       failure = messageOf(error);

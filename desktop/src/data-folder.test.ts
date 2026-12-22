@@ -5,9 +5,10 @@ import mutableFs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { isOnlyForThisUser } from './data-folder-access.ts';
 import { syncBuiltinESMExports } from 'node:module';
 import {
-  checkDataFolder, copyLibrary, currentDataFolder, deleteOriginalCopy, linkDataFolder, originalLibrary, planMove,
+  checkDataFolder, copyLibrary, currentDataFolder, deleteOriginalCopy, linkDataFolder, openOtherLibrary, originalLibrary, planMove,
   readDataLocation, startEmptyLibrary, switchDataFolder, useOriginalCopy, type DataPaths, type MovePlan,
 } from './data-folder.ts';
 
@@ -31,7 +32,6 @@ function studio(t: { after(run: () => void): void }): Studio {
   fs.mkdirSync(path.join(dataDir, 'library'), { recursive: true });
   fs.linkSync(path.join(dataDir, 'demos', 'one.dem'), path.join(dataDir, 'library', 'one.dem'));
   const disk = path.join(root, 'disk');
-  fs.mkdirSync(disk);
   return {
     root,
     disk,
@@ -108,7 +108,7 @@ test('an interrupted or unverified copy leaves the original in use and can be re
   await assert.rejects(copy(movePlan, { afterCopy: () => write(path.join(movePlan.target, 'jobs.db'), 'damaged!') }), /no coincide/);
   await assert.rejects(copy(movePlan, { afterCopy: () => write(path.join(app.paths.dataDir, 'late.json'), '{}') }), /ha cambiado/);
 
-  assert.deepEqual(fs.readdirSync(app.disk), []);
+  assert.equal(fs.existsSync(app.disk), false);
   write(path.join(app.disk, 'holiday.jpg'), 'mine');
   await assert.rejects(copy(movePlan), /ya tiene archivos/);
   assert.equal(read(app.disk, 'holiday.jpg'), 'mine');
@@ -117,7 +117,8 @@ test('an interrupted or unverified copy leaves the original in use and can be re
   assert.equal(read(app.paths.dataDir, 'demos', 'one.dem'), 'demo bytes');
   write(path.join(app.disk, '.cliphub-move-incomplete'), '');
   write(path.join(app.disk, 'demos', 'one.dem'), 'half');
-  assert.equal((await move(app, app.disk)).target, app.disk);
+  assert.equal((await move(app, app.disk)).target, path.join(app.disk, 'SocialPro Studio'));
+  assert.equal(read(app.disk, 'demos', 'one.dem'), 'half');
   assert.equal(read(app.paths.dataDir, 'demos', 'one.dem'), 'demo bytes');
 });
 
@@ -347,7 +348,7 @@ test('a cliphub-tmp that is a link refuses the move and what it points to stays'
   await assert.rejects(move(app, app.disk), /es un enlace/);
 
   assert.equal(currentDataFolder(dataDir), dataDir);
-  assert.deepEqual(fs.readdirSync(app.disk), []);
+  assert.equal(fs.existsSync(app.disk), false);
   assert.equal(read(elsewhere, 'theirs.txt'), 'mine');
 });
 
@@ -371,6 +372,8 @@ test('clearing a partial copy does not follow a link in it', async (t) => {
   write(path.join(elsewhere, 'theirs.txt'), 'mine');
   const movePlan = await plan(app, app.disk);
   write(path.join(movePlan.target, '.cliphub-move-incomplete'), '');
+  const { dev, ino } = fs.statSync(movePlan.target, { bigint: true });
+  write(movePlan.copyRecord, JSON.stringify(`${dev}:${ino}`));
   link(elsewhere, path.join(movePlan.target, 'extra'));
   await assert.rejects(copy(movePlan), /no son de Studio, como extra/);
   fs.unlinkSync(path.join(movePlan.target, 'extra'));
@@ -466,6 +469,48 @@ test('an original library that was used again after the move is not deleted', as
   assert.equal(read(original, 'demos', 'one.dem'), 'demo bytes');
 });
 
+test('an original library whose new matches are only in the database log is not deleted', async (t) => {
+  const app = studio(t);
+  write(path.join(app.paths.dataDir, 'jobs.db-wal'), 'log');
+  await move(app, app.disk);
+  const original = readDataLocation(app.paths.locationFile).original ?? '';
+  write(path.join(original, 'jobs.db-wal'), 'log with a new match');
+
+  assert.throws(() => deleteOriginalCopy(app.paths), /ha cambiado desde que se copió/);
+  assert.equal(read(original, 'jobs.db'), 'database');
+});
+
+test('going back to the original copy that cannot be recorded changes nothing, and it can no longer be deleted as a copy', async (t) => {
+  const app = studio(t);
+  const { target } = await move(app, app.disk);
+  const original = readDataLocation(app.paths.locationFile).original ?? '';
+  const inTheWay = `${app.paths.locationFile}.tmp`;
+  fs.mkdirSync(inTheWay);
+
+  assert.throws(() => useOriginalCopy(app.paths));
+
+  fs.rmdirSync(inTheWay);
+  assert.equal(currentDataFolder(app.paths.dataDir), target);
+  assert.equal(read(original, 'jobs.db'), 'database');
+  assert.throws(() => deleteOriginalCopy(app.paths), /no es la que se copió/);
+});
+
+test('a library kept in the profile can be opened after the other one moved again', async (t) => {
+  const app = studio(t);
+  const other = path.join(app.root, 'other-library');
+  write(path.join(other, 'jobs.db'), 'another database');
+  await openOtherLibrary(app.paths, other);
+  const kept = readDataLocation(app.paths.locationFile).original ?? '';
+  await move(app, app.disk);
+
+  await openOtherLibrary(app.paths, kept);
+
+  assert.equal(currentDataFolder(app.paths.dataDir), app.paths.dataDir);
+  assert.equal(read(app.paths.dataDir, 'demos', 'one.dem'), 'demo bytes');
+  assert.equal(readDataLocation(app.paths.locationFile).original, other);
+  assert.equal(read(app.disk, 'jobs.db'), 'another database');
+});
+
 test('a failed copy into a new folder says why and leaves nothing behind', async (t) => {
   const app = studio(t);
   const target = path.join(app.disk, 'new');
@@ -490,9 +535,68 @@ test('a move that is done is not reported as failed when its record cannot be wr
   assert.deepEqual(deleteOriginalCopy(app.paths), { leftFiles: 0 });
 });
 
+test('a move whose record is pending asks for its disk instead of going back to the old library', async (t) => {
+  const app = studio(t);
+  const movePlan = await plan(app, app.disk);
+  fs.mkdirSync(path.join(app.paths.manifestFile, 'in-the-way'), { recursive: true });
+  assert.notEqual(await switchDataFolder(app.paths, movePlan, await copy(movePlan)), null);
+  fs.rmSync(app.paths.manifestFile, { recursive: true });
+  fs.renameSync(movePlan.target, `${movePlan.target}-unplugged`);
+
+  assert.deepEqual(checkDataFolder(app.paths), { missing: movePlan.target, setAside: null });
+
+  fs.renameSync(`${movePlan.target}-unplugged`, movePlan.target);
+  assert.deepEqual(checkDataFolder(app.paths), { missing: null, setAside: null });
+  assert.deepEqual(deleteOriginalCopy(app.paths), { leftFiles: 0 });
+});
+
+test('a program with a file open in place of the lost link is not reported as a missing disk', { skip: process.platform !== 'win32' }, async (t) => {
+  const app = studio(t);
+  const { target } = await move(app, app.disk);
+  fs.unlinkSync(app.paths.dataDir);
+  const take = path.join(app.paths.dataDir, 'voice-plugin', 'take.wav');
+  write(take, '');
+  const recording = fs.openSync(take, 'w');
+  try {
+    assert.throws(() => checkDataFolder(app.paths), /Otro programa tiene abierto/);
+  } finally {
+    fs.closeSync(recording);
+  }
+  assert.equal(checkDataFolder(app.paths).missing, null);
+  assert.equal(currentDataFolder(app.paths.dataDir), target);
+});
+
+test('a folder whose access Studio cannot change gets the library in a folder of its own', { skip: process.platform !== 'win32' }, async (t) => {
+  const app = studio(t);
+  const identity = spawnSync('C:\\Windows\\System32\\whoami.exe', ['/user', '/fo', 'csv', '/nh'], { encoding: 'utf8' }).stdout;
+  const user = /S-1-[0-9-]+/.exec(identity)?.[0] ?? '';
+  const ownerRights = '*S-1-3-4:M';
+  const prepared = path.join(app.disk, 'SocialPro Studio');
+  fs.mkdirSync(prepared, { recursive: true });
+  const before = fs.statSync(prepared, { bigint: true }).ino;
+  assert.equal(spawnSync('icacls', [app.disk, '/inheritance:r', '/grant:r', `*${user}:(OI)(CI)M`, '/grant', ownerRights]).status, 0);
+
+  const { target, restricted } = await move(app, app.disk);
+
+  assert.equal(target, prepared);
+  assert.notEqual(fs.statSync(prepared, { bigint: true }).ino, before);
+  assert.equal(restricted, true);
+  assert.equal(read(app.paths.dataDir, 'jobs.db'), 'database');
+});
+
+test('access counts as limited only when it was really stored', () => {
+  const user = '(A;OICI;FA;;;S-1-5-21-1-2-3-1001)';
+  assert.equal(isOnlyForThisUser(`D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)${user}`), true);
+  assert.equal(isOnlyForThisUser(`D:AI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)${user}`), false);
+  assert.equal(isOnlyForThisUser(`D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;FA;;;WD)${user}`), false);
+  assert.equal(isOnlyForThisUser('D:(A;;FA;;;WD)'), false);
+  assert.equal(isOnlyForThisUser(''), false);
+});
+
 test('the moved library is readable only by this user, the system and administrators', { skip: process.platform !== 'win32' }, async (t) => {
   const app = studio(t);
   const everyone = '*S-1-1-0:(OI)(CI)F';
+  fs.mkdirSync(app.disk);
   assert.equal(spawnSync('icacls', [app.disk, '/grant', everyone]).status, 0);
   const sharedWithEveryone = (file: string): boolean => {
     const saved = path.join(app.root, 'acl.txt');

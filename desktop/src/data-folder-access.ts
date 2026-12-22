@@ -21,11 +21,27 @@ export function canRestrictIn(folder: string): boolean {
   const probe = fs.mkdtempSync(path.join(folder, '.cliphub-access-'));
   try {
     restrictToThisUser(probe);
-    return true;
+    return process.platform !== 'win32' || isOnlyForThisUser(accessOf(probe));
   } catch {
     return false;
   } finally {
     fs.rmdirSync(probe);
+  }
+}
+
+export function isOnlyForThisUser(access: string): boolean {
+  const accounts = [...access.matchAll(/\([^()]*;([^;()]+)\)/g)].map((entry) => entry[1]);
+  return /^D:[A-Z]*P/.test(access) && accounts.length === 3 && accounts.includes('SY') && accounts.includes('BA');
+}
+
+function accessOf(folder: string): string {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'cliphub-access-'));
+  try {
+    const saved = path.join(temp, 'access.txt');
+    runSystemTool('icacls.exe', [folder, '/save', saved]);
+    return fs.readFileSync(saved, 'utf16le').split(/\r?\n/)[1] ?? '';
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
   }
 }
 

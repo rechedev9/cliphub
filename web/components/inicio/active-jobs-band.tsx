@@ -168,11 +168,6 @@ export function ActiveJobsBand(): ReactElement | null {
         <SectionHeader
           title="En curso"
           count={activity.jobs.length}
-          description={
-            activity.captureActive
-              ? 'Modo captura activo: las animaciones 3D se pausan para priorizar CS2.'
-              : 'Capturas, renders y descargas en marcha en este PC.'
-          }
         />
       </div>
 
