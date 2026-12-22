@@ -60,6 +60,13 @@ test('a card keeps exporting its own render after a newer video takes the same n
   assert.deepEqual(hooks.map((choice) => choice.url), [`${BASE}/hook-text/demo-times?revision=${revision}`]);
 });
 
+test('a card that shows the last render while its own waits offers no times', () => {
+  const pending = { downloadUrl: `${BASE}/demo-compilation`, changePending: true as const };
+  assert.equal(demoTimesUrl(pending), null);
+  const hookVariants = [{ mode: 'text' as const, name: 'hook-text', url: `${BASE}/hook-text` }];
+  assert.deepEqual(demoTimesChoices({ ...pending, hookVariants }, { title: 'Ace', loteFiles: [] }), []);
+});
+
 test('a lote whose Shorts cannot all be listed says that only the first one is offered', () => {
   const target = { jobId: 'job-1', variant: 'short-9x16', artifactPrefix: 'old' };
   for (const status of ['rendering', 'failed', 'ready']) {

@@ -13,7 +13,10 @@ const LOTE_UNREADABLE_COPY =
   'El último vídeo de este estilo no está listo, así que no se puede leer la lista de este lote. Solo se pueden exportar los tiempos del primer Short.';
 const FAILED_COPY = 'No se pudieron exportar los tiempos de la demo.';
 
-export function demoTimesUrl({ downloadUrl, reviewArtifactPrefix }: Pick<Video, 'downloadUrl' | 'reviewArtifactPrefix'>): string | null {
+type TimedVideo = Pick<Video, 'downloadUrl' | 'reviewArtifactPrefix' | 'changePending'>;
+
+export function demoTimesUrl({ downloadUrl, reviewArtifactPrefix, changePending }: TimedVideo): string | null {
+  if (changePending) return null;
   const match = DEMO_VIDEO_PATH.exec(downloadUrl ?? '');
   if (match === null) return null;
   const [, path, jobId, variant, query] = match;
@@ -29,7 +32,7 @@ export function loteTimesNotice({ files, replaced }: { files: readonly unknown[]
 export type DemoTimesChoice = { label: string; fileTitle: string; url: string };
 
 export function demoTimesChoices(
-  video: Pick<Video, 'downloadUrl' | 'hookVariants' | 'reviewArtifactPrefix'> & { editConfig?: { separateShorts?: boolean } },
+  video: TimedVideo & Pick<Video, 'hookVariants'> & { editConfig?: { separateShorts?: boolean } },
   { title, loteFiles }: { title: string; loteFiles: readonly { name?: string; url: string }[] },
 ): DemoTimesChoice[] {
   const lote = video.editConfig?.separateShorts === true;
@@ -41,7 +44,7 @@ export function demoTimesChoices(
         return { label, fileTitle: `${title} (${label})`, url: variant.url };
       });
   return videos.flatMap((choice) => {
-    const url = demoTimesUrl({ downloadUrl: choice.url, reviewArtifactPrefix: video.reviewArtifactPrefix });
+    const url = demoTimesUrl({ ...video, downloadUrl: choice.url });
     return url === null ? [] : [{ ...choice, url }];
   });
 }
