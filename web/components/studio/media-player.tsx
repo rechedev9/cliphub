@@ -15,6 +15,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { PLAYBACK_REVIEW, type MediaPlaybackItem } from '@/lib/api/playback';
+import { describeWarning } from '@/lib/audio-defects';
 import { describePictureWarning } from '@/lib/picture-defects';
 import { claimMediaPlayback } from '@/lib/media-playback-owner';
 import {
@@ -502,7 +503,7 @@ export function MediaPlayer({
 
         {item.warnings.length > 0 ? (
           <ul className="flex list-disc flex-col gap-1 pl-5 text-body-sm text-warning">
-            {item.warnings.map((warning, index) => <li key={`${index}:${warning}`}>{describePictureWarning(warning)}</li>)}
+            {item.warnings.map((warning, index) => <li key={`${index}:${warning}`}>{describeWarning(describePictureWarning(warning))}</li>)}
           </ul>
         ) : null}
       </DialogContent>

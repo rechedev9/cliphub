@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -1920,7 +1921,10 @@ func (w *RenderWorker) render(ctx context.Context, j job.Job, variant, musicKey 
 			result.Warnings = append(result.Warnings, "ffprobe quality metadata: "+err.Error())
 		}
 	}
-	result.Warnings = extras.renderWarnings(result)
+	checkCtx, checkCancel := context.WithTimeout(ctx, cfg.renderTimeout(edit.FullDemo, recordingResult.Plan))
+	defer checkCancel()
+	audioCheck := renderAudioCheck{jobID: j.ID, ffmpeg: cfg.FFmpegPath, captured: recordingResult, shorts: result.Shorts}
+	result.Warnings = slices.Concat(extras.renderWarnings(result), audioCheck.warnings(checkCtx))
 	if err := writeJSONFile(resultPath, result); err != nil {
 		return fmt.Errorf("write fingerprinted render result: %w", err)
 	}
