@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { demoTimesChoices, demoTimesUrl, downloadDemoTimes } from './demo-times.ts';
 
 test('the tick export keeps the video revision and skips videos without a demo render', () => {
@@ -50,4 +52,15 @@ test('only a video without saved ticks is told to render again', async (t) => {
   assert.match((await downloadDemoTimes(`${BASE}/seg-001/demo-times`, 'Ace')) ?? '', /Vuelve a generarlo/);
   answer(409, '');
   assert.match((await downloadDemoTimes(`${BASE}/seg-001/demo-times`, 'Ace')) ?? '', /No se pudieron exportar/);
+});
+
+test('the desktop build translates the menu label and both messages', async () => {
+  const script = new URL('../../scripts/studio-language.mjs', import.meta.url);
+  const { default: transform } = await import(script.href);
+  const source = new URL('./demo-times.ts', import.meta.url);
+  const context = { resourcePath: fileURLToPath(source), _compilation: {}, addDependency() {}, addContextDependency() {} };
+  const compiled: string = transform.call(context, readFileSync(source, 'utf8'));
+  for (const copy of ['Tiempos de la demo (JSON)', 'Este vídeo se creó antes', 'No se pudieron exportar']) {
+    assert.ok(compiled.includes(`__studioText("${copy}`), copy);
+  }
 });
