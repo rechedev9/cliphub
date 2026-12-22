@@ -38,7 +38,7 @@ import { LineupPreview, SpotLineups, SpotList } from './spot-panel';
 import { useProLineupMap } from './use-pro-lineups';
 
 const SIDES = [
-  { value: '', label: 'Los dos' },
+  { value: '', label: 'Ambos lados' },
   { value: 'T', label: 'T' },
   { value: 'CT', label: 'CT' },
 ] as const;

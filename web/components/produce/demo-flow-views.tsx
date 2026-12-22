@@ -1,11 +1,12 @@
 'use client';
 
 import { useLayoutEffect, useState, type ReactNode } from 'react';
+import Link from 'next/link';
 import { AlertTriangle, CheckCircle2, ChevronDown, FileVideo, Loader2, X } from 'lucide-react';
 import type { DemoPlayer, RosterMatch } from '@/lib/api/types';
 import type { LibraryMatch } from '@/lib/api/library';
 import { formatUploadBytes, uploadSent, type UploadProgress } from '@/lib/api/upload';
-import { PRODUCE_FORMAT, type ProduceFormat } from '@/lib/clips/routes';
+import { FACEIT_PLAYERS_HREF, PRODUCE_FORMAT, type ProduceFormat } from '@/lib/clips/routes';
 import { prettyMapName } from '@/lib/format';
 import type { CREATE_FLOW } from '@/lib/produce/create-flow';
 import { FLOW_HOME_DESCRIPTION, FLOW_HOME_TITLE } from '@/lib/produce/copy';
@@ -114,7 +115,7 @@ export function IdleWorkspace({
               <Badge tone="neutral" mono size="sm">
                 {isShort ? '9:16 · 1080×1920' : '16:9 · 1920×1080'}
               </Badge>
-              <Badge tone="brand" dot size="sm">
+              <Badge tone="neutral" size="sm">
                 {isShort ? 'Short o lote' : 'POV o serie BO3/BO5'}
               </Badge>
             </div>
@@ -217,13 +218,8 @@ export function IdleWorkspace({
               ? 'Comprobando demos locales…'
               : `${demoCount} ${demoCount === 1 ? 'demo' : 'demos'} en este PC`}
           </span>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => setSource(steamOpen ? SOURCE_KIND.file : SOURCE_KIND.steam)}
-          >
-            {steamOpen ? 'Ocultar Steam' : 'Código CSGO-'}
+          <Button asChild variant="ghost" size="sm">
+            <Link href={FACEIT_PLAYERS_HREF}>Buscar demos en FACEIT</Link>
           </Button>
         </div>
       }

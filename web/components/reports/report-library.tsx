@@ -7,6 +7,7 @@ import { FileText, Loader2, Plus, RotateCcw, Shield } from 'lucide-react';
 import { createLibraryReport, deleteLibraryReport, isLibraryNotFound, listLibraryMatches, listLibraryReports } from '@/lib/api/library';
 import type { LibraryReport } from '@/lib/api/scout';
 import { REPORTS_QUERY, TEAMS_HREF, reportHref, teamHref } from '@/lib/clips/routes';
+import { currentEdition } from '@/lib/edition-routes';
 import { formatShortDate, prettyMapName } from '@/lib/format';
 import { FILTER_ANY, SEARCH_FILTER, filterRows } from '@/lib/records/table-view';
 import { REPORT_SIDE_LABEL } from '@/lib/reports/scout-sections';
@@ -238,9 +239,13 @@ export function ReportLibrary(): ReactNode {
     </span>
   );
 
-  // The dialog stays at one place in the tree, so loading the list never remounts it mid-animation.
+  const description =
+    currentEdition() === 'web'
+      ? 'Estos son los informes que has generado. Se calculan en tu espacio a partir de las partidas que elijas.'
+      : 'Estos son los informes que has generado. Se calculan en este PC a partir de las partidas que elijas.';
+
   return (
-    <DocumentPage title="Informes" description="Estos son los informes que has generado. Se calculan en este PC a partir de las partidas que elijas." actions={reports?.length === 0 && pending.length === 0 && !loadError ? undefined : newButton}>
+    <DocumentPage title="Informes" description={description} actions={reports?.length === 0 && pending.length === 0 && !loadError ? undefined : newButton}>
       {failure ? (
         <p role="alert" className="text-body-sm text-destructive">
           {failure}

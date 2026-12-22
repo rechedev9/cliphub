@@ -36,8 +36,11 @@ export function LibretaHub(): ReactNode {
     setImports((n) => n + 1);
   };
 
+  const hasExportableContent =
+    (plays?.length ?? 0) + (lineups.lineups?.length ?? 0) + (calls.calls?.length ?? 0) > 0;
+
   return (
-    <DocumentPage title={LIBRETA_TITLE} description={LIBRETA_DESCRIPTION} actions={<LibretaFileActions onImported={reloadAll} />}>
+    <DocumentPage title={LIBRETA_TITLE} description={LIBRETA_DESCRIPTION} actions={<LibretaFileActions onImported={reloadAll} canExport={hasExportableContent} />}>
       <RecordTabs
         value={tab}
         onValueChange={setTab}

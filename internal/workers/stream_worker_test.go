@@ -199,6 +199,24 @@ func TestAcquireWorkerDownloadsProbesAndMarksReady(t *testing.T) {
 	}
 }
 
+func TestAcquireWorkerKeepsThePlanSeededAtImport(t *testing.T) {
+	id := uuid.New()
+	repo := newFakeStreamRepo(streamclips.Job{ID: id, Status: streamclips.StatusAcquiring, SourceURL: "https://clips.twitch.tv/SomeSlug"})
+	store := newFakeStorage()
+	seeded := []byte(`{"variant":"streamer-fullframe-nocam"}`)
+	store.files[streamclips.EditPlanKey(id)] = seeded
+
+	w := NewAcquireWorker(repo, store, AcquireWorkerConfig{WorkDir: t.TempDir()})
+	w.fetcher = vodfetch.Fetcher{Runner: &fakeVodfetchRunner{content: "fake-mp4-bytes"}}
+	w.prober = fakeProber{probe: streamclips.SourceProbe{Width: 1920, Height: 1080, DurationSeconds: 8}}
+	if err := w.HandleStreamAcquire(context.Background(), streamAcquireTask(t, id)); err != nil {
+		t.Fatalf("HandleStreamAcquire error = %v", err)
+	}
+	if got := string(store.files[streamclips.EditPlanKey(id)]); got != string(seeded) {
+		t.Fatalf("edit plan = %s, want the one seeded at import", got)
+	}
+}
+
 func TestAcquireWorkerSeedsKickBannerPlatform(t *testing.T) {
 	tests := []struct {
 		name     string

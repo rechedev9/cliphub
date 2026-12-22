@@ -287,7 +287,7 @@ function ResultsView(): ReactNode {
         title={PAGE_TITLE}
         description={<span role={analysing > 0 ? 'status' : undefined}>{analysing > 0 ? summary : PAGE_DESCRIPTION}</span>}
         meta={activeMeta}
-        actions={<NewVideoMenu />}
+        actions={<NewVideoMenu variant={drafts.length === 0 && !draftsQuery.isLoading ? 'secondary' : 'primary'} />}
       >
         <div className="flex flex-col gap-5">
           {errorBanner}
@@ -380,11 +380,11 @@ function ResultsView(): ReactNode {
   );
 }
 
-function NewVideoMenu(): ReactNode {
+function NewVideoMenu({ variant = 'primary' }: { variant?: 'primary' | 'secondary' }): ReactNode {
   return (
     <DropdownMenuPrimitive.Root>
       <DropdownMenuPrimitive.Trigger asChild>
-        <Button type="button" variant="primary">
+        <Button type="button" variant={variant}>
           <Plus aria-hidden />
           Nuevo vídeo
           <ChevronDown aria-hidden />

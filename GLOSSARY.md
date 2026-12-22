@@ -18,6 +18,18 @@ _Avoid_: Auto-Shorts as a name for the group, batch, tanda
 The full-window screen that plays the finished Shorts one after another as a phone shows them, so the user reviews each one and decides to publish it, change it or delete it.
 _Avoid_: Feed, vista previa, reproductor
 
+**Cinemática**:
+A horizontal 16:9 video made from a demo that shows the same bajas from several cameras, the player's POV and cameras outside the player, cut to the rhythm of its music. It is neither a Resumen nor a Demo completa.
+_Avoid_: Cine, film, edit largo, montaje, Resumen
+
+**Pasada**:
+One capture of the same stretch of a round from one camera setup: the POV of the player, or the camera outside the player. A Cinemática of one round has two pasadas.
+_Avoid_: Toma, take, grabación
+
+**Plano**:
+A stretch of one pasada that the Cinemática shows, with one kind of camera: POV, frontal, hombro or contraplano.
+_Avoid_: Segmento, corte, shot, cámara
+
 ### Clips de stream
 
 **Jugada**:

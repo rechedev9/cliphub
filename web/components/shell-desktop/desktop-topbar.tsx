@@ -28,8 +28,11 @@ const TRAIL = {
 const SERIES_PREFIX = '/series/';
 
 const SEGMENT_LABEL: Readonly<Record<string, string>> = {
+  pro: 'Públicas',
   series: 'Series',
   faceit: 'FACEIT',
+  lineups: 'Lineups',
+  prep: 'Preparar rival',
 };
 
 function trailForPath(pathname: string, section: NavSection | null): string | null {

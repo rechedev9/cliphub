@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { useRouter } from 'next/navigation';
 import { Search } from 'lucide-react';
 import { searchLibrary } from '@/lib/api/search';
+import { BRAND_NAME } from '@/lib/product-name';
 import { localRows, resultRow, SEARCH_GROUP_LABEL, type SearchRow } from '@/lib/search/results';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -35,7 +36,7 @@ export function GlobalSearch(): ReactNode {
         type="button"
         variant="ghost"
         size="sm"
-        aria-label="Buscar en Studio"
+        aria-label={`Buscar en ${BRAND_NAME}`}
         title="Buscar · Ctrl K"
         className="text-fg-2 hover:text-fg-1 max-sm:w-8 max-sm:px-0"
         onClick={() => setOpen(true)}
@@ -109,7 +110,7 @@ function SearchDialog({ onClose }: { onClose: () => void }): ReactNode {
     <Dialog open onOpenChange={(next) => (next ? null : onClose())}>
       <DialogContent className="top-[15%] translate-y-0 gap-3 p-3 sm:max-w-xl" showCloseButton={false}>
         <DialogHeader className="sr-only">
-          <DialogTitle>Buscar en Studio</DialogTitle>
+          <DialogTitle>Buscar en {BRAND_NAME}</DialogTitle>
           <DialogDescription>Acciones, secciones, jugadas, lineups, llamadas, equipos, jugadores y partidas.</DialogDescription>
         </DialogHeader>
         <Input

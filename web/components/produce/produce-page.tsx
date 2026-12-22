@@ -52,6 +52,7 @@ import { ProgressBar } from '@/components/ds/progress-bar';
 import { StageMonitor } from '@/components/ds/stage-monitor';
 import { Surface } from '@/components/ds/surface';
 import { WorkspaceSplitLayout } from '@/components/ds/workspace-split-layout';
+import { CinematicPlanner } from '@/components/produce/cinematic-planner';
 import { FullPovProducer } from '@/components/produce/full-pov-producer';
 import { CapturePreflightBanner } from '@/components/produce/capture-preflight-banner';
 import { LongVideoKindSwitch } from '@/components/produce/long-video-kind-switch';
@@ -71,10 +72,12 @@ export function ProducePage({
   id,
   format,
   query,
+  cinematicPreview = false,
 }: {
   id: string;
   format: ProduceFormat;
   query: ProducePageQuery;
+  cinematicPreview?: boolean;
 }): ReactNode {
   const series = query[PRODUCE_QUERY.series];
   const seriesId = typeof series === 'string' && isSeriesId(series) ? series : null;
@@ -203,8 +206,9 @@ export function ProducePage({
 
   const stage = matchRowStage(match.status);
   const multiPov = povCount > 1;
-  const kind = longVideoKind(povCount, query[PRODUCE_QUERY.video]);
-  const kinds = format === PRODUCE_FORMAT.full && stage === HUB_ROW_STAGE.ready ? longVideoKinds(povCount) : [];
+  const offered = longVideoKinds(povCount, cinematicPreview);
+  const kind = longVideoKind(offered, query[PRODUCE_QUERY.video]);
+  const kinds = format === PRODUCE_FORMAT.full && stage === HUB_ROW_STAGE.ready ? offered : [];
   const chooseKind = (next: typeof kind): void =>
     router.replace(longVideoKindHref({ jobId: id, kind: next, query }), { scroll: false });
 
@@ -265,6 +269,10 @@ export function ProducePage({
         }
       />
     );
+  }
+
+  if (stage === HUB_ROW_STAGE.ready && format === PRODUCE_FORMAT.full && kind === LONG_VIDEO_KIND.cinematic) {
+    return <CinematicPlanner key={id} jobId={id} stepper={stepper} topBanner={pollBanner} />;
   }
 
   if (stage === HUB_ROW_STAGE.ready) {

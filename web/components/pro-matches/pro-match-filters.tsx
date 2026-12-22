@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { Check, ChevronDown, Clock, Layers, ListFilter, Plus, Users } from 'lucide-react';
+import { Check, ChevronDown, Clock, Layers, ListFilter, Users } from 'lucide-react';
 import { PRO_PERIODS, DEFAULT_PRO_QUERY, type ProMatchQuery, type ProMatchesPage, type ProTeamCount } from '@/lib/api/pro-matches';
 import { prettyMapName } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -128,12 +128,11 @@ function periodOptions(days: number): { value: string; label: string }[] {
   return options.some((option) => option.value === String(days)) ? options : [...options, { value: String(days), label: `${days} días` }];
 }
 
-function filtersLabel(active: number): string {
-  if (active === 0) return 'Filtros';
-  return active === 1 ? '1 filtro' : `${active} filtros`;
+function filtersLabel(days: number, hasEvent: boolean): string {
+  const period = PRO_PERIODS.find((entry) => entry.days === days)?.label ?? `${days} días`;
+  return hasEvent ? `${period} · 1 evento` : period;
 }
 
-/** The period and the event, the two filters the catalog has besides team and map. */
 function FiltersMenu({ page, query, onChange }: { page: ProMatchesPage; query: ProMatchQuery; onChange: (patch: Partial<ProMatchQuery>) => void }): ReactNode {
   const active = (query.event !== '' ? 1 : 0) + (query.days !== DEFAULT_PRO_QUERY.days ? 1 : 0);
   const periods = periodOptions(query.days);
@@ -142,8 +141,8 @@ function FiltersMenu({ page, query, onChange }: { page: ProMatchesPage; query: P
     <Popover>
       <PopoverTrigger asChild>
         <button type="button" className={cn(TRIGGER, active > 0 && CHOSEN)}>
-          {active > 0 ? <ListFilter aria-hidden className="text-primary!" /> : <Plus aria-hidden />}
-          {filtersLabel(active)}
+          <ListFilter aria-hidden className={active > 0 ? 'text-primary!' : undefined} />
+          {filtersLabel(query.days, query.event !== '')}
           <ChevronDown aria-hidden />
         </button>
       </PopoverTrigger>

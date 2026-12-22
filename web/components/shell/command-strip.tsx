@@ -30,9 +30,26 @@ const TRAIL = {
 const SERIES_PREFIX = '/series/';
 
 // Full-inset ceiling: own padding, no max-w, opaque and flat (no backdrop-blur).
+const WEB_STATIC_SECTIONS: Readonly<Record<string, { label: string; href: string }>> = {
+  '/importar': { label: 'Importar demos', href: '/importar' },
+  '/equipo': { label: 'Mi espacio', href: '/equipo' },
+  '/cuenta': { label: 'Cuenta', href: '/cuenta' },
+  '/descargar': { label: 'Descargar Studio', href: '/descargar' },
+};
+
+function webStaticSection(pathname: string): { label: string; href: string } | null {
+  for (const [prefix, entry] of Object.entries(WEB_STATIC_SECTIONS)) {
+    if (pathname === prefix || pathname.startsWith(`${prefix}/`)) return entry;
+  }
+  return null;
+}
+
 export function CommandStrip(): ReactElement {
   const pathname = usePathname();
-  const section = editionSectionForPath(pathname, currentEdition());
+  const edition = currentEdition();
+  const section = editionSectionForPath(pathname, edition);
+  const staticSection = section === null && edition === 'web' ? webStaticSection(pathname) : null;
+  const activeSection = section ?? staticSection;
   const routeTitle = useCurrentRouteTitle();
   const trail = routeTitle ?? trailForPath(pathname, section);
   const showTrail = !isToolPage(pathname);
@@ -51,7 +68,7 @@ export function CommandStrip(): ReactElement {
           reads as two levels. */}
       {showTrail ? (
         <nav aria-label="Ruta actual" className="flex min-w-0 items-baseline gap-1.5">
-          {section === null ? (
+          {activeSection === null ? (
             <span className="flex min-w-0 items-baseline gap-1.5 truncate text-body-sm font-semibold text-fg-1">
               <span aria-hidden className="text-slash">
                 /
@@ -60,14 +77,14 @@ export function CommandStrip(): ReactElement {
             </span>
           ) : (
             <Link
-              href={section.href}
+              href={activeSection.href}
               aria-current={trail === null ? 'page' : undefined}
               className="flex min-w-0 items-baseline gap-1.5 truncate rounded-sm text-body-sm font-semibold text-fg-1 underline-offset-4 hover:underline"
             >
               <span aria-hidden className="text-slash">
                 /
               </span>
-              {section.label}
+              {activeSection.label}
             </Link>
           )}
           {trail === null ? null : (
@@ -126,6 +143,7 @@ function trailForPath(pathname: string, section: NavSection | null): string | nu
 
 // Static sub-routes read as screen names, not URL slugs.
 const SEGMENT_LABEL: Readonly<Record<string, string>> = {
+  pro: 'Públicas',
   series: 'Series',
   faceit: 'FACEIT',
   lineups: 'Lineups',

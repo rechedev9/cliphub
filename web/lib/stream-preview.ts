@@ -31,6 +31,24 @@ const STREAMER_BANNER_DEFAULTS: Record<StreamVariant, number> = {
   'streamer-vertical-stack-40-60': 0.374,
   'streamer-vertical-stack': 520 / 1920,
   'streamer-fullframe-nocam': 0.2,
+  'streamer-landscape-16x9': 0.94,
+};
+
+export const STREAM_PREVIEW_LAYOUTS: Record<StreamVariant, { face?: FrameSize; gameplay: FrameSize }> = {
+  'streamer-vertical-stack-40-60': {
+    face: { width: 1080, height: 768 },
+    gameplay: { width: 1080, height: 1152 },
+  },
+  'streamer-vertical-stack': {
+    face: { width: 1080, height: 520 },
+    gameplay: { width: 1080, height: 1400 },
+  },
+  'streamer-fullframe-nocam': {
+    gameplay: { width: 1080, height: 1920 },
+  },
+  'streamer-landscape-16x9': {
+    gameplay: { width: 1920, height: 1080 },
+  },
 };
 
 export function clampStreamerBannerPosition(position: number): number {

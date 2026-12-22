@@ -152,7 +152,7 @@ function markerGroups({ geometry, projection, spots }: { geometry: TacticalGeome
 }
 
 function SpotMarker({ spot, at, onSpot }: { spot: RadarSpot; at: CSSProperties; onSpot?: (id: string) => void }): ReactNode {
-  const size = Math.round(24 + 12 * Math.sqrt(spot.weight));
+  const size = Math.round(28 + 10 * Math.sqrt(spot.weight));
   return (
     <button
       type="button"
@@ -160,16 +160,16 @@ function SpotMarker({ spot, at, onSpot }: { spot: RadarSpot; at: CSSProperties; 
       aria-pressed={spot.state === 'active'}
       onClick={() => onSpot?.(spot.id)}
       className={cn(
-        'group absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 bg-surface-0 outline-none',
+        'group absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 bg-surface-0 shadow-md outline-none',
         'transition-[opacity,transform] hover:z-20 hover:scale-110 focus-visible:z-20 focus-visible:ring-[3px] focus-visible:ring-ring/60',
         spot.state === 'active' && 'z-10 scale-110 ring-[3px] ring-fg-1',
         spot.state === 'dim' && 'opacity-45 hover:opacity-100',
       )}
       style={{ ...at, width: size, height: size, borderColor: kindColor(spot.kind), color: kindColor(spot.kind) }}
     >
-      <EquipmentIcon name={grenadeIcon(spot.kind)} height={Math.round(size * 0.5)} />
+      <EquipmentIcon name={grenadeIcon(spot.kind)} height={Math.round(size * 0.44)} className="pointer-events-none shrink-0" />
       {spot.lineups > 1 ? (
-        <span className="absolute -right-2 -bottom-1.5 min-w-5 rounded-full bg-fg-1 px-1 text-center text-meta leading-4 font-semibold text-surface-0 tabular-nums">
+        <span className="absolute -right-2 -bottom-2 min-w-5 rounded-full bg-fg-1 px-1 text-center text-[11px] leading-4 font-semibold text-surface-0 ring-2 ring-surface-0 tabular-nums">
           {spot.lineups}
         </span>
       ) : null}

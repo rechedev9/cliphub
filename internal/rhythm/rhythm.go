@@ -55,6 +55,7 @@ type Analysis struct {
 	StrongOnsets        []Onset       `json:"strong_onsets,omitempty"`
 	SegmentSync         []SegmentSync `json:"segment_sync,omitempty"`
 	Warnings            []string      `json:"warnings,omitempty"`
+	Grid                Grid          `json:"-"`
 }
 
 type Onset struct {
@@ -267,6 +268,7 @@ func AnalyzeSamples(samples []float64, sampleRate int, cfg samplesConfig) Analys
 		KillOffsetSeconds: roundMillis(killOffset),
 		BeatTimesSeconds:  beats,
 		StrongOnsets:      onsets,
+		Grid:              fitGrid(gridInput{envelope: envelope, sampleRate: sampleRate, hop: hop, lag: lag, maxBPM: maxBPM, maxBeats: maxBeats, duration: duration}),
 	}
 }
 

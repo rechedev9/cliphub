@@ -1,12 +1,31 @@
 'use client';
 
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type ComponentProps, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { cm, isDone, safeNext } from '@/lib/clipmind/client';
+
+function PasswordInput(props: Omit<ComponentProps<typeof Input>, 'type'>): ReactNode {
+  const [visible, setVisible] = useState(false);
+  return (
+    <div className="relative">
+      <Input {...props} type={visible ? 'text' : 'password'} className="pr-10" />
+      <button
+        type="button"
+        aria-label={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+        aria-pressed={visible}
+        onClick={() => setVisible((prev) => !prev)}
+        className="absolute top-1/2 right-2 inline-grid size-7 -translate-y-1/2 place-items-center rounded-sm text-fg-3 transition-colors hover:text-fg-1 focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        {visible ? <EyeOff aria-hidden className="size-4" /> : <Eye aria-hidden className="size-4" />}
+      </button>
+    </div>
+  );
+}
 
 interface FormShellProps {
   title: string;
@@ -87,7 +106,7 @@ export function LoginForm(): ReactNode {
         </Field>
         <Field label="Contraseña" required hint={<Link href="/recuperar" className={link}>He olvidado mi contraseña</Link>}>
           {(control) => (
-            <Input {...control} type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+            <PasswordInput {...control} autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
           )}
         </Field>
         <FormError message={error} />
@@ -161,7 +180,7 @@ export function SignupForm(): ReactNode {
         </Field>
         <Field label="Contraseña" required hint="Al menos 8 caracteres.">
           {(control) => (
-            <Input {...control} type="password" autoComplete="new-password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} required />
+            <PasswordInput {...control} autoComplete="new-password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} required />
           )}
         </Field>
         <FormError message={error} />
@@ -238,7 +257,7 @@ export function ResetForm(): ReactNode {
       <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
         <Field label="Contraseña nueva" required hint="Al menos 8 caracteres.">
           {(control) => (
-            <Input {...control} type="password" autoComplete="new-password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} required />
+            <PasswordInput {...control} autoComplete="new-password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} required />
           )}
         </Field>
         <FormError message={error} />
@@ -291,7 +310,7 @@ export function ConfirmView(): ReactNode {
       <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
         <Field label="Contraseña" required>
           {(control) => (
-            <Input {...control} type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+            <PasswordInput {...control} autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
           )}
         </Field>
         <FormError message={error} />

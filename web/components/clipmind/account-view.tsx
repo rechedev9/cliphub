@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import { Check, Copy } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -10,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { LoadingText } from '@/components/ui/loading-text';
 import { FormError } from '@/components/clipmind/auth-forms';
 import { CmLoadError } from '@/components/clipmind/cm-load-error';
+import { writeClipboardText } from '@/lib/clipboard-write';
 import {
   accountLabel,
   cm,
@@ -43,7 +45,20 @@ export function AccountView(): ReactNode {
   const [pending, setPending] = useState<{ action: Action; id?: string } | null>(null);
   const [keyName, setKeyName] = useState('');
   const [secret, setSecret] = useState<string | undefined>();
+  const [copiedUrl, setCopiedUrl] = useState(false);
   const mcpUrl = typeof window === 'undefined' ? '' : `${window.location.origin}/mcp`;
+
+  function copyMcpUrl(): void {
+    if (mcpUrl === '') return;
+    void writeClipboardText(mcpUrl).then(
+      () => {
+        setCopiedUrl(true);
+        toast.success('URL MCP copiada.');
+        window.setTimeout(() => setCopiedUrl(false), 2000);
+      },
+      () => toast.error('No se pudo copiar la URL.'),
+    );
+  }
 
   const load = useCallback(async (): Promise<void> => {
     const [me, sessions, keys] = await Promise.all([
@@ -147,8 +162,15 @@ export function AccountView(): ReactNode {
       <div className={section}>
         <h2 className="text-body-lg font-semibold text-fg-1">Asistentes</h2>
         <p className="text-body-sm text-fg-2">
-          Una clave deja que un asistente como Claude lea y edite el espacio en uso. Añade este servidor MCP en su configuración: <code className="text-fg-1">{mcpUrl}</code> con la clave como Bearer.
+          Una clave deja que un asistente como Claude lea y edite el espacio en uso. Añade este servidor MCP en su configuración con la clave como Bearer:
         </p>
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-surface-1 px-3 py-2">
+          <code className="min-w-0 flex-1 truncate text-body-sm text-fg-1">{mcpUrl || '/mcp'}</code>
+          <Button type="button" size="xs" variant="outline" onClick={copyMcpUrl} disabled={mcpUrl === ''}>
+            {copiedUrl ? <Check aria-hidden /> : <Copy aria-hidden />}
+            {copiedUrl ? 'Copiada' : 'Copiar URL'}
+          </Button>
+        </div>
         {secret === undefined ? null : (
           <div role="status" className="flex flex-col gap-1 rounded-md border border-primary p-3">
             <p className="text-body-sm text-fg-1">Copia la clave ahora; no volverá a mostrarse.</p>
@@ -159,7 +181,7 @@ export function AccountView(): ReactNode {
           <Field label="Nombre de la clave" className="max-w-xs">
             {(control) => <Input {...control} value={keyName} maxLength={80} placeholder="Claude" onChange={(event) => setKeyName(event.target.value)} required />}
           </Field>
-          <Button type="submit" variant="outline" disabled={busy} loading={isPending('create-key')}>
+          <Button type="submit" variant="outline" disabled={busy || keyName.trim() === ''} loading={isPending('create-key')}>
             Crear clave
           </Button>
         </form>

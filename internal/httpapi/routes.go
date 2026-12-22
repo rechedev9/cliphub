@@ -125,6 +125,7 @@ func Routes(h *Handlers) chi.Router {
 	r.Post("/api/jobs/{id}/generate", h.StartGenerate)
 	r.Get("/api/jobs/{id}/shorts-batch", h.GetShortsBatch)
 	r.Get("/api/jobs/{id}/auto-pov", h.GetAutoPOV)
+	r.Get("/api/jobs/{id}/cinematic/plan", h.GetCinematicPlan)
 	r.Get("/api/jobs/{id}/subtitles", h.GetJobSubtitles)
 	r.Get("/api/jobs/{id}/subtitle-review", h.GetJobSubtitleReview)
 	r.Post("/api/jobs/{id}/compose", h.StartComposition)
