@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -58,6 +59,9 @@ func runTranscriptReference(args []string, stdout, stderr io.Writer) int {
 	err := fs.Parse(args)
 	if err == nil && fs.NArg() != 0 {
 		err = fmt.Errorf("unexpected positional arg %q", fs.Arg(0))
+	}
+	if found, lookErr := exec.LookPath(run.reader.CLI); lookErr == nil {
+		run.reader.CLI = found
 	}
 	for _, required := range []struct {
 		flag string
@@ -132,11 +136,12 @@ func (r referenceRun) write(ctx context.Context) error {
 			fmt.Fprintf(r.log, "%s\tskipped: it has no analysis to build its vocabulary from\n", m.ID)
 			continue
 		}
-		tracks, err := r.readTracks(ctx, filepath.Join(filepath.Dir(r.library), "voice", "demo", m.DemoID.String()))
-		if errors.Is(err, os.ErrNotExist) {
+		dir := filepath.Join(filepath.Dir(r.library), "voice", "demo", m.DemoID.String())
+		if _, err := os.Stat(filepath.Join(dir, "demo-voice.json")); errors.Is(err, os.ErrNotExist) {
 			fmt.Fprintf(r.log, "%s\tskipped: its voices are not on this PC\n", m.ID)
 			continue
 		}
+		tracks, err := r.readTracks(ctx, dir)
 		if err != nil {
 			return fmt.Errorf("match %s: %w", m.ID, err)
 		}
@@ -145,6 +150,11 @@ func (r referenceRun) write(ctx context.Context) error {
 			return err
 		}
 		fmt.Fprintf(r.log, "%s\t%s\t%d tracks\n", m.ID, demoTranscriptName(m), len(tracks))
+	}
+	for _, id := range r.only {
+		if !slices.ContainsFunc(ref.Matches, func(m referenceMatch) bool { return m.ID == id }) {
+			return fmt.Errorf("match %s is not in %s: it was skipped", id, r.out)
+		}
 	}
 	if len(ref.Matches) == 0 {
 		return errors.New("no demo of this library has a finished transcript, its analysis and its voices on this PC")

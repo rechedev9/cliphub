@@ -108,6 +108,24 @@ func TestTranscriptReferenceSkipsADemoItCouldNotMeasureLater(t *testing.T) {
 	}
 }
 
+func TestTranscriptReferenceShowsWhyTheModelDidNotRun(t *testing.T) {
+	path, m := uncorrectedLibrary(t)
+	voices := filepath.Join(filepath.Dir(path), "voice", "demo", m.DemoID.String())
+	if err := os.MkdirAll(voices, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(voices, "demo-voice.json"), []byte(`{"tracks":[{"steamid64":"1","file":"1.ogg"}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr strings.Builder
+	missing := filepath.Join(t.TempDir(), "no-ffmpeg")
+	args := []string{"zv", "transcript", "reference", "--library", path, "--whisper", "whisper-cli", "--model", "large.bin", "--ffmpeg", missing, "--out", filepath.Join(t.TempDir(), "reference.json")}
+	code := Run(args, &stdout, &stderr, strings.NewReader(""), nil)
+	if code != exitUnexpected || strings.Contains(stdout.String(), "skipped") || !strings.Contains(stderr.String(), "no-ffmpeg") {
+		t.Fatalf("code = %d, stdout = %q, stderr = %q; want the missing program named", code, stdout.String(), stderr.String())
+	}
+}
+
 func TestTranscriptReferenceRefusesToMixTwoModels(t *testing.T) {
 	path, _ := uncorrectedLibrary(t)
 	out := filepath.Join(t.TempDir(), "reference.json")

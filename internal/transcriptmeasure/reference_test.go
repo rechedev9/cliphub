@@ -30,14 +30,35 @@ func TestAgainstReferenceMeasuresEachWindowAsOneFrase(t *testing.T) {
 }
 
 func TestJudgeCountsNoFixWhenTheReferenceHeardSomethingElse(t *testing.T) {
-	got := Judge([]Frase{
-		{Heard: "flesh now", Vocab: "flash now", Text: "Flash now"},
-		{Heard: "flesh out", Vocab: "flash out", Text: "flesh out"},
-		{Heard: "flesh it", Vocab: "flash it", Text: "fresh it"},
-		{Heard: "same", Vocab: "same", Text: "other"},
-	})
-	want := Verdict{Change: vocab.Change{Heard: "flesh", Written: "flash"}, Times: 3, Fixed: 1, Broken: 1}
-	if len(got) != 1 || got[0] != want {
+	var frases []Frase
+	for _, said := range [][3]string{
+		{"flesh now", "flash now", "Flash now"},
+		{"flesh out", "flash out", "flesh out"},
+		{"flesh it", "flash it", "fresh it"},
+		{"flash first then flesh", "flash first then flash", "flash first then fresh"},
+		{"same", "same", "other"},
+	} {
+		got, _ := AgainstReference(Track{
+			Windows: []Window{{EndMS: 1000, Text: said[2]}},
+			Frases:  []Frase{{Heard: said[0], Vocab: said[1], EndMS: 1000}},
+		})
+		frases = append(frases, got...)
+	}
+	want := Verdict{Change: vocab.Change{Heard: "flesh", Written: "flash"}, Times: 4, Fixed: 1, Broken: 1}
+	if got := Judge(frases); len(got) != 1 || got[0] != want {
 		t.Fatalf("Judge = %+v, want %+v", got, want)
+	}
+}
+
+func TestJudgeKeepsTheChangesOfTwoFrasesApart(t *testing.T) {
+	frases, _ := AgainstReference(Track{
+		Windows: []Window{{EndMS: 2000, Text: "amain flash"}},
+		Frases: []Frase{
+			{Heard: "a main", Vocab: "amain", EndMS: 1000},
+			{Heard: "flesh", Vocab: "flash", StartMS: 1000, EndMS: 2000},
+		},
+	})
+	if got := Judge(frases); len(got) != 2 {
+		t.Fatalf("Judge = %+v; want one change for each frase", got)
 	}
 }
