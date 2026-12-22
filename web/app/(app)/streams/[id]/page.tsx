@@ -8,13 +8,12 @@ import { AlertTriangle, Film } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   streamsApi,
-  STREAM_VARIANTS,
   type StreamEditPlan,
   type StreamJob,
   type StreamRenderState,
   type StreamVariant,
 } from '@/lib/api/streams';
-import { clipEditIssue, streamRangesIssue } from '@/lib/clip-edit';
+import { streamCreateProblem } from '@/lib/streams/create';
 import {
   claimStreamFirstOpen,
   loadStreamDraft,
@@ -24,10 +23,8 @@ import {
   streamEditPlanFingerprint,
 } from '@/lib/stream-draft';
 import { isCurrentStreamEditorLoad, nextStreamEditorLoad, type StreamEditorLoad } from '@/lib/stream-editor-load';
-import { streamRenderCanRetry } from '@/lib/stream-recovery';
 import { shouldAutosaveStreamPlan, type AckedStreamPlanFingerprint } from '@/lib/streams/autosave';
 import {
-  STREAMER_NICK_RE,
   STREAM_OFFLINE_MESSAGE,
   errorMessage,
   fitPlanToSourceDuration,
@@ -37,7 +34,6 @@ import {
   withFullSourceMoment,
   type StreamFailureKind,
 } from '@/lib/streams/plan';
-import { affiliateFamilyLabel, isAffiliateStyle, stylesForFamily } from '@/lib/api/types';
 import { STUDIO_POLL_INTERVALS } from '@/lib/studio-query/activity';
 import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import { useSaveStreamEditPlanMutation, useStartStreamRenderMutation } from '@/lib/studio-query/use-streams';
@@ -58,6 +54,9 @@ import { WorkspaceStepper } from '@/components/produce/workspace-stepper';
 import { StreamEditor } from '@/components/streams/stream-editor';
 import type { StreamAutosaveState } from '@/components/streams/stream-steps-rail';
 import { StreamFinding } from '@/components/streams/stream-finding';
+import { StreamCreating } from '@/components/streams/stream-creating';
+import { StreamReady } from '@/components/streams/stream-ready';
+import { StreamFailed } from '@/components/streams/stream-failed';
 import { useFirstPlaySearch } from '@/components/streams/use-first-play-search';
 
 type Stage = 'loading' | 'acquiring' | 'editing' | 'rendering' | 'rendered' | 'failed' | 'missing' | 'error';
@@ -73,9 +72,7 @@ type RenderPollTarget = {
 
 const AUTOSAVE_FAIL_MESSAGE =
   'No se pudieron guardar los cambios. Siguen a salvo en este PC y se reintentará con tu próximo cambio.';
-const RENDER_RETRY_PUBLISHED_MESSAGE =
-  'La nueva exportación falló. La última versión sigue disponible; revisa los cambios y vuelve a exportar.';
-const RENDER_RETRY_SUPERSEDED_MESSAGE = 'El proyecto cambió antes de terminar la exportación. Revísalo y vuelve a exportar.';
+const NOTHING_CREATED_MESSAGE = 'No se generó ningún vídeo.';
 
 export default function StreamEditorPage({ params }: { params: Promise<{ id: string }> }): ReactNode {
   const { id } = use(params);
@@ -99,6 +96,7 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
   const [failure, setFailure] = useState<StreamFailure | null>(null);
   const [saving, setSaving] = useState(false);
   const [startByHand, setStartByHand] = useState(false);
+  const [onCamera, setOnCamera] = useState(false);
   const [autosave, setAutosave] = useState<StreamAutosaveState>('saved');
 
   const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -212,12 +210,20 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
     setError(null);
     setJob(candidate);
     if (candidate.status === 'failed') {
-      setPlan(null);
-      setFailure({ kind: streamFailureKind(candidate), reason: candidate.failure_reason?.trim() || null });
-      setStage('failed');
+      const kind = streamFailureKind(candidate);
+      setFailure({ kind, reason: candidate.failure_reason?.trim() || null });
+      if (kind !== 'render') {
+        setPlan(null);
+        setStage('failed');
+        return;
+      }
+      void loadEditor(candidate).then((loadedPlan) => {
+        if (loadedPlan !== null) setStage('failed');
+      });
       return;
     }
-    const resumesRender = candidate.status === 'rendering' || candidate.status === 'rendered';
+    const outdated = candidate.rendered_outputs?.some((output) => output.stale) === true;
+    const resumesRender = candidate.status === 'rendering' || (candidate.status === 'rendered' && !outdated);
     void loadEditor(candidate, resumesRender ? 'rendering' : 'editing').then((loadedPlan) => {
       if (!resumesRender || loadedPlan === null) return;
       handledRenderOutcomeRef.current = '';
@@ -277,20 +283,16 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
           ]);
         })
         .catch(() => undefined);
+      if ((state.videos?.length ?? 0) === 0) {
+        setFailure({ kind: 'render', reason: NOTHING_CREATED_MESSAGE });
+        setStage('failed');
+        return;
+      }
       setRenderedPlan(target.attemptedPlan);
       setStage('rendered');
       if (target.announce) {
         const videoCount = state.videos?.length ?? 0;
-        if (videoCount > 0) {
-          toast.success(videoCount === 1 ? '1 Short listo' : `${videoCount} Shorts listos`, {
-            position: 'top-right',
-          });
-        } else {
-          toast.error('No se generó ningún vídeo', {
-            position: 'top-right',
-            description: 'Vuelve a exportar para intentarlo de nuevo.',
-          });
-        }
+        toast.success(videoCount === 1 ? '1 Short listo' : `${videoCount} Shorts listos`, { position: 'top-right' });
       }
       return;
     }
@@ -298,50 +300,23 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
     if (state.status === 'failed' && handledRenderOutcomeRef.current !== outcomeKey) {
       handledRenderOutcomeRef.current = outcomeKey;
       setRenderPollTarget(null);
-      if (streamRenderCanRetry(state)) {
-        setStage('editing');
-        setError(state.published ? RENDER_RETRY_PUBLISHED_MESSAGE : RENDER_RETRY_SUPERSEDED_MESSAGE);
-        return;
-      }
-      setStage('failed');
       setFailure({ kind: 'render', reason: state.error?.trim() || null });
+      setStage('failed');
+      void streamsApi
+        .getJob(renderPollTarget.jobId)
+        .then((refreshedJob) => {
+          if (refreshedJob !== null) setJob(refreshedJob);
+        })
+        .catch(() => undefined);
     }
   }, [renderPollTarget, renderQuery.data, renderQuery.error, queryClient, fail]);
 
   const createShorts = useCallback(async () => {
     if (!job || !plan) return;
     const fittedPlan = fitPlanToSourceDuration(plan, job.probe?.duration_seconds ?? 0);
-    const rangeIssue = streamRangesIssue(fittedPlan.clips, job.probe?.duration_seconds ?? 0);
-    if (rangeIssue !== null) {
-      setError(rangeIssue);
-      return;
-    }
-    const needsFaceCrop =
-      STREAM_VARIANTS.find((variant) => variant.value === fittedPlan.variant)?.needsFaceCrop ?? false;
-    if (needsFaceCrop && fittedPlan.face_crop_reviewed !== true) {
-      setError('Toca tu cara antes de exportar.');
-      return;
-    }
-    if (!STREAMER_NICK_RE.test(fittedPlan.streamer_banner?.nick?.trim() ?? '')) {
-      setError('El nick debe tener hasta 25 letras, números o guiones bajos.');
-      return;
-    }
-    const keyDropFamily = fittedPlan.keydrop_banner?.family?.trim() ?? '';
-    const keyDropStyle = fittedPlan.keydrop_banner?.style?.trim() ?? '';
-    if (keyDropStyle && !isAffiliateStyle(keyDropFamily, keyDropStyle)) {
-      const names = stylesForFamily(keyDropFamily).map((entry) => entry.label).join(', ');
-      const familyName = affiliateFamilyLabel(keyDropFamily, keyDropStyle) || 'afiliado';
-      setError(`Elige un estilo ${familyName} válido (${names}).`);
-      return;
-    }
-    const keyDropCode = fittedPlan.keydrop_banner?.code?.trim() ?? '';
-    if (keyDropCode !== '' && !/^[A-Za-z0-9][A-Za-z0-9_-]{0,15}$/.test(keyDropCode)) {
-      setError('El código de afiliado debe tener entre 1 y 16 letras, números, guiones o guiones bajos.');
-      return;
-    }
-    const editIssue = clipEditIssue(fittedPlan.clips);
-    if (editIssue !== null) {
-      setError(editIssue);
+    const problem = streamCreateProblem({ plan: fittedPlan, sourceDuration: job.probe?.duration_seconds ?? 0 });
+    if (problem !== null) {
+      setError(problem.message);
       return;
     }
     setError(null);
@@ -365,9 +340,10 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
       setPlan(saved);
       setAutosave('saved');
       if (!saved.updated_at) {
-        setError('No se pudieron verificar los cambios guardados. Vuelve a exportar.');
+        setError('No se pudieron verificar los cambios guardados. Vuelve a crear.');
         return;
       }
+      setOnCamera(false);
       setStage('rendering');
       setRenderState((previous) => {
         priorRenderState = previous;
@@ -389,16 +365,16 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
         announce: true,
       });
     } catch (err) {
-      setStage('editing');
+      setStage((current) => (current === 'rendering' ? 'editing' : current));
       if (appliedOptimisticRenderState) setRenderState(priorRenderState);
-      setError(errorMessage(err, 'No se pudo iniciar la exportación.'));
+      setError(errorMessage(err, 'No se pudo empezar a crear el vídeo.'));
     } finally {
       setSaving(false);
     }
   }, [job, plan, savePlanMutation, startRenderMutation]);
 
   useEffect(() => {
-    if (!job || !plan || (stage !== 'editing' && stage !== 'rendered')) return;
+    if (!job || !plan || (stage !== 'editing' && stage !== 'rendered' && stage !== 'failed')) return;
     const revision = ++draftRevision.current;
     const submittedRevision = { editorSessionId: draftSessionId.current, revision };
     const requestedLoad = editorLoad.current;
@@ -462,13 +438,12 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
 
   const goBack = useCallback(() => router.push(STREAMS_HREF), [router]);
 
-  const reopenFailedRender = useCallback(() => {
-    if (!job) return;
+  const editAfterFailure = useCallback(() => {
     setFailure(null);
     setRenderState(null);
-    if (plan !== null) setStage('editing');
-    else void loadEditor(job, 'editing');
-  }, [job, plan, loadEditor]);
+    setError(null);
+    setStage('editing');
+  }, []);
 
   if (stage === 'loading') {
     return (
@@ -570,8 +545,20 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
     );
   }
 
+  if (stage === 'failed' && failure?.kind === 'render' && job && plan) {
+    return (
+      <StreamFailed
+        job={job}
+        reason={failure.reason}
+        error={error}
+        retrying={saving}
+        onRetry={() => void createShorts()}
+        onEdit={editAfterFailure}
+      />
+    );
+  }
+
   if (stage === 'failed') {
-    const renderFailed = failure?.kind === 'render';
     return (
       <WorkspaceSplitLayout
         stepper={<WorkspaceStepper flow={CREATE_FLOW.stream} step={1} backHref={STREAMS_HREF} backLabel="Tus proyectos" />}
@@ -581,40 +568,17 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
           </StageMonitor>
         }
         inspector={
-          <div role="alert" className="flex flex-col gap-4">
+          <div role="alert">
             <EmptyState
               icon={<AlertTriangle className="size-6 text-(--sp-danger)" />}
-              title={renderFailed ? 'No se pudieron crear los Shorts' : 'No se pudo traer el vídeo'}
-              description={
-                renderFailed
-                  ? 'La exportación falló y no se creó ningún Short. Tu proyecto sigue intacto: vuelve al editor y exporta de nuevo.'
-                  : (failure?.reason ?? 'No se pudo obtener el vídeo de origen. Revisa el enlace y vuelve a importarlo.')
-              }
+              title="No se pudo traer el vídeo"
+              description={failure?.reason ?? 'No se pudo obtener el vídeo de origen. Revisa el enlace y vuelve a importarlo.'}
               action={
-                renderFailed ? (
-                  <Button type="button" variant="primary" onClick={reopenFailedRender}>
-                    Volver al editor
-                  </Button>
-                ) : (
-                  <Button type="button" variant="primary" onClick={goBack}>
-                    Importar otro vídeo
-                  </Button>
-                )
-              }
-              secondaryAction={
-                renderFailed ? (
-                  <Button type="button" variant="secondary" onClick={goBack}>
-                    Tus proyectos
-                  </Button>
-                ) : undefined
+                <Button type="button" variant="primary" onClick={goBack}>
+                  Importar otro vídeo
+                </Button>
               }
             />
-            {renderFailed && failure?.reason ? (
-              <details className="rounded-[var(--sp-radius-control)] border border-(--sp-hairline) bg-(--sp-surface-card) p-3 text-xs text-(--sp-ink-3)">
-                <summary className="cursor-pointer select-none font-medium text-(--sp-ink-2)">Detalle técnico</summary>
-                <p className="mt-2 max-h-48 overflow-y-auto break-words font-mono">{failure.reason}</p>
-              </details>
-            ) : null}
           </div>
         }
       />
@@ -623,18 +587,30 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
 
   if (!job || !plan) return null;
 
+  if (stage === 'rendering') {
+    if (renderState === null && job.status === 'rendered') {
+      return <p role="status" className="py-16 text-center text-sm text-(--sp-ink-2)">Cargando tus vídeos…</p>;
+    }
+    return <StreamCreating jobId={job.id} plan={plan} renderState={renderState} />;
+  }
+
+  if (stage === 'rendered' && !onCamera && renderedPlan && renderState) {
+    return <StreamReady job={job} renderedPlan={renderedPlan} renderState={renderState} onEdit={() => setOnCamera(true)} />;
+  }
+
   return (
     <StreamEditor
       job={job}
       plan={plan}
       onPlanChange={setPlan}
-      stage={stage}
+      stage={stage === 'rendered' ? 'rendered' : 'editing'}
       renderState={renderState}
       renderedPlan={renderedPlan}
       error={error}
       saving={saving}
       autosave={autosave}
       onCreate={() => void createShorts()}
+      onShowReady={() => setOnCamera(false)}
       onBack={goBack}
       startByHand={startByHand}
     />

@@ -10,22 +10,22 @@ export function StreamFooter({
   summary,
   ctaLabel,
   ctaDisabled,
-  rendering,
+  busy,
+  problem,
   onCreate,
   onBack,
   backLabel,
-  action,
 }: {
   error: string | null;
   countLabel: string;
   summary: string;
   ctaLabel: string;
   ctaDisabled: boolean;
-  rendering: boolean;
+  busy: boolean;
+  problem: { message: string; action: string; onFix: () => void } | null;
   onCreate: () => void;
   onBack: () => void;
   backLabel: string;
-  action?: ReactNode;
 }): ReactNode {
   return (
     <div className="flex flex-col gap-3">
@@ -39,16 +39,22 @@ export function StreamFooter({
         <p className="text-sm font-semibold text-(--sp-ink-1)">{countLabel}</p>
         {summary ? <p className="text-xs text-(--sp-ink-3)">{summary}</p> : null}
       </div>
+      {problem ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p role="status" className="min-w-0 flex-1 text-xs text-(--sp-warning)">{problem.message}</p>
+          <Button type="button" variant="secondary" size="sm" onClick={problem.onFix}>
+            {problem.action}
+          </Button>
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="secondary" onClick={onBack}>
           {backLabel}
         </Button>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          {action ?? (
-            <Button type="button" variant="primary" onClick={onCreate} disabled={ctaDisabled} loading={rendering}>
-              {ctaLabel}
-            </Button>
-          )}
+          <Button type="button" variant="primary" onClick={onCreate} disabled={ctaDisabled} loading={busy}>
+            {ctaLabel}
+          </Button>
         </div>
       </div>
     </div>
