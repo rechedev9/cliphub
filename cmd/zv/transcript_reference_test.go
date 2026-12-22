@@ -95,6 +95,19 @@ func TestTranscriptReferenceSaysWhenNoDemoHasItsVoices(t *testing.T) {
 	}
 }
 
+func TestTranscriptReferenceSkipsADemoItCouldNotMeasureLater(t *testing.T) {
+	path, m := uncorrectedLibrary(t)
+	if err := os.Remove(filepath.Join(filepath.Dir(path), filepath.FromSlash(artifacts.LibraryTacticalIndexKey(m.DemoID)))); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr strings.Builder
+	args := []string{"zv", "transcript", "reference", "--library", path, "--whisper", "whisper-cli", "--model", "large.bin", "--out", filepath.Join(t.TempDir(), "reference.json")}
+	Run(args, &stdout, &stderr, strings.NewReader(""), nil)
+	if !strings.Contains(stdout.String(), m.ID.String()+"\tskipped: it has no analysis") {
+		t.Fatalf("stdout = %q; want the demo skipped before the model runs", stdout.String())
+	}
+}
+
 func TestTranscriptReferenceRefusesToMixTwoModels(t *testing.T) {
 	path, _ := uncorrectedLibrary(t)
 	out := filepath.Join(t.TempDir(), "reference.json")

@@ -105,6 +105,11 @@ func (r referenceRun) write(ctx context.Context) error {
 		return err
 	}
 	defer repos.Close()
+	files, err := storage.NewLocal(filepath.Dir(r.library))
+	if err != nil {
+		return err
+	}
+	lib := demoLibrary{repo: repos.Library, files: files}
 	ready, err := repos.Library.ListDemoVoices(ctx, []string{library.TranscriptReady})
 	if err != nil {
 		return err
@@ -123,6 +128,10 @@ func (r referenceRun) write(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		if _, ok := lib.vocabulary(ctx, m); !ok {
+			fmt.Fprintf(r.log, "%s\tskipped: it has no analysis to build its vocabulary from\n", m.ID)
+			continue
+		}
 		tracks, err := r.readTracks(ctx, filepath.Join(filepath.Dir(r.library), "voice", "demo", m.DemoID.String()))
 		if errors.Is(err, os.ErrNotExist) {
 			fmt.Fprintf(r.log, "%s\tskipped: its voices are not on this PC\n", m.ID)
@@ -138,7 +147,7 @@ func (r referenceRun) write(ctx context.Context) error {
 		fmt.Fprintf(r.log, "%s\t%s\t%d tracks\n", m.ID, demoTranscriptName(m), len(tracks))
 	}
 	if len(ref.Matches) == 0 {
-		return errors.New("no demo of this library has a finished transcript and its voices on this PC")
+		return errors.New("no demo of this library has a finished transcript, its analysis and its voices on this PC")
 	}
 	return nil
 }
