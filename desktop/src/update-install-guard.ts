@@ -17,8 +17,8 @@ export const defaultInstallGuardFiles: InstallGuardFiles = {
 
 export function installLockFiles(isPackaged: boolean, execPath: string): string[] {
   if (!isPackaged) return [];
-  const installDirectory = path.dirname(execPath);
-  return [`${installDirectory}.${INSTALL_LOCK_NAME}`, path.join(installDirectory, INSTALL_LOCK_NAME)];
+  const installDirectory = path.win32.dirname(execPath);
+  return [`${installDirectory}.${INSTALL_LOCK_NAME}`, path.win32.join(installDirectory, INSTALL_LOCK_NAME)];
 }
 
 export function installerCopyingFiles(

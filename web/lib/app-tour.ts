@@ -170,8 +170,8 @@ export const TOUR_CHAPTERS: readonly TourChapter[] = [
         text: 'Los cortes caen al ritmo del beat. También puedes crearlo sin música.',
       },
       {
-        term: 'Textos y gráficos',
-        text: 'Efecto de kill, transiciones, título automático, contador de kills, texto de apertura y cierre, y portada.',
+        term: 'Personalizar',
+        text: 'Todas las opciones en un panel: jugadas, un Short o un lote, música, efectos, textos, cartas, portada, marca y subtítulos.',
       },
     ],
     link: { href: SHORTS_HREF, label: 'Ir a Short' },

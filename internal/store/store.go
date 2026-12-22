@@ -43,6 +43,7 @@ type StreamJobRepository interface {
 	SetSourceProbe(ctx context.Context, id uuid.UUID, probe streamclips.SourceProbe, sha256 string) error
 	ListByStatus(ctx context.Context, status streamclips.Status) ([]streamclips.Job, error)
 	Delete(ctx context.Context, id uuid.UUID) error
+	StreamVoiceRepository
 }
 
 type EditorAssetRepository interface {
