@@ -75,6 +75,28 @@ function findCreation({ tool_name: tool, tool_input: input, cwd }) {
   return undefined;
 }
 
+function isCleanCatchUp(git, commit, ours, theirs) {
+  try {
+    git("merge-base", "--is-ancestor", theirs, "origin/main");
+    if (git("merge-tree", "--write-tree", ours, theirs) !== git("rev-parse", `${commit}^{tree}`)) return false;
+    const base = git("merge-base", ours, theirs);
+    const changed = (side) => git("diff", "--name-only", "--no-renames", base, side).split("\n").filter(Boolean);
+    const own = new Set(changed(ours));
+    return !changed(theirs).some((file) => own.has(file));
+  } catch {
+    return false;
+  }
+}
+
+function sameChange(git, commit) {
+  const commits = [commit];
+  for (;;) {
+    const [current, ours, theirs, extra] = git("rev-list", "--parents", "-n", "1", commits.at(-1)).split(" ");
+    if (!theirs || extra || !isCleanCatchUp(git, current, ours, theirs)) return commits;
+    commits.push(ours);
+  }
+}
+
 function problems({ dir, head, changesHistory }) {
   if (changesHistory) return ["The same command changes commits. Run that first, then open the pull request on its own."];
   const git = (...args) => execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
@@ -87,10 +109,8 @@ function problems({ dir, head, changesHistory }) {
   };
   const ref = head?.split(":").at(-1) || "HEAD";
   let commit;
-  let tree;
   try {
     commit = git("rev-parse", "--verify", `${ref}^{commit}`);
-    tree = git("rev-parse", "--verify", `${ref}^{tree}`);
   } catch {
     return [`Cannot read ${ref} in ${dir}. Run cd into the checkout of the branch in its own call, then open the pull request.`];
   }
@@ -100,10 +120,12 @@ function problems({ dir, head, changesHistory }) {
     const remote = git("rev-parse", "--verify", `refs/remotes/origin/${branch}`);
     if (git("rev-list", "--count", `${commit}..${remote}`) !== "0") found.push(`origin/${branch} has commits that ${ref} lacks. Bring them in and review them first.`);
   } catch {}
+  const commits = sameChange(git, commit);
+  const tree = git("rev-parse", `${commit}^{tree}`);
   const verified = record("verify-tree");
-  if (verified !== tree) found.push(`/verify has not passed on this tree (${ref} is ${tree}, verified ${verified}). Invoke the verify skill.`);
+  if (!commits.some((each) => git("rev-parse", `${each}^{tree}`) === verified)) found.push(`/verify has not passed on this tree (${ref} is ${tree}, verified ${verified}). Invoke the verify skill.`);
   const reviewed = record("review-head");
-  if (reviewed !== commit) found.push(`/code-review has not covered this commit (${ref} is ${commit}, reviewed ${reviewed}). Follow "Pull request review" in AGENTS.md.`);
+  if (!commits.includes(reviewed)) found.push(`/code-review has not covered this commit (${ref} is ${commit}, reviewed ${reviewed}). Follow "Pull request review" in AGENTS.md.`);
   return found;
 }
 

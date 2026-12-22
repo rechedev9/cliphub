@@ -14,6 +14,7 @@ import {
   type LibraryTeam,
 } from '@/lib/api/library';
 import type { TeamLineups, TeamProfile } from '@/lib/api/team-insights';
+import { useListRead, type ListReadState } from './use-list-read';
 import { tacticOptions, type TacticOption } from '@/lib/analysis/scope-tactics';
 
 /** What a team-scoped tool reads once: the team, its matches, its lineups and its profile (null when unreadable). */
@@ -47,23 +48,10 @@ export function useTeamAnalysis(teamId: string): { state: TeamAnalysisState; rel
   return { state, reload: useCallback(() => setAttempt((n) => n + 1), []) };
 }
 
-/** Every team of the library by name, for the team picker; null while loading, empty when unreadable. */
-export function useTeamList(): readonly LibraryTeam[] | null {
-  const [teams, setTeams] = useState<LibraryTeam[] | null>(null);
-  useEffect(() => {
-    let active = true;
-    listLibraryTeams()
-      .then((list) => {
-        if (active) setTeams([...list].sort((a, b) => a.name.localeCompare(b.name, 'es')));
-      })
-      .catch(() => {
-        if (active) setTeams([]);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-  return teams;
+const readTeamsByName = async (): Promise<LibraryTeam[]> => (await listLibraryTeams()).toSorted((a, b) => a.name.localeCompare(b.name, 'es'));
+
+export function useTeamList(): ListReadState<LibraryTeam> {
+  return useListRead(readTeamsByName);
 }
 
 /** The team's Libreta plays for the tactic filter; null until the Libreta answers. */

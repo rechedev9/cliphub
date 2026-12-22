@@ -103,7 +103,8 @@ it. [ClipMind and the VPS](.claude/rules/clipmind.md).
 Claude reviews and merges its own PRs. `/verify` has already shown that each commit works;
 the review looks for what it breaks, and it runs before the PR exists. The `PreToolUse` hook
 `.claude/hooks/pr-gate.mjs` refuses to open a PR unless `/verify` recorded the tree of its head
-and the review recorded the commit. Cloud project threads load this file but not the hooks of
+and the review recorded the commit. Both records stay valid through later merges of `main` that
+are clean and touch none of the files of the branch. Cloud project threads load this file but not the hooks of
 `.claude/settings.json`, so there run `git config core.hooksPath .githooks` before the first commit,
 and open a PR only after `node .claude/hooks/pr-gate.mjs --check` exits 0.
 
@@ -124,10 +125,17 @@ and open a PR only after `node .claude/hooks/pr-gate.mjs --check` exits 0.
 6. When every finding is fixed or answered, record the reviewed commit in Git Bash:
    `git rev-parse HEAD > "$(git rev-parse --git-path review-head)"`. Never record a commit that the
    review did not cover, apart from the fixes to its findings and merges of `main`.
-7. Pass the full checks of [Build and check](#build-and-check), push, open the PR and write in its body what the review found and fixed, or why a finding was
-   dismissed.
+7. Pass the full checks of [Build and check](#build-and-check), push, open the PR and write in its
+   body what the review found and fixed, or why a finding was dismissed.
 8. Run `git fetch origin`, bring the branch up to date with `origin/main` and pass the full checks
-   on the last commit. Reuse a passing result when its inputs did not change.
+   of [Build and check](#build-and-check) on the last commit.
+   Reuse a passing result when its inputs did not change. A lighter catch-up replaces the full
+   checks when they passed on the PR's current commits, and the newer commits of `main` merge
+   cleanly and touch none of the PR's files, no dependency or toolchain file, and not `content/` or
+   `tools/hltv-harvester/` if the PR touches them. Then run the type checks and the tests of every
+   package that the PR or those commits change, plus `go vet ./...`, `go run ./cmd/zv check` and
+   `TestNoDeadCode` when Go changed. The full suite runs on `main` before each release
+   ([Release check](.claude/skills/release-check/SKILL.md)).
 9. Merge that exact commit with `gh pr merge <PR number> --squash --match-head-commit <commit>`. In a
    cloud session, where `gh pr` fails, use
    `gh api -X PUT repos/<owner>/<repo>/pulls/<PR number>/merge -f merge_method=squash -f sha=<commit>`.

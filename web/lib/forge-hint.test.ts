@@ -6,7 +6,6 @@ import {
   FORGE_HINT_LOADING_PRESETS,
   forgeHint,
 } from './forge-hint.ts';
-import { PRODUCE_READY_HINT } from './produce/copy.ts';
 
 const NO_STYLE = { label: null, loading: false };
 
@@ -18,7 +17,7 @@ test('Shorts empty selection still asks for a jugada', () => {
 
 test('a selection with a style needs no music decision', () => {
   assert.equal(forgeHint('2 jugadas', NO_STYLE), FORGE_HINT_CHOOSE_PRESET);
-  assert.equal(forgeHint('2 jugadas', { label: 'Killfeed', loading: false }), PRODUCE_READY_HINT);
+  assert.equal(forgeHint('2 jugadas', { label: 'Killfeed', loading: false }), null);
 });
 
 test('while the styles load the hint waits instead of asking for a style', () => {

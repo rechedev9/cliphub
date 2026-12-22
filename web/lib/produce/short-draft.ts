@@ -3,7 +3,7 @@ import type { EditConfig, Play } from '../api/types.ts';
 import { coerceEditConfig, DEFAULT_EDIT_CONFIG } from '../api/reel-store.ts';
 import { GAME_VOLUME_DEFAULT_PERCENT, MUSIC_VOLUME_DEFAULT_PERCENT, MUSIC_VOLUME_MIN_PERCENT } from '../api/reel-music.ts';
 import { constrainEditConfig } from '../reel-brief.ts';
-import { SUMMARY_PRE_ROLL_SECONDS } from './pre-roll.ts';
+import { preRollOf, timelineSelection, SUMMARY_PRE_ROLL_SECONDS } from './pre-roll.ts';
 import { autoPickBestPlays } from './short-selection.ts';
 
 export const SHORT_DRAFT_VERSION = 1;
@@ -28,6 +28,22 @@ export function shortDraftKey(matchId: string): string {
 /** The draft of a one-player 16:9 summary, apart from the Short of the same match. */
 export function summaryDraftId(matchId: string): string {
   return `${matchId}.resumen`;
+}
+
+export function bestPlayIds(plays: readonly Play[], { edit, targetSeconds }: { edit: EditConfig; targetSeconds?: number }): string[] {
+  const { recorded, positions } = timelineSelection(plays, { selectedIds: new Set(plays.map((play) => play.id)), preRollSeconds: preRollOf(edit) });
+  const groups = recorded.map((cut, index) => {
+    const members = plays.filter((play) => positions.get(play.id) === index + 1);
+    const kills = members.reduce((total, play) => total + play.kills, 0);
+    const score = Math.max(...members.map((play) => play.personalScore ?? play.score ?? -1));
+    return { members, candidate: { ...cut, kills, score, personalScore: score } };
+  });
+  const picked = autoPickBestPlays(groups.map((group) => group.candidate), {
+    victimReplay: !edit.deathReel && edit.victimReplay === true,
+    victimReplaySpeed: edit.victimReplaySpeed,
+    targetSeconds,
+  });
+  return groups.filter((group) => picked.has(group.candidate.id)).flatMap((group) => group.members.map((play) => play.id));
 }
 
 type DefaultShortOptions = {

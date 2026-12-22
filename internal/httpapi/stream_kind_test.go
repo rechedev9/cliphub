@@ -13,7 +13,7 @@ import (
 	"github.com/rechedev9/cliphub/internal/streamclips"
 )
 
-func TestCreateStreamJobKeepsTheChosenKindAndRejectsAMismatchedLink(t *testing.T) {
+func TestCreateStreamJobTellsTheKindFromTheLink(t *testing.T) {
 	tests := []struct {
 		name     string
 		kind     string
@@ -25,9 +25,10 @@ func TestCreateStreamJobKeepsTheChosenKindAndRejectsAMismatchedLink(t *testing.T
 		{name: "clip link as clip", kind: "clip", url: "https://clips.twitch.tv/SomeSlug", wantCode: http.StatusAccepted, wantKind: streamclips.SourceKindClip},
 		{name: "no kind on a clip link", kind: "", url: "https://clips.twitch.tv/SomeSlug", wantCode: http.StatusAccepted, wantKind: streamclips.SourceKindClip},
 		{name: "no kind on a vod link", kind: "", url: "https://www.twitch.tv/videos/123456789", wantCode: http.StatusAccepted, wantKind: streamclips.SourceKindVOD},
-		{name: "youtube cannot be told apart", kind: "vod", url: "https://www.youtube.com/watch?v=abc123", wantCode: http.StatusAccepted, wantKind: streamclips.SourceKindVOD},
-		{name: "vod link as clip", kind: "clip", url: "https://www.twitch.tv/videos/123456789", wantCode: http.StatusBadRequest},
-		{name: "clip link as vod", kind: "vod", url: "https://kick.com/aimagia/clips/clip_01K8TRRRRPK5NL1N1FFFZ7C7", wantCode: http.StatusBadRequest},
+		{name: "youtube without a kind waits for the length", kind: "", url: "https://www.youtube.com/watch?v=abc123", wantCode: http.StatusAccepted, wantKind: ""},
+		{name: "youtube keeps the kind it was given", kind: "vod", url: "https://www.youtube.com/watch?v=abc123", wantCode: http.StatusAccepted, wantKind: streamclips.SourceKindVOD},
+		{name: "the vod link wins over clip", kind: "clip", url: "https://www.twitch.tv/videos/123456789", wantCode: http.StatusAccepted, wantKind: streamclips.SourceKindVOD},
+		{name: "the clip link wins over vod", kind: "vod", url: "https://kick.com/aimagia/clips/clip_01K8TRRRRPK5NL1N1FFFZ7C7", wantCode: http.StatusAccepted, wantKind: streamclips.SourceKindClip},
 		{name: "unknown kind", kind: "reel", url: "https://clips.twitch.tv/SomeSlug", wantCode: http.StatusBadRequest},
 	}
 	for _, tt := range tests {

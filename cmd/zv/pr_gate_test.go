@@ -123,6 +123,40 @@ func TestPullRequestGate(t *testing.T) {
 		t.Error("allowed a remote branch with commits that were never reviewed")
 	}
 	git("update-ref", "-d", "refs/remotes/origin/"+branch)
+	mainMoves := func(file string) {
+		t.Helper()
+		branch := git("rev-parse", "--abbrev-ref", "HEAD")
+		from := "HEAD~0"
+		if cmd := exec.Command("git", "-C", dir, "rev-parse", "-q", "--verify", "refs/remotes/origin/main"); cmd.Run() == nil {
+			from = "origin/main"
+		}
+		git("checkout", "-q", "--detach", from)
+		if err := os.WriteFile(filepath.Join(dir, file), []byte("main\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		git("add", file)
+		git("commit", "-q", "-m", "main "+file)
+		git("update-ref", "refs/remotes/origin/main", "HEAD")
+		git("checkout", "-q", branch)
+		git("merge", "-q", "--no-ff", "--no-edit", "-X", "ours", "origin/main")
+	}
+	git("update-ref", "refs/remotes/origin/main", "HEAD")
+	if err := os.WriteFile(filepath.Join(dir, "own"), []byte("branch\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "own")
+	git("commit", "-q", "-m", "own")
+	record("verify-tree", git("rev-parse", "HEAD^{tree}"))
+	record("review-head", git("rev-parse", "HEAD"))
+	mainMoves("other")
+	mainMoves("another")
+	if blocked("Bash", "gh pr create") {
+		t.Error("blocked after clean merges of main that touch none of the files of the branch")
+	}
+	mainMoves("own")
+	if !blocked("Bash", "gh pr create") {
+		t.Error("allowed a merge of main that changes a file of the branch")
+	}
 	git("commit", "-q", "--allow-empty", "-m", "two")
 	if !blocked("Bash", "gh pr create") {
 		t.Error("allowed a commit made after the review")

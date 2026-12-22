@@ -2,10 +2,9 @@
 
 import { useCallback, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, ArrowRight } from 'lucide-react';
-import type { StreamJob, StreamSourceKind } from '@/lib/api/streams';
+import { AlertTriangle } from 'lucide-react';
+import type { StreamJob } from '@/lib/api/streams';
 import { uploadProgress, type UploadProgress } from '@/lib/api/upload';
-import { isStreamURLValidationError } from '@/lib/streams/plan';
 import { loadErrorMessage } from '@/lib/load-error';
 import { streamImportErrorMessage, streamSourceUrlError } from '@/lib/streams/import';
 import { CREATE_FLOW } from '@/lib/produce/create-flow';
@@ -17,12 +16,11 @@ import {
 } from '@/lib/studio-query/use-streams';
 import { Badge } from '@/components/ds/badge';
 import { Button } from '@/components/ds/button';
-import { WorkspaceSplitLayout } from '@/components/ds/workspace-split-layout';
-import { CreationIntro } from '@/components/produce/creation-intro';
-import { LoadErrorPanel, OperationProgress } from '@/components/produce/workspace-status';
+import { CreationLayout } from '@/components/ds/creation-layout';
+import { LoadErrorPanel } from '@/components/produce/workspace-status';
 import { WorkspaceStepper } from '@/components/produce/workspace-stepper';
 import { StreamProjectCard } from '@/components/streams/stream-project-card';
-import { STREAM_IMPORT_FORM_ID, StreamSourcePanel, type StreamImportError } from '@/components/streams/stream-source-panel';
+import { StreamSourcePanel, type StreamImportError } from '@/components/streams/stream-source-panel';
 
 export default function StreamsPage(): ReactNode {
   const router = useRouter();
@@ -31,8 +29,6 @@ export default function StreamsPage(): ReactNode {
   const deleteStreamJob = useDeleteStreamJobMutation();
 
   const [sourceUrl, setSourceUrl] = useState('');
-  const [title, setTitle] = useState('');
-  const [sourceKind, setSourceKind] = useState<StreamSourceKind>('vod');
   const [upload, setUpload] = useState<UploadProgress | null>(null);
   const [error, setError] = useState<StreamImportError | null>(null);
 
@@ -45,23 +41,19 @@ export default function StreamsPage(): ReactNode {
 
   const submitUrl = useCallback(async () => {
     const trimmed = sourceUrl.trim();
-    const invalid = streamSourceUrlError(trimmed, sourceKind);
+    const invalid = streamSourceUrlError(trimmed);
     if (invalid) {
       setError({ source: 'url', message: invalid });
       return;
     }
     setError(null);
     try {
-      const created = await createFromUrl.mutateAsync({
-        sourceUrl: trimmed,
-        title: title.trim() || undefined,
-        sourceKind,
-      });
+      const created = await createFromUrl.mutateAsync({ sourceUrl: trimmed });
       open(created);
     } catch (err) {
       setError({ source: 'url', message: streamImportErrorMessage(err, 'url') });
     }
-  }, [sourceUrl, title, sourceKind, createFromUrl, open]);
+  }, [sourceUrl, createFromUrl, open]);
 
   const submitFile = useCallback(
     async (file: File) => {
@@ -70,7 +62,7 @@ export default function StreamsPage(): ReactNode {
       try {
         const created = await createFromFile.mutateAsync({
           file,
-          input: { title: title.trim() || undefined, sourceKind, onUploadProgress: setUpload },
+          input: { title: file.name.replace(/\.[^.]+$/, ''), onUploadProgress: setUpload },
         });
         open(created);
       } catch (err) {
@@ -78,7 +70,7 @@ export default function StreamsPage(): ReactNode {
         setUpload(null);
       }
     },
-    [title, sourceKind, createFromFile, open],
+    [createFromFile, open],
   );
 
   const handleDelete = useCallback(
@@ -88,7 +80,7 @@ export default function StreamsPage(): ReactNode {
     [deleteStreamJob],
   );
 
-  let listContent: ReactNode;
+  let listContent: ReactNode = null;
   if (jobs === null && jobsQuery.error) {
     listContent = (
       <LoadErrorPanel
@@ -97,19 +89,7 @@ export default function StreamsPage(): ReactNode {
         onRetry={() => void jobsQuery.refetch()}
       />
     );
-  } else if (jobs === null) {
-    listContent = <OperationProgress stage="Cargando tus proyectos" detail="Consultando la biblioteca local." />;
-  } else if (jobs.length === 0) {
-    listContent = (
-      <CreationIntro
-        format="stream"
-        title={sourceKind === 'vod' ? 'De un directo a varios vídeos' : 'De un clip a un Short'}
-        description={sourceKind === 'vod'
-          ? 'Pega el enlace de un VOD o importa un MP4. Elige jugadas detectadas o marca tus propios momentos para montar Shorts.'
-          : 'Pega el enlace o importa un MP4. Ajusta el encuadre y revisa el resultado en vertical.'}
-      />
-    );
-  } else {
+  } else if (jobs !== null) {
     listContent = (
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-4">
         {jobs.map((job) => (
@@ -120,67 +100,41 @@ export default function StreamsPage(): ReactNode {
   }
 
   return (
-    <WorkspaceSplitLayout
-      stepper={<WorkspaceStepper flow={CREATE_FLOW.stream} step={0} />}
-      stage={
-        <div className="flex min-w-0 flex-col gap-6">
-          <section aria-labelledby="stream-projects-title" className="flex flex-col gap-3">
-            <div className="flex items-center gap-2.5">
-              <h2 id="stream-projects-title" className="font-display text-sm font-semibold text-(--sp-ink-1)">
-                Tus proyectos
-              </h2>
-              {jobs !== null ? <Badge size="sm">{jobs.length}</Badge> : null}
-            </div>
-            {jobs !== null && jobsQuery.error ? (
-              <p role="alert" className="flex flex-wrap items-center gap-3 text-xs text-(--sp-warning)">
-                <AlertTriangle aria-hidden className="size-4 shrink-0" />
-                <span className="min-w-0 flex-1">
-                  {loadErrorMessage({ error: jobsQuery.error, lead: 'No se pudo actualizar la lista.' })}
-                </span>
-                <Button type="button" variant="secondary" size="sm" onClick={() => void jobsQuery.refetch()}>
-                  Reintentar
-                </Button>
-              </p>
-            ) : null}
-            {listContent}
-          </section>
-        </div>
-      }
-      inspector={
-        <StreamSourcePanel
-          sourceKind={sourceKind}
-          sourceUrl={sourceUrl}
-          title={title}
-          submitting={submitting}
-          upload={upload}
-          error={error}
-          onSourceUrlChange={(value) => {
-            setSourceUrl(value);
-            if (isStreamURLValidationError(error?.message ?? null)) setError(null);
-          }}
-          onSourceKindChange={(kind) => {
-            setSourceKind(kind);
-            setError(null);
-          }}
-          onTitleChange={setTitle}
-          onSubmitUrl={() => void submitUrl()}
-          onSubmitFile={(file) => void submitFile(file)}
-        />
-      }
-      inspectorFooter={
-        <Button
-          type="submit"
-          form={STREAM_IMPORT_FORM_ID}
-          variant="primary"
-          disabled={submitting || sourceUrl.trim() === ''}
-          loading={submitting && upload === null}
-          loadingText="Importando..."
-          className="w-full"
-        >
-          Importar
-          <ArrowRight aria-hidden />
-        </Button>
-      }
-    />
+    <CreationLayout stepper={<WorkspaceStepper flow={CREATE_FLOW.stream} step={0} />}>
+      <StreamSourcePanel
+        sourceUrl={sourceUrl}
+        submitting={submitting}
+        upload={upload}
+        error={error}
+        onSourceUrlChange={(value) => {
+          setSourceUrl(value);
+          if (error?.source === 'url') setError(null);
+        }}
+        onSubmitUrl={() => void submitUrl()}
+        onSubmitFile={(file) => void submitFile(file)}
+      />
+      {(jobs === null ? jobsQuery.error !== null : jobs.length > 0) ? (
+        <section aria-labelledby="stream-projects-title" className="mt-4 flex flex-col gap-3 border-t border-(--sp-hairline) pt-5">
+          <div className="flex items-center gap-2.5">
+            <h2 id="stream-projects-title" className="font-display text-sm font-semibold text-(--sp-ink-1)">
+              Tus proyectos
+            </h2>
+            {jobs !== null ? <Badge size="sm">{jobs.length}</Badge> : null}
+          </div>
+          {jobs !== null && jobsQuery.error ? (
+            <p role="alert" className="flex flex-wrap items-center gap-3 text-xs text-(--sp-warning)">
+              <AlertTriangle aria-hidden className="size-4 shrink-0" />
+              <span className="min-w-0 flex-1">
+                {loadErrorMessage({ error: jobsQuery.error, lead: 'No se pudo actualizar la lista.' })}
+              </span>
+              <Button type="button" variant="secondary" size="sm" onClick={() => void jobsQuery.refetch()}>
+                Reintentar
+              </Button>
+            </p>
+          ) : null}
+          {listContent}
+        </section>
+      ) : null}
+    </CreationLayout>
   );
 }

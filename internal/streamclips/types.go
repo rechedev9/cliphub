@@ -63,23 +63,29 @@ const (
 	SourceKindVOD  SourceKind = "vod"
 )
 
-// ParseSourceKind reads a requested source kind; empty means a clip, the
-// only kind that existed before VODs.
+// ParseSourceKind reads a requested source kind; empty leaves it to the server.
 func ParseSourceKind(value string) (SourceKind, error) {
 	switch SourceKind(value) {
-	case "", SourceKindClip:
-		return SourceKindClip, nil
-	case SourceKindVOD:
-		return SourceKindVOD, nil
+	case "", SourceKindClip, SourceKindVOD:
+		return SourceKind(value), nil
 	default:
 		return "", fmt.Errorf("unknown source kind %q (valid: clip, vod)", value)
 	}
 }
 
+const clipMaxSeconds = 60
+
+func SourceKindOfLength(durationSeconds float64) SourceKind {
+	if durationSeconds > clipMaxSeconds {
+		return SourceKindVOD
+	}
+	return SourceKindClip
+}
+
 type Job struct {
 	ID     uuid.UUID `json:"id"`
 	Status Status    `json:"status"`
-	// SourceKind is empty for jobs created before it existed; read it as a clip.
+	// SourceKind is empty while unknown, and on old jobs that are read as clips.
 	SourceKind    SourceKind `json:"source_kind,omitempty"`
 	FailureReason string     `json:"failure_reason,omitempty"`
 	// FailureCode is the stable obs class for a terminal failure. FailureReason

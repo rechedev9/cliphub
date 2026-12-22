@@ -79,7 +79,7 @@ export function useStreamRenderState(
 
 export function useCreateStreamFromUrlMutation() {
   const queryClient = useQueryClient();
-  return useMutation<StreamJob, unknown, { sourceUrl: string; title?: string; sourceKind: StreamSourceKind }>({
+  return useMutation<StreamJob, unknown, { sourceUrl: string; title?: string; sourceKind?: StreamSourceKind }>({
     mutationFn: (input) => streamsApi.createFromUrl(input),
     onSuccess: async () => {
       await Promise.all([

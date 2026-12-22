@@ -137,7 +137,7 @@ export function loadPublishDraft(options: LoadPublishDraftOptions): EditablePubl
   const entries = parseStore(readRaw(storage));
   const entry = entries.get(options.videoId);
   if (entry === undefined) return null;
-  if (entry.revision !== publishDraftRevision(options.artifactRevision)) return null;
+  if (entry.revision !== '' && entry.revision !== publishDraftRevision(options.artifactRevision)) return null;
   return {
     choice: entry.choice,
     title: entry.title,

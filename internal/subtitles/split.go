@@ -1,6 +1,7 @@
 package subtitles
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -13,6 +14,7 @@ const (
 	landscapeLineRunes = 42
 	portraitNameRunes  = 10
 	landscapeNameRunes = 16
+	closeLinesRunes    = 16
 )
 
 const (
@@ -168,7 +170,7 @@ func (s splitter) lines(words []Word) ([]string, bool) {
 }
 
 func (s splitter) lineBreak(words []Word) (int, int) {
-	best, bestScore := -1, [3]int{}
+	best, bestRank, bestScore := -1, breakPlain, lineScore{}
 	first := 1
 	if s.lead > 0 {
 		first = 0
@@ -178,18 +180,40 @@ func (s splitter) lineBreak(words []Word) (int, int) {
 		if s.lead+top > s.room && (k != 1 || s.lead > 0) || bottom > s.room && k != len(words)-1 {
 			continue
 		}
-		score := [3]int{breakPlain, 0, abs(s.lead + top - bottom)}
+		rank := breakPlain
 		if k > 0 {
-			score[0] = breakRank(words[k-1].Text, words[k].Text)
+			rank = breakRank(words[k-1].Text, words[k].Text)
 		}
-		if bottom < s.lead+top {
-			score[1] = 1
-		}
-		if best < 0 || less(score, bestScore) {
-			best, bestScore = k, score
+		if score := s.lineScore(rank, top, bottom); best < 0 || slices.Compare(score[:], bestScore[:]) < 0 {
+			best, bestRank, bestScore = k, rank, score
 		}
 	}
-	return best, bestScore[0]
+	return best, bestRank
+}
+
+type lineScore [5]int
+
+func (s splitter) lineScore(rank, top, bottom int) lineScore {
+	if s.room < landscapeLineRunes {
+		shown := s.lead + top
+		return lineScore{rank, longerTop(shown, bottom), abs(shown - bottom)}
+	}
+	shown := s.name + top
+	gap, dangling, apart := abs(shown-bottom), 0, 0
+	if rank >= breakAfterLinker {
+		dangling = rank
+	}
+	if top == 0 || gap > closeLinesRunes {
+		apart = 1
+	}
+	return lineScore{dangling, apart, rank, gap, longerTop(shown, bottom)}
+}
+
+func longerTop(top, bottom int) int {
+	if bottom < top {
+		return 1
+	}
+	return 0
 }
 
 func (s splitter) paced(blocks []Block) []Block {
