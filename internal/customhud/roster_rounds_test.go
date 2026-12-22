@@ -97,6 +97,33 @@ func TestRosterIsDecidedForEachRound(t *testing.T) {
 			{tick: 500, round: 2, phase: "live", absent: gone},
 			{tick: 600, round: 2, phase: "live", dead: gone},
 		}, map[int][]string{100: both, 200: both, 400: both, 500: both, 600: both}},
+		{"a player who drops in freeze time and reconnects dead", 900, []rosterState{
+			{tick: 100, round: 1, phase: "freeze"},
+			{tick: 200, round: 1, phase: "live"},
+			{tick: 400, round: 2, phase: "freeze"},
+			{tick: 450, round: 2, phase: "freeze", absent: gone},
+			{tick: 500, round: 2, phase: "live", absent: gone},
+			{tick: 600, round: 2, phase: "live", dead: gone},
+		}, map[int][]string{400: both, 450: both, 500: both, 600: both}},
+		{"a player who drops in the first moment and reconnects dead", 900, []rosterState{
+			{tick: 100, round: 1, phase: "freeze"},
+			{tick: 200, round: 1, phase: "live"},
+			{tick: 400, round: 2, phase: "freeze"},
+			{tick: 500, round: 2, phase: "live"},
+			{tick: 504, round: 2, phase: "live", absent: gone},
+			{tick: 600, round: 2, phase: "live", dead: gone},
+		}, map[int][]string{400: both, 500: both, 504: both, 600: both}},
+		{"a coach who leaves the server after the round goes live", 900, []rosterState{
+			{tick: 100, round: 1, phase: "freeze"},
+			{tick: 200, round: 1, phase: "live"},
+			{tick: 400, round: 2, phase: "freeze"},
+			{tick: 500, round: 2, phase: "live", dead: gone},
+			{tick: 600, round: 2, phase: "live", absent: gone},
+		}, map[int][]string{400: alone, 500: alone, 600: alone}},
+		{"the player of the video, dead without a counted death", 600, []rosterState{
+			{tick: 100, round: 1, phase: "freeze"},
+			{tick: 200, round: 1, phase: "live", dead: alone},
+		}, map[int][]string{100: both, 200: both}},
 		{"a demo cut as the last round goes live", 410, []rosterState{
 			{tick: 100, round: 1, phase: "freeze"},
 			{tick: 200, round: 1, phase: "live"},

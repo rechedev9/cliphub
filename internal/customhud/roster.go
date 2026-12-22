@@ -16,7 +16,7 @@ func (d Timeline) dropNonPlayers() {
 	for i, from := range starts {
 		for j := from; j < ends[i]; j++ {
 			d.Snapshots[j].Players = slices.DeleteFunc(d.Snapshots[j].Players, func(p Player) bool {
-				return !played[p.SteamID] || sitOuts[i][p.SteamID]
+				return p.SteamID != d.TargetSteamID && (!played[p.SteamID] || sitOuts[i][p.SteamID])
 			})
 		}
 	}
@@ -40,6 +40,7 @@ func (d Timeline) roundStarts() []int {
 func (d Timeline) readRound(from, to int, played map[string]bool) map[string]bool {
 	liveStart, settledRound := -1, false
 	spawned, waitedDead, tookPart := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	left := map[string]bool{}
 	deaths := map[string]int{}
 	for i := from; i < to; i++ {
 		s := d.Snapshots[i]
@@ -55,6 +56,9 @@ func (d Timeline) readRound(from, to int, played map[string]bool) map[string]boo
 		settledRound = settledRound || settled
 		for _, p := range s.Players {
 			if p.Inactive {
+				if spawned[p.SteamID] && !waitedDead[p.SteamID] {
+					left[p.SteamID] = true
+				}
 				continue
 			}
 			if p.Known {
@@ -76,7 +80,7 @@ func (d Timeline) readRound(from, to int, played map[string]bool) map[string]boo
 	}
 	sitOut := map[string]bool{}
 	for id := range waitedDead {
-		sitOut[id] = settledRound && spawned[id] && !tookPart[id]
+		sitOut[id] = settledRound && spawned[id] && !tookPart[id] && !left[id]
 	}
 	for id := range tookPart {
 		played[id] = true
