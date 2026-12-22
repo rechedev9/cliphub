@@ -90,7 +90,7 @@ func planoArgs(plan cinematic.Plan, sources Sources, index int, out string) ([]s
 		video = "1:v"
 	}
 	graph := []string{fmt.Sprintf("[%s]split=%d%s", video, len(parts), labels("v", len(parts))), fmt.Sprintf("[0:a]asplit=%d%s", len(parts), labels("a", len(parts)))}
-	joined := ""
+	joined, total := "", 0
 	for i, p := range parts {
 		from, to := number(p.start-seek), number(p.end-seek)
 		rate := fmt.Sprintf("fps=%d", cinematic.OutputFPS)
@@ -100,6 +100,7 @@ func planoArgs(plan cinematic.Plan, sources Sources, index int, out string) ([]s
 		graph = append(graph, fmt.Sprintf("[v%d]trim=start=%s:end=%s,setpts=(PTS-STARTPTS)/%s,%s,tpad=stop_mode=clone:stop=%d,trim=end_frame=%d,setpts=PTS-STARTPTS,scale=%d:%d,setsar=1,format=yuv420p[pv%d]",
 			i, from, to, number(p.speed()), rate, p.frames, p.frames, width, height, i))
 		samples := p.frames * sampleRate / cinematic.OutputFPS
+		total += samples
 		graph = append(graph, fmt.Sprintf("[a%d]atrim=start=%s:end=%s,asetpts=PTS-STARTPTS,aresample=%d,aformat=channel_layouts=stereo,%s,apad=whole_len=%d,atrim=end_sample=%d[pa%d]",
 			i, from, to, sampleRate, tempo(p.speed()), samples, samples, i))
 		joined += fmt.Sprintf("[pv%d][pa%d]", i, i)
@@ -108,7 +109,7 @@ func planoArgs(plan cinematic.Plan, sources Sources, index int, out string) ([]s
 	if outside {
 		tone = externalTone
 	}
-	graph = append(graph, fmt.Sprintf("%sconcat=n=%d:v=1:a=1[v][joined]", joined, len(parts)), fmt.Sprintf("[joined]%s[a]", tone))
+	graph = append(graph, fmt.Sprintf("%sconcat=n=%d:v=1:a=1[v][joined]", joined, len(parts)), fmt.Sprintf("[joined]%s,atrim=end_sample=%d[a]", tone, total))
 	return append(args, "-filter_complex", strings.Join(graph, ";"), "-map", "[v]", "-map", "[a]",
 		"-r", strconv.Itoa(cinematic.OutputFPS), "-c:v", "libx264", "-preset", "ultrafast", "-crf", "12", "-c:a", "pcm_s16le", out), nil
 }

@@ -20,7 +20,7 @@ external.mp4
 [v0]trim=start=0.000000:end=0.857141,setpts=(PTS-STARTPTS)/1.008401,fps=60,tpad=stop_mode=clone:stop=51,trim=end_frame=51,setpts=PTS-STARTPTS,scale=1920:1080,setsar=1,format=yuv420p[pv0];
 [a0]atrim=start=0.000000:end=0.857141,asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,atempo=1.008401,apad=whole_len=40800,atrim=end_sample=40800[pa0];
 [pv0][pa0]concat=n=1:v=1:a=1[v][joined];
-[joined]lowpass=f=3000,aecho=0.8:0.5:18|31:0.25|0.15[a]
+[joined]lowpass=f=3000,aecho=0.8:0.5:18|31:0.25|0.15,atrim=end_sample=40800[a]
 -map
 [v]
 -map
@@ -59,7 +59,7 @@ external.mp4
 [v0]trim=start=0.000000:end=1.492859,setpts=(PTS-STARTPTS)/1.722530,fps=60,tpad=stop_mode=clone:stop=52,trim=end_frame=52,setpts=PTS-STARTPTS,scale=1920:1080,setsar=1,format=yuv420p[pv0];
 [a0]atrim=start=0.000000:end=1.492859,asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,atempo=1.722530,apad=whole_len=41600,atrim=end_sample=41600[pa0];
 [pv0][pa0]concat=n=1:v=1:a=1[v][joined];
-[joined]lowpass=f=3000,aecho=0.8:0.5:18|31:0.25|0.15[a]
+[joined]lowpass=f=3000,aecho=0.8:0.5:18|31:0.25|0.15,atrim=end_sample=41600[a]
 -map
 [v]
 -map
@@ -96,7 +96,7 @@ pov.mp4
 [v2]trim=start=0.857141:end=1.285719,setpts=(PTS-STARTPTS)/0.989026,fps=60,tpad=stop_mode=clone:stop=26,trim=end_frame=26,setpts=PTS-STARTPTS,scale=1920:1080,setsar=1,format=yuv420p[pv2];
 [a2]atrim=start=0.857141:end=1.285719,asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,atempo=0.989026,apad=whole_len=20800,atrim=end_sample=20800[pa2];
 [pv0][pa0][pv1][pa1][pv2][pa2]concat=n=3:v=1:a=1[v][joined];
-[joined]anull[a]
+[joined]anull,atrim=end_sample=61600[a]
 -map
 [v]
 -map
@@ -135,7 +135,7 @@ external.mp4
 [v0]trim=start=0.000000:end=0.857141,setpts=(PTS-STARTPTS)/1.008401,fps=60,tpad=stop_mode=clone:stop=51,trim=end_frame=51,setpts=PTS-STARTPTS,scale=1920:1080,setsar=1,format=yuv420p[pv0];
 [a0]atrim=start=0.000000:end=0.857141,asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,atempo=1.008401,apad=whole_len=40800,atrim=end_sample=40800[pa0];
 [pv0][pa0]concat=n=1:v=1:a=1[v][joined];
-[joined]lowpass=f=3000,aecho=0.8:0.5:18|31:0.25|0.15[a]
+[joined]lowpass=f=3000,aecho=0.8:0.5:18|31:0.25|0.15,atrim=end_sample=40800[a]
 -map
 [v]
 -map
@@ -174,7 +174,7 @@ external.mp4
 [v0]trim=start=0.000000:end=16.492859,setpts=(PTS-STARTPTS)/2.953945,fps=60,tpad=stop_mode=clone:stop=335,trim=end_frame=335,setpts=PTS-STARTPTS,scale=1920:1080,setsar=1,format=yuv420p[pv0];
 [a0]atrim=start=0.000000:end=16.492859,asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,atempo=2.953945,apad=whole_len=268000,atrim=end_sample=268000[pa0];
 [pv0][pa0]concat=n=1:v=1:a=1[v][joined];
-[joined]lowpass=f=3000,aecho=0.8:0.5:18|31:0.25|0.15[a]
+[joined]lowpass=f=3000,aecho=0.8:0.5:18|31:0.25|0.15,atrim=end_sample=268000[a]
 -map
 [v]
 -map
@@ -213,7 +213,7 @@ pov.mp4
 [v3]trim=start=1.071422:end=1.928562,setpts=(PTS-STARTPTS)/1.008401,fps=60,tpad=stop_mode=clone:stop=51,trim=end_frame=51,setpts=PTS-STARTPTS,scale=1920:1080,setsar=1,format=yuv420p[pv3];
 [a3]atrim=start=1.071422:end=1.928562,asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,atempo=1.008401,apad=whole_len=40800,atrim=end_sample=40800[pa3];
 [pv0][pa0][pv1][pa1][pv2][pa2][pv3][pa3]concat=n=4:v=1:a=1[v][joined];
-[joined]anull[a]
+[joined]anull,atrim=end_sample=123200[a]
 -map
 [v]
 -map
@@ -243,7 +243,7 @@ work/planos.txt
 -filter_complex
 [0:v]eq=contrast=1.030000:saturation=1.100000:gamma=1.050000,vignette=angle=0.392699,zoompan=z='1.012000+0.050000*(between(on,154,165)*(1-(on-154)/12)+between(on,617,628)*(1-(on-617)/12))':x='iw/2-iw/zoom/2+7.000000*sin(on*2.4)*(between(on,154,163)*(1-(on-154)/10)+between(on,617,626)*(1-(on-617)/10))':y='ih/2-ih/zoom/2+5.000000*cos(on*3.1)*(between(on,154,163)*(1-(on-154)/10)+between(on,617,626)*(1-(on-617)/10))':d=1:s=1920x1080:fps=60,rgbashift=rh=6:bh=-6:enable='between(n,154,159)+between(n,617,622)',eq=brightness=0.120000:enable='between(n,154,157)+between(n,617,620)',noise=alls=5:allf=t:all_seed=7,subtitles=filename=\'work/cards.ass\':fontsdir=\'fonts\',trim=start_frame=0:end_frame=720,setpts=PTS-STARTPTS,format=yuv420p[v];
 [0:a]loudnorm=I=-17:TP=-2:LRA=11,aresample=48000[game];
-[game]anull,alimiter=limit=0.95:level=false:latency=true,atrim=start=0.000000:end=12.000000,asetpts=PTS-STARTPTS[a]
+[game]anull,alimiter=limit=0.84:level=false:latency=true,atrim=start=0.000000:end=12.000000,asetpts=PTS-STARTPTS[a]
 -map
 [v]
 -map

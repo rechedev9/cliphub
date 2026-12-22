@@ -79,9 +79,21 @@ func TestRenderKeepsThePlanLength(t *testing.T) {
 			t.Fatalf("%s video is %q, want %q", name, probe, want)
 		}
 	}
+	commands, _, _, err := Commands(Request{Plan: testPlan(), Sources: Sources{POV: pasada, External: pasada}, Music: music, Out: "out.mp4"}, dir, "fonts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	run(commands[0].Args[1:]...)
+	heard, err := exec.Command(ffmpeg, "-loglevel", "error", "-i", filepath.Join(dir, "plano-000.mkv"), "-f", "s16le", "-ac", "2", "-").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := 30 * sampleRate / cinematic.OutputFPS * 4; len(heard) != want {
+		t.Fatalf("an external plano of 30 frames has %d bytes of sound, want %d: a longer one delays every plano after it", len(heard), want)
+	}
 	short := testPlan()
 	short.Capture.TickEnd += 640
-	err := Render(context.Background(), Request{Plan: short, Sources: Sources{POV: pasada, External: pasada}, Music: music, Out: "short.mp4", FFmpeg: ffmpeg, FFprobe: ffprobe})
+	err = Render(context.Background(), Request{Plan: short, Sources: Sources{POV: pasada, External: pasada}, Music: music, Out: "short.mp4", FFmpeg: ffmpeg, FFprobe: ffprobe})
 	if !errors.Is(err, ErrShortSource) {
 		t.Fatalf("a pasada shorter than its capture: %v", err)
 	}
