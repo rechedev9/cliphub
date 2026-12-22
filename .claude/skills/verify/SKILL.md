@@ -5,7 +5,7 @@ description: Verify that the staged ClipHub change works, with the checks for th
 
 # Verify
 
-This step answers whether the change works and follows the repository rules. Finding bugs with fresh eyes is the job of `/code-review` on the [pull request](../../../AGENTS.md#pull-request-review).
+This step answers whether the change works and follows the repository rules. Finding bugs with fresh eyes is the job of `/code-review` before the [pull request](../../../AGENTS.md#pull-request-review) opens.
 
 ## Check the staged change
 
