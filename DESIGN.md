@@ -64,7 +64,7 @@ Canonical design system contract for **SocialPro Studio** (desktop) and **Social
 - **4 Mandatory Page Archetypes (`web/components/ds/`):**
   1. `HubLayout`: Uniform `PageHeader` + single-row filter/toolbar + media-first grid or master-detail view (`Inicio`, `Mis vídeos`, `Jugadores FACEIT`).
   2. `CreationLayout`: the creation screens. One question per screen, one primary action, and every option behind `Personalizar`. Thin 1-line stepper, then the example of the result on the left (`stage`) and the answer on the right, with an actions card (`actions`) that stays in view. Without a `stage` it is one centered column. No option sits on the screen itself.
-  3. `WorkspaceSplitLayout`: the earlier creation screen, with a permanent options inspector next to the stage. Only `Demo completa` and `Clips de stream` still use it, until they move to `CreationLayout`. No new screen uses it.
+  3. `WorkspaceSplitLayout`: the earlier creation screen, with a permanent options inspector next to the stage. Only `Clips de stream`, until it moves to `CreationLayout`, and the screens with no video to make (analysis, errors) still use it. No new screen uses it.
   4. `SettingsLayout`: Left vertical sub-navigation + clean right content panel (`Ajustes`, `Almacenamiento`).
 - **`Personalizar` (`OptionsPanel` + `OptionRow`):**
   - It is closed by default and opens over the screen from the right. `OptionsPanelButton` opens it, and `useOptionsPanel` (`web/hooks/use-options-panel.ts`) holds which row is open. A hint on the screen can open it on the row that fixes the problem.

@@ -13,12 +13,10 @@ import {
 } from '@/lib/full-demo-plan';
 import { humanErrorText } from '@/lib/human-error';
 import { roundListLabel } from '@/lib/library/analysis-video';
-import { FULL_DEMO_BUMPERS_TITLE } from '@/lib/produce/full-demo-brief';
 import { fullDemoOrder, type FullDemoBumperSlot } from '@/lib/produce/full-demo-order';
 import { cn } from '@/lib/utils';
-import { Badge } from '@/components/ds/badge';
+import { useLateFailure } from '@/hooks/use-late-failure';
 import { Button, DS_FOCUS_RING } from '@/components/ds/button';
-import { Surface } from '@/components/ds/surface';
 import { OperationProgress } from '@/components/produce/workspace-status';
 import { FullDemoMediaPreview } from './full-demo-media-preview';
 import styles from './full-demo-bumpers.module.css';
@@ -28,6 +26,7 @@ type Props = {
   document: FullDemoDocument | null;
   onChange: (options: FullDemoOptions) => void;
   onAssetBusy: (busy: boolean) => void;
+  uploadSignal: () => AbortSignal;
   rounds: readonly number[];
 };
 
@@ -48,27 +47,16 @@ const SLOT_COPY: Record<Slot, { title: string; named: string; placement: string;
   outro: { title: 'Outro', named: 'el outro', placement: 'Después de la demo', hint: 'Selecciona tu clip de cierre' },
 };
 
-export function FullDemoBumpers({ options, document, onChange, onAssetBusy, rounds }: Props): ReactNode {
+export function FullDemoBumpers({ options, document, onChange, onAssetBusy, uploadSignal, rounds }: Props): ReactNode {
   const bumpers = options.bumpers ?? EMPTY_BUMPERS;
   const inputs = useRef<Partial<Record<Slot, HTMLInputElement | null>>>({});
-  const headingId = useId();
   const loaded = (slot: Slot): FullDemoAssetRef | null => (bumpers[slot]?.enabled ? bumpers[slot].video : null);
 
   return (
-    <Surface level="z2" radius="card" aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3.5 p-4">
-      <div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id={headingId} className="text-[15px] font-semibold text-(--sp-ink-1)">
-            {FULL_DEMO_BUMPERS_TITLE}
-          </h2>
-          <Badge tone="neutral" size="sm">
-            Opcional
-          </Badge>
-        </div>
-        <p className="mt-1 text-xs leading-relaxed text-(--sp-ink-2)">
-          Tu marca al principio y al final, y tu sponsor tras la ronda 2. Se quedan guardados para tus próximas demos.
-        </p>
-      </div>
+    <>
+      <p className="text-xs leading-relaxed text-(--sp-ink-2)">
+        Tu marca al principio y al final, y tu sponsor tras la ronda 2. Se quedan guardados para tus próximas demos.
+      </p>
 
       <div
         className="flex min-h-9 min-w-0 items-stretch gap-1"
@@ -105,6 +93,7 @@ export function FullDemoBumpers({ options, document, onChange, onAssetBusy, roun
               }}
               savedName={document?.assets?.find((asset) => asset.ref.id === bumpers[slot]?.video?.id)?.title}
               onBusy={onAssetBusy}
+              uploadSignal={uploadSignal}
               onChange={(video) =>
                 onChange({ ...options, bumpers: { ...bumpers, [slot]: { enabled: video !== null, video } } })
               }
@@ -116,7 +105,7 @@ export function FullDemoBumpers({ options, document, onChange, onAssetBusy, roun
           Transiciones automáticas con la demo
         </p>
       </div>
-    </Surface>
+    </>
   );
 }
 
@@ -174,6 +163,7 @@ function BumperUpload({
   savedName,
   inputRef,
   onBusy,
+  uploadSignal,
   onChange,
 }: {
   slot: Slot;
@@ -181,20 +171,20 @@ function BumperUpload({
   savedName?: string;
   inputRef: (element: HTMLInputElement | null) => void;
   onBusy: (busy: boolean) => void;
+  uploadSignal: () => AbortSignal;
   onChange: (asset: FullDemoAssetRef | null) => void;
 }): ReactNode {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
-  const request = useRef<AbortController | null>(null);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState<UploadProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const fail = useLateFailure(setError);
   const [fileName, setFileName] = useState<{ id: string; name: string } | null>(null);
   const copy = SLOT_COPY[slot];
   const title = copy.title;
   const actionLabel = asset ? `Cambiar MP4 de ${copy.named}` : `Subir MP4 de ${copy.named}`;
   const name = fileName?.id === asset?.id ? fileName?.name : savedName;
-  useEffect(() => () => request.current?.abort(), []);
   useEffect(() => {
     if (!asset || name) return;
     const controller = new AbortController();
@@ -217,24 +207,22 @@ function BumperUpload({
   }, [asset, name]);
 
   async function upload(file: File): Promise<void> {
-    if (request.current) return;
-    const controller = new AbortController();
-    request.current = controller;
+    if (uploading) return;
+    const signal = uploadSignal();
     setError(null);
     setUploading(true);
     setProgress(uploadProgress(0, file.size));
     onBusy(true);
     try {
-      const ref = await uploadFullDemoBumper(file, { signal: controller.signal, onProgress: setProgress });
-      if (!controller.signal.aborted) {
+      const ref = await uploadFullDemoBumper(file, { signal, onProgress: setProgress });
+      if (!signal.aborted) {
         setFileName({ id: ref.id, name: file.name });
         onChange(ref);
       }
     } catch (failure) {
-      if (!controller.signal.aborted) setError(humanErrorText({ error: failure, lead: 'No se pudo subir el MP4.' }));
+      if (!signal.aborted) fail(humanErrorText({ error: failure, lead: 'No se pudo subir el MP4.' }));
     } finally {
-      if (!controller.signal.aborted) {
-        request.current = null;
+      if (!signal.aborted) {
         setUploading(false);
         setProgress(null);
         onBusy(false);

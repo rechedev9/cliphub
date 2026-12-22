@@ -1,27 +1,26 @@
 'use client';
 
-import { ChevronDown, Expand, Upload } from 'lucide-react';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Expand, Upload } from 'lucide-react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import {
-  CUSTOM_HUD_CAPTURE_PROFILE,
   CUSTOM_HUD_THEMES,
-  NATIVE_HUD_CAPTURE_PROFILE,
   customHudTheme,
   hudPortraitBox,
   hudTakesPortrait,
-  radarForHudSelection,
   type CustomHudTheme,
 } from '@/lib/custom-hud';
 import { uploadFullDemoPortrait, type FullDemoAssetRef, type FullDemoOptions } from '@/lib/full-demo-plan';
-import { hudPreviewUrl, needsDrawnPreview, type HudOptions, type HudStyle, type HudTeamNames } from '@/lib/hud-themes';
+import { hudPreviewUrl, needsDrawnPreview } from '@/lib/hud-themes';
 import { humanErrorText } from '@/lib/human-error';
-import { FULL_DEMO_RADAR_LABEL, FULL_DEMO_TRUEVIEW_LABEL } from '@/lib/produce/full-demo-brief';
+import { FULL_DEMO_RADAR_LABEL } from '@/lib/produce/full-demo-brief';
 import { cn } from '@/lib/utils';
+import type { FullDemoHudChoice } from '@/hooks/use-full-demo-hud-choice';
+import { useLateFailure } from '@/hooks/use-late-failure';
 import { MapCover } from '@/components/brand/map-cover';
 import { Button, DS_FOCUS_RING } from '@/components/ds/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ds/dialog';
 import { StageMonitor } from '@/components/ds/stage-monitor';
-import { FullDemoGroup } from './full-demo-fields';
+import { FullDemoToggle } from './full-demo-fields';
 import { HudCompositionSwitches, HudTeamNameFields, HudThemePicker } from './full-demo-hud-look';
 import { NativeHudArt } from './full-demo-native-hud';
 
@@ -39,70 +38,42 @@ export function FullDemoHud({
   map,
   radarAvailable,
   options,
+  hud,
   onChange,
   onAssetBusy,
+  uploadSignal,
 }: {
   map: string;
   options: FullDemoOptions;
+  hud: FullDemoHudChoice;
   onChange: (options: FullDemoOptions) => void;
   radarAvailable: boolean;
   onAssetBusy: (busy: boolean) => void;
+  uploadSignal: () => AbortSignal;
 }): ReactNode {
-  const theme = customHudTheme(options.overlays.hud_theme);
-  const [setAside, setSetAside] = useState<{
-    theme?: string;
-    portrait?: FullDemoAssetRef | null;
-    style?: HudStyle;
-    look?: HudOptions;
-    names?: HudTeamNames;
-    radar?: boolean;
-  }>({});
-  const selected = theme ?? customHudTheme(setAside.theme) ?? CUSTOM_HUD_THEMES[0];
-  const kind: HudKind = theme ? 'custom' : 'native';
+  const { selected, aside } = hud;
+  const kind: HudKind = customHudTheme(options.overlays.hud_theme) ? 'custom' : 'native';
   const portrait = options.overlays.hud_portrait;
   const id = useId();
   const [error, setError] = useState<string | null>(null);
+  const fail = useLateFailure(setError);
   const [portraitName, setPortraitName] = useState<{ id: string; name: string } | null>(null);
-  const request = useRef<AbortController | null>(null);
   const portraitInput = useRef<HTMLInputElement>(null);
-  const kinds = useRef<HTMLFieldSetElement>(null);
-  const kindsTop = useRef<number | null>(null);
-
-  useEffect(() => () => request.current?.abort(), []);
-  useLayoutEffect(() => {
-    const before = kindsTop.current;
-    kindsTop.current = null;
-    const element = kinds.current;
-    if (before === null || !element) return;
-    const shift = element.getBoundingClientRect().top - before;
-    if (Math.abs(shift) >= 1) scrollParent(element).scrollTop += shift;
-  }, [kind]);
 
   async function upload(file: File): Promise<void> {
-    const controller = new AbortController();
-    request.current = controller;
+    const signal = uploadSignal();
     setError(null);
     onAssetBusy(true);
     try {
-      const ref = await uploadFullDemoPortrait(file, controller.signal);
-      if (!controller.signal.aborted) {
-        setPortraitName({ id: ref.id, name: file.name });
-        onChange({ ...options, overlays: { ...options.overlays, hud_portrait: ref } });
-      }
+      const ref = await uploadFullDemoPortrait(file, signal);
+      if (signal.aborted) return;
+      setPortraitName({ id: ref.id, name: file.name });
+      onChange({ ...options, overlays: { ...options.overlays, hud_portrait: ref } });
     } catch (failure) {
-      if (!controller.signal.aborted) setError(humanErrorText({ error: failure, lead: 'No se pudo subir el retrato.' }));
+      if (!signal.aborted) fail(humanErrorText({ error: failure, lead: 'No se pudo subir el retrato.' }));
     } finally {
-      if (!controller.signal.aborted) onAssetBusy(false);
-      if (request.current === controller) request.current = null;
+      if (!signal.aborted) onAssetBusy(false);
     }
-  }
-
-  function cancelUpload(): void {
-    const pending = request.current;
-    if (!pending) return;
-    request.current = null;
-    pending.abort();
-    onAssetBusy(false);
   }
 
   function removePortrait(): void {
@@ -110,70 +81,11 @@ export function FullDemoHud({
     onChange({ ...options, overlays });
   }
 
-  function choose(
-    themeId: string,
-    kept = portrait,
-    style?: HudStyle,
-    restored?: { look?: HudOptions; names?: HudTeamNames; radar?: boolean },
-  ): void {
-    const { hud_portrait: _portrait, hud_custom: _custom, ...current } = options.overlays;
-    const radar = radarForHudSelection({
-      current: theme?.id,
-      available: radarAvailable,
-      next: themeId,
-      enabled: options.capture.cliphub_radar,
-      restored: restored?.radar,
-    });
-    const overlays = restored
-      ? {
-          ...current,
-          ...(restored.look ? { hud_options: restored.look } : {}),
-          ...(restored.names ? { team_names: restored.names } : {}),
-        }
-      : current;
-    cancelUpload();
-    setError(null);
-    onChange({
-      ...options,
-      capture: {
-        ...options.capture,
-        hud_profile: CUSTOM_HUD_CAPTURE_PROFILE,
-        ...(radar ? { cliphub_radar: true } : {}),
-      },
-      overlays: {
-        ...overlays,
-        hud_theme: themeId,
-        ...(hudTakesPortrait(themeId) && kept ? { hud_portrait: kept } : {}),
-        ...(style ? { hud_custom: style } : {}),
-      },
-    });
-  }
-
   function chooseKind(next: HudKind): void {
     if (next === kind) return;
-    kindsTop.current = kinds.current?.getBoundingClientRect().top ?? null;
-    if (next === 'custom' && selected) {
-      choose(selected.id, setAside.portrait, setAside.style, setAside);
-      return;
-    }
-    const {
-      hud_theme: _theme,
-      hud_portrait: _portrait,
-      hud_custom: style,
-      hud_options: look,
-      team_names: names,
-      ...overlays
-    } = options.overlays;
-    cancelUpload();
     setError(null);
-    const { cliphub_radar: radar, ...capture } = options.capture;
-    setSetAside({ theme: theme?.id, portrait, style, look, names, radar: radar === true });
-    onChange({ ...options, capture: { ...capture, hud_profile: NATIVE_HUD_CAPTURE_PROFILE }, overlays });
-  }
-
-  function chooseTrueView(enabled: boolean): void {
-    const { trueview: _trueview, ...capture } = options.capture;
-    onChange({ ...options, capture: enabled ? { ...capture, trueview: true } : capture });
+    if (next === 'native') hud.choose({ theme: null });
+    else if (selected) hud.choose({ theme: selected.id, style: aside.style, portrait: aside.portrait });
   }
 
   function chooseRadar(enabled: boolean): void {
@@ -182,9 +94,8 @@ export function FullDemoHud({
   }
 
   return (
-    <FullDemoGroup title="HUD" note="Qué HUD aparece en el vídeo y desde qué vista se graba al jugador.">
       <div className="@container/hud grid min-w-0 gap-4">
-        <fieldset ref={kinds} className="min-w-0">
+        <fieldset className="min-w-0">
           <legend className="sr-only">HUD</legend>
           <div className="grid min-w-0 gap-2.5 @min-[22rem]/hud:grid-cols-2">
             {HUD_KINDS.map((option) => (
@@ -202,30 +113,17 @@ export function FullDemoHud({
         </fieldset>
         {kind === 'custom' && selected ? (
           <div className="grid min-w-0 gap-2.5">
-            <details className="group min-w-0 rounded-[var(--sp-radius-card)] border border-(--sp-hairline) bg-(--sp-surface-shell) open:border-(--sp-hairline-strong)">
-              <summary
-                className={cn(
-                  'flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-[var(--sp-radius-card)] px-3 text-xs [&::-webkit-details-marker]:hidden',
-                  DS_FOCUS_RING,
-                )}
-              >
-                <span className="min-w-0 truncate">
-                  <span className="text-(--sp-ink-2)">Diseño · </span>
-                  <span className="font-semibold text-(--sp-ink-1)">
-                    {options.overlays.hud_custom?.name ?? selected.name}
-                  </span>
-                </span>
-                <ChevronDown aria-hidden className="size-4 shrink-0 text-(--sp-ink-2) transition-transform group-open:rotate-180" />
-              </summary>
-              <div className="min-w-0 border-t border-(--sp-hairline) p-3">
-                <HudThemePicker
-                  base={selected.id}
-                  style={options.overlays.hud_custom}
-                  backdrop={<PreviewBackdrop map={map} />}
-                  onSelect={(nextId, style) => choose(nextId, portrait, style)}
-                />
-              </div>
-            </details>
+            <HudThemePicker
+              base={selected.id}
+              style={options.overlays.hud_custom}
+              editingId={hud.editingId}
+              onEditingId={hud.setEditingId}
+              backdrop={<PreviewBackdrop map={map} />}
+              onSelect={(theme, style) => {
+                setError(null);
+                hud.choose({ theme, style, portrait });
+              }}
+            />
             <p className="text-xs text-(--sp-ink-2)">{selected.description}</p>
             <p className="text-xs text-(--sp-ink-3)">
               Todos los diseños añaden bajo el marcador los jugadores vivos de cada bando, la racha de 4 o más rondas, el 3K, 4K o ACE de la ronda, la barra de desactivación con o sin kit y el MVP al cerrar cada ronda.
@@ -313,27 +211,31 @@ export function FullDemoHud({
             Vida, munición, radar, killfeed y la mira del jugador. Arriba queda la barra de equipos de CS2, con el dinero y la utilidad de ambos equipos.
           </p>
         )}
-        <fieldset className="min-w-0 border-t border-(--sp-hairline) pt-3.5">
-          <legend className="sr-only">Vista</legend>
-          <label className="flex min-w-0 cursor-pointer items-start gap-3 text-xs">
-            <input
-              type="checkbox"
-              checked={options.capture.trueview === true}
-              aria-label="POV original 1:1 (TrueView)"
-              aria-describedby={`${id}-trueview`}
-              onChange={(event) => chooseTrueView(event.target.checked)}
-              className="mt-0.5 size-4 shrink-0 accent-(--sp-cta-bg)"
-            />
-            <span className="min-w-0">
-              <span className="block font-semibold text-(--sp-ink-1)">{FULL_DEMO_TRUEVIEW_LABEL}</span>
-              <span id={`${id}-trueview`} className="mt-0.5 block text-(--sp-ink-2)">
-                TrueView de CS2 recrea la cámara con los movimientos del propio jugador, como la vio él.
-              </span>
-            </span>
-          </label>
-        </fieldset>
       </div>
-    </FullDemoGroup>
+  );
+}
+
+export function FullDemoTrueView({
+  options,
+  onChange,
+}: {
+  options: FullDemoOptions;
+  onChange: (options: FullDemoOptions) => void;
+}): ReactNode {
+  const noteId = useId();
+  const { trueview, ...capture } = options.capture;
+  return (
+    <div className="grid min-w-0 gap-1">
+      <FullDemoToggle
+        label="Grabar con TrueView"
+        value={trueview === true}
+        describedBy={noteId}
+        onChange={(enabled) => onChange({ ...options, capture: enabled ? { ...capture, trueview: true } : capture })}
+      />
+      <p id={noteId} className="text-xs text-(--sp-ink-2)">
+        TrueView de CS2 recrea la cámara con los movimientos del propio jugador, como la vio él.
+      </p>
+    </div>
   );
 }
 
@@ -352,9 +254,8 @@ export function FullDemoHudPreview({
     <Dialog>
       <StageMonitor
         aspect="16:9"
-        title={previewName}
-        subtitle="Ejemplo de diseño 16:9 con datos ilustrativos"
-        className="mx-auto w-full max-w-[min(100%,78dvh)]"
+        title="Ejemplo"
+        subtitle={previewName}
         headerActions={
           <DialogTrigger asChild>
             <Button type="button" variant="secondary" size="sm">
@@ -492,12 +393,4 @@ function HudPreview({
 
 export function PreviewBackdrop({ map }: { map: string }): ReactNode {
   return <MapCover map={map} className="absolute inset-0" imageClassName="brightness-[0.8]" />;
-}
-
-function scrollParent(element: HTMLElement): Element {
-  for (let node = element.parentElement; node; node = node.parentElement) {
-    const { overflowY } = getComputedStyle(node);
-    if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight) return node;
-  }
-  return document.scrollingElement ?? document.documentElement;
 }
