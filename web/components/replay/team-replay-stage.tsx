@@ -47,7 +47,7 @@ export function TeamReplayStage({ teamId }: { teamId: string }): ReactNode {
       <LoadErrorState error={state.error} title="No se pudo leer el equipo" onRetry={reload} />
     );
   }
-  return <TeamReplayReady analysis={state.data} teams={teams} onTeam={onTeam} />;
+  return <TeamReplayReady analysis={state.data} teams={teams.items} onTeam={onTeam} />;
 }
 
 function matchLabelOf(analysis: TeamAnalysis): (matchId: string) => string | null {
