@@ -13,6 +13,7 @@ type CameraParams struct {
 	DriftDegrees  float64 `json:"drift_degrees,omitempty"`
 	AimDistance   float64 `json:"aim_distance,omitempty"`
 	AimEyePart    float64 `json:"aim_eye_part,omitempty"`
+	PitchDown     float64 `json:"pitch_down_degrees,omitempty"`
 }
 
 type CameraSet struct {
@@ -30,11 +31,11 @@ type CameraSet struct {
 func DefaultCameras() CameraSet {
 	return CameraSet{
 		Frontal:               CameraParams{FOV: 36, Distance: 78, DistanceSwing: 12, Height: 43, SideDegrees: 14, DriftDegrees: 8, AimEyePart: 0.9},
-		Hombro:                CameraParams{FOV: 55, Distance: 91, Height: 76, SideDegrees: 14, AimDistance: 600},
+		Hombro:                CameraParams{FOV: 55, Distance: 91, Height: 12, SideDegrees: 14, AimDistance: 600, PitchDown: 6},
 		Contraplano:           CameraParams{FOV: 50, Distance: 64, Height: 70, SideDegrees: 24, AimEyePart: 1},
 		SmoothPositionSeconds: 0.12,
 		SmoothAngleSeconds:    0.3,
-		SmokeRadius:           130,
+		SmokeRadius:           180,
 		SmokeHeight:           60,
 		CoveredSeconds:        0.1,
 		StretchSeconds:        2.5,
@@ -80,6 +81,7 @@ func (d director) pose(f framing, tick int) CameraSample {
 	anchor, heading, distance, angle := player.feet, player.yaw, params.Distance, params.SideDegrees
 	aim := player.feet
 	aim[2] += (player.eye[2] - player.feet[2]) * params.AimEyePart
+	base := anchor[2]
 	switch f.camera {
 	case CameraFrontal:
 		progress := 2*float64(tick-f.span.TickStart)/float64(f.span.TickEnd-f.span.TickStart) - 1
@@ -87,15 +89,17 @@ func (d director) pose(f framing, tick int) CameraSample {
 		angle += params.DriftDegrees * progress
 	case CameraContraplano:
 		anchor = f.victim.Feet
+		base = anchor[2]
 		shooter := d.path.at(d.path.smooth, f.span.BajaTick).feet
 		heading = degrees(math.Atan2(anchor[1]-shooter[1], anchor[0]-shooter[0]))
 	default:
 		heading += 180
-		aim = ahead(player, params.AimDistance)
+		aim, base = ahead(player, params.AimDistance), player.eye[2]
 	}
 	facing := radians(heading + side*angle)
-	eye := Vec{anchor[0] + math.Cos(facing)*distance, anchor[1] + math.Sin(facing)*distance, anchor[2] + params.Height}
+	eye := Vec{anchor[0] + math.Cos(facing)*distance, anchor[1] + math.Sin(facing)*distance, base + params.Height}
 	pitch, yaw := look(eye, aim)
+	pitch += params.PitchDown
 	return CameraSample{round3(eye[0]), round3(eye[1]), round3(eye[2]), round3(pitch), round3(yaw)}
 }
 

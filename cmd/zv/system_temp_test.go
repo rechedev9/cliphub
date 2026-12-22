@@ -32,6 +32,7 @@ var systemTempGoCalls = map[string]int{
 	"internal/mediafont/hud.go":                1,
 	"internal/mediafont/mediafont.go":          1,
 	"internal/teamvoice/parakeet.go":           1,
+	"internal/teamvoice/reference.go":          1,
 	"internal/voicecomms/storage.go":           1,
 	"internal/voicecomms/teamspeak.go":         1,
 	"internal/workers/media_worker.go":         1,
