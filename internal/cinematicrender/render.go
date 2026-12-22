@@ -16,6 +16,8 @@ import (
 
 const sourceSlackSeconds = 0.25
 
+const StageMixing = "stage: mixing"
+
 var ErrShortSource = errors.New("a pasada video is shorter than its capture")
 
 type Range struct {
@@ -32,6 +34,7 @@ type Request struct {
 	FFprobe string
 	Encoder string
 	Preview *Range
+	Stage   func(string)
 }
 
 type Command struct {
@@ -159,7 +162,10 @@ func Render(ctx context.Context, r Request) error {
 			return err
 		}
 	}
-	for _, command := range commands {
+	for i, command := range commands {
+		if r.Stage != nil && i == len(commands)-1 {
+			r.Stage(StageMixing)
+		}
 		output, err := exec.CommandContext(ctx, r.FFmpeg, command.Args...).CombinedOutput()
 		if err != nil {
 			return fmt.Errorf("ffmpeg: %w: %s", err, strings.TrimSpace(string(output)))

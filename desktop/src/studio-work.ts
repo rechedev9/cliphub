@@ -35,17 +35,18 @@ const WORK_NAMES: Readonly<Record<RunningWork, string>> = {
 };
 
 export async function readRunningWork(source: RunningWorkSource): Promise<WorkReading> {
-  const [jobs, streams] = await Promise.all([
+  const [jobs, streams, cinematics] = await Promise.all([
     readStatuses(source, '/api/jobs?limit=100'),
     readStatuses(source, '/api/stream-jobs'),
+    readStatuses(source, '/api/cinematic/videos'),
   ]);
   const found = new Set<RunningWork>([
-    ...(jobs ?? []).flatMap((status) => JOB_WORK[status] ?? []),
+    ...[...(jobs ?? []), ...(cinematics ?? [])].flatMap((status) => JOB_WORK[status] ?? []),
     ...(streams ?? []).flatMap((status) => STREAM_WORK[status] ?? []),
   ]);
   const work = WORK_RANK.find((candidate) => found.has(candidate));
   if (work !== undefined) return work;
-  return jobs === null || streams === null ? WORK_UNREADABLE : null;
+  return jobs === null || streams === null || cinematics === null ? WORK_UNREADABLE : null;
 }
 
 export function readOrchestratorWork(target: OrchestratorTarget | null, onError: (error: string) => void): Promise<WorkReading> {

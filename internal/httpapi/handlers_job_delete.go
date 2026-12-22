@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/rechedev9/cliphub/internal/cinematicjob"
 	"github.com/rechedev9/cliphub/internal/artifacts"
 	"github.com/rechedev9/cliphub/internal/generateintent"
 	"github.com/rechedev9/cliphub/internal/job"
@@ -63,6 +64,7 @@ func (h *Handlers) DeleteJob(w http.ResponseWriter, r *http.Request) {
 			return fmt.Errorf("delete job artifacts: %w", err)
 		}
 		h.terminal.Forget(artifacts.JobPrefix(j.ID))
+		cinematicjob.Forget(j.ID)
 		if err := deleter.Delete(fmt.Sprintf("demos/%s.dem", j.ID)); err != nil {
 			return fmt.Errorf("delete job demo: %w", err)
 		}

@@ -75,6 +75,12 @@ func UniqueScope(task *asynq.Task) (scope string, ok bool) {
 			return "", false
 		}
 		return TypeRecordDemo + ":" + p.JobID.String(), true
+	case TypeCinematic:
+		var p CinematicPayload
+		if json.Unmarshal(task.Payload(), &p) != nil || p.JobID == uuid.Nil {
+			return "", false
+		}
+		return TypeCinematic + ":" + p.JobID.String(), true
 	case TypeComposeFinal:
 		var p ComposeFinalPayload
 		if json.Unmarshal(task.Payload(), &p) != nil || p.JobID == uuid.Nil {

@@ -4,10 +4,10 @@ import { closePrompt, readRunningWork, WORK_UNREADABLE, type WorkFetch } from '.
 
 const ORCH = 'http://127.0.0.1:4100';
 
-function serving(jobs: unknown, streams: unknown, seen: string[] = []): WorkFetch {
+function serving(jobs: unknown, streams: unknown, seen: string[] = [], cinematics: unknown = { jobs: [] }): WorkFetch {
   return async (url, init) => {
     seen.push(`${url} ${init.headers['X-ClipHub-Token']}`);
-    const body = url.includes('/api/stream-jobs') ? streams : jobs;
+    const body = url.includes('/api/stream-jobs') ? streams : url.includes('/api/cinematic/') ? cinematics : jobs;
     if (body instanceof Error) throw body;
     return { ok: true, json: async () => body };
   };
@@ -30,10 +30,15 @@ test('the orchestrator jobs say which work a close would cut', async () => {
   }
 });
 
-test('both lists are read from the orchestrator with the session token', async () => {
+test('a Cinemática being recorded is a capture a close would cut', async () => {
+  const fetch = serving({ jobs: [{ status: 'parsed' }] }, { jobs: [] }, [], { videos: [], jobs: [{ status: 'recording' }] });
+  assert.equal(await readRunningWork({ orchestratorUrl: ORCH, token: 't', fetch }), 'capture');
+});
+
+test('every list is read from the orchestrator with the session token', async () => {
   const seen: string[] = [];
   await readRunningWork({ orchestratorUrl: ORCH, token: 'secret', fetch: serving({ jobs: [] }, { jobs: [] }, seen) });
-  assert.deepEqual(seen.sort(), [`${ORCH}/api/jobs?limit=100 secret`, `${ORCH}/api/stream-jobs secret`]);
+  assert.deepEqual(seen.sort(), [`${ORCH}/api/cinematic/videos secret`, `${ORCH}/api/jobs?limit=100 secret`, `${ORCH}/api/stream-jobs secret`]);
 });
 
 test('a list the orchestrator cannot give makes the reading unknown unless the other list shows work', async () => {

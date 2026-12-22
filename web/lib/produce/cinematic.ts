@@ -48,6 +48,9 @@ export const CINEMATIC_ERRORS: Readonly<Record<string, string>> = {
   cinematic_reanalyse: 'Este análisis es antiguo. Vuelve a analizar la demo para preparar una Cinemática.',
   cinematic_no_bajas: 'Este jugador no hace ninguna baja en la partida.',
   cinematic_round: 'Este jugador no hace ninguna baja en esa ronda. Elige otra.',
+  generate_work_active: 'Esta demo ya está grabando otro vídeo. Espera a que termine.',
+  cinematic_busy: 'Ya hay una Cinemática en marcha para esta demo.',
+  cinematic_cameras_unchecked: 'No se ha podido leer la demo para colocar las cámaras, así que no se graba nada.',
   cinematic_song: 'Esa canción ya no está en el catálogo. Elige otra o quita la música.',
 };
 

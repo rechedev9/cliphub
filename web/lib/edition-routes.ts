@@ -25,6 +25,7 @@ const DESKTOP_API_PREFIXES = [
   '/api/channel-style',
   '/api/streams',
   '/api/imported-videos',
+  '/api/cinematic',
   '/api/songs',
   '/api/presets',
   '/api/practice',

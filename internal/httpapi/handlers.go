@@ -1322,7 +1322,7 @@ func (h *Handlers) requireGenerateRenderIdle(id uuid.UUID) error {
 			return fmt.Errorf("%w: %s is %s", errGenerateRenderActive, loadout.Variant, state.Status)
 		}
 	}
-	return nil
+	return h.requireCinematicIdle(id)
 }
 
 func (h *Handlers) readGenerateIntent(id uuid.UUID) (renderplan.GenerateIntent, bool, error) {
