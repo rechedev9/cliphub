@@ -144,6 +144,23 @@ func TestShoulderCameraFollowsACrouch(t *testing.T) {
 	}
 }
 
+func TestShoulderCameraKeepsThePlayerInFrameWhenTheyLookUpOrDown(t *testing.T) {
+	in := testInput(30)
+	for _, view := range []float64{-40, 0, 40} {
+		scene := testScene(in, func(_ int, s *PathSample) { s.Pitch = view })
+		for _, shot := range mustResolve(t, in, scene, openAir).Shots {
+			if shot.Camera != CameraHombro {
+				continue
+			}
+			for _, s := range shot.Samples {
+				if s[3] < 8 || s[3] > 16 {
+					t.Fatalf("player looking %g degrees down: camera pitch %g", view, s[3])
+				}
+			}
+		}
+	}
+}
+
 func TestSmokeCoversOnlyWhileItBurns(t *testing.T) {
 	in := testInput(30)
 	scene := testScene(in, nil)

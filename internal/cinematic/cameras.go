@@ -14,6 +14,8 @@ type CameraParams struct {
 	AimDistance   float64 `json:"aim_distance,omitempty"`
 	AimEyePart    float64 `json:"aim_eye_part,omitempty"`
 	PitchDown     float64 `json:"pitch_down_degrees,omitempty"`
+	PitchMin      float64 `json:"pitch_min_degrees,omitempty"`
+	PitchMax      float64 `json:"pitch_max_degrees,omitempty"`
 }
 
 type CameraSet struct {
@@ -31,7 +33,7 @@ type CameraSet struct {
 func DefaultCameras() CameraSet {
 	return CameraSet{
 		Frontal:               CameraParams{FOV: 36, Distance: 78, DistanceSwing: 12, Height: 43, SideDegrees: 14, DriftDegrees: 8, AimEyePart: 0.9},
-		Hombro:                CameraParams{FOV: 55, Distance: 91, Height: 12, SideDegrees: 14, AimDistance: 600, PitchDown: 6},
+		Hombro:                CameraParams{FOV: 55, Distance: 91, Height: 12, SideDegrees: 14, AimDistance: 600, PitchDown: 6, PitchMin: 8, PitchMax: 16},
 		Contraplano:           CameraParams{FOV: 50, Distance: 64, Height: 70, SideDegrees: 24, AimEyePart: 1},
 		SmoothPositionSeconds: 0.12,
 		SmoothAngleSeconds:    0.3,
@@ -100,6 +102,9 @@ func (d director) pose(f framing, tick int) CameraSample {
 	eye := Vec{anchor[0] + math.Cos(facing)*distance, anchor[1] + math.Sin(facing)*distance, base + params.Height}
 	pitch, yaw := look(eye, aim)
 	pitch += params.PitchDown
+	if params.PitchMax > 0 {
+		pitch = min(params.PitchMax, max(params.PitchMin, pitch))
+	}
 	return CameraSample{round3(eye[0]), round3(eye[1]), round3(eye[2]), round3(pitch), round3(yaw)}
 }
 
