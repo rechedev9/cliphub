@@ -1,5 +1,4 @@
 import { offlineMessage } from '../load-error.ts';
-import { BRAND_NAME } from '../product-name.ts';
 
 /** Produce-screen empty state when `getMatch` returns nothing (404 / gone from disk). */
 export const PRODUCE_MATCH_MISSING = {
@@ -42,14 +41,10 @@ export const PRODUCE_SUMMARY_NO_KILLS = {
   description: 'Este jugador no hace ninguna kill en la partida, así que el resumen no tendría jugadas. Prepara la partida entera o elige a otro jugador.',
 } as const;
 
-/** Footer line once a producer can create: where it records and where the result lands. */
-export const PRODUCE_READY_HINT = `Todo preparado. Al crear, ${BRAND_NAME} grabará en este PC; encontrarás el vídeo en Mis vídeos.`;
-
 /** The long-form flow is "demo completa" everywhere the user reads it; "Full Demo" stays internal. */
 export const PRODUCE_FULL_TITLE = 'Prepara tu demo completa';
 export const PRODUCE_FULL_DRAFT_RESTORED = 'Configuración recuperada de tu última visita.';
-export const PRODUCE_FULL_CTA = 'Crear demo completa';
-export const PRODUCE_FULL_QUEUE_CTA = 'Poner demo completa en cola';
+export const PRODUCE_FULL_CTA = 'Crear vídeo';
 
 /** A poll tick failed while the partida is already on screen: warn, keep the content. */
 export const PRODUCE_POLL_ERROR = 'No se pudo actualizar esta partida. Seguimos mostrando los últimos datos cargados.';

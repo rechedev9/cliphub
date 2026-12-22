@@ -1,27 +1,17 @@
 'use client';
 
 import { useCallback, useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from 'react';
-import { AlertTriangle, ArrowUp, FileUp } from 'lucide-react';
+import { AlertTriangle, ArrowUp } from 'lucide-react';
 import { MAX_DEMO_FILES } from '@/lib/upload/demo-names';
-import { expandDemoUploads } from '@/lib/upload/expand-archives';
+import { DEMO_FILE_ACCEPT, useDemoIntake } from '@/hooks/use-demo-intake';
 import { cn } from '@/lib/utils';
 import { dsButtonVariants } from '@/components/ds/button';
-
-export type DropzoneTone = 'short' | 'full' | 'stream' | 'summary';
 
 export type DemoDropzoneProps = {
   onFiles: (files: File[]) => void;
   compact?: boolean;
   disabled?: boolean;
   minHeightClass?: string;
-  tile?: DropzoneTile;
-};
-
-export type DropzoneTile = {
-  tone: DropzoneTone;
-  title: string;
-  strong?: boolean;
-  actions?: ReactNode;
 };
 
 const DROPZONE_TITLE = 'Arrastra tu demo o elige un archivo';
@@ -31,15 +21,13 @@ export function DemoDropzone({
   compact = false,
   disabled = false,
   minHeightClass = 'min-h-[220px]',
-  tile,
 }: DemoDropzoneProps): ReactNode {
   const inputId = useId();
   const [interactive, setInteractive] = useState(false);
   useEffect(() => setInteractive(true), []);
   const [dragging, setDragging] = useState(false);
   const dragDepth = useRef(0);
-  const [extracting, setExtracting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { extracting, error, accept } = useDemoIntake({ onFiles, disabled: disabled || !interactive });
   const busy = !interactive || extracting || disabled;
 
   const resetDrag = useCallback(() => {
@@ -59,26 +47,6 @@ export function DemoDropzone({
       window.removeEventListener('dragend', resetDrag);
     };
   }, [resetDrag]);
-
-  const accept = useCallback(
-    (fileList: FileList | null | undefined) => {
-      const files = fileList ? Array.from(fileList) : [];
-      if (files.length === 0 || busy) return;
-      setError(null);
-      setExtracting(true);
-      void expandDemoUploads(files)
-        .then((result) => {
-          if (!result.ok) {
-            setError(result.error);
-            return;
-          }
-          onFiles(result.files);
-        })
-        .catch(() => setError('No se pudo leer el archivo. Comprueba que la descarga esté completa y vuelve a elegirlo.'))
-        .finally(() => setExtracting(false));
-    },
-    [busy, onFiles],
-  );
 
   const dropHandlers = {
     onDragEnter: (e: DragEvent<HTMLElement>) => {
@@ -105,7 +73,7 @@ export function DemoDropzone({
       type="file"
       aria-label="Elegir demos de CS2"
       multiple
-      accept=".dem,.zst,.rar,.zip"
+      accept={DEMO_FILE_ACCEPT}
       disabled={busy}
       className="sr-only"
       onClick={(e) => {
@@ -124,68 +92,6 @@ export function DemoDropzone({
       <span>{error}</span>
     </p>
   ) : null;
-
-  if (tile) {
-    return (
-      <div className="flex flex-col gap-2.5">
-        <div
-          data-slot="dropzone"
-          data-dragging={dragging ? 'true' : undefined}
-          data-layout="full"
-          {...dropHandlers}
-          aria-busy={busy || undefined}
-          className={cn(
-            'group relative flex flex-1 flex-col items-center justify-center gap-3 rounded-[var(--sp-radius-card)] border border-dashed p-5 text-center',
-            'transition-[background-color,border-color,box-shadow] duration-150 ease-out',
-            minHeightClass,
-            busy && 'cursor-wait',
-            'has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-white/60',
-            dragging
-              ? 'border-white/50 bg-(--sp-surface-elevated) shadow-(--sp-rim-light)'
-              : 'border-(--sp-hairline-strong) bg-(--sp-surface-card) shadow-(--sp-rim-light-subtle) hover:border-white/30 hover:bg-(--sp-surface-elevated)/60',
-          )}
-        >
-          <label
-            htmlFor={inputId}
-            aria-hidden
-            className={cn('absolute inset-0 cursor-pointer rounded-[var(--sp-radius-card)]', busy && 'pointer-events-none cursor-wait')}
-          />
-          <span
-            aria-hidden
-            className={cn(
-              'grid shrink-0 place-items-center rounded-[var(--sp-radius-card)] border border-(--sp-hairline-strong) bg-surface-0 text-fg-2',
-              tile.strong ? 'size-12' : 'size-10',
-            )}
-          >
-            <FileUp className={tile.strong ? 'size-5' : 'size-4'} strokeWidth={1.75} />
-          </span>
-          <span className="max-w-xs text-[14px] font-semibold text-(--sp-ink-1)">
-            {extracting ? 'Extrayendo archivo…' : tile.title}
-          </span>
-          <span className="text-xs text-(--sp-ink-2)">
-            .dem, .dem.zst, .zip o .rar · hasta {MAX_DEMO_FILES} demos
-            {tile.strong ? '. Se analiza en este PC.' : ''}
-          </span>
-          {extracting && tile.actions === undefined ? null : (
-            <span className="pointer-events-none mt-1 flex flex-wrap justify-center gap-2">
-              {extracting ? null : (
-                <span className={dsButtonVariants({ variant: tile.strong ? 'primary' : 'secondary', size: 'sm' })}>
-                  Elegir archivo
-                </span>
-              )}
-              {tile.actions ? (
-                <span className="pointer-events-auto relative z-10 flex flex-wrap justify-center gap-2">
-                  {tile.actions}
-                </span>
-              ) : null}
-            </span>
-          )}
-          {fileInput}
-        </div>
-        {errorLine}
-      </div>
-    );
-  }
 
   return (
     <div className="flex flex-col gap-2.5">

@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/rechedev9/cliphub/internal/artifacts"
+	"github.com/rechedev9/cliphub/internal/cinematic"
 	"github.com/rechedev9/cliphub/internal/killplan"
 	"github.com/rechedev9/cliphub/internal/recapplan"
 )
@@ -187,6 +188,7 @@ type RecordingPlan struct {
 	EditorialSegmentIDs   []string             `json:"editorial_segment_ids,omitempty"`
 	Stream                StreamConfig         `json:"stream"`
 	Runtime               RuntimeConfig        `json:"runtime"`
+	Pasada                *cinematic.Pasada    `json:"pasada,omitempty"`
 }
 
 // RecordingSegment is one HLAE record window.
@@ -252,6 +254,8 @@ type RecordingArtifact struct {
 	Channels             int             `json:"channels,omitempty"`
 	ProbeError           string          `json:"probe_error,omitempty"`
 	PictureDefects       []PictureDefect `json:"picture_defects,omitempty"`
+	AudioDefects         []AudioDefect   `json:"audio_defects,omitempty"`
+	AudioChecked         bool            `json:"audio_checked,omitempty"`
 }
 
 // RecordingResult is the file emitted by zv-recorder after a run.
@@ -534,6 +538,9 @@ func AccountIDFromSteamID64(raw string) (uint32, error) {
 // Validate rejects plans that would generate ambiguous or unsafe scripts.
 func (p RecordingPlan) Validate() error {
 	if err := p.validateFullDemo(); err != nil {
+		return err
+	}
+	if err := p.validatePasada(); err != nil {
 		return err
 	}
 	if p.CaptureContract != CaptureContractVersion {

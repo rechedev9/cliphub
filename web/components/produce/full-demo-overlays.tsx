@@ -43,14 +43,11 @@ export function FullDemoOverlays({
   options,
   map,
   onChange,
-  onAssetBusy,
 }: {
   options: FullDemoOptions;
   map: string;
   onChange: (options: FullDemoOptions) => void;
-  onAssetBusy: (busy: boolean) => void;
 }): ReactNode {
-  void onAssetBusy;
   const { kit } = useBrandKit();
   const card = kit ? brandSubscribeOf(kit) : undefined;
   const subscribeNote =

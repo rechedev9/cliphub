@@ -5,6 +5,7 @@ import {
   jobUrl,
   serviceUnavailable,
 } from '../../../../../../_lib';
+import { requestedRenderRevision } from '@/lib/api/render-revision';
 import { isCrossSitePublishAssistantRequest } from '@/lib/api/publish-assistant';
 
 export const runtime = 'nodejs';
@@ -38,7 +39,12 @@ export async function GET(request: Request, { params }: RouteContext): Promise<R
   if (!VARIANT_RE.test(variant) || !NAME_RE.test(name)) {
     return NextResponse.json({ error: 'invalid path' }, { status: 400 });
   }
-  const upstream = jobUrl(jobId, `/renders/${variant}/videos/${name}/publish-assistant?days=${days}`);
+  if (requestedRenderRevision(request) === null) {
+    return NextResponse.json({ code: 'invalid_revision', error: 'invalid revision' }, { status: 400 });
+  }
+  const revision = new URL(request.url).searchParams.get('revision');
+  const pinned = revision ? `&revision=${revision}` : '';
+  const upstream = jobUrl(jobId, `/renders/${variant}/videos/${name}/publish-assistant?days=${days}${pinned}`);
   if (!upstream) return NextResponse.json({ error: 'invalid job id' }, { status: 400 });
   const response = await callOrchestrator(upstream, { cache: 'no-store' });
   if (response === null) return serviceUnavailable();

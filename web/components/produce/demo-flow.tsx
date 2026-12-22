@@ -30,6 +30,7 @@ import {
   isDemoServiceUnavailable,
 } from '@/lib/demo-parse-flow';
 import { prettyMapName } from '@/lib/format';
+import { MapCover } from '@/components/brand/map-cover';
 import { classifyFullDemoLoadFailure, fullDemoEmptyState, type FullDemoLoadFailure } from '@/lib/full-demo';
 import { CREATE_FLOW } from '@/lib/produce/create-flow';
 import { getOriginPick, isSamePick } from '@/lib/produce/origin-pick';
@@ -46,7 +47,6 @@ import { Surface } from '@/components/ds/surface';
 import { WorkspaceSplitLayout } from '@/components/ds/workspace-split-layout';
 import {
   ErrorBanner,
-  IdleWorkspace,
   ParseRowList,
   ScannedDemoLine,
   ScanRowList,
@@ -54,6 +54,7 @@ import {
   type ParseRow,
   type ScanRow,
 } from '@/components/produce/demo-flow-views';
+import { MatchPicker } from '@/components/produce/match-picker';
 import { WorkspaceStepper } from '@/components/produce/workspace-stepper';
 import { PlayerPicker } from '@/components/upload/player-picker';
 
@@ -442,9 +443,8 @@ export function DemoFlow({ format, query }: { format: ProduceFormat; query: Demo
 
   if (atHome) {
     return (
-      <IdleWorkspace
+      <MatchPicker
         format={format}
-        flowName={flowName}
         error={error}
         warningBanner={warningBanner}
         onFiles={onFiles}
@@ -452,9 +452,12 @@ export function DemoFlow({ format, query }: { format: ProduceFormat; query: Demo
     );
   }
 
+  const chosen = !seriesMode && match !== null ? [{ art: <MapCover map={match.map} />, label: prettyMapName(match.map) }] : undefined;
+
   const stepper = (
     <WorkspaceStepper
       flow={flowName}
+      pictures={chosen}
       step={progressStep}
       targets={[{ onSelect: leave }]}
       backLabel={FLOW_TITLE[format]}

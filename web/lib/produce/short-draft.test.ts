@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clearShortDraft, defaultShortSettings, loadShortDraft, parseShortDraft, saveShortDraft, shortPresetSettings, shortDraftKey, summaryDraftId } from './short-draft.ts';
+import { preRolledSelection } from './pre-roll.ts';
+import { estimatedSelectionSeconds } from './short-selection.ts';
+import { bestPlayIds, clearShortDraft, defaultShortSettings, loadShortDraft, parseShortDraft, saveShortDraft, shortPresetSettings, shortDraftKey, summaryDraftId } from './short-draft.ts';
 
 const defaults = defaultShortSettings([]);
 const draft = { ...defaults, version: 1, selectedIds: ['r1', 'r2'], musicDecided: true };
@@ -190,4 +192,27 @@ test('restoring manual order keeps later plays first even after pruning missing 
   const reopened = parseShortDraft({ ...draft, selectedIds: ['r3', 'r2', 'r1'], manualOrder: true }, new Set(['r1', 'r3']));
   assert.equal(reopened?.manualOrder, true);
   assert.deepEqual(reopened?.selectedIds, ['r3', 'r1']);
+});
+
+test('a saved style that lengthens every play still leaves the first pick within the minute', () => {
+  const kills = Array.from({ length: 12 }, (_, i) => ({
+    id: `seg-${i}`, matchId: 'm', kind: 'highlight' as const, round: i + 1, kills: 1 + (i % 4), label: `Ronda ${i + 1}`,
+    startSeconds: i * 100, firstKillSeconds: i * 100 + 3, endSeconds: i * 100 + 9, score: ((i * 7) % 10) / 10,
+  }));
+  const plain = bestPlayIds(kills, { edit: defaults.editConfig, targetSeconds: 60 });
+  const edit = { ...defaults.editConfig, preRollSeconds: 8 as const, victimReplay: true };
+  const styled = bestPlayIds(kills, { edit, targetSeconds: 60 });
+  const seconds = estimatedSelectionSeconds(preRolledSelection(kills, { selectedIds: new Set(styled), preRollSeconds: 8 }), { victimReplay: true });
+  assert.ok(seconds <= 60, `${seconds} s`);
+  assert.ok(styled.length > 0 && styled.length < plain.length);
+});
+
+test('plays the pre-roll joins are picked together and ranked by all their kills', () => {
+  const play = (id: string, round: number, kills: number, at: number, score: number) => ({
+    id, matchId: 'm', kind: 'highlight' as const, round, kills, label: id, score,
+    startSeconds: at - 3, firstKillSeconds: at, endSeconds: at + 20,
+  });
+  const plays = [play('one', 1, 1, 100, 0.1), play('three', 1, 3, 126, 0.9), play('other', 2, 2, 500, 0.5)];
+  const edit = { ...defaults.editConfig, preRollSeconds: 8 as const };
+  assert.deepEqual(bestPlayIds(plays, { edit, targetSeconds: 60 }), ['one', 'three']);
 });

@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import * as path from 'node:path';
 import { bringForward, isStudioPagePath, type OpenRequest, type RaisableWindow } from './studio-raise.ts';
 
 export const DEEP_LINK_SCHEME = 'socialpro' as const;
@@ -9,13 +8,8 @@ const SINGLE_SEGMENT_RE = /^\/([^/]+)$/;
 const UNSAFE_RAW_CHARS_RE = /[\x00-\x20\x7f\\%]/;
 
 export interface ProtocolClientApp {
-  setAsDefaultProtocolClient(protocol: string, path?: string, args?: string[]): boolean;
-}
-
-export interface RegisterProtocolOptions {
-  readonly defaultApp?: boolean;
-  readonly execPath?: string;
-  readonly argv?: readonly string[];
+  readonly isPackaged: boolean;
+  setAsDefaultProtocolClient(protocol: string): boolean;
 }
 
 export interface DeepLinkApp extends ProtocolClientApp {
@@ -33,7 +27,7 @@ export interface DeepLinkCoordinatorOptions {
 
 export interface DeepLinkCoordinator {
   consumeInitialPath(): string;
-  wireReady(routeInApp: (request: OpenRequest) => Promise<boolean>, protocolApp: ProtocolClientApp, options?: RegisterProtocolOptions): void;
+  wireReady(routeInApp: (request: OpenRequest) => Promise<boolean>, protocolApp: ProtocolClientApp): void;
   handleSecondInstance(argv: readonly string[]): Promise<void>;
 }
 
@@ -79,17 +73,9 @@ export function extractDeepLinkFromArgv(argv: readonly string[]): string | null 
   return null;
 }
 
-export function registerDeepLinkProtocol(
-  protocolApp: ProtocolClientApp,
-  options: RegisterProtocolOptions = {},
-): boolean {
+export function registerDeepLinkProtocol(protocolApp: ProtocolClientApp): boolean {
+  if (!protocolApp.isPackaged) return false;
   try {
-    if (options.defaultApp && options.execPath && options.argv && options.argv.length >= 2) {
-      const entry = options.argv[1];
-      if (entry !== undefined) {
-        return protocolApp.setAsDefaultProtocolClient(DEEP_LINK_SCHEME, options.execPath, [path.resolve(entry)]);
-      }
-    }
     return protocolApp.setAsDefaultProtocolClient(DEEP_LINK_SCHEME);
   } catch {
     return false;
@@ -140,10 +126,9 @@ export function createDeepLinkCoordinator(options: DeepLinkCoordinatorOptions): 
     wireReady(
       nextRouteInApp: (request: OpenRequest) => Promise<boolean>,
       protocolApp: ProtocolClientApp,
-      protocolOptions?: RegisterProtocolOptions,
     ): void {
       routeInApp = nextRouteInApp;
-      registerDeepLinkProtocol(protocolApp, protocolOptions);
+      registerDeepLinkProtocol(protocolApp);
     },
     async handleSecondInstance(argv: readonly string[]): Promise<void> {
       bringForward(options.window());

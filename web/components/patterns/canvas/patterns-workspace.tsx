@@ -32,7 +32,7 @@ export function PatternsIndex(): ReactNode {
   const router = useRouter();
   const teams = useTeamList();
   const publicTeams = usePublicTeams();
-  const offered = useMemo(() => publicOnlyTeams(teams ?? [], publicTeams ?? []), [teams, publicTeams]);
+  const offered = useMemo(() => publicOnlyTeams(teams.items ?? [], publicTeams ?? []), [teams.items, publicTeams]);
   const [opening, setOpening] = useState<{ name: string; state: OpeningState } | null>(null);
   useDocumentTitle(`Buscador de patrones · ${BRAND_NAME}`);
   const openPublic = (team: ProTeamCount): void => {
@@ -57,7 +57,8 @@ export function PatternsIndex(): ReactNode {
       </div>
       <TeamChoice
         sentence={`Elige el equipo del que quieres buscar granadas, posiciones de jugadores y patrones sobre el mapa. La búsqueda junta tus demos con todas sus partidas públicas de los últimos ${PUBLIC_TEAM_DAYS} días.`}
-        teams={publicTeams === null ? null : teams}
+        teams={teams}
+        loading={publicTeams === null}
         onPick={(teamId) => router.push(patternsHref(teamId))}
         publicTeams={offered}
         onPickPublic={openPublic}

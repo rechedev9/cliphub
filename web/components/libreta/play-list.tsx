@@ -3,13 +3,14 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { BookMarked, FileDown, FileUp, Plus, Swords } from 'lucide-react';
-import { deleteLibraryPlay, exportStratbook, isLibraryOffline, listLibraryPlays, patchLibraryPlay } from '@/lib/api/library';
+import { deleteLibraryPlay, exportStratbook, listLibraryPlays, patchLibraryPlay } from '@/lib/api/library';
 import type { CountNoun } from '@/lib/records/selection';
 import type { LibretaStatus } from '@/lib/api/libreta';
 import { STRATBOOK_FORMAT, STRATBOOK_VERSION, type LibraryPlay } from '@/lib/api/stratbook';
 import { MATCHES_HREF, playHref, teamHref } from '@/lib/clips/routes';
 import { formatShortDate, prettyMapName } from '@/lib/format';
 import { bulkDeleteMessage, bulkStatusMessage } from '@/lib/libreta/bulk';
+import type { ListFailure } from '@/lib/list-read';
 import { settleEach, withoutKeys } from '@/lib/settle-each';
 import { importLibretaText } from '@/lib/libreta/libreta-file';
 import { STATUS_LABEL, visibleByStatus } from '@/lib/libreta/status';
@@ -23,6 +24,7 @@ import { FilterBar } from '@/components/records/filter-bar';
 import { useTableView } from '@/components/records/use-table-view';
 import { TableSkeleton } from '@/components/records/table-skeleton';
 import { Button } from '@/components/ui/button';
+import { useListRead } from '@/hooks/use-list-read';
 import { LibretaBulkActions } from './bulk-actions';
 import { NewPlayDialog } from './new-play-dialog';
 import { STATUS_FILTER_OPTIONS, StatusBadge } from './status-badge';
@@ -81,35 +83,18 @@ export function downloadJson(value: unknown, fileName: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+const readPlays = (): Promise<LibraryPlay[]> => listLibraryPlays({ include_archived: true });
+
 /** The plays of the Libreta, archived ones included; `reload` reads them again. */
-export function useLibretaPlays(): { plays: LibraryPlay[] | null; offline: boolean; reload: () => void } {
-  const [plays, setPlays] = useState<LibraryPlay[] | null>(null);
-  const [offline, setOffline] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let active = true;
-    listLibraryPlays({ include_archived: true })
-      .then((list) => {
-        if (!active) return;
-        setPlays(list);
-        setOffline(false);
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        setPlays([]);
-        setOffline(isLibraryOffline(error));
-      });
-    return () => {
-      active = false;
-    };
-  }, [attempt]);
-  return { plays, offline, reload: () => setAttempt((n) => n + 1) };
+export function useLibretaPlays(): { plays: LibraryPlay[] | null; failure: ListFailure | null; reload: () => void } {
+  const { items, failure, reload } = useListRead(readPlays);
+  return { plays: items, failure, reload };
 }
 
 /** The Jugadas tab: saved plays with their status and tags, bulk edits, and the file export and import. */
 export function PlayList({
   plays,
-  offline,
+  failure,
   requestedTeam,
   onReload,
   onImported,
@@ -118,7 +103,7 @@ export function PlayList({
   fixedFilters = [],
 }: {
   plays: LibraryPlay[] | null;
-  offline: boolean;
+  failure: ListFailure | null;
   requestedTeam?: string;
   onReload: () => void;
   /** After an import, which may also bring lineups, role sheets, calls and callout names. */
@@ -231,15 +216,14 @@ export function PlayList({
     </p>
   ) : null;
 
+  if (failure !== null) return <LoadErrorState kind={failure} title="No se pudo leer la Libreta" onRetry={onReload} />;
   if (plays === null) {
     return (
       <TableSkeleton label="Cargando jugadas" columns={6} filters={6} />
     );
   }
   if (plays.length === 0) {
-    return offline ? (
-      <LoadErrorState kind="offline" title="No se pudo leer la Libreta" onRetry={onReload} />
-    ) : (
+    return (
       <>
         {status}
         <EmptyState

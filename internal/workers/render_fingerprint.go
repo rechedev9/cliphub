@@ -36,6 +36,19 @@ type renderFingerprintInput struct {
 	Recording     recording.RecordingResult `json:"recording"`
 	KillPlan      killplan.Plan             `json:"kill_plan"`
 	VerticalHUD   string                    `json:"vertical_hud_renderer,omitempty"`
+	Comms         string                    `json:"comms_version,omitempty"`
+}
+
+const commsVersion = "1"
+
+func changedComms(result recording.RecordingResult, edit renderplan.EditRequest) string {
+	if !edit.VoiceComms && !edit.Subtitles {
+		return ""
+	}
+	if edit.Format != renderplan.FormatLandscape16x9 && len(recording.EditorialSegmentIDs(result)) > 1 && !edit.SeparateShorts {
+		return ""
+	}
+	return commsVersion
 }
 
 func renderInputFingerprint(result recording.RecordingResult, plan *killplan.Plan, variant, musicKey, musicPath string, effectiveMusicVolume float64, gameVolume *float64, edit renderplan.EditRequest) (string, error) {
@@ -67,6 +80,7 @@ func renderInputFingerprint(result recording.RecordingResult, plan *killplan.Pla
 		Music:         music,
 		Recording:     result,
 		KillPlan:      *plan,
+		Comms:         changedComms(result, edit),
 	}
 	if edit.VerticalHUD {
 		doc.VerticalHUD = customhud.Version

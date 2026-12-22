@@ -21,6 +21,7 @@ export const TRANSITION_CHOICES: ReadonlyArray<{ value: EditConfig['transition']
 ];
 
 export type ShortOptionId =
+  | 'kind'
   | 'saved-style'
   | 'plays'
   | 'source'
