@@ -1,7 +1,7 @@
 package cinematic
 
 const (
-	RulesVersion = 1
+	RulesVersion = 2
 	PreviewEnv   = "ZV_CINEMATICA_PREVIEW"
 
 	OutputFPS  = 60
@@ -65,6 +65,7 @@ type Input struct {
 	Map        string
 	Player     string
 	TickRate   int
+	DemoTicks  int
 	Round      Round
 	Track      *Track
 	Options    Options
@@ -92,6 +93,7 @@ type Plan struct {
 	TotalFrames     int           `json:"total_frames"`
 	DurationSeconds float64       `json:"duration_seconds"`
 	Music           *Music        `json:"music,omitempty"`
+	Cameras         CameraSet     `json:"cameras"`
 	Capture         CaptureWindow `json:"capture"`
 	Planos          []Plano       `json:"planos"`
 	Accents         []Accent      `json:"accents"`
@@ -116,6 +118,9 @@ type CameraSpan struct {
 	TickStart int    `json:"tick_start"`
 	TickEnd   int    `json:"tick_end"`
 	BajaTick  int    `json:"baja_tick"`
+	Mirrored  bool   `json:"mirrored,omitempty"`
+	Planned   Camera `json:"planned,omitempty"`
+	Cover     Cover  `json:"cover,omitempty"`
 }
 
 type Plano struct {
@@ -123,6 +128,9 @@ type Plano struct {
 	FrameStart int         `json:"frame_start"`
 	FrameEnd   int         `json:"frame_end"`
 	Curve      []CurveKnot `json:"curve"`
+	Mirrored   bool        `json:"mirrored,omitempty"`
+	Planned    Camera      `json:"planned,omitempty"`
+	Cover      Cover       `json:"cover,omitempty"`
 }
 
 type CurveKnot struct {
@@ -161,6 +169,8 @@ const (
 	NoticeNoEntry      NoticeCode = "short_entry"
 	NoticeDeath        NoticeCode = "death_after_last"
 	NoticePosthumous   NoticeCode = "kills_after_death"
+	NoticeNoMesh       NoticeCode = "no_map_mesh"
+	NoticeUnchecked    NoticeCode = "cameras_unchecked"
 )
 
 type Notice struct {

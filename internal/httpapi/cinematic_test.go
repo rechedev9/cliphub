@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -19,7 +20,7 @@ import (
 	"github.com/rechedev9/cliphub/internal/rules"
 )
 
-func cinematicRequest(t *testing.T, edit func(*job.Job, *recapplan.Facts), query string) *httptest.ResponseRecorder {
+func cinematicRequest(t *testing.T, edit func(*job.Job, *recapplan.Facts), query string, stored ...cinematic.External) *httptest.ResponseRecorder {
 	t.Helper()
 	plan := killplan.NewPlan()
 	plan.Demo.Map, plan.Target.NameInDemo = "de_ancient", "molodoy"
@@ -45,6 +46,15 @@ func cinematicRequest(t *testing.T, edit func(*job.Job, *recapplan.Facts), query
 			t.Fatal(err)
 		}
 	}
+	for _, external := range stored {
+		raw, err := json.Marshal(external)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := files.Put(artifacts.CinematicExternalKey(j.ID, 2), bytes.NewReader(raw)); err != nil {
+			t.Fatal(err)
+		}
+	}
 	r := chi.NewRouter()
 	r.Get("/api/jobs/{id}/cinematic/plan", NewHandlers(repo, files, &fakeQueue{}).GetCinematicPlan)
 	rw := httptest.NewRecorder()
@@ -64,6 +74,44 @@ func TestGetCinematicPlanPlansTheBestRound(t *testing.T) {
 	}
 	if len(got.Rounds) != 2 || len(got.Plan.Accents) != 3 || got.Plan.Cards[1].Title != "3K" || got.Plan.Cards[1].Subtitle != "1-1" {
 		t.Fatalf("proposal = %+v", got)
+	}
+}
+
+func TestGetCinematicPlanUsesTheStoredCameras(t *testing.T) {
+	t.Setenv(cinematic.PreviewEnv, "1")
+	ticks := []int{9000, 9200, 9400}
+	in := cinematic.Input{TickRate: 64, Round: cinematic.Round{Number: 2, StartTick: 6000}}
+	for _, tick := range ticks {
+		in.Round.Bajas = append(in.Round.Bajas, cinematic.Baja{Tick: tick})
+	}
+	scene := cinematic.Scene{Path: []cinematic.PathSample{{Tick: 8744, Eye: cinematic.Vec{0, 0, 64}}, {Tick: 9410, Eye: cinematic.Vec{0, 0, 64}}}, DeathTick: 9410}
+	external, err := cinematic.ResolveExternal(in, scene, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale := external
+	stale.Capture.TickEnd++
+	for name, tc := range map[string]struct {
+		stored cinematic.External
+		want   []cinematic.NoticeCode
+	}{
+		"stored":         {external, []cinematic.NoticeCode{cinematic.NoticeDeath, cinematic.NoticeNoMesh}},
+		"another window": {stale, []cinematic.NoticeCode{cinematic.NoticeUnchecked}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			rw := cinematicRequest(t, func(*job.Job, *recapplan.Facts) {}, "", tc.stored)
+			var got cinematic.Proposal
+			if err := json.Unmarshal(rw.Body.Bytes(), &got); err != nil || rw.Code != http.StatusOK {
+				t.Fatalf("status = %d, err = %v, body = %s", rw.Code, err, rw.Body)
+			}
+			codes := []cinematic.NoticeCode{}
+			for _, notice := range got.Plan.Notices {
+				codes = append(codes, notice.Code)
+			}
+			if !slices.Equal(codes, tc.want) {
+				t.Fatalf("notices = %v, want %v", codes, tc.want)
+			}
+		})
 	}
 }
 

@@ -33,6 +33,7 @@ import { ShortStyleOption, type ShortStyleOptionProps } from './short-style-opti
 import { PreRollPicker } from './summary-options';
 import { SubtitleOptions } from './subtitles-panel';
 import { useJobSubtitles } from './use-job-subtitles';
+import { VideoKindOption, type VideoKindChoice } from './video-kind-option';
 
 const VOICES_LABEL = 'Comms del equipo';
 
@@ -55,6 +56,7 @@ export type ShortOptionsPanelProps = {
   onDeathReel: (deathReel: boolean) => void;
   style: ShortStyleOptionProps;
   styleLabel: string;
+  videoKind?: VideoKindChoice | undefined;
   savedStyle: { exists: boolean; saving: boolean; onApply: () => void; onSave: () => void };
   music: MusicOptionsProps;
 };
@@ -78,6 +80,7 @@ export function ShortOptionsPanel({
   onDeathReel,
   style,
   styleLabel,
+  videoKind,
   savedStyle,
   music,
 }: ShortOptionsPanelProps): ReactNode {
@@ -101,6 +104,7 @@ export function ShortOptionsPanel({
 
   return (
     <OptionsPanel open={panel.open} onOpenChange={panel.setOpen} status={status}>
+      {videoKind ? <VideoKindOption choice={videoKind} disabled={disabled} {...row('kind')} /> : null}
       <OptionRow label="Jugadas" detail={playsDetail} {...row('plays')}>
         <ShortPlaysOption {...plays} />
       </OptionRow>
