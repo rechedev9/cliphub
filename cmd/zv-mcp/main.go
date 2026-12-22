@@ -169,7 +169,8 @@ missing_second_camera says what is recorded). A window CS2 cannot record is left
 omitted_second_camera. A match analysed before this option is read once more when the plan asks for it; if the demo
 cannot be read, the plan carries the second_camera_unavailable warning and the video has no window. It is never drawn over the intro, the halftime card, the final scoreboard or the hook. Off by default.
 plan_full_demo also takes pro_settings (list_pro_settings), a HUD portrait for a design that takes one, such as focus, round_titles for a brief title or note card at the start of each listed round, and intro,
-sponsor and outro clips from local files. publish_copy gives upload copy, alternatives and best times.
+sponsor and outro clips from local files. get_demo_times gives the demo ticks, rounds and POV of each second of a finished video, to sync external voice.
+publish_copy gives upload copy, alternatives and best times.
 A series (best of 3 or 5): import and wait for every demo, then create_series_jobs with the demo
 ids in play order and the player's SteamID64, wait_for_job on each job, then list_series_moments
 for the plays of all maps in play order. generate_short still records one map per call; for the
@@ -484,7 +485,7 @@ Autopilot (Partidas nuevas on Inicio): list_autopilot_matches lists matches disc
 .cliphub package a teammate shared. Storage: storage_usage (also the free disk and, with capture_seconds or
 render_seconds, whether that work fits), list_storage_files,
 rescan_storage_files, reveal_storage_file, delete_storage_file, delete_captures for Full Demo captures and
-set_capture_retention for how many keep theirs.
+set_capture_retention for how many keep theirs. If a demo changed since the scan, rescan and ask the user to confirm the new file.
 generate_short, generate_shorts_batch, render_full_demo, render_stream, render_stream_summary, delete_video, delete_stream,
 delete_stream_video, delete_imported_video, delete_demo, merge_teams, delete_storage_file, delete_captures, set_capture_retention, retry_video, cancel_job, cancel_stream,
 change_video_music, delete_video_version, delete_video_publication, delete_report, delete_team_document, delete_play, delete_lineup, delete_call, delete_pattern, delete_library_series, delete_playlist, delete_voice,

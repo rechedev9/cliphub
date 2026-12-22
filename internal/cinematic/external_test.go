@@ -112,6 +112,38 @@ func TestCoveredPlanoFallsBackInOrder(t *testing.T) {
 	}
 }
 
+func TestASmokeThatStillHidesAtItsEdgeCoversTheCamera(t *testing.T) {
+	set := DefaultCameras()
+	d := director{
+		set:   set,
+		path:  newPlayerPath([]PathSample{{Tick: 0, Eye: Vec{300, 0, 60}}}, 64, set),
+		scene: Scene{Smokes: []Smoke{{TickEnd: 64}}},
+	}
+	if cover := d.between(CameraSample{143, 0, 60}, 0); cover != CoverSmoke {
+		t.Fatalf("a camera CS2 renders grey, 143 units from the smoke, = %q", cover)
+	}
+}
+
+func TestShoulderCameraFollowsACrouch(t *testing.T) {
+	in := testInput(30)
+	height := func(eyeAboveFeet float64) float64 {
+		scene := testScene(in, nil)
+		for i := range scene.Path {
+			scene.Path[i].Eye[2] = eyeAboveFeet
+		}
+		for _, shot := range mustResolve(t, in, scene, openAir).Shots {
+			if shot.Camera == CameraHombro {
+				return shot.Samples[0][2] - eyeAboveFeet
+			}
+		}
+		t.Fatal("no shoulder shot")
+		return 0
+	}
+	if standing, crouched := height(64), height(46); standing != crouched {
+		t.Fatalf("camera above the eye: %g standing, %g crouched", standing, crouched)
+	}
+}
+
 func TestSmokeCoversOnlyWhileItBurns(t *testing.T) {
 	in := testInput(30)
 	scene := testScene(in, nil)

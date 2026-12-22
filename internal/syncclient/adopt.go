@@ -10,9 +10,11 @@ import (
 
 // applyPulled applies the hub's changes. A demo imported here and on another
 // device under another id takes the hub's id; its files follow it.
-func (c *Client) applyPulled(ctx context.Context, changes []store.SyncChange) error {
+func (c *Client) applyPulled(ctx context.Context, changes []store.SyncChange, more bool) error {
+	link := c.st.link()
+	link.More = more
 	var adopted []store.SyncAdoption
-	err := c.syncLog.ApplyAdopting(ctx, changes, c.st.link(), func(a store.SyncAdoption) error {
+	err := c.syncLog.ApplyAdopting(ctx, changes, link, func(a store.SyncAdoption) error {
 		adopted = append(adopted, a)
 		files, from, to := c.adoptedFolders(a)
 		if files == nil {
