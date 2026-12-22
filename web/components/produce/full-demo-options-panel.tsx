@@ -22,7 +22,7 @@ import type { BrandKitDraftState } from '@/components/clips/brand-kit-editor';
 import { ChannelStyleActions, type ChannelStyleActionsProps } from './channel-style-bar';
 import { FullDemoAudio } from './full-demo-audio';
 import { FullDemoBrand } from './full-demo-brand';
-import { FullDemoBumpers } from './full-demo-bumpers';
+import { FullDemoBumpers, type BumperProgress, type BumperProgressState } from './full-demo-bumpers';
 import { FullDemoHud, FullDemoTrueView } from './full-demo-hud';
 import { FullDemoOverlays } from './full-demo-overlays';
 import { FullDemoProSettings } from './full-demo-pro-settings';
@@ -84,6 +84,7 @@ export type FullDemoOptionsPanelProps = {
 
 export function FullDemoOptionsPanel({ panel, videoKind, busy, status, content }: FullDemoOptionsPanelProps): ReactNode {
   const brandDraft = useState<BrandKit | null>(null);
+  const uploadProgress = useState<BumperProgress>({});
   return (
     <OptionsPanel open={panel.open} onOpenChange={panel.setOpen} status={status}>
       <VideoKindOption
@@ -92,7 +93,7 @@ export function FullDemoOptionsPanel({ panel, videoKind, busy, status, content }
         open={panel.row === 'kind'}
         onOpenChange={(open) => panel.setRow(open ? 'kind' : null)}
       />
-      {content ? <FullDemoRows panel={panel} busy={busy} brandDraft={brandDraft} {...content} /> : null}
+      {content ? <FullDemoRows panel={panel} busy={busy} brandDraft={brandDraft} uploadProgress={uploadProgress} {...content} /> : null}
     </OptionsPanel>
   );
 }
@@ -118,10 +119,12 @@ function FullDemoRows({
   camera,
   savedStyle,
   brandDraft,
+  uploadProgress,
 }: FullDemoContent & {
   panel: OptionsPanelState<FullDemoOptionId>;
   busy: boolean;
   brandDraft: BrandKitDraftState;
+  uploadProgress: BumperProgressState;
 }): ReactNode {
   const chosen = options.rounds ?? [];
   const brief = (label: string): string => briefItems.find((item) => item.label === label)?.value ?? '';
@@ -201,6 +204,7 @@ function FullDemoRows({
             onChange={onChange}
             onAssetBusy={onAssetBusy}
             uploadSignal={uploadSignal}
+            progressState={uploadProgress}
           />,
         )}
       </OptionRow>

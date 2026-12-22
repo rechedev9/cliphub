@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 import { parseFailureReason } from '@/lib/api/failure-reason';
 import type { Match, Play } from '@/lib/api/types';
 import { checkFullDemoCapture, fetchStorageSpace, listVideoVersions, projectCaptureCheck } from '@/lib/api/video-edit';
-import { PRODUCE_FORMAT, RESULTS_HREF, STORAGE_HREF, seriesHref, type VideoEdit } from '@/lib/clips/routes';
+import { PRODUCE_FORMAT, RESULTS_HREF, STORAGE_HREF, seriesHref, type VideoEdit, withoutRoundsParam } from '@/lib/clips/routes';
 import {
   approveFullDemo,
   currentFullDemoOptions,
@@ -392,6 +392,10 @@ export function FullPovProducer({
     next = currentFullDemoOptions(next);
     if (JSON.stringify(next.bumpers ?? null) !== JSON.stringify(options?.bumpers ?? null)) {
       rememberFullDemoBumpers(next.bumpers);
+    }
+    if (options && JSON.stringify(next.rounds ?? null) !== JSON.stringify(options.rounds ?? null)) {
+      const href = withoutRoundsParam(window.location.href);
+      if (href !== null) window.history.replaceState(null, '', href);
     }
     setOptions(next);
     persist(next);

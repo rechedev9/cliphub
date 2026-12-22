@@ -222,11 +222,16 @@ export function ProducePage({
   const kind = longVideoKind(offered, query[PRODUCE_QUERY.video]);
   const kinds = format === PRODUCE_FORMAT.full && stage === HUB_ROW_STAGE.ready ? offered : [];
   const chooseKind = (next: typeof kind): void => {
+    setChosenKind(null);
+    const current = Object.fromEntries(new URLSearchParams(window.location.search));
+    router.replace(longVideoKindHref({ jobId: id, kind: next, query: current }), { scroll: false });
+  };
+  const chooseKindInPanel = (next: typeof kind): void => {
+    chooseKind(next);
     setChosenKind(next);
-    router.replace(longVideoKindHref({ jobId: id, kind: next, query }), { scroll: false });
   };
   const videoKind =
-    kinds.length > 1 ? { kinds, value: kind, justChosen: chosenKind === kind, onChange: chooseKind } : undefined;
+    kinds.length > 1 ? { kinds, value: kind, justChosen: chosenKind === kind, onChange: chooseKindInPanel } : undefined;
 
   const producible = stage !== HUB_ROW_STAGE.failed;
   const stepper = producible ? (

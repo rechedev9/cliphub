@@ -11,7 +11,7 @@ export function toggleRound({
 }): readonly number[] | null {
   const next = new Set(chosen);
   if (!next.delete(round)) next.add(round);
-  if (next.size === 0 || all.every((entry) => next.has(entry))) return null;
+  if (next.size === 0 || (all.length > 0 && all.every((entry) => next.has(entry)))) return null;
   return [...next].sort((a, b) => a - b);
 }
 

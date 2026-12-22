@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { AlertCircle, Check, Film, Plus, RefreshCw, Upload, X } from 'lucide-react';
 import { apiFetch } from '@/lib/api/edition-fetch';
 import { formatUploadBytes, uploadProgress, uploadSent, type UploadProgress } from '@/lib/api/upload';
@@ -21,7 +21,11 @@ import { OperationProgress } from '@/components/produce/workspace-status';
 import { FullDemoMediaPreview } from './full-demo-media-preview';
 import styles from './full-demo-bumpers.module.css';
 
+export type BumperProgress = Partial<Record<Slot, UploadProgress>>;
+export type BumperProgressState = readonly [BumperProgress, Dispatch<SetStateAction<BumperProgress>>];
+
 type Props = {
+  progressState: BumperProgressState;
   options: FullDemoOptions;
   document: FullDemoDocument | null;
   onChange: (options: FullDemoOptions) => void;
@@ -47,8 +51,9 @@ const SLOT_COPY: Record<Slot, { title: string; named: string; placement: string;
   outro: { title: 'Outro', named: 'el outro', placement: 'Después de la demo', hint: 'Selecciona tu clip de cierre' },
 };
 
-export function FullDemoBumpers({ options, document, onChange, onAssetBusy, uploadSignal, rounds }: Props): ReactNode {
+export function FullDemoBumpers({ options, document, onChange, onAssetBusy, uploadSignal, rounds, progressState }: Props): ReactNode {
   const bumpers = options.bumpers ?? EMPTY_BUMPERS;
+  const [progressBySlot, setProgressBySlot] = progressState;
   const inputs = useRef<Partial<Record<Slot, HTMLInputElement | null>>>({});
   const loaded = (slot: Slot): FullDemoAssetRef | null => (bumpers[slot]?.enabled ? bumpers[slot].video : null);
 
@@ -94,6 +99,13 @@ export function FullDemoBumpers({ options, document, onChange, onAssetBusy, uplo
               savedName={document?.assets?.find((asset) => asset.ref.id === bumpers[slot]?.video?.id)?.title}
               onBusy={onAssetBusy}
               uploadSignal={uploadSignal}
+              progress={progressBySlot[slot] ?? null}
+              onProgress={(next) =>
+                setProgressBySlot((current) => {
+                  const { [slot]: _previous, ...others } = current;
+                  return next === null ? others : { ...others, [slot]: next };
+                })
+              }
               onChange={(video) =>
                 onChange({ ...options, bumpers: { ...bumpers, [slot]: { enabled: video !== null, video } } })
               }
@@ -164,6 +176,8 @@ function BumperUpload({
   inputRef,
   onBusy,
   uploadSignal,
+  progress,
+  onProgress,
   onChange,
 }: {
   slot: Slot;
@@ -172,12 +186,13 @@ function BumperUpload({
   inputRef: (element: HTMLInputElement | null) => void;
   onBusy: (busy: boolean) => void;
   uploadSignal: () => AbortSignal;
+  progress: UploadProgress | null;
+  onProgress: (progress: UploadProgress | null) => void;
   onChange: (asset: FullDemoAssetRef | null) => void;
 }): ReactNode {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
-  const [uploading, setUploading] = useState(false);
-  const [progress, setProgress] = useState<UploadProgress | null>(null);
+  const uploading = progress !== null;
   const [error, setError] = useState<string | null>(null);
   const fail = useLateFailure(setError);
   const [fileName, setFileName] = useState<{ id: string; name: string } | null>(null);
@@ -210,11 +225,10 @@ function BumperUpload({
     if (uploading) return;
     const signal = uploadSignal();
     setError(null);
-    setUploading(true);
-    setProgress(uploadProgress(0, file.size));
+    onProgress(uploadProgress(0, file.size));
     onBusy(true);
     try {
-      const ref = await uploadFullDemoBumper(file, { signal, onProgress: setProgress });
+      const ref = await uploadFullDemoBumper(file, { signal, onProgress });
       if (!signal.aborted) {
         setFileName({ id: ref.id, name: file.name });
         onChange(ref);
@@ -223,8 +237,7 @@ function BumperUpload({
       if (!signal.aborted) fail(humanErrorText({ error: failure, lead: 'No se pudo subir el MP4.' }));
     } finally {
       if (!signal.aborted) {
-        setUploading(false);
-        setProgress(null);
+        onProgress(null);
         onBusy(false);
       }
     }
