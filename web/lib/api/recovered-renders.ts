@@ -1,7 +1,7 @@
 import type { EditConfig, Video } from './types.ts';
 import type { IndexedJob } from './jobs-index.ts';
 import { canHaveRenderState } from './reel-reconcile.ts';
-import { DEFAULT_EDIT_CONFIG, DEFAULT_VARIANT, FULL_DEMO_REEL_SUFFIX, type ReelIntent } from './reel-store.ts';
+import { DEFAULT_EDIT_CONFIG, FULL_DEMO_REEL_SUFFIX } from './reel-store.ts';
 import { pinCoverRevision, pinRenderRevision, renderRevisionFromPrefix } from './render-revision.ts';
 import { dataPlane } from './dataplane.ts';
 import { autoShortsTitle, reelPlaysSuffix } from './reel-identity.ts';
@@ -39,6 +39,7 @@ export type RecoveryRender = {
   artifactPrefix?: string;
   segmentIds?: string[];
   editConfig?: EditConfig;
+  warnings?: string[];
 };
 
 export type RecoveredVideo = {
@@ -53,30 +54,6 @@ export function recoveredVideoId(jobId: string, variant: string, segmentIds: rea
   if (variant === RECOVERY_FULL_DEMO_VARIANT) return `${jobId}__${FULL_DEMO_REEL_SUFFIX}`;
   if (!segmentIds || segmentIds.length === 0) return null;
   return `${jobId}__${reelPlaysSuffix(segmentIds)}`;
-}
-
-export function renderOwnerId(target: { jobId: string; variant: string }, render: RecoveryRender): string | null {
-  const { jobId, variant } = target;
-  const long = variant === RECOVERY_FULL_DEMO_VARIANT;
-  const edit = render.editConfig;
-  if (render.segmentIds?.length && edit && (long ? isLandscapeHighlights(edit) : edit.separateShorts)) {
-    return `${jobId}__${reelPlaysSuffix(render.segmentIds, edit)}`;
-  }
-  return recoveredVideoId(jobId, variant, render.segmentIds);
-}
-
-export function renderInFlight(render: Pick<RecoveryRender, 'status'>): boolean {
-  return render.status === 'queued' || render.status === 'rendering';
-}
-
-export function ownsRender(
-  target: { jobId: string; variant: string; id: string },
-  render: RecoveryRender,
-  intents: readonly Pick<ReelIntent, 'videoId' | 'jobId' | 'variant'>[],
-): boolean {
-  if (renderInFlight(render)) return false;
-  if (render.editConfig || render.segmentIds) return renderOwnerId(target, render) === target.id;
-  return !intents.some((other) => other.videoId !== target.id && other.jobId === target.jobId && (other.variant ?? DEFAULT_VARIANT) === target.variant);
 }
 
 /** Jobs whose renders are worth one read: they may hold render state and were not read at this status yet. */
@@ -105,7 +82,9 @@ export function recoveredVideo(
   // The long-video variant also renders Crear horizontal and the other 16:9 summaries of chosen plays.
   const highlights = long && segmentIds.length > 0 && render.editConfig !== undefined && isLandscapeHighlights(render.editConfig);
   const batch = render.editConfig?.separateShorts === true && !long;
-  const id = renderOwnerId({ jobId: job.jobId, variant }, render);
+  const id = (batch && segmentIds.length > 0) || highlights
+    ? `${job.jobId}__${reelPlaysSuffix(segmentIds, render.editConfig)}`
+    : recoveredVideoId(job.jobId, variant, render.segmentIds);
   if (id === null || knownIds.has(id)) return null;
 
   const full = long && !highlights;
@@ -117,7 +96,7 @@ export function recoveredVideo(
   const title = full ? 'Demo completa' : `${selection} - ${reelStyleLabel(variant, editConfig)}`;
 
   const dp = dataPlane();
-  const revision = long ? renderRevisionFromPrefix(render.artifactPrefix, job.jobId, variant) : undefined;
+  const revision = renderRevisionFromPrefix(render.artifactPrefix, job.jobId, variant);
   const cover = render.coverName ?? render.coverNames?.[0];
   const created = job.createdAt ? Date.parse(job.createdAt) : Number.NaN;
   const video: Video = {
@@ -136,6 +115,7 @@ export function recoveredVideo(
   };
   const hookVariants = buildHookVariantOutputs({ jobId: job.jobId, variant, videoNames: render.videoNames, revision });
   if (hookVariants) video.hookVariants = hookVariants;
+  if (render.warnings?.length) video.warnings = render.warnings;
   if (job.summary?.target?.name) video.targetName = job.summary.target.name;
   if (revision) video.artifactRevision = revision;
   if (cover) {

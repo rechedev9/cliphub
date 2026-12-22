@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -1803,7 +1804,7 @@ func (w *RenderWorker) render(ctx context.Context, j job.Job, variant, musicKey 
 	inputFingerprint, err := renderInputFingerprint(recordingResult, j.KillPlan, variant, musicKey, musicPath, effectiveMusicVolume, gameVolume, edit)
 	extras := renderExtras{}
 	if err == nil {
-		extras, inputFingerprint, err = w.fingerprintRenderExtras(ctx, renderExtrasInput{job: j, edit: edit, fingerprint: inputFingerprint})
+		extras, inputFingerprint, err = w.fingerprintRenderExtras(ctx, renderExtrasInput{captured: recordingResult, job: j, edit: edit, fingerprint: inputFingerprint})
 	}
 	if err != nil {
 		if recording.IsNotReusableMessage(err.Error()) {
@@ -1920,7 +1921,10 @@ func (w *RenderWorker) render(ctx context.Context, j job.Job, variant, musicKey 
 			result.Warnings = append(result.Warnings, "ffprobe quality metadata: "+err.Error())
 		}
 	}
-	result.Warnings = extras.renderWarnings(result)
+	checkCtx, checkCancel := context.WithTimeout(ctx, cfg.renderTimeout(edit.FullDemo, recordingResult.Plan))
+	defer checkCancel()
+	audioCheck := renderAudioCheck{jobID: j.ID, ffmpeg: cfg.FFmpegPath, captured: recordingResult, shorts: result.Shorts}
+	result.Warnings = slices.Concat(extras.renderWarnings(result), audioCheck.warnings(checkCtx))
 	if err := writeJSONFile(resultPath, result); err != nil {
 		return fmt.Errorf("write fingerprinted render result: %w", err)
 	}

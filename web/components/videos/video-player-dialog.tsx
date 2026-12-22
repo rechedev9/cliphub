@@ -4,11 +4,13 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Download, ImageDown, Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { PLAYBACK_REVIEW, type MediaPlaybackItem } from '@/lib/api/playback';
 import { claimMediaPlayback } from '@/lib/media-playback-owner';
+import { pictureDefectLines } from '@/lib/picture-defects';
 import { downloadPublishMP4, downloadPublishThumbnail, publishThumbnailFileName } from '@/lib/publish-actions';
 import { Badge } from '@/components/ds/badge';
 import { Button } from '@/components/ds/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ds/dialog';
 import { StageMonitor } from '@/components/ds/stage-monitor';
+import { AudioDefectList } from '@/components/videos/audio-defect-list';
 import { toast } from 'sonner';
 
 export type VideoPlayerDialogProps = {
@@ -86,6 +88,7 @@ export function VideoPlayerDialog({
   const hasPrev = activeIndex > 0;
   const hasNext = activeIndex >= 0 && activeIndex < items.length - 1;
   const isVertical = item.format === '9:16';
+  const pictureDefects = pictureDefectLines(item.warnings);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -188,6 +191,13 @@ export function VideoPlayerDialog({
             />
           )}
         </StageMonitor>
+
+        <AudioDefectList warnings={item.warnings} />
+        {pictureDefects.length > 0 ? (
+          <ul className="flex max-h-32 list-disc flex-col gap-1 overflow-y-auto pl-5 text-body-sm text-warning">
+            {pictureDefects.map((line, index) => <li key={`${index}:${line}`}>{line}</li>)}
+          </ul>
+        ) : null}
       </DialogContent>
     </Dialog>
   );

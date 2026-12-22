@@ -239,6 +239,10 @@ export function hydrateVideoFromIntent(video: Video, intent: ReelIntent): Video 
   return next;
 }
 
+export function hasHookVariants(edit?: Pick<EditConfig, 'hookVariants'>): boolean {
+  return (edit?.hookVariants?.length ?? 0) >= 2;
+}
+
 export function buildHookVariantOutputs({
   jobId,
   variant,

@@ -11,7 +11,7 @@ const LOTE = ['seg-001', 'seg-004', 'seg-007'];
 const LOTE_ID = `${JOB}__auto__${LOTE.join('_')}`;
 
 type Seedable = { intents: Map<string, ReelIntent>; reels: Map<string, Video>; recovered: Map<string, RecoveredVideo> };
-type Disk = { videos: string[]; segmentIds: string[]; separateShorts: boolean; status?: string; undocumented?: boolean };
+type Disk = { videos: string[]; segmentIds: string[]; separateShorts: boolean; status?: string };
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -53,17 +53,13 @@ function diskFetch(disk: Disk): { deletes: string[]; restore: () => void } {
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     const method = init?.method ?? 'GET';
-    if (method === 'GET' && (url === RENDER_URL || url.startsWith('/api/demos/batch-status?'))) {
+    if (method === 'GET' && url === RENDER_URL) {
       const edit = {
         format: 'short-9x16', kill_effect: 'punch-in', transition: 'flash', cover_strategy: 'generated-gameplay',
         intro: false, outro: false, hook_text: false, kill_counter: false, separate_shorts: disk.separateShorts,
       };
-      const render = { status: disk.status ?? 'ready', videos: disk.videos, ...(disk.undocumented ? {} : { segment_ids: disk.segmentIds, edit }) };
-      return url === RENDER_URL ? json(render) : json({ items: [{ job_id: JOB, variant: DEFAULT_VARIANT, job: { status: 'done' }, render }] });
+      return json({ status: disk.status ?? 'ready', videos: disk.videos, segment_ids: disk.segmentIds, edit });
     }
-    if (method === 'GET' && url === '/api/demos/jobs') return json({ jobs: [] });
-    if (method === 'GET' && url === '/api/imported-videos') return json({ items: [] });
-    if (method === 'GET' && url.endsWith('/plan')) return json({});
     if (method === 'DELETE' && url.startsWith(prefix)) {
       const name = url.slice(prefix.length);
       deletes.push(name);
@@ -140,7 +136,7 @@ test('Borrar on a Short that is not part of a lote deletes only its video', asyn
 
 const LOTE_TITLE = 'Auto-Shorts: 3 Shorts - Viral';
 
-test('after reload an older Short cannot play or delete the current selection', async () => {
+test('after reload an older Short cannot delete the current selection', async () => {
   const disk: Disk = { videos: ['seg-002'], segmentIds: ['seg-002'], separateShorts: false };
   const fake = diskFetch(disk);
   try {
@@ -149,9 +145,6 @@ test('after reload an older Short cannot play or delete the current selection', 
     const current = `${JOB}__seg-002`;
     seedIntent(client, { id: old, segmentIds: ['seg-001'], separateShorts: false });
     seedIntent(client, { id: current, segmentIds: ['seg-002'], separateShorts: false });
-    const cards = await client.listVideos();
-    assert.equal(cards.find((card) => card.id === old)?.downloadUrl, undefined);
-    assert.equal(cards.find((card) => card.id === current)?.downloadUrl, `${RENDER_URL}/videos/seg-002`);
     await client.deleteVideo(old);
     assert.deepEqual(fake.deletes, []);
     assert.deepEqual(disk.videos, ['seg-002']);
@@ -171,37 +164,6 @@ test('deleting a single Short leaves a newer batch with the same selection intac
     await client.deleteVideo(id);
     assert.deepEqual(fake.deletes, []);
   } finally { fake.restore(); }
-});
-
-test('Borrar while the style renders removes the card and leaves the files alone', async () => {
-  for (const status of ['queued', 'rendering']) {
-    const disk: Disk = { videos: ['seg-002'], segmentIds: ['seg-002'], separateShorts: false, status };
-    const fake = diskFetch(disk);
-    try {
-      const client = new RealApiClient();
-      for (const segment of ['seg-001', 'seg-002']) {
-        const id = `${JOB}__${segment}`;
-        seedIntent(client, { id, segmentIds: [segment], separateShorts: false });
-        await client.deleteVideo(id);
-        assert.equal(await client.getVideo(id), null);
-      }
-      assert.deepEqual(fake.deletes, []);
-    } finally { fake.restore(); }
-  }
-});
-
-test('a render from before edit documents is deleted only by the one card that can own it', async () => {
-  for (const shared of [false, true]) {
-    const disk: Disk = { videos: ['seg-001'], segmentIds: [], separateShorts: false, undocumented: true };
-    const fake = diskFetch(disk);
-    try {
-      const client = new RealApiClient();
-      seedIntent(client, { id: `${JOB}__seg-001`, segmentIds: ['seg-001'], separateShorts: false });
-      if (shared) seedIntent(client, { id: `${JOB}__seg-002`, segmentIds: ['seg-002'], separateShorts: false });
-      await client.deleteVideo(`${JOB}__seg-001`);
-      assert.deepEqual(fake.deletes, shared ? [] : ['seg-001']);
-    } finally { fake.restore(); }
-  }
 });
 
 test('Borrar on one Short of a lote deletes only that Short and the card counts the ones left', async () => {

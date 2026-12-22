@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/rechedev9/cliphub/internal/artifacts"
+	"github.com/rechedev9/cliphub/internal/cinematic"
 	"github.com/rechedev9/cliphub/internal/killplan"
 	"github.com/rechedev9/cliphub/internal/recapplan"
 )
@@ -187,6 +188,7 @@ type RecordingPlan struct {
 	EditorialSegmentIDs   []string             `json:"editorial_segment_ids,omitempty"`
 	Stream                StreamConfig         `json:"stream"`
 	Runtime               RuntimeConfig        `json:"runtime"`
+	Pasada                *cinematic.Pasada    `json:"pasada,omitempty"`
 }
 
 // RecordingSegment is one HLAE record window.
@@ -228,29 +230,32 @@ type VictimReplay struct {
 
 // RecordingArtifact is one file discovered after recording.
 type RecordingArtifact struct {
-	VideoStreams         int     `json:"video_streams,omitempty"`
-	AudioStreams         int     `json:"audio_streams,omitempty"`
-	AudioCodec           string  `json:"audio_codec,omitempty"`
-	AudioDurationSeconds float64 `json:"audio_duration_seconds,omitempty"`
-	CaptureRevision      string  `json:"capture_revision,omitempty"`
-	ContentSHA256        string  `json:"content_sha256,omitempty"`
-	StorageKey           string  `json:"storage_key,omitempty"`
-	SegmentID            string  `json:"segment_id,omitempty"`
-	TakeID               string  `json:"take_id,omitempty"`
-	Type                 string  `json:"type,omitempty"`
-	Role                 string  `json:"role,omitempty"`
-	Path                 string  `json:"path"`
-	SizeBytes            int64   `json:"size_bytes"`
-	DurationSeconds      float64 `json:"duration_seconds,omitempty"`
-	FrameCount           int64   `json:"frame_count,omitempty"`
-	FrameRate            string  `json:"frame_rate,omitempty"`
-	Codec                string  `json:"codec,omitempty"`
-	Width                int     `json:"width,omitempty"`
-	Height               int     `json:"height,omitempty"`
-	BitsPerPixel         float64 `json:"bits_per_pixel,omitempty"`
-	SampleRate           int     `json:"sample_rate,omitempty"`
-	Channels             int     `json:"channels,omitempty"`
-	ProbeError           string  `json:"probe_error,omitempty"`
+	VideoStreams         int             `json:"video_streams,omitempty"`
+	AudioStreams         int             `json:"audio_streams,omitempty"`
+	AudioCodec           string          `json:"audio_codec,omitempty"`
+	AudioDurationSeconds float64         `json:"audio_duration_seconds,omitempty"`
+	CaptureRevision      string          `json:"capture_revision,omitempty"`
+	ContentSHA256        string          `json:"content_sha256,omitempty"`
+	StorageKey           string          `json:"storage_key,omitempty"`
+	SegmentID            string          `json:"segment_id,omitempty"`
+	TakeID               string          `json:"take_id,omitempty"`
+	Type                 string          `json:"type,omitempty"`
+	Role                 string          `json:"role,omitempty"`
+	Path                 string          `json:"path"`
+	SizeBytes            int64           `json:"size_bytes"`
+	DurationSeconds      float64         `json:"duration_seconds,omitempty"`
+	FrameCount           int64           `json:"frame_count,omitempty"`
+	FrameRate            string          `json:"frame_rate,omitempty"`
+	Codec                string          `json:"codec,omitempty"`
+	Width                int             `json:"width,omitempty"`
+	Height               int             `json:"height,omitempty"`
+	BitsPerPixel         float64         `json:"bits_per_pixel,omitempty"`
+	SampleRate           int             `json:"sample_rate,omitempty"`
+	Channels             int             `json:"channels,omitempty"`
+	ProbeError           string          `json:"probe_error,omitempty"`
+	PictureDefects       []PictureDefect `json:"picture_defects,omitempty"`
+	AudioDefects         []AudioDefect   `json:"audio_defects,omitempty"`
+	AudioChecked         bool            `json:"audio_checked,omitempty"`
 }
 
 // RecordingResult is the file emitted by zv-recorder after a run.
@@ -533,6 +538,9 @@ func AccountIDFromSteamID64(raw string) (uint32, error) {
 // Validate rejects plans that would generate ambiguous or unsafe scripts.
 func (p RecordingPlan) Validate() error {
 	if err := p.validateFullDemo(); err != nil {
+		return err
+	}
+	if err := p.validatePasada(); err != nil {
 		return err
 	}
 	if p.CaptureContract != CaptureContractVersion {

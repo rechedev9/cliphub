@@ -16,7 +16,7 @@ export type CinematicOptions = {
   counter: boolean;
 };
 
-type CinematicPlano = { camera: CinematicCamera; frameStart: number; frameEnd: number };
+type CinematicPlano = { camera: CinematicCamera; frameStart: number; frameEnd: number; change: string };
 type CinematicAccent = { frame: number; victims: string[] };
 type CinematicCard = { kind: string; frameStart: number; frameEnd: number; title: string; subtitle: string };
 type CinematicNotice = { code: string; frame: number };
@@ -56,9 +56,24 @@ const NOTICE_TEXT = new Map([
   ['gap_cut', 'Se recorta un hueco sin bajas para no pasar de 60 segundos.'],
   ['default_tempo', 'Sin un tempo claro en la música, los cortes van a 140 BPM.'],
   ['short_entry', 'La primera baja llega muy pronto y no hay tiempo para los planos de entrada.'],
-  ['death_after_last', 'El jugador muere poco después de la última baja, así que el final usa un contraplano.'],
+  ['death_after_last', 'El jugador muere poco después de la última baja, así que el final usa una cámara externa.'],
+  ['no_map_mesh', 'No se ha podido leer el mapa de tu CS2, así que las cámaras externas van siempre detrás del jugador.'],
+  ['cameras_unchecked', 'No se ha podido leer la demo, así que falta comprobar si algo tapa las cámaras externas.'],
   ['kills_after_death', 'No salen las bajas que hace después de morir, porque ya no hay POV que grabar.'],
 ]);
+
+const COVER_TEXT = new Map([
+  ['wall', 'lo tapa una pared'],
+  ['smoke', 'lo tapa un humo'],
+  ['no_position', 'falta la posición del rival en la demo'],
+]);
+
+function cameraChange(planned: unknown, cover: unknown, camera: CinematicCamera): string {
+  const from = CINEMATIC_CAMERAS.find((name) => name === planned);
+  const reason = COVER_TEXT.get(text(cover));
+  if (from === undefined || reason === undefined) return '';
+  return from === camera ? `Cambia de lado: ${reason}` : `En lugar de ${CINEMATIC_CAMERA_LABEL[from].toLowerCase()}: ${reason}`;
+}
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -97,7 +112,7 @@ function parsePlan(raw: unknown): CinematicPlan | null {
   const planos = list(raw.planos, (item): CinematicPlano | null => {
     const camera = CINEMATIC_CAMERAS.find((name) => name === item.camera);
     const at = span(item);
-    return camera === undefined || at === null ? null : { camera, ...at };
+    return camera === undefined || at === null ? null : { camera, ...at, change: cameraChange(item.planned, item.cover, camera) };
   });
   const accents = list(raw.accents, (item): CinematicAccent | null => {
     const frame = whole(item.frame);

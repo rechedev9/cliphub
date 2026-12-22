@@ -64,6 +64,7 @@ func run() (retErr error) {
 	var (
 		killPlanPath         = flag.String("killplan", "", "path to kill plan JSON")
 		fullDemoPlanPath     = flag.String("full-demo-plan", "", "approved versioned Full Demo document; exact round windows and capture profile")
+		pasadaPath           = flag.String("pasada", "", "one pasada of a Cinemática (pasada-pov.json or pasada-external.json of zv-parser cinematic); records only its window")
 		demoPath             = flag.String("demo", "", "path to .dem file")
 		outDir               = flag.String("out", "", "recording output directory")
 		hlaeExe              = flag.String("hlae", "", "path to HLAE.exe")
@@ -160,7 +161,15 @@ func run() (retErr error) {
 		}
 		fullDemo = &d
 	}
-	plan, err := recording.NewPlanFromKillPlan(kp, absDemoPath, absOutDir, stream, fullDemo)
+	if *pasadaPath != "" && (fullDemo != nil || *victimReplay || *replayOnly != "" || *fps > 0) {
+		return fmt.Errorf("--pasada fixes its own window, rate and HUD, and cannot be combined with --full-demo-plan, --victim-replay, --replay-only or --fps")
+	}
+	var plan recording.RecordingPlan
+	if *pasadaPath != "" {
+		plan, err = pasadaPlan(*pasadaPath, kp, absDemoPath, absOutDir, stream)
+	} else {
+		plan, err = recording.NewPlanFromKillPlan(kp, absDemoPath, absOutDir, stream, fullDemo)
+	}
 	if err != nil {
 		return err
 	}
@@ -405,6 +414,8 @@ func run() (retErr error) {
 	}
 	pictureReport := recording.EvaluatePictureQuality(postCtx, ffmpegPath, result.Artifacts)
 	result.Warnings = append(result.Warnings, pictureReport.Warnings...)
+	result.Warnings = append(result.Warnings, recording.CheckCaptureAudio(postCtx, ffmpegPath, result.Artifacts)...)
+	recording.RefreshAudioWarnings(&result)
 	perfRun.ValidationMS = elapsedMilliseconds(validationStarted)
 	if plan.FullDemo != nil {
 		if err := result.DigestSegmentFiles(postCtx); err != nil {
@@ -432,26 +443,6 @@ func run() (retErr error) {
 
 func elapsedMilliseconds(started time.Time) int64 {
 	return time.Since(started).Milliseconds()
-}
-
-// applyRuntimeFlags validates the --gap-timescale and --settle-seconds values
-// and overwrites the plan's runtime timing overrides. Zero means "keep the
-// default": the plan already normalized PlaybackTimescale to the default, and
-// PlaybackSettleSeconds stays 0 so Normalized() maps it to the default.
-func applyRuntimeFlags(plan *recording.RecordingPlan, gapTimescale, settleSeconds float64) error {
-	if gapTimescale < 0 {
-		return fmt.Errorf("--gap-timescale must be non-negative")
-	}
-	if settleSeconds < 0 {
-		return fmt.Errorf("--settle-seconds must be non-negative")
-	}
-	if gapTimescale > 0 {
-		plan.Runtime.PlaybackTimescale = gapTimescale
-	}
-	if settleSeconds > 0 {
-		plan.Runtime.PlaybackSettleSeconds = settleSeconds
-	}
-	return nil
 }
 
 func captureSegmentIDs(plan recording.RecordingPlan) []string {

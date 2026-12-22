@@ -15,7 +15,7 @@ import {
 import { voiceErrorText } from '@/lib/replay/voice-errors';
 import { Button } from '@/components/ds/button';
 import { PhraseRow, SubtitleToggle, TranscriberStatus } from './subtitle-parts';
-import { useJobSubtitles, type JobSubtitlesOptions, type JobSubtitlesSource } from './use-job-subtitles';
+import type { JobSubtitlesSource } from './use-job-subtitles';
 
 type SubtitleOptionsProps = {
   source: JobSubtitlesSource;
@@ -27,20 +27,6 @@ type SubtitleOptionsProps = {
   onVoicesChange?: (voices: boolean) => void;
   disabled?: boolean;
 };
-
-export type SubtitlesPanelProps = Omit<SubtitleOptionsProps, 'source'> & Omit<JobSubtitlesOptions, 'enabled'>;
-
-export function SubtitlesPanel({ jobId, planAvailability, onAvailability, ...props }: SubtitlesPanelProps): ReactNode {
-  const source = useJobSubtitles({
-    jobId,
-    voices: props.voices,
-    voicesLabel: props.voicesLabel,
-    enabled: props.value.enabled,
-    planAvailability,
-    onAvailability,
-  });
-  return <SubtitleOptions source={source} {...props} />;
-}
 
 export function SubtitleOptions({
   source,

@@ -38,6 +38,7 @@ const usage = `zv-parser - parse a CS2 demo into a kill plan JSON
 Usage:
   zv-parser parse --demo <path> --steamid <id> [--segment-mode kills|smokes|utility] [--rules <path>] [--out <path>] [--dry-run] [--verbose]
   zv-parser utility-audit --plan <plan-utility.json> [--lineup-catalog <dir>] [--format csv|json] [--out <path>]
+  zv-parser cinematic --demo <path> --steamid <id> --out-dir <dir> [--round <n>] [--cs2 <cs2.exe>]
 
 Flags:
   --demo      Path to the .dem file
@@ -50,6 +51,9 @@ Flags:
   --plan      Path to a utility kill plan JSON
   --lineup-catalog  Optional directory with manual lineup catalog JSON files
   --format    Audit output format: csv or json (default "csv")
+  --round     Round of a Cinemática (default the one with most kills)
+  --cs2       Path to cs2.exe, to check the Cinemática's cameras against the map
+  --out-dir   Folder for killplan.json, plan.json and one pasada-<kind>.json per capture
 `
 
 // Run is the CLI entrypoint with explicit I/O streams so it can be tested.
@@ -63,6 +67,8 @@ func Run(argv []string, stdout, stderr io.Writer) int {
 	switch argv[1] {
 	case "parse":
 		return runParse(argv[2:], stdout, stderr)
+	case "cinematic":
+		return runCinematic(argv[2:], stdout, stderr)
 	case "utility-audit":
 		return runUtilityAudit(argv[2:], stdout, stderr)
 	case "-h", "--help", "help":

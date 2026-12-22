@@ -374,10 +374,20 @@ the same measure on fake captures (`source:<id>:frozen-picture`).
   repeated frames. The incident clip has 49 (0.817 s from 8.467 s; the
   refinement hides the first 11). Tolerance 16 already yields legitimate runs
   of 7 frames and tolerance 32 runs of 31, so do not raise the tolerance.
-- The recorder only warns: a motionless POV with nothing animated in view
-  could repeat frames legitimately, and that false positive would fail the
-  same demo on every retry. Make it a failure only after measuring such a
-  scene in a real capture.
+- `recording.EvaluatePictureQuality` decides between failing and flagging. A
+  clip that is mostly black or mostly frozen is invalid: the worker captures it
+  once more and then fails with `capture_picture_invalid`. Any other black
+  stretch of `BlackPictureMinSeconds` (1 s) or frozen stretch of 0.25 s only
+  flags the video (#683): it is stored as `picture_defects` on the segment
+  artifact, so a later partial capture keeps it, and reaches the render
+  warnings, the video player and `list_videos`.
+- A partial freeze only flags because a motionless POV with nothing animated in
+  view could repeat frames legitimately, and that false positive would fail the
+  same demo on every retry. Make it a failure only after measuring such a scene
+  in a real capture.
+- A black frame has a mean luma of 24 or less, HUD included. The 1 s minimum is
+  a guess checked on synthetic clips only: measure real captures before
+  lowering it.
 - The check costs one decode per segment clip, four clips at a time: the 60
   minutes of 1080p60 above took 3 minutes. It is counted in `validation_ms`.
 - To confirm a suspected freeze, read the POV's view angles for those ticks
@@ -580,6 +590,40 @@ and downloadable.
 - `RenderVariantStatusReview` and `job.StatusReviewRequired` remain only so
   old durable documents decode; stored review states are promoted to `ready`
   on read and by the startup materialization pass.
+
+## Audio dropouts and clicks (`internal/recording/audio_defect_detect.go`, 2026-12-22)
+
+A user reported digital clicks in long captures with many POV changes. The cause
+is unknown; ClipHub has no WASAPI capture. The check reports where a fault is and
+the first stage that has it: the take's HLAE `audio.wav`, the muxed segment or
+the final video. It never holds a video back.
+
+- Attribution goes by what each video uses: a capture fault names the videos whose
+  parts include that second of the segment, and only those videos say that their
+  capture already had faults. `audio_checked` on the artifact tells a clean capture
+  from one nobody checked, so an older capture never puts the blame on the render.
+  A clip that several takes share is compared once, with the
+  take it was muxed from.
+- A fault in the final video is dropped when the edit made it: a hold or rhythm gap,
+  a click at a cut between parts or at the end of the file, a click the music track
+  has itself, or a gap where the music, decoded with the loop and filter of the
+  render, was audible just before and falls silent throughout.
+- A dropout in only one stereo channel is not reported as a gap. Looking at each
+  channel needs a new calibration on real captures, because panned game audio
+  leaves one side quiet.
+- A gap is 4 to 500 ms at least 14 dB under the audio before it, with audio of
+  RMS 0.01 or more abruptly on both sides. A click is a residual of a 16th order
+  linear prediction above 0.05 of full scale and 16 times the 5 ms around it.
+- Calibration (2026-12-22): 6 HLAE WAVs and 176 muxed segments of real captures,
+  about 23 minutes with gunfire, gave no finding. Gaps of 5 to 20 ms inserted
+  into them were found in 89 to 100% of the WAVs and 82 to 93% after AAC; a
+  one-sample jump of 0.4 in 100% of the WAVs and half of the AAC copies.
+- A splice (samples dropped with no abrupt jump) is mostly not detected.
+- In 55 finished renders the only findings were gaps in two compilations, one of
+  them at every loop of its music track. The music check above came after that
+  measurement and was tried on synthetic tracks only.
+- A recalibration needs the same two measures: clean real captures and inserted
+  faults. Do not lower a threshold on synthetic audio alone.
 
 ## Demo scan failures reach the user with their cause (2026-09-26)
 

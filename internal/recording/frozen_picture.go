@@ -39,6 +39,7 @@ var (
 	blackframeLine      = regexp.MustCompile(`frame:(\d+) pblack:\d+ pts:\S+ t:(-?[\d.]+) type:\S+ last_keyframe:(-?\d+)`)
 	metadataPtsTimeLine = regexp.MustCompile(`pts_time:(-?[\d.]+)`)
 	signalstatsYAVGLine = regexp.MustCompile(`lavfi\.signalstats\.YAVG=([0-9.]+)`)
+	frameLumaLine       = regexp.MustCompile(`pts_time:(-?[\d.]+)|lavfi\.signalstats\.YAVG=([0-9.]+)`)
 )
 
 // FrozenRun is a stretch of video whose frames repeat the picture before them.
@@ -49,6 +50,7 @@ type FrozenRun struct {
 }
 
 type ClipPictureAnalysis struct {
+	BlackRuns       []PictureDefect
 	FrozenRuns      []FrozenRun
 	FrameCount      int
 	DarkFrameCount  int
@@ -88,6 +90,7 @@ func AnalyzeClipPicture(ctx context.Context, ffmpegPath, path string) (ClipPictu
 	}
 	analysis := parseYAVGStats(log.Bytes())
 	analysis.FrozenRuns = runs
+	analysis.BlackRuns = blackRuns(log.Bytes())
 	for _, run := range runs {
 		analysis.FrozenSeconds += run.Seconds
 		analysis.FrozenFrames += run.Frames
@@ -172,10 +175,10 @@ func FrozenPictureWarnings(ctx context.Context, ffmpegPath string, artifacts []R
 }
 
 func EvaluatePictureQuality(ctx context.Context, ffmpegPath string, artifacts []RecordingArtifact) PictureQualityReport {
-	var clips []RecordingArtifact
-	for _, artifact := range artifacts {
+	var clips []int
+	for i, artifact := range artifacts {
 		if isUsableSegmentClip(artifact) {
-			clips = append(clips, artifact)
+			clips = append(clips, i)
 		}
 	}
 	if len(clips) == 0 {
@@ -188,11 +191,11 @@ func EvaluatePictureQuality(ctx context.Context, ffmpegPath string, artifacts []
 	perInvalid := make([]*InvalidSegmentPicture, len(clips))
 	limit := make(chan struct{}, maxConcurrentArtifactProbes)
 	var workers sync.WaitGroup
-	for i, clip := range clips {
+	for i, index := range clips {
 		workers.Go(func() {
 			limit <- struct{}{}
 			defer func() { <-limit }()
-			perWarnings[i], perInvalid[i] = evaluateClipPictureQuality(ctx, ffmpegPath, clip)
+			perWarnings[i], perInvalid[i] = evaluateClipPictureQuality(ctx, ffmpegPath, &artifacts[index])
 		})
 	}
 	workers.Wait()
@@ -208,24 +211,19 @@ func EvaluatePictureQuality(ctx context.Context, ffmpegPath string, artifacts []
 	}
 }
 
-func evaluateClipPictureQuality(ctx context.Context, ffmpegPath string, clip RecordingArtifact) ([]string, *InvalidSegmentPicture) {
+func evaluateClipPictureQuality(ctx context.Context, ffmpegPath string, clip *RecordingArtifact) ([]string, *InvalidSegmentPicture) {
 	analysis, err := AnalyzeClipPicture(ctx, ffmpegPath, clip.Path)
 	if err != nil {
 		return []string{fmt.Sprintf("segment %s frozen picture check failed: %v", clip.SegmentID, err)}, nil
 	}
-	if reason := invalidClipPictureReason(clip, analysis); reason != "" {
+	if reason := invalidClipPictureReason(*clip, analysis); reason != "" {
 		return []string{fmt.Sprintf("segment %s %s", clip.SegmentID, reason)}, &InvalidSegmentPicture{
 			SegmentID: clip.SegmentID,
 			Reason:    reason,
 		}
 	}
-	warnings := make([]string, 0, len(analysis.FrozenRuns))
-	for _, run := range analysis.FrozenRuns {
-		warnings = append(warnings, fmt.Sprintf(
-			"segment %s picture frozen for %.3fs from %.3fs (%d repeated frames); the capture stopped delivering new frames",
-			clip.SegmentID, run.Seconds, run.StartSeconds, run.Frames))
-	}
-	return warnings, nil
+	clip.PictureDefects = analysis.defects()
+	return PictureDefectWarnings(*clip), nil
 }
 
 func invalidClipPictureReason(clip RecordingArtifact, analysis ClipPictureAnalysis) string {

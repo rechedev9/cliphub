@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useId, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactElement } from 'react';
-import { AlertTriangle, ArrowRight, FileUp, Loader2, X } from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactElement } from 'react';
+import { AlertTriangle, ArrowRight, FileUp, Loader2 } from 'lucide-react';
 import type { ProduceFormat } from '@/lib/clips/routes';
 import { formatUploadBytes, type UploadProgress } from '@/lib/api/upload';
 import { prettyMapName } from '@/lib/format';
@@ -11,17 +11,19 @@ import { Badge } from '@/components/ds/badge';
 import { Button } from '@/components/ds/button';
 import { Input } from '@/components/ds/input';
 import { ProgressBar } from '@/components/ds/progress-bar';
-import { SegmentedControl } from '@/components/ds/segmented-control';
 import { Surface } from '@/components/ds/surface';
 import { classifyEntryInput, type DragPayloadKind } from './entry-classifier';
 
-export type PendingDemoChoice = {
-  readonly fileName: string;
-  readonly status: 'scanning' | 'ready';
-  readonly jobId: string | null;
-  readonly map: string | null;
-  readonly selectedFormat: ProduceFormat | null;
-};
+export type PendingMatch =
+  | {
+      readonly source: 'demo';
+      readonly fileName: string;
+      readonly status: 'scanning' | 'ready';
+      readonly jobId: string | null;
+      readonly map: string | null;
+      readonly selectedFormat: ProduceFormat | null;
+    }
+  | { readonly source: 'share-code'; readonly code: string };
 
 export type UniversalEntryBarProps = {
   readonly dragPayloadKind: DragPayloadKind | null;
@@ -29,20 +31,14 @@ export type UniversalEntryBarProps = {
   readonly busyLabel: string | null;
   readonly upload: UploadProgress | null;
   readonly error: { readonly message: string; readonly needsSteamSettings?: boolean } | null;
-  readonly pendingDemo: PendingDemoChoice | null;
+  readonly pendingMatch: PendingMatch | null;
   readonly onClearError: () => void;
   readonly onFiles: (files: File[]) => void;
-  readonly onSubmitStreamUrl: (url: string, sourceKind: 'clip' | 'vod') => void;
-  readonly onSubmitShareCode: (code: string, format: ProduceFormat) => void;
+  readonly onSubmitStreamUrl: (url: string, sourceKind: 'clip' | 'vod' | undefined) => void;
+  readonly onSubmitShareCode: (code: string) => void;
   readonly onSubmitFaceit: (href: string) => void;
-  readonly onSelectDemoFormat: (format: ProduceFormat) => void;
-  readonly onCancelPendingDemo: () => void;
+  readonly onCancelPendingMatch: () => void;
 };
-
-const FORMAT_OPTIONS = [
-  { value: 'short', label: 'Short 9:16' },
-  { value: 'full', label: 'Demo completa 16:9' },
-] as const;
 
 export function UniversalEntryBar({
   dragPayloadKind,
@@ -50,21 +46,24 @@ export function UniversalEntryBar({
   busyLabel,
   upload,
   error,
-  pendingDemo,
+  pendingMatch,
   onClearError,
   onFiles,
   onSubmitStreamUrl,
   onSubmitShareCode,
   onSubmitFaceit,
-  onSelectDemoFormat,
-  onCancelPendingDemo,
+  onCancelPendingMatch,
 }: UniversalEntryBarProps): ReactElement {
   const inputId = useId();
+  const textInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState('');
-  const [shareFormat, setShareFormat] = useState<ProduceFormat>('short');
   const [validationError, setValidationError] = useState<string | null>(null);
   const [barHovered, setBarHovered] = useState(false);
+
+  useEffect(() => {
+    if (error !== null) textInputRef.current?.focus();
+  }, [error]);
 
   const classified = useMemo(() => classifyEntryInput(value), [value]);
 
@@ -87,7 +86,7 @@ export function UniversalEntryBar({
       return;
     }
     if (classified.kind === 'share-code') {
-      onSubmitShareCode(classified.code, shareFormat);
+      onSubmitShareCode(classified.code);
       return;
     }
     onSubmitFaceit(classified.targetHref);
@@ -132,7 +131,7 @@ export function UniversalEntryBar({
   const uploadPct = upload ? upload.percent : null;
 
   return (
-    <section aria-label="Entrada universal" className="flex flex-col gap-2.5">
+    <section aria-label="Suelta un archivo o pega un enlace" className="flex flex-col gap-2.5">
       <Surface
         level="z2"
         rim
@@ -142,21 +141,23 @@ export function UniversalEntryBar({
         onDragLeave={onDragLeave}
         onDrop={onDrop}
         className={cn(
-          'flex flex-col gap-3 p-3.5 transition-[border-color,background-color] duration-150',
+          'flex flex-col gap-3 border-dashed p-4 transition-[border-color,background-color] duration-150',
           barHovered
             ? 'border-(--sp-brand-pulse)/70 bg-(--sp-surface-elevated)'
-            : dragPayloadKind !== null && 'border-(--sp-hairline-strong)',
+            : 'border-(--sp-hairline-strong)',
+          dragPayloadKind !== null && !barHovered && 'bg-(--sp-surface-elevated)',
         )}
       >
         <form
           onSubmit={handleSubmit}
-          className="flex flex-col gap-2.5 md:flex-row md:items-center"
+          className={cn('flex-col gap-2.5 md:flex-row md:items-center', pendingMatch === null ? 'flex' : 'hidden')}
         >
           <div className="relative flex min-w-0 flex-1 items-center gap-2">
             <label htmlFor={inputId} className="sr-only">
               Pega un enlace de stream, código CSGO- o elige un archivo .dem o .mp4
             </label>
             <Input
+              ref={textInputRef}
               id={inputId}
               value={value}
               disabled={busy}
@@ -165,7 +166,7 @@ export function UniversalEntryBar({
                 if (validationError !== null) setValidationError(null);
                 if (error !== null) onClearError();
               }}
-              placeholder="Pega un enlace de Twitch, YouTube o Kick, un código CSGO- o suelta una demo .dem"
+              placeholder="Suelta aquí una demo o un vídeo, o pega un enlace"
               autoComplete="off"
               spellCheck={false}
               className="h-9 bg-(--sp-canvas) pr-28 text-[13px]"
@@ -173,7 +174,9 @@ export function UniversalEntryBar({
 
             {classified.kind === 'stream-url' ? (
               <Badge tone="neutral" className="pointer-events-none absolute right-2.5 max-w-24 truncate">
-                {classified.providerLabel} · {classified.sourceKind === 'clip' ? 'Clip' : 'VOD'}
+                {classified.providerLabel}
+                {classified.sourceKind === 'clip' ? ' · Clip' : null}
+                {classified.sourceKind === 'vod' ? ' · VOD' : null}
               </Badge>
             ) : null}
             {classified.kind === 'share-code' ? (
@@ -187,16 +190,6 @@ export function UniversalEntryBar({
               </Badge>
             ) : null}
           </div>
-
-          {classified.kind === 'share-code' ? (
-            <SegmentedControl
-              aria-label="Formato para el código de partida"
-              size="sm"
-              value={shareFormat}
-              onValueChange={setShareFormat}
-              options={FORMAT_OPTIONS}
-            />
-          ) : null}
 
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             <input
@@ -241,8 +234,8 @@ export function UniversalEntryBar({
           </div>
         </form>
 
-        {busy && pendingDemo === null ? (
-          <div className="flex flex-col gap-2 border-t border-(--sp-hairline) pt-2.5" role="status">
+        {busy && pendingMatch === null ? (
+          <div className="flex flex-col gap-2" role="status">
             <div className="flex items-center justify-between gap-2 text-xs text-(--sp-ink-2)">
               <span className="inline-flex items-center gap-2">
                 <Loader2 aria-hidden className="size-3.5 animate-spin text-(--sp-brand-pulse)" />
@@ -264,70 +257,8 @@ export function UniversalEntryBar({
           </div>
         ) : null}
 
-        {pendingDemo !== null ? (
-          <div
-            className="flex flex-col gap-2.5 border-t border-(--sp-hairline) pt-3"
-            role="status"
-            aria-live="polite"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0 space-y-0.5">
-                <div className="flex items-center gap-2">
-                  {pendingDemo.status === 'scanning' ? (
-                    <Loader2 aria-hidden className="size-3.5 shrink-0 animate-spin text-(--sp-brand-pulse)" />
-                  ) : null}
-                  <p className="truncate text-[13px] font-semibold text-(--sp-ink-1)">
-                    {pendingDemo.status === 'scanning'
-                      ? `Escaneando ${pendingDemo.fileName}…`
-                      : `Demo lista${pendingDemo.map ? ` · ${prettyMapName(pendingDemo.map)}` : ''}`}
-                  </p>
-                </div>
-                <p className="text-xs text-(--sp-ink-2)">
-                  {pendingDemo.selectedFormat === null
-                    ? 'Elige en qué formato quieres prepararla.'
-                    : `Entrando a ${pendingDemo.selectedFormat === 'short' ? 'Short' : 'Demo completa'} en cuanto termine el escaneo…`}
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={pendingDemo.selectedFormat === 'short' ? 'primary' : 'secondary'}
-                  onClick={() => onSelectDemoFormat('short')}
-                >
-                  Short · 9:16
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={pendingDemo.selectedFormat === 'full' ? 'primary' : 'secondary'}
-                  onClick={() => onSelectDemoFormat('full')}
-                >
-                  Demo completa · 16:9
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  aria-label="Cerrar selector de formato"
-                  onClick={onCancelPendingDemo}
-                >
-                  <X aria-hidden className="size-3.5" />
-                </Button>
-              </div>
-            </div>
-
-            {pendingDemo.status === 'scanning' ? (
-              <ProgressBar
-                size="xs"
-                tone="brand"
-                indeterminate={uploadPct === null}
-                value={uploadPct ?? 0}
-                label={`Escaneando ${pendingDemo.fileName}`}
-              />
-            ) : null}
-          </div>
+        {pendingMatch !== null ? (
+          <PendingMatchStatus match={pendingMatch} uploadPct={uploadPct} onCancel={onCancelPendingMatch} />
         ) : null}
       </Surface>
 
@@ -353,5 +284,49 @@ export function UniversalEntryBar({
         </div>
       ) : null}
     </section>
+  );
+}
+
+function PendingMatchStatus({
+  match,
+  uploadPct,
+  onCancel,
+}: {
+  readonly match: PendingMatch;
+  readonly uploadPct: number | null;
+  readonly onCancel: () => void;
+}): ReactElement {
+  const scanning = match.source === 'demo' && match.status === 'scanning';
+  let title = 'Código de partida';
+  if (match.source === 'demo') {
+    title = scanning
+      ? `Escaneando ${match.fileName}…`
+      : `Demo lista${match.map ? ` · ${prettyMapName(match.map)}` : ''}`;
+  }
+  return (
+    <div className="flex flex-col gap-2.5">
+      <div className="flex items-center justify-between gap-3">
+        <div role="status" className="flex min-w-0 items-center gap-2 text-[13px]">
+          {scanning ? (
+            <Loader2 aria-hidden className="size-3.5 shrink-0 animate-spin text-(--sp-brand-pulse)" />
+          ) : null}
+          <span className="truncate font-semibold text-(--sp-ink-1)">{title}</span>
+          {match.source === 'share-code' ? (
+            <span className="truncate font-mono text-xs text-(--sp-ink-2)">{match.code}</span>
+          ) : null}
+          {scanning && match.selectedFormat !== null ? (
+            <span className="truncate text-(--sp-ink-2)">
+              {`Entrando a ${match.selectedFormat === 'short' ? 'Short' : 'Demo completa'} en cuanto termine el escaneo…`}
+            </span>
+          ) : null}
+        </div>
+        <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
+          Cancelar
+        </Button>
+      </div>
+      {scanning ? (
+        <ProgressBar size="xs" tone="brand" indeterminate={uploadPct === null} value={uploadPct ?? 0} label={title} />
+      ) : null}
+    </div>
   );
 }
