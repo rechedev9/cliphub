@@ -1,5 +1,4 @@
 import { offlineMessage } from '../load-error.ts';
-import { BRAND_NAME } from '../product-name.ts';
 
 /** Produce-screen empty state when `getMatch` returns nothing (404 / gone from disk). */
 export const PRODUCE_MATCH_MISSING = {
@@ -41,9 +40,6 @@ export const PRODUCE_SUMMARY_NO_KILLS = {
   title: 'Sin kills para el resumen',
   description: 'Este jugador no hace ninguna kill en la partida, así que el resumen no tendría jugadas. Prepara la partida entera o elige a otro jugador.',
 } as const;
-
-/** Footer line once a producer can create: where it records and where the result lands. */
-export const PRODUCE_READY_HINT = `Todo preparado. Al crear, ${BRAND_NAME} grabará en este PC; encontrarás el vídeo en Mis vídeos.`;
 
 /** The long-form flow is "demo completa" everywhere the user reads it; "Full Demo" stays internal. */
 export const PRODUCE_FULL_TITLE = 'Prepara tu demo completa';

@@ -19,6 +19,8 @@ export function useShortChannelStyle({
   presets,
   settings,
   shapeSettings,
+  pickPlays,
+  keepSelection,
   updateSettings,
 }: {
   enabled: boolean;
@@ -29,6 +31,8 @@ export function useShortChannelStyle({
   presets: Preset[] | null;
   settings: ShortSettings;
   shapeSettings: (next: ShortSettings) => ShortSettings;
+  pickPlays: (settings: ShortSettings) => string[];
+  keepSelection: boolean;
   updateSettings: (
     change: Partial<ShortSettings> | ((value: ShortSettings) => Partial<ShortSettings>),
     userEdit?: boolean,
@@ -41,6 +45,8 @@ export function useShortChannelStyle({
   const appliedDefault = useRef(false);
   const shapeRef = useRef(shapeSettings);
   shapeRef.current = shapeSettings;
+  const pickRef = useRef(pickPlays);
+  pickRef.current = pickPlays;
   const updateRef = useRef(updateSettings);
   updateRef.current = updateSettings;
 
@@ -63,8 +69,8 @@ export function useShortChannelStyle({
     const saved = channelStyleQuery.data;
     if (!saved || !hasShortChannelStyle(saved)) return;
     updateRef.current(
-      (current) =>
-        shapeRef.current(
+      (current) => {
+        const styled = shapeRef.current(
           applyChannelStyleToShort({
             current,
             style: saved,
@@ -72,7 +78,9 @@ export function useShortChannelStyle({
             songs: songsQuery.data ?? [],
             brandKit: brandKitQuery.data,
           }),
-        ),
+        );
+        return keepSelection ? styled : { ...styled, selectedIds: pickRef.current(styled) };
+      },
       false,
     );
   }, [
@@ -88,6 +96,7 @@ export function useShortChannelStyle({
     brandKitQuery.data,
     songsQuery.isPending,
     songsQuery.data,
+    keepSelection,
   ]);
 
   function applySavedStyle(): void {
@@ -131,7 +140,7 @@ export function useShortChannelStyle({
   function withDefaultStyle(base: ShortSettings): ShortSettings {
     const saved = channelStyleQuery.data;
     if (!enabled || !saved || !hasShortChannelStyle(saved)) return base;
-    return shapeSettings(
+    const styled = shapeSettings(
       applyChannelStyleToShort({
         current: base,
         style: saved,
@@ -140,6 +149,7 @@ export function useShortChannelStyle({
         brandKit: brandKitQuery.data,
       }),
     );
+    return { ...styled, selectedIds: pickPlays(styled) };
   }
 
   return {

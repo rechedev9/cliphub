@@ -3,23 +3,21 @@ import assert from 'node:assert/strict';
 import {
   MATCH_PLAYS_ANALYZING_DESCRIPTION,
   MATCH_PLAYS_ANALYZING_TITLE,
-  MATCH_PLAYS_EMPTY_DESCRIPTION,
-  MATCH_PLAYS_EMPTY_TITLE,
   matchPlanReady,
+  matchPlaysEmptySentence,
 } from './match-plays-empty.ts';
 
 test('pending parse copy never reads as Sin jugadas destacables', () => {
   assert.match(MATCH_PLAYS_ANALYZING_TITLE, /Analizando/);
   assert.match(MATCH_PLAYS_ANALYZING_DESCRIPTION, /jugadas aparecerán/);
-  assert.notEqual(MATCH_PLAYS_ANALYZING_TITLE, MATCH_PLAYS_EMPTY_TITLE);
   assert.equal(/Sin jugadas|destacables|Prueba con otra/i.test(MATCH_PLAYS_ANALYZING_TITLE), false);
   assert.equal(/Sin jugadas|destacables|Prueba con otra/i.test(MATCH_PLAYS_ANALYZING_DESCRIPTION), false);
 });
 
-test('genuine empty stays distinct from analyzing', () => {
-  assert.equal(MATCH_PLAYS_EMPTY_TITLE, 'Sin jugadas destacables');
-  assert.match(MATCH_PLAYS_EMPTY_DESCRIPTION, /no encontró/);
-  assert.equal(/Analizando/i.test(MATCH_PLAYS_EMPTY_TITLE), false);
+test('the empty sentence names the player, and never one of several', () => {
+  assert.match(matchPlaysEmptySentence(['donk']), /^donk no tiene jugadas/);
+  assert.match(matchPlaysEmptySentence(['']), /^Este jugador/);
+  assert.match(matchPlaysEmptySentence(['donk', 'sh1ro']), /^Estos jugadores/);
 });
 
 test('matchPlanReady treats unknown status as ready for fixtures', () => {
