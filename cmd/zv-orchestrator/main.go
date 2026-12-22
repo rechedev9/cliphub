@@ -90,6 +90,10 @@ func run() error {
 		}
 	}()
 
+	if err := useDataTempDir(cfg.DataDir); err != nil {
+		return fmt.Errorf("temporary directory: %w", err)
+	}
+
 	crashes, crashLogErr := openCrashLog(cfg.DataDir)
 	if crashLogErr != nil {
 		log.Printf("startup: crash log: %v", crashLogErr)

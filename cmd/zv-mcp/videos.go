@@ -189,6 +189,7 @@ func registerVideoTools(server *mcp.Server, s *studio) {
 			return nil, describePublishCopy(pa), nil
 		})
 
+	registerDemoTimesTool(server, s)
 	registerVideoThumbnailTools(server, s)
 	registerPublicationTools(server, s)
 }
