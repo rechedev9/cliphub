@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Download, ImageDown, Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { PLAYBACK_REVIEW, type MediaPlaybackItem } from '@/lib/api/playback';
+import { audioDefectLines } from '@/lib/audio-defects';
 import { claimMediaPlayback } from '@/lib/media-playback-owner';
 import { downloadPublishMP4, downloadPublishThumbnail, publishThumbnailFileName } from '@/lib/publish-actions';
 import { Badge } from '@/components/ds/badge';
@@ -86,6 +87,7 @@ export function VideoPlayerDialog({
   const hasPrev = activeIndex > 0;
   const hasNext = activeIndex >= 0 && activeIndex < items.length - 1;
   const isVertical = item.format === '9:16';
+  const audioDefects = audioDefectLines(item.warnings);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -188,6 +190,12 @@ export function VideoPlayerDialog({
             />
           )}
         </StageMonitor>
+
+        {audioDefects.length > 0 ? (
+          <ul className="flex max-h-32 list-disc flex-col gap-1 overflow-y-auto pl-5 text-body-sm text-warning">
+            {audioDefects.map((line, index) => <li key={`${index}:${line}`}>{line}</li>)}
+          </ul>
+        ) : null}
       </DialogContent>
     </Dialog>
   );

@@ -10,6 +10,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/rechedev9/cliphub/internal/recording"
 	"github.com/rechedev9/cliphub/internal/renderplan"
 	"github.com/rechedev9/cliphub/internal/tuiclient"
 )
@@ -18,6 +19,7 @@ const (
 	maxTitleRunes       = 100
 	maxDescriptionRunes = 2000
 	maxTags             = 30
+	maxAudioDefects     = 50
 	maxAlternatives     = 4
 	maxBestTimes        = 5
 	maxTrendTerms       = 10
@@ -45,6 +47,7 @@ type renderNote struct {
 type listVideosOut struct {
 	Videos       []videoOut   `json:"videos"`
 	OtherRenders []renderNote `json:"other_renders,omitempty" jsonschema:"variants that are queued, rendering or failed"`
+	AudioDefects []string     `json:"audio_defects,omitempty" jsonschema:"audio dropouts and clicks in the finished videos, each with the second and the first stage where it shows; the videos are still delivered"`
 	Note         string       `json:"note,omitempty"`
 }
 
@@ -128,6 +131,7 @@ func registerVideoTools(server *mcp.Server, s *studio) {
 					out.OtherRenders = append(out.OtherRenders, renderNote{Variant: cleanName(p.Name), Status: cleanName(state.Status), Error: cleanText(state.Error, maxErrorRunes)})
 					continue
 				}
+				out.AudioDefects = append(out.AudioDefects, audioDefects(p.Name, state.Warnings)...)
 				durations := map[string]float64{}
 				if len(state.Videos) > 0 {
 					// Durations are a nicety: a variant without a pack still lists its videos.
@@ -178,6 +182,16 @@ func registerVideoTools(server *mcp.Server, s *studio) {
 
 	registerVideoThumbnailTools(server, s)
 	registerPublicationTools(server, s)
+}
+
+func audioDefects(variant string, warnings []string) []string {
+	var out []string
+	for _, w := range warnings {
+		if strings.HasPrefix(w, recording.AudioDefectPrefix) && len(out) < maxAudioDefects {
+			out = append(out, variant+": "+cleanText(w, maxErrorRunes))
+		}
+	}
+	return out
 }
 
 func renderReady(status string) bool {

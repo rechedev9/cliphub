@@ -581,6 +581,26 @@ and downloadable.
   old durable documents decode; stored review states are promoted to `ready`
   on read and by the startup materialization pass.
 
+## Audio dropouts and clicks (`internal/recording/audio_defect_detect.go`, 2026-12-22)
+
+A user reported digital clicks in long captures with many POV changes. The cause
+is unknown; ClipHub has no WASAPI capture. The check reports where a fault is and
+the first stage that has it: the take's HLAE `audio.wav`, the muxed segment or
+the final video. It never holds a video back.
+
+- A gap is 4 to 500 ms at least 14 dB under the audio before it, with audio of
+  RMS 0.01 or more abruptly on both sides. A click is a residual of a 16th order
+  linear prediction above 0.05 of full scale and 16 times the 5 ms around it.
+- Calibration (2026-12-22): 6 HLAE WAVs and 176 muxed segments of real captures,
+  about 23 minutes with gunfire, gave no finding. Gaps of 5 to 20 ms inserted
+  into them were found in 89 to 100% of the WAVs and 82 to 93% after AAC; a
+  one-sample jump of 0.4 in 100% of the WAVs and half of the AAC copies.
+- A splice (samples dropped with no abrupt jump) is mostly not detected.
+- In 55 finished renders the only findings were gaps in two compilations, one of
+  them at every loop of its music track: a fault of the render, not of the game.
+- A recalibration needs the same two measures: clean real captures and inserted
+  faults. Do not lower a threshold on synthetic audio alone.
+
 ## Demo scan failures reach the user with their cause (2026-09-26)
 
 A user reported that a `.dem` "was not read": the upload page only ever said

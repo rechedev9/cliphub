@@ -405,6 +405,8 @@ func run() (retErr error) {
 	}
 	pictureReport := recording.EvaluatePictureQuality(postCtx, ffmpegPath, result.Artifacts)
 	result.Warnings = append(result.Warnings, pictureReport.Warnings...)
+	result.Warnings = append(result.Warnings, recording.CheckCaptureAudio(postCtx, ffmpegPath, result.Artifacts)...)
+	recording.RefreshAudioWarnings(&result)
 	perfRun.ValidationMS = elapsedMilliseconds(validationStarted)
 	if plan.FullDemo != nil {
 		if err := result.DigestSegmentFiles(postCtx); err != nil {

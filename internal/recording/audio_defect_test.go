@@ -1,0 +1,157 @@
+package recording
+
+import (
+	"bytes"
+	"context"
+	"encoding/binary"
+	"math"
+	"math/rand/v2"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"testing"
+)
+
+const testRate = 48000
+
+func testSignal(seconds float64) []float64 {
+	rng := rand.New(rand.NewPCG(7, 11))
+	x := make([]float64, int(seconds*testRate))
+	for i := range x {
+		t := float64(i) / testRate
+		x[i] = 0.1*math.Sin(2*math.Pi*220*t) + 0.01*(rng.Float64()-0.5)
+	}
+	return x
+}
+
+func insertGap(x []float64, at, seconds float64) {
+	clear(x[int(at*testRate):int((at+seconds)*testRate)])
+}
+
+func insertStep(x []float64, at float64) {
+	x[int(at*testRate)] += 0.4
+}
+
+func testWAV(x []float64) []byte {
+	var b bytes.Buffer
+	size := uint32(len(x) * 4)
+	b.WriteString("RIFF")
+	_ = binary.Write(&b, binary.LittleEndian, 36+size)
+	b.WriteString("WAVEfmt ")
+	for _, field := range []any{uint32(16), uint16(1), uint16(2), uint32(testRate), uint32(testRate * 4), uint16(4), uint16(16)} {
+		_ = binary.Write(&b, binary.LittleEndian, field)
+	}
+	b.WriteString("data")
+	_ = binary.Write(&b, binary.LittleEndian, size)
+	for _, v := range x {
+		s := int16(max(-1, min(v, 0.999)) * 32767)
+		_ = binary.Write(&b, binary.LittleEndian, [2]int16{s, s})
+	}
+	return b.Bytes()
+}
+
+func assertDefects(t *testing.T, got []AudioDefect, want ...AudioDefect) {
+	t.Helper()
+	same := func(a, b AudioDefect) bool {
+		return a.Kind == b.Kind && a.Stage == b.Stage && math.Abs(a.Seconds-b.Seconds) < 0.01
+	}
+	if !slices.EqualFunc(got, want, same) {
+		t.Fatalf("defects = %+v, want %+v", got, want)
+	}
+}
+
+func TestScanFindsInsertedGapsAndStepsAtTheirTime(t *testing.T) {
+	x := testSignal(23)
+	insertGap(x, 1.5, 0.012)
+	insertStep(x, 4.25)
+	insertGap(x, audioChunkSeconds-0.005, 0.01)
+	insertGap(x, 2*audioChunkSeconds+0.999, 0.02)
+
+	got, err := scanWAV(bytes.NewReader(testWAV(x)))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	assertDefects(t, got[:2],
+		AudioDefect{Kind: AudioDefectGap, Seconds: 1.5},
+		AudioDefect{Kind: AudioDefectClick, Seconds: 4.25})
+	var times []float64
+	for _, defect := range got {
+		if defect.Kind == AudioDefectGap {
+			times = append(times, defect.Seconds)
+		}
+	}
+	want := []float64{1.5, 9.995, 20.999}
+	if !slices.EqualFunc(times, want, func(a, b float64) bool { return math.Abs(a-b) < 0.003 }) {
+		t.Fatalf("gap times = %v, want %v", times, want)
+	}
+}
+
+func TestScanAcceptsGunshotsExplosionsAndRealSilence(t *testing.T) {
+	rng := rand.New(rand.NewPCG(3, 5))
+	x := testSignal(8)
+	burst := func(at, seconds, level, decay float64) {
+		for i := range int(seconds * testRate) {
+			x[int(at*testRate)+i] += level * math.Exp(-float64(i)/(decay*testRate)) * (2*rng.Float64() - 1)
+		}
+	}
+	burst(1, 0.3, 0.9, 0.05)
+	burst(1.1, 0.3, 0.9, 0.05)
+	burst(2, 1, 0.8, 0.3)
+	for i := range testRate / 2 {
+		x[3*testRate+i] *= math.Exp(-float64(i) / (0.02 * testRate))
+	}
+	clear(x[int(3.5*testRate) : 5*testRate])
+	for i := range testRate / 2 {
+		x[5*testRate+i] *= float64(i) / (testRate / 2)
+	}
+
+	got, err := scanWAV(bytes.NewReader(testWAV(x)))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	assertDefects(t, got)
+}
+
+func TestCheckCaptureAudioNamesTheFirstStage(t *testing.T) {
+	ffmpeg, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Skip("ffmpeg not found")
+	}
+	dir := t.TempDir()
+	write := func(name string, x []float64) string {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, testWAV(x), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	hlae := testSignal(3)
+	insertGap(hlae, 1, 0.012)
+	muxed := slices.Clone(hlae)
+	insertGap(muxed, 2, 0.012)
+	artifacts := []RecordingArtifact{
+		{SegmentID: "seg-001", TakeID: "take0000", Role: "raw", Type: "audio", Path: write("audio.wav", hlae)},
+		{SegmentID: "seg-001", TakeID: "take0000", Role: "segment", Type: "video", Path: write("seg-001.wav", muxed), SizeBytes: 1},
+	}
+
+	if failures := CheckCaptureAudio(context.Background(), ffmpeg, artifacts); len(failures) != 0 {
+		t.Fatalf("failures = %v", failures)
+	}
+
+	assertDefects(t, artifacts[1].AudioDefects,
+		AudioDefect{Kind: AudioDefectGap, Seconds: 1, Stage: AudioStageHLAE},
+		AudioDefect{Kind: AudioDefectGap, Seconds: 2, Stage: AudioStageSegment})
+	result := RecordingResult{Artifacts: artifacts, Warnings: []string{"raw take count = 1, want 2", AudioDefectPrefix + "stale"}}
+	RefreshAudioWarnings(&result)
+	want := []string{
+		"raw take count = 1, want 2",
+		"audio defect: gap at 1.000s in take take0000 of segment seg-001, first seen in HLAE audio",
+		"audio defect: gap at 2.000s in take take0000 of segment seg-001, first seen in muxed segment",
+	}
+	if !slices.Equal(result.Warnings, want) {
+		t.Fatalf("warnings = %q, want %q", result.Warnings, want)
+	}
+}

@@ -266,6 +266,20 @@ func mergeCapturedAttempts(
 	finalAttempt recording.RecordingResult,
 	sourcePlan *killplan.Plan,
 ) (recording.RecordingResult, error) {
+	merged, err := mergeAttemptResults(prev, hasPrev, validAttempt, finalAttempt, sourcePlan)
+	if err == nil {
+		recording.RefreshAudioWarnings(&merged)
+	}
+	return merged, err
+}
+
+func mergeAttemptResults(
+	prev recording.RecordingResult,
+	hasPrev bool,
+	validAttempt *localCaptureAttempt,
+	finalAttempt recording.RecordingResult,
+	sourcePlan *killplan.Plan,
+) (recording.RecordingResult, error) {
 	durable := finalAttempt
 	if validAttempt != nil {
 		base := validAttempt.result

@@ -1,0 +1,91 @@
+package recording
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"sync"
+)
+
+const (
+	AudioDefectPrefix = "audio defect: "
+
+	AudioStageHLAE    = "HLAE audio"
+	AudioStageSegment = "muxed segment"
+	AudioStageFinal   = "final video"
+
+	audioStageMatchSeconds = 0.05
+	maxAudioDefects        = 50
+)
+
+func CheckCaptureAudio(ctx context.Context, ffmpegPath string, artifacts []RecordingArtifact) []string {
+	if ffmpegPath == "" {
+		return []string{"audio defect check skipped: ffmpeg not found"}
+	}
+	var clips []int
+	for i, artifact := range artifacts {
+		if isUsableSegmentClip(artifact) {
+			clips = append(clips, i)
+		}
+	}
+	failures := make([][]string, len(clips))
+	limit := make(chan struct{}, maxConcurrentArtifactProbes)
+	var workers sync.WaitGroup
+	for n, index := range clips {
+		workers.Go(func() {
+			limit <- struct{}{}
+			defer func() { <-limit }()
+			failures[n] = checkClipAudio(ctx, ffmpegPath, &artifacts[index], artifacts)
+		})
+	}
+	workers.Wait()
+	return slices.Concat(failures...)
+}
+
+func checkClipAudio(ctx context.Context, ffmpegPath string, clip *RecordingArtifact, artifacts []RecordingArtifact) []string {
+	var failures []string
+	detect := func(stage, path string) []AudioDefect {
+		defects, err := DetectAudioDefects(ctx, ffmpegPath, path)
+		if err != nil {
+			failures = append(failures, fmt.Sprintf("audio check failed for the %s of segment %s: %v", stage, clip.SegmentID, err))
+		}
+		for i := range defects {
+			defects[i].Stage = stage
+		}
+		return defects
+	}
+	var source []AudioDefect
+	for _, raw := range artifacts {
+		if raw.Role == "raw" && raw.Type == "audio" && raw.SegmentID == clip.SegmentID && raw.TakeID == clip.TakeID {
+			source = append(source, detect(AudioStageHLAE, raw.Path)...)
+		}
+	}
+	found := slices.Clone(source)
+	for _, defect := range detect(AudioStageSegment, clip.Path) {
+		inSource := slices.ContainsFunc(source, func(s AudioDefect) bool {
+			return max(s.Seconds-defect.Seconds, defect.Seconds-s.Seconds) <= audioStageMatchSeconds
+		})
+		if !inSource {
+			found = append(found, defect)
+		}
+	}
+	clip.AudioDefects = found[:min(len(found), maxAudioDefects)]
+	return failures
+}
+
+func AudioDefectWarnings(artifacts []RecordingArtifact) []string {
+	var warnings []string
+	for _, artifact := range artifacts {
+		for _, defect := range artifact.AudioDefects {
+			warnings = append(warnings, fmt.Sprintf("%s%s at %.3fs in take %s of segment %s, first seen in %s",
+				AudioDefectPrefix, defect.Kind, defect.Seconds, artifact.TakeID, artifact.SegmentID, defect.Stage))
+		}
+	}
+	return warnings
+}
+
+func RefreshAudioWarnings(result *RecordingResult) {
+	kept := slices.DeleteFunc(slices.Clone(result.Warnings), func(w string) bool { return strings.HasPrefix(w, AudioDefectPrefix) })
+	result.Warnings = append(kept, AudioDefectWarnings(result.Artifacts)...)
+}
