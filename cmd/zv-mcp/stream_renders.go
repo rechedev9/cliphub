@@ -50,6 +50,7 @@ type streamPlayOut struct {
 	VoicePeak    bool    `json:"voice_peak,omitempty" jsonschema:"the streamer raised their voice in this play"`
 	Marked       bool    `json:"marked,omitempty" jsonschema:"a shout loud enough to be on purpose, rare (a few per hour at most)"`
 	Warmup       bool    `json:"warmup,omitempty" jsonschema:"the play happened in warmup"`
+	Unchecked    bool    `json:"warmup_unchecked,omitempty" jsonschema:"the video could not be read to check this play for warmup"`
 	Note         string  `json:"note,omitempty"`
 	StartSeconds float64 `json:"start_seconds"`
 	EndSeconds   float64 `json:"end_seconds"`
@@ -218,6 +219,9 @@ func registerStreamRenderTools(server *mcp.Server, s *studio) {
 			}
 			leftOut := 0
 			if in.IgnoreWarmup {
+				if !scan.WarmupChecked {
+					return nil, streamRenderStartOut{}, errors.New("this search did not check for warmup, so ignore_warmup would leave nothing out; call find_stream_plays with rescan and try again, or drop ignore_warmup to render the warmup plays too")
+				}
 				plays, leftOut = withoutWarmup(plays)
 				if len(plays) == 0 {
 					return nil, streamRenderStartOut{}, errors.New("every chosen play is from the warmup; drop ignore_warmup or choose other plays")
@@ -231,6 +235,9 @@ func registerStreamRenderTools(server *mcp.Server, s *studio) {
 				streamName(j), plural(len(plays), "jugada", "jugadas"), summaryShare(len(plays), len(scan.Plays)), clock(playsSeconds(plays)))
 			if leftOut > 0 {
 				summary += fmt.Sprintf(" Se dejan fuera %s del calentamiento.", plural(leftOut, "jugada", "jugadas"))
+			}
+			if n := uncheckedWarmup(plays); in.IgnoreWarmup && n > 0 {
+				summary += fmt.Sprintf(" No se ha podido mirar el calentamiento de %s: %s en el resumen.", plural(n, "jugada", "jugadas"), pluralWord(n, "va", "van"))
 			}
 			ok, err := sessionApprovals.approve(req, approvalSpec{Tool: "render_stream_summary", JobID: in.ID, Request: ids, Summary: summary, Given: in.Approve, Auto: autoStart})
 			if err != nil {
@@ -399,12 +406,12 @@ func checkStreamPlayIDs(ids []string) error {
 	return nil
 }
 
-// describePlayScan ranks plays the way Studio's Jugadas list does: best score, then earliest.
 func withoutWarmup(plays []tuiclient.StreamPlay) ([]tuiclient.StreamPlay, int) {
 	kept := slices.DeleteFunc(slices.Clone(plays), func(p tuiclient.StreamPlay) bool { return p.Warmup })
 	return kept, len(plays) - len(kept)
 }
 
+// describePlayScan ranks plays the way Studio's Jugadas list does: best score, then earliest.
 func describePlayScan(scan tuiclient.StreamPlayScan, limit int, ignoreWarmup bool) streamPlaysOut {
 	shown, leftOut := scan.Plays, 0
 	if ignoreWarmup {
@@ -421,6 +428,8 @@ func describePlayScan(scan tuiclient.StreamPlayScan, limit int, ignoreWarmup boo
 		}
 		if ignoreWarmup && !scan.WarmupChecked {
 			out.Note = "This scan did not check for warmup, so no play was left out for it; call again with rescan to check."
+		} else if n := uncheckedWarmup(scan.Plays); ignoreWarmup && n > 0 {
+			out.Note = fmt.Sprintf("Warmup could not be checked for %s, marked warmup_unchecked; they stay. Call again with rescan to try again.", plural(n, "play", "plays"))
 		}
 	}
 	out.Voice = describeVoiceScan(scan.Voice)
@@ -441,11 +450,21 @@ func describePlayScan(scan tuiclient.StreamPlayScan, limit int, ignoreWarmup boo
 			kind = "voice_peak"
 		}
 		out.Plays = append(out.Plays, streamPlayOut{PlayID: cleanName(p.ID), Label: cleanName(p.Label), Kind: kind, Kills: len(p.KillSeconds), Score: p.Score,
-			VoicePeak: len(p.VoiceSeconds) > 0, Marked: p.Marked, Warmup: p.Warmup, Note: voiceNote(p),
+			VoicePeak: len(p.VoiceSeconds) > 0, Marked: p.Marked, Warmup: p.Warmup, Unchecked: p.WarmupUnchecked, Note: voiceNote(p),
 			StartSeconds: p.StartSeconds, EndSeconds: p.EndSeconds})
 	}
 	out.Duration = playsSeconds(shown)
 	return out
+}
+
+func uncheckedWarmup(plays []tuiclient.StreamPlay) int {
+	n := 0
+	for _, p := range plays {
+		if p.WarmupUnchecked {
+			n++
+		}
+	}
+	return n
 }
 
 func boolRank(b bool) int {

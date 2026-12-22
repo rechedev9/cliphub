@@ -117,11 +117,12 @@ type StreamPlay struct {
 	KillSeconds  []float64 `json:"kill_seconds"`
 	Score        int       `json:"score"`
 	// Kind is "kill" or "voice_peak"; empty on plays saved before voice peaks.
-	Kind         string    `json:"kind,omitempty"`
-	VoiceSeconds []float64 `json:"voice_seconds,omitempty"`
-	VoiceDB      float64   `json:"voice_db,omitempty"`
-	Marked       bool      `json:"marked,omitempty"`
-	Warmup       bool      `json:"warmup,omitempty"`
+	Kind            string    `json:"kind,omitempty"`
+	VoiceSeconds    []float64 `json:"voice_seconds,omitempty"`
+	VoiceDB         float64   `json:"voice_db,omitempty"`
+	Marked          bool      `json:"marked,omitempty"`
+	Warmup          bool      `json:"warmup,omitempty"`
+	WarmupUnchecked bool      `json:"warmup_unchecked,omitempty"`
 }
 
 // StreamVoiceScan is what the voice peak scan did (internal/httpapi voiceScan).

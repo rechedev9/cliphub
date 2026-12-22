@@ -11,7 +11,7 @@ import { isVoiceOnly, orderPlays, sameIds, summaryPlayIds } from '@/lib/streams/
 import { playTimeLabel } from '@/lib/streams/moments';
 import { SUMMARY_VIDEO } from '@/lib/streams/subtitles';
 import { summaryBulkChoice, summaryChoiceText, summaryDefaultIds } from '@/lib/streams/summary';
-import { withoutWarmup } from '@/lib/streams/warmup';
+import { uncheckedWarmup, withoutWarmup } from '@/lib/streams/warmup';
 import { STUDIO_POLL_INTERVALS } from '@/lib/studio-query/activity';
 import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import { useStartStreamSummaryMutation } from '@/lib/studio-query/use-streams';
@@ -81,11 +81,17 @@ export function StreamSummaryCard({
   title,
   plays: foundPlays,
   warmupChecked,
+  rescanning,
+  rescanError,
+  onRescan,
 }: {
   jobId: string;
   title?: string;
   plays: readonly StreamPlay[];
   warmupChecked: boolean;
+  rescanning: boolean;
+  rescanError: string | null;
+  onRescan: () => void;
 }): ReactNode {
   const queryClient = useQueryClient();
   const { windowActive, captureActive } = useStudioActivity();
@@ -248,10 +254,18 @@ export function StreamSummaryCard({
           <WarmupSwitch
             ignore={ignoreWarmup}
             leftOut={leftOut}
+            unchecked={uncheckedWarmup(foundPlays)}
             checked={warmupChecked}
             disabled={running}
+            rescanning={rescanning}
             onChange={setIgnoreWarmup}
+            onRescan={onRescan}
           />
+          {rescanError ? (
+            <p role="alert" className="text-xs text-(--sp-danger)">
+              {rescanError}
+            </p>
+          ) : null}
 
           <ul className="flex max-h-[28rem] flex-col divide-y divide-(--sp-hairline) overflow-y-auto rounded-[var(--sp-radius-control)] border border-(--sp-hairline) bg-(--sp-surface-card) px-2.5">
             {ordered.map((play) => (

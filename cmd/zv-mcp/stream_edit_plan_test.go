@@ -189,6 +189,22 @@ func TestRenderStreamSummaryIgnoresWarmupPlays(t *testing.T) {
 	toolFails(t, cs, "render_stream_summary", map[string]any{"id": testStreamID, "ignore_warmup": true, "play_ids": []string{"play-001"}}, "from the warmup")
 }
 
+func TestRenderStreamSummaryRefusesIgnoreWarmupOnAnUncheckedScan(t *testing.T) {
+	f := &fakeStream{scanStarts: 1, warmupPlay: "play-001", warmupNotChecked: true}
+	cs := f.connect(t)
+	toolFails(t, cs, "render_stream_summary", map[string]any{"id": testStreamID, "ignore_warmup": true}, "did not check for warmup")
+}
+
+func TestRenderStreamSummaryNamesThePlaysNotCheckedForWarmup(t *testing.T) {
+	f := &fakeStream{scanStarts: 1, warmupPlay: "play-001", uncheckedPlay: "play-002"}
+	cs := f.connect(t)
+	var ask streamRenderStartOut
+	callTool(t, cs, "render_stream_summary", map[string]any{"id": testStreamID, "ignore_warmup": true}, &ask)
+	if !strings.Contains(ask.Summary, "No se ha podido mirar el calentamiento de 1 jugada: va en el resumen.") {
+		t.Fatalf("summary %q", ask.Summary)
+	}
+}
+
 func TestEditStreamPlanKeepsTheSavedTextOfReturnedMoments(t *testing.T) {
 	long := strings.Repeat("Título largo ", 8)
 	f := &fakeStream{planClips: `[{"id":"clip-1","start_seconds":95,"end_seconds":105,"title":"` + long + `","edit":{"text_overlays":[{"text":"GG‍WP","position_y":0.2}]}},` +

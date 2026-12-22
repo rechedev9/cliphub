@@ -23,18 +23,20 @@ const testStreamID = "3d2c1b0a-9f8e-4d7c-8b6a-5f4e3d2c1b0a"
 // fakeStream is an orchestrator holding one VOD (ready unless status says
 // otherwise) with three plays and a plan whose facecam crop was never checked.
 type fakeStream struct {
-	mu          sync.Mutex
-	scanStarts  int
-	status      string
-	planVariant string
-	planClips   string
-	planGroups  string
-	savedPlan   map[string]json.RawMessage
-	putQuery    string
-	renderBody  string
-	summaryBody string
-	warmupPlay  string
-	importBody  string
+	mu               sync.Mutex
+	scanStarts       int
+	status           string
+	planVariant      string
+	planClips        string
+	planGroups       string
+	savedPlan        map[string]json.RawMessage
+	putQuery         string
+	renderBody       string
+	summaryBody      string
+	warmupPlay       string
+	uncheckedPlay    string
+	warmupNotChecked bool
+	importBody       string
 }
 
 func (f *fakeStream) connect(t *testing.T) *mcp.ClientSession {
@@ -53,10 +55,15 @@ func (f *fakeStream) connect(t *testing.T) *mcp.ClientSession {
 			_, _ = w.Write([]byte(`{"status":"idle","progress":0,"plays":[]}`))
 			return
 		}
-		_, _ = w.Write([]byte(strings.Replace(`{"status":"done","progress":1,"warmup_checked":true,"plays":[
+		body := strings.Replace(`{"status":"done","progress":1,"warmup_checked":true,"plays":[
 			{"id":"play-001","label":"Doble","start_seconds":100,"end_seconds":112,"kill_seconds":[104,106],"score":40},
 			{"id":"play-002","label":"Ace","start_seconds":900,"end_seconds":930,"kill_seconds":[905,910,915,920,925],"score":95},
-			{"id":"play-003","label":"Baja","start_seconds":50,"end_seconds":58,"kill_seconds":[54],"score":40}]}`, `"id":"`+f.warmupPlay+`",`, `"id":"`+f.warmupPlay+`","warmup":true,`, 1)))
+			{"id":"play-003","label":"Baja","start_seconds":50,"end_seconds":58,"kill_seconds":[54],"score":40}]}`, `"id":"`+f.warmupPlay+`",`, `"id":"`+f.warmupPlay+`","warmup":true,`, 1)
+		body = strings.Replace(body, `"id":"`+f.uncheckedPlay+`",`, `"id":"`+f.uncheckedPlay+`","warmup_unchecked":true,`, 1)
+		if f.warmupNotChecked {
+			body = strings.Replace(body, `"warmup_checked":true,`, "", 1)
+		}
+		_, _ = w.Write([]byte(body))
 	})
 	mux.HandleFunc("POST /api/stream-jobs/"+testStreamID+"/plays", func(w http.ResponseWriter, _ *http.Request) {
 		f.mu.Lock()

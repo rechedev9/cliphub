@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -32,7 +33,7 @@ func TestIsWarmupFrameNeedsBothZerosAndTheFullMoney(t *testing.T) {
 	if !isWarmupFrame(warmup.Pix) {
 		t.Error("warmup frame not recognized")
 	}
-	for _, name := range []string{"warmup_first_round", "warmup_rich_team"} {
+	for _, name := range []string{"warmup_first_round", "warmup_rich_team", "warmup_ten_thousand", "warmup_nine_for_six"} {
 		if isWarmupFrame(readWarmupFixture(t, name).Pix) {
 			t.Errorf("%s: a match frame taken for warmup", name)
 		}
@@ -97,8 +98,18 @@ func TestMarkWarmupMarksOnlyPlaysWhollyInWarmup(t *testing.T) {
 			{ID: "match shout", Kind: VoiceKind, KillSeconds: []float64{}, VoiceSeconds: []float64{16}, Marked: true},
 			{ID: "past the end", KillSeconds: []float64{60}},
 		}
-		if err := MarkWarmup(context.Background(), WarmupOptions{FFmpeg: ffmpeg, Input: source}, plays); err != nil {
-			t.Fatal(err)
+		var shares []float64
+		opts := WarmupOptions{FFmpeg: ffmpeg, Input: source, OnProgress: func(share float64) { shares = append(shares, share) }}
+		if err := MarkWarmup(context.Background(), opts, plays); err == nil {
+			t.Fatal("want an error for the play past the end")
+		}
+		if len(shares) != len(plays) || !slices.IsSorted(shares) || shares[len(shares)-1] != 1 {
+			t.Errorf("progress = %v, want one rising step per play up to 1", shares)
+		}
+		for i, p := range plays {
+			if want := p.ID == "past the end"; p.WarmupUnchecked != want {
+				t.Errorf("%s at %s: unchecked = %v, want %v", plays[i].ID, size, p.WarmupUnchecked, want)
+			}
 		}
 		for i, want := range []bool{true, false, false, true, false, false} {
 			if plays[i].Warmup != want {
@@ -111,7 +122,7 @@ func TestMarkWarmupMarksOnlyPlaysWhollyInWarmup(t *testing.T) {
 func TestMarkWarmupKeepsPlaysItCannotRead(t *testing.T) {
 	plays := []Play{{KillSeconds: []float64{3}}}
 	err := MarkWarmup(context.Background(), WarmupOptions{FFmpeg: filepath.Join(t.TempDir(), "no-ffmpeg"), Input: "x.mp4"}, plays)
-	if err == nil || plays[0].Warmup {
-		t.Fatalf("err = %v, warmup = %v; want an error and the play kept", err, plays[0].Warmup)
+	if err == nil || plays[0].Warmup || !plays[0].WarmupUnchecked {
+		t.Fatalf("err = %v, play = %+v; want an error and the play kept as unchecked", err, plays[0])
 	}
 }

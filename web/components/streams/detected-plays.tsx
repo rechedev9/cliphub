@@ -18,7 +18,7 @@ import { createSlotPool } from '@/lib/streams/slot-pool';
 import { playNumbers } from '@/lib/streams/timeline';
 import { isVoiceOnly, orderPlays, playMoment, rankPlays, type PlayOrder } from '@/lib/streams/plays';
 import { MOMENTS_KEY } from '@/lib/streams/moments-keys';
-import { withoutWarmup } from '@/lib/streams/warmup';
+import { uncheckedWarmup, withoutWarmup } from '@/lib/streams/warmup';
 import { STUDIO_POLL_INTERVALS } from '@/lib/studio-query/activity';
 import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import { useStartStreamPlayScanMutation } from '@/lib/studio-query/use-streams';
@@ -281,7 +281,7 @@ export function StreamDetectedPlays({
   onAdd,
   onWatch,
   onJump,
-  onPlaysShown,
+  onPlaysFound,
 }: {
   jobId: string;
   vod: boolean;
@@ -293,7 +293,7 @@ export function StreamDetectedPlays({
   onAdd: (plays: StreamPlay[]) => void;
   onWatch: (play: StreamPlay) => void;
   onJump: (clip: StreamClipRange) => void;
-  onPlaysShown: (plays: readonly StreamPlay[]) => void;
+  onPlaysFound: (plays: readonly StreamPlay[]) => void;
 }): ReactNode {
   const queryClient = useQueryClient();
   const { windowActive, captureActive } = useStudioActivity();
@@ -349,7 +349,7 @@ export function StreamDetectedPlays({
 
   const foundPlays = scan?.status === 'done' ? scan.plays : NO_PLAYS;
   const { plays: shownPlays, leftOut } = useMemo(() => withoutWarmup(foundPlays, ignoreWarmup), [foundPlays, ignoreWarmup]);
-  useEffect(() => onPlaysShown(shownPlays), [shownPlays, onPlaysShown]);
+  useEffect(() => onPlaysFound(foundPlays), [foundPlays, onPlaysFound]);
 
   const ranked = orderPlays(shownPlays, order);
   const numbers = playNumbers(ranked);
@@ -421,15 +421,13 @@ export function StreamDetectedPlays({
         <WarmupSwitch
           ignore={ignoreWarmup}
           leftOut={leftOut}
+          unchecked={uncheckedWarmup(foundPlays)}
           checked={scan.warmup_checked === true}
           disabled={disabled}
+          rescanning={startScanMutation.isPending}
           onChange={setIgnoreWarmup}
+          onRescan={start}
         />
-      ) : null}
-      {scan?.status === 'done' && ignoreWarmup && scan.warmup_checked !== true && foundPlays.length > 0 ? (
-        <Button variant="secondary" size="sm" disabled={disabled || startScanMutation.isPending} onClick={start}>
-          Volver a buscar
-        </Button>
       ) : null}
 
       {scan?.status === 'done' && foundPlays.length === 0 ? (

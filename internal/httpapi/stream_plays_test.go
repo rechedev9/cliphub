@@ -19,6 +19,13 @@ import (
 	"github.com/rechedev9/cliphub/internal/vodplays"
 )
 
+func TestScanCountsAsCheckedForWarmupWhenAnyPlayWasRead(t *testing.T) {
+	read, unread := vodplays.Play{}, vodplays.Play{WarmupUnchecked: true}
+	if !warmupChecked(nil) || !warmupChecked([]vodplays.Play{unread, read}) || warmupChecked([]vodplays.Play{unread}) {
+		t.Fatal("one unreadable play must not discard the check of the others, and a scan that read none did not check")
+	}
+}
+
 func TestStreamPlaysFindTheHighlightedKillAndSummarizeIt(t *testing.T) {
 	ffmpeg, err := exec.LookPath("ffmpeg")
 	if err != nil {

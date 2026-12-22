@@ -10,6 +10,8 @@ import (
 	"image/png"
 	"math"
 	"os/exec"
+	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 )
@@ -30,6 +32,11 @@ const (
 	warmupMoneyMatch  = 0.85
 	warmupScoreMatch  = 0.93
 	warmupFrames      = 2
+	warmupSixLeft     = 30
+	warmupSixRight    = 52
+	warmupSixMatch    = 0.90
+	warmupMaxWorkers  = 4
+	warmupThreads     = 2
 )
 
 var (
@@ -38,10 +45,15 @@ var (
 	//go:embed warmup_zero.png
 	warmupZeroPNG []byte
 
-	warmupTemplates = sync.OnceValue(func() [2]glyph {
-		return [2]glyph{newGlyph(warmupMoneyPNG), newGlyph(warmupZeroPNG)}
+	warmupTemplates = sync.OnceValue(func() warmupGlyphs {
+		money := decodeTemplate(warmupMoneyPNG)
+		six := image.Rect(warmupSixLeft, 0, warmupSixRight, money.Rect.Dy())
+		zero := decodeTemplate(warmupZeroPNG)
+		return warmupGlyphs{money: newGlyph(money, money.Rect), six: newGlyph(money, six), zero: newGlyph(zero, zero.Rect)}
 	})
 )
+
+type warmupGlyphs struct{ money, six, zero glyph }
 
 type glyph struct {
 	w, h int
@@ -49,20 +61,29 @@ type glyph struct {
 	norm float64
 }
 
-func newGlyph(data []byte) glyph {
+func decodeTemplate(data []byte) *image.Gray {
 	img, err := png.Decode(bytes.NewReader(data))
 	if err != nil {
 		panic(fmt.Sprintf("decode embedded warmup template: %v", err))
 	}
 	gray := image.NewGray(image.Rect(0, 0, img.Bounds().Dx(), img.Bounds().Dy()))
 	draw.Draw(gray, gray.Bounds(), img, img.Bounds().Min, draw.Src)
-	g := glyph{w: gray.Rect.Dx(), h: gray.Rect.Dy(), pix: make([]float64, len(gray.Pix))}
+	return gray
+}
+
+func newGlyph(src *image.Gray, part image.Rectangle) glyph {
+	g := glyph{w: part.Dx(), h: part.Dy()}
+	pix := make([]byte, 0, g.w*g.h)
+	for y := part.Min.Y; y < part.Max.Y; y++ {
+		pix = append(pix, src.Pix[src.PixOffset(part.Min.X, y):][:g.w]...)
+	}
+	g.pix = make([]float64, len(pix))
 	mean := 0.0
-	for _, v := range gray.Pix {
+	for _, v := range pix {
 		mean += float64(v)
 	}
-	mean /= float64(len(gray.Pix))
-	for i, v := range gray.Pix {
+	mean /= float64(len(pix))
+	for i, v := range pix {
 		g.pix[i] = float64(v) - mean
 		g.norm += g.pix[i] * g.pix[i]
 	}
@@ -70,22 +91,26 @@ func newGlyph(data []byte) glyph {
 	return g
 }
 
-func (g glyph) found(gray []byte, stride int, area image.Rectangle, min float64) bool {
+func (g glyph) matches(gray []byte, stride int, at image.Point, min float64) bool {
+	sum, squares, dot := 0.0, 0.0, 0.0
+	for row := 0; row < g.h; row++ {
+		line := gray[(at.Y+row)*stride+at.X:][:g.w]
+		for col, t := range g.pix[row*g.w:][:g.w] {
+			v := float64(line[col])
+			sum += v
+			squares += v * v
+			dot += v * t
+		}
+	}
+	spread := squares - sum*sum/float64(len(g.pix))
+	return spread > 0 && dot >= min*g.norm*math.Sqrt(spread)
+}
+
+func (g glyph) found(gray []byte, stride int, area image.Rectangle, accept func(image.Point) bool) bool {
 	rows := len(gray) / stride
 	for y := max(area.Min.Y, 0); y < area.Max.Y && y+g.h <= rows; y++ {
 		for x := max(area.Min.X, 0); x < area.Max.X && x+g.w <= stride; x++ {
-			sum, squares, dot := 0.0, 0.0, 0.0
-			for row := 0; row < g.h; row++ {
-				line := gray[(y+row)*stride+x:][:g.w]
-				for col, t := range g.pix[row*g.w:][:g.w] {
-					v := float64(line[col])
-					sum += v
-					squares += v * v
-					dot += v * t
-				}
-			}
-			spread := squares - sum*sum/float64(len(g.pix))
-			if spread > 0 && dot >= min*g.norm*math.Sqrt(spread) {
+			if accept(image.Pt(x, y)) {
 				return true
 			}
 		}
@@ -98,32 +123,57 @@ func isWarmupFrame(frame []byte) bool {
 		return false
 	}
 	t := warmupTemplates()
-	money, zero := t[0], t[1]
 	score := frame[warmupMoneyWidth*warmupMoneyHeight : warmupMoneyWidth*warmupFrameHeight]
 	for _, x := range []int{warmupScoreLeftX, warmupScoreRightX} {
 		area := image.Rect(x-warmupSlack, warmupScoreY-warmupSlack, x+warmupSlack+1, warmupScoreY+warmupSlack+1)
-		if !zero.found(score, warmupMoneyWidth, area, warmupScoreMatch) {
+		if !t.zero.found(score, warmupMoneyWidth, area, func(at image.Point) bool {
+			return t.zero.matches(score, warmupMoneyWidth, at, warmupScoreMatch)
+		}) {
 			return false
 		}
 	}
+	money := frame[:warmupMoneyWidth*warmupMoneyHeight]
 	area := image.Rect(0, warmupMoneyY-warmupSlack, warmupMoneySlackX, warmupMoneyY+warmupSlack+1)
-	return money.found(frame[:warmupMoneyWidth*warmupMoneyHeight], warmupMoneyWidth, area, warmupMoneyMatch)
+	return t.money.found(money, warmupMoneyWidth, area, func(at image.Point) bool {
+		return t.money.matches(money, warmupMoneyWidth, at, warmupMoneyMatch) &&
+			t.six.matches(money, warmupMoneyWidth, at.Add(image.Pt(warmupSixLeft, 0)), warmupSixMatch)
+	})
 }
 
 type WarmupOptions struct {
-	FFmpeg string
-	Input  string
+	FFmpeg     string
+	Input      string
+	OnProgress func(share float64)
 }
 
 func MarkWarmup(ctx context.Context, opts WarmupOptions, plays []Play) error {
-	var first error
+	var (
+		wg    sync.WaitGroup
+		mu    sync.Mutex
+		first error
+		done  int
+	)
+	free := make(chan struct{}, min(max(runtime.NumCPU()/4, 1), warmupMaxWorkers))
 	for i := range plays {
-		warmup, err := playInWarmup(ctx, opts, plays[i])
-		if err != nil && first == nil {
-			first = err
-		}
-		plays[i].Warmup = warmup
+		free <- struct{}{}
+		wg.Add(1)
+		go func(p *Play) {
+			defer wg.Done()
+			defer func() { <-free }()
+			warmup, err := playInWarmup(ctx, opts, *p)
+			p.Warmup, p.WarmupUnchecked = warmup, err != nil
+			mu.Lock()
+			defer mu.Unlock()
+			if first == nil {
+				first = err
+			}
+			done++
+			if opts.OnProgress != nil {
+				opts.OnProgress(float64(done) / float64(len(plays)))
+			}
+		}(&plays[i])
 	}
+	wg.Wait()
 	return first
 }
 
@@ -153,6 +203,9 @@ func momentInWarmup(ctx context.Context, opts WarmupOptions, at float64) (bool, 
 		return false, fmt.Errorf("ffmpeg warmup check of %s: %w: %s", opts.Input, err, strings.TrimSpace(stderr.String()))
 	}
 	const size = warmupMoneyWidth * warmupFrameHeight
+	if read := stdout.Len() / size; read < warmupFrames {
+		return false, fmt.Errorf("ffmpeg warmup check of %s at %.3fs: read %d frames, need %d", opts.Input, at, read, warmupFrames)
+	}
 	hits := 0
 	for data := stdout.Bytes(); len(data) >= size; data = data[size:] {
 		if isWarmupFrame(data[:size]) {
@@ -168,6 +221,7 @@ func warmupArgs(input string, at float64) []string {
 		warmupScoreWidth, warmupScoreHeight, warmupScoreWidth, warmupMoneyWidth, warmupScoreHeight)
 	return []string{
 		"-hide_banner", "-nostdin", "-v", "error",
+		"-threads", strconv.Itoa(warmupThreads),
 		"-ss", fmt.Sprintf("%.3f", math.Max(0, at-1)), "-t", "3",
 		"-i", input,
 		"-map", "0:v:0", "-an", "-sn",

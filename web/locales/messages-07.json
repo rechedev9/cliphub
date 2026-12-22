@@ -3,6 +3,8 @@
   "Esta búsqueda no ha mirado el calentamiento. Vuelve a buscar las jugadas.": ["This search did not check for warmup. Search for the plays again.", "Этот поиск не проверял разминку. Найдите моменты заново.", "Esta pesquisa não verificou o aquecimento. Pesquise as jogadas novamente."],
   "Ignorar calentamiento": ["Ignore warmup", "Пропускать разминку", "Ignorar aquecimento"],
   "Las jugadas del calentamiento salen en la lista.": ["Warmup plays are listed.", "Моменты из разминки есть в списке.", "As jogadas do aquecimento aparecem na lista."],
+  "No se ha podido comprobar 1 jugada: sigue en la lista.": ["1 play could not be checked: it stays in the list.", "Не удалось проверить 1 момент: он остаётся в списке.", "Não foi possível verificar 1 jogada: ela continua na lista."],
+  "No se han podido comprobar {0} jugadas: siguen en la lista.": ["{0} plays could not be checked: they stay in the list.", "Не удалось проверить моменты ({0}): они остаются в списке.", "Não foi possível verificar {0} jogadas: elas continuam na lista."],
   "No se ha dejado fuera ninguna jugada.": ["No plays were left out.", "Ни один момент не исключён.", "Nenhuma jogada ficou de fora."],
   "Horizontal 16:9": ["Landscape 16:9", "Горизонтально 16:9", "Horizontal 16:9"],
   "transcripción": ["transcription", "расшифровка", "transcrição"],

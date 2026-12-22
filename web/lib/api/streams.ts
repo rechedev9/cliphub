@@ -231,6 +231,7 @@ export type StreamPlay = {
   /** A shout loud enough to be on purpose. */
   marked?: boolean;
   warmup?: boolean;
+  warmup_unchecked?: boolean;
 };
 
 /** The voice peak settings of a scan; sensitivity runs from 1 (only big shouts) to 5. */

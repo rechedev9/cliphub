@@ -52,6 +52,11 @@ func TestDescribePlayScanIgnoresWarmup(t *testing.T) {
 	if off.Total != 3 || off.LeftOut != 0 || !off.Plays[0].Warmup {
 		t.Fatalf("listing warmup = %+v, want all 3 back", off)
 	}
+	scan.Plays[2].WarmupUnchecked = true
+	unread := describePlayScan(scan, 20, true)
+	if !unread.Plays[0].Unchecked || !strings.Contains(unread.Note, "could not be checked for 1 play") {
+		t.Fatalf("unchecked play = %+v", unread)
+	}
 	scan.WarmupChecked = false
 	if note := describePlayScan(scan, 20, true).Note; !strings.Contains(note, "rescan") {
 		t.Fatalf("note = %q, want it to ask for a rescan", note)

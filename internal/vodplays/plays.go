@@ -28,8 +28,9 @@ type Play struct {
 	VoiceSeconds []float64 `json:"voice_seconds,omitempty"`
 	VoiceDB      float64   `json:"voice_db,omitempty"`
 	// Marked is a shout loud enough to be on purpose; such a play always stays in the list.
-	Marked bool `json:"marked,omitempty"`
-	Warmup bool `json:"warmup,omitempty"`
+	Marked          bool `json:"marked,omitempty"`
+	Warmup          bool `json:"warmup,omitempty"`
+	WarmupUnchecked bool `json:"warmup_unchecked,omitempty"`
 }
 
 func (p Play) Kills() int { return len(p.KillSeconds) }
