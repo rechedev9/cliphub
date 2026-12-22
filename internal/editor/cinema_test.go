@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"os/exec"
 	"strings"
 	"testing"
 )
@@ -60,5 +61,17 @@ func TestCinemaMaskAndFinale(t *testing.T) {
 	s.Outro = true
 	if strings.Count(redlineScript(s), "DUST II") != 1 {
 		t.Fatal("duplicated outro")
+	}
+}
+
+func TestCinemaFinaleRendersOverAMonoTrack(t *testing.T) {
+	ffmpeg, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Skip("ffmpeg not found")
+	}
+	s := ShortEdit{Preset: PresetRedlineCinema, Phonk: &PhonkMix{DropSeconds: 1}, DurationSeconds: 4, Kills: []KillCue{{TimeSeconds: 1}, {TimeSeconds: 3}}}
+	filter := strings.TrimSuffix(cinemaMusic(s), ",")
+	if out, err := exec.Command(ffmpeg, "-v", "error", "-f", "lavfi", "-i", "sine=f=220:d=4", "-af", filter, "-f", "null", "-").CombinedOutput(); err != nil {
+		t.Fatalf("render mono track: %v: %s", err, out)
 	}
 }

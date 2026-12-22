@@ -161,6 +161,12 @@ There is no event stream; the UI polls.
   a slow PC, so close heavy programs and import again), and `demo_incompatible`, `pov_demo` and
   `truncated_demo` (the demo itself: another demo or a full download). Also check `recording_warnings`
   when `wait_for_job` reports non-fatal capture warnings (e.g. a brief frozen frame stretch).
+- Audio dropouts and clicks never hold a video back. `recording_warnings` carries one `audio defect:`
+  line per fault with the take, the second and the first stage that has it (`HLAE audio` or `muxed
+  segment`); `list_videos` returns them in `audio_defects`, each followed by the videos that use that
+  capture, after the faults of the `final video`. An `audio defect: could not check` line means the
+  video or its music was not checked, not that it is clean. Silences the edit makes on purpose are left out.
+  Studio shows each video its own lines in the video player.
 - A capture that is black for 1 s or frozen for 0.25 s, but not in most of the segment, never holds the
   video back. `list_videos` returns those stretches in `picture_defects`, with the second inside the
   captured segment, and Studio shows them in the video player. Rendering again reuses that capture;
@@ -256,7 +262,7 @@ Read:
 | `plan_cinematic` | `GET /api/jobs/{id}/cinematic/plan` (`round`, `song_id`, `intensity`, `cards`, `counter`): the plan of a Cinemática (`internal/cinematic`, [ADR 0006](adr/0006-cinematica-deterministic-plan.md)) and the rounds that can have one. The first plan of a round reads the player's path and the smokes from the demo and tests every outside camera against CS2's own map collision (`internal/cinematiccapture`), then stores the result with the job; a plano a wall or a smoke covers names what it was (`planned`) and why it changed (`cover`), `no_map_mesh` means CS2's map could not be read and `cameras_unchecked` that the demo could not. It makes no video yet, so the tool, its instructions, the route and the Cinemática kind of Vídeos largos exist only with `ZV_CINEMATICA_PREVIEW=1` in the environment of Studio and of `zv-mcp` |
 | `find_player_moments` | `GET /api/library/matches?steamid=`, `POST /api/library/demos/{id}/jobs` and the filtered `GET /api/jobs/{id}/moments` per match; one player's plays between two dates (`from`, `to`) and on one map, up to 10 matches per call; a match still parsing comes back `pending` |
 | `list_presets` | `GET /api/presets` |
-| `list_videos` | `GET /api/jobs/{id}/renders/{variant}` per preset; MP4 links through the UI origin, since a URL cannot carry the token header; `picture_defects` from the render warnings |
+| `list_videos` | `GET /api/jobs/{id}/renders/{variant}` per preset; MP4 links through the UI origin, since a URL cannot carry the token header; `audio_defects` and `picture_defects` from the render warnings |
 | `list_all_videos` | `GET /api/jobs` (newest 30 by default, at most 100), then `GET /api/jobs/batch-status` for every job and preset in calls of 100, and `GET /api/stream-jobs` for the same number of streams: finished videos with MP4 links, renders still running or failed, jobs whose parse or capture failed, and rendered stream moments. `GET /api/imported-videos` adds the Shorts imported from the old cloud, each with its `GET /api/imported-videos/{id}/{name}` MP4 link |
 | `publish_copy` | `GET .../videos/{name}/publish-assistant`: title, description, tags, `alternative_titles` (up to 4), the recommended copies (the suggested one and up to 4 alternatives) with score and rationale, keywords, the 5 best publish times across the schedule days, and trending terms (or why they are missing) |
 | `get_demo_times` | `GET .../videos/{name}/demo-times` (`?revision=` for an older version), as Tiempos de la demo (JSON) in Mis vídeos: the tickrate and one entry per stretch of the video (`kind`, start and end second, round, start and end tick, POV player). Ticks are null where there is no known demo time (freeze, gap, intro, sponsor, outro, cover, and `tail`: footage past the last saved tick of its clip, which also gives `complete: false`). A deleted video answers 404 and a failed render 409. A video made before this export gives what its render saved, with `complete: false` and `notes`, or 409 `demo_times_unavailable` |

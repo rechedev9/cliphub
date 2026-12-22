@@ -637,6 +637,7 @@ type ShortResult struct {
 	PromptPath         string                      `json:"prompt_path"`
 	PublishPath        string                      `json:"publish_path"`
 	MusicPath          string                      `json:"music_path,omitempty"`
+	MusicFilter        string                      `json:"music_filter,omitempty"`
 	NarrationSHA256    string                      `json:"narration_sha256,omitempty"`
 	RhythmPath         string                      `json:"rhythm_path,omitempty"`
 	OutputFormat       string                      `json:"output_format,omitempty"`

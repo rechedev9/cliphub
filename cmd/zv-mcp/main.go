@@ -209,6 +209,9 @@ newest HLAE, and a retry before that fails again), capture_picture_invalid (CS2 
 after one automatic recapture of the affected segments; close external overlays like Discord or RivaTuner and retry),
 parse_timeout (the scan or analysis ran out of time twice on a slow PC; close heavy programs and import again),
 demo_incompatible, pov_demo and truncated_demo (the demo itself: use another one).
+Studio checks the game audio for dropouts and clicks. recording_warnings (wait_for_job) names the take, the second and
+the first stage (HLAE audio or muxed segment) of each "audio defect:"; list_videos audio_defects adds the ones in the
+finished video, and "could not check" there means unknown, not clean. They never hold the video back: tell the user where they are.
 A capture that is black or frozen only in part is delivered: recording_warnings (wait_for_job) and list_videos
 picture_defects give the segment, the second inside it and the length. Tell the user. Rendering again
 reuses that capture; for a Full Demo, delete_captures first makes the next render record it again.

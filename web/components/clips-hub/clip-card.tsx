@@ -418,7 +418,7 @@ export function ClipCard({
                 {title} · {video.hookVariants.length} variantes generadas sobre la misma captura.
               </DialogDescription>
             </DialogHeader>
-            <HookVariantsCompare variants={hookVariantsWithStats} title={title} compact />
+            <HookVariantsCompare variants={hookVariantsWithStats} title={title} warnings={video.warnings} compact />
           </DialogContent>
         </Dialog>
       ) : null}
