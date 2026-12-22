@@ -11,6 +11,8 @@ import {
   streamOutputSummary,
   type StreamStep,
   streamPlanBlocker,
+  streamVariantLabel,
+  streamVariantNeedsFaceCrop,
   streamPreviewGroup,
   streamTimelineLabel,
 } from './editor.ts';
@@ -157,4 +159,10 @@ test('the timeline heading follows the monitor mode and names the Short out of a
   assert.equal(streamTimelineLabel({ mode: 'selected', shorts: joined, clipId: 'c2' }), 'Short seleccionado · Short 1 de 1');
   assert.match(streamTimelineLabel({ mode: 'selected', shorts: joined, clipId: 'c2', moments: joined[0].clips }), /omento 2 de 2/);
   assert.match(streamTimelineLabel({ mode: 'sequence', shorts: joined, clipId: 'c1', moments: joined[0].clips }), /momento 1 de 2/);
+});
+
+test('a stored 16:9 plan asks for no camera and names its layout', () => {
+  const stored = plan({ variant: 'streamer-landscape-16x9' });
+  assert.equal(streamVariantNeedsFaceCrop(stored), false);
+  assert.equal(streamVariantLabel(stored), 'Horizontal 16:9');
 });

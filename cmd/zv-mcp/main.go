@@ -434,7 +434,8 @@ list_voice_recordings shows the pending ones with a note, attach_voice_recording
 ties tracks to players, which the teams remember for later recordings. delete_voice_recording removes one from this PC.
 real_map_status checks that the Replay can draw a map as CS2 does, as its Mapa real floor plan, and says how to open it and full screen.
 A stream (Twitch, Kick or YouTube VOD or clip, or a local .mp4): import_stream, wait_for_stream until
-ready, find_stream_plays (call again while running) for the streamer's kills and voice peaks (kind voice_peak,
+ready (a new stream starts with the layout the user chose last, saved when a stream's layout changes;
+pass import_stream variant only when the user names one; 16:9 is never remembered, and import_stream refuses it: pass it to render_stream), find_stream_plays (call again while running) for the streamer's kills and voice peaks (kind voice_peak,
 the streamer raising their voice; voice and voice_sensitivity 1 to 5 set the scan; a few voice-only plays per
 hour are kept, and a marked one is a shout far over the streamer's own level, rare, and is always listed, past limit). Voice play ids start with voice-. render_stream_summary
 makes one 16:9 video of the plays (all, or play_ids); render_stream makes one video per moment in a

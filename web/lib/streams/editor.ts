@@ -1,4 +1,4 @@
-import { STREAM_VARIANTS, type StreamClipRange, type StreamEditPlan, type StreamRenderState } from '../api/streams.ts';
+import { streamVariantMeta, type StreamClipRange, type StreamEditPlan, type StreamRenderState } from '../api/streams.ts';
 import { CREATE_FLOW_STEPS } from '../produce/create-flow.ts';
 import { formatStreamClock } from './plan.ts';
 import { momentsWord, streamPlanShorts, streamShortCount, type StreamShort } from './groups.ts';
@@ -30,10 +30,10 @@ export type StreamStepEntry = {
   disabled: boolean;
 };
 export function streamVariantNeedsFaceCrop(plan: StreamEditPlan): boolean {
-  return STREAM_VARIANTS.find((entry) => entry.value === plan.variant)?.needsFaceCrop ?? false;
+  return streamVariantMeta(plan.variant).needsFaceCrop;
 }
 export function streamVariantLabel(plan: StreamEditPlan): string {
-  return STREAM_VARIANTS.find((entry) => entry.value === plan.variant)?.label ?? plan.variant;
+  return streamVariantMeta(plan.variant).label;
 }
 export function shortsWord(count: number): string {
   return count === 1 ? '1 Short' : `${count} Shorts`;

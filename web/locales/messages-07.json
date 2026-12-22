@@ -9,6 +9,7 @@
   "Midiendo la carpeta de datos": ["Measuring the data folder", "Измерение папки данных", "Medindo a pasta de dados"],
   "No se pudo cambiar la carpeta de datos.": ["The data folder could not be changed.", "Не удалось изменить папку данных.", "Não foi possível alterar a pasta de dados."],
   "Partidas, vídeos, capturas y música. Puedes moverlos a otro disco: {0} copia, comprueba la copia y conserva la carpeta original hasta que la borres.": ["Matches, videos, captures and music. You can move them to another disk: {0} copies, verifies the copy and keeps the original folder until you delete it.", "Матчи, видео, записи и музыка. Их можно перенести на другой диск: {0} копирует, проверяет копию и хранит исходную папку, пока вы её не удалите.", "Partidas, vídeos, capturas e música. Você pode movê-los para outro disco: {0} copia, verifica a cópia e mantém a pasta original até você excluí-la."],
+  "Horizontal 16:9": ["Landscape 16:9", "Горизонтально 16:9", "Horizontal 16:9"],
   "transcripción": ["transcription", "расшифровка", "transcrição"],
   "tus {0}": ["your {0}", "ваши {0}", "seus {0}"],
   "título generado": ["Generated title", "Сгенерированный заголовок", "Título gerado"],

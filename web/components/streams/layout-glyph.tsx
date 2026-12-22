@@ -21,6 +21,7 @@ const VARIANT_BANDS = {
     { share: 73, kind: 'game' },
   ],
   'streamer-fullframe-nocam': [{ share: 100, kind: 'game' }],
+  'streamer-landscape-16x9': [{ share: 100, kind: 'game' }],
 } as const satisfies Record<StreamVariant, readonly GlyphBand[]>;
 
 /**
