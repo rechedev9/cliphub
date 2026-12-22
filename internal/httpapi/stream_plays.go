@@ -246,10 +246,10 @@ func (h *Handlers) runStreamPlayScan(run streamPlayScanRun) {
 		FFmpeg:          h.streamFFmpeg,
 		Input:           source,
 		DurationSeconds: duration,
-		OnProgress: func(share float64) {
+		OnProgress: func(share float64, found func() []vodplays.Kill) {
 			if share-lastReport >= 0.01 {
 				lastReport = share
-				h.playScans.set(id, streamPlayScan{Status: playScanRunning, Progress: share, Plays: []vodplays.Play{}})
+				h.playScans.set(id, runningPlayScan(share, vodplays.GroupPlays(found(), duration)))
 			}
 		},
 	})
@@ -271,6 +271,13 @@ func (h *Handlers) runStreamPlayScan(run streamPlayScanRun) {
 		return
 	}
 	h.playScans.clear(id)
+}
+
+func runningPlayScan(share float64, plays []vodplays.Play) streamPlayScan {
+	if plays == nil {
+		plays = []vodplays.Play{}
+	}
+	return streamPlayScan{Status: playScanRunning, Progress: share, Plays: plays}
 }
 
 func (h *Handlers) writeStreamPlays(id uuid.UUID, scan streamPlayScan) error {

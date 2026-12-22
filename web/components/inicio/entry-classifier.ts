@@ -13,7 +13,7 @@ export type EntryTextClassification =
   | {
       readonly kind: 'stream-url';
       readonly url: string;
-      readonly sourceKind: StreamSourceKind;
+      readonly sourceKind: StreamSourceKind | undefined;
       readonly providerLabel: string;
     }
   | {
@@ -109,7 +109,7 @@ export function classifyEntryInput(raw: string): EntryTextClassification {
       };
     }
     const parsed = new URL(trimmed);
-    const sourceKind = streamUrlKind(parsed) ?? 'vod';
+    const sourceKind = streamUrlKind(parsed) ?? undefined;
     return {
       kind: 'stream-url',
       url: trimmed,

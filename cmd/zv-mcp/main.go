@@ -439,7 +439,8 @@ voice_plugin_status checks it (setup_cs2 true writes CS2's config). Studio attac
 list_voice_recordings shows the pending ones with a note, attach_voice_recording attaches one by hand, and set_voice_speakers
 ties tracks to players, which the teams remember for later recordings. delete_voice_recording removes one from this PC.
 real_map_status checks that the Replay can draw a map as CS2 does, as its Mapa real floor plan, and says how to open it and full screen.
-A stream (Twitch, Kick or YouTube VOD or clip, or a local .mp4): import_stream, wait_for_stream until
+A stream (Twitch, Kick or YouTube VOD or clip, or a local .mp4): import_stream (leave kind empty: Studio
+tells a VOD from a clip by the link, else by the length), wait_for_stream until
 ready (a new stream starts with the layout the user chose last, saved when a stream's layout changes;
 pass import_stream variant only when the user names one; 16:9 is never remembered, and import_stream refuses it: pass it to render_stream), find_stream_plays (call again while running) for the streamer's kills and voice peaks (kind voice_peak,
 the streamer raising their voice; voice and voice_sensitivity 1 to 5 set the scan; a few voice-only plays per

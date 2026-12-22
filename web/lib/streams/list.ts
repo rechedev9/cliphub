@@ -1,4 +1,4 @@
-import type { StreamJob } from '../api/streams.ts';
+import type { StreamJob, StreamSourceKind } from '../api/streams.ts';
 import { streamPlanShorts } from './groups.ts';
 import { streamFailureKind } from './plan.ts';
 
@@ -78,6 +78,11 @@ const SHORTS_ACTION_LABELS = {
   rendered: 'Ver Shorts',
   failed: 'Revisar proyecto',
 } as const satisfies Record<StreamJob['status'], string>;
+
+export function knownStreamKind(job: Pick<StreamJob, 'status' | 'source_kind'>): StreamSourceKind | undefined {
+  if (job.source_kind !== undefined) return job.source_kind;
+  return job.status === 'acquiring' || job.status === 'failed' ? undefined : 'clip';
+}
 
 export function streamHasSource(job: Pick<StreamJob, 'status' | 'probe'>): boolean {
   if (job.status === 'acquiring') return false;
