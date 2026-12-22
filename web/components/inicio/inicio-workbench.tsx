@@ -208,7 +208,7 @@ export function InicioWorkbench(): ReactElement {
       try {
         const job = await createStreamFileMutation.mutateAsync({
           file,
-          input: { sourceKind: 'vod', onUploadProgress: setUpload },
+          input: { onUploadProgress: setUpload },
         });
         router.push(streamEditorHref(job.id));
       } catch (err) {
@@ -245,7 +245,7 @@ export function InicioWorkbench(): ReactElement {
   );
 
   const handleSubmitStreamUrl = useCallback(
-    async (sourceUrl: string, sourceKind: 'clip' | 'vod'): Promise<void> => {
+    async (sourceUrl: string, sourceKind: 'clip' | 'vod' | undefined): Promise<void> => {
       setError(null);
       setPendingDemo(null);
       setBusyLabel('Creando proyecto de stream…');

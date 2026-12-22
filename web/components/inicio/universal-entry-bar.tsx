@@ -32,7 +32,7 @@ export type UniversalEntryBarProps = {
   readonly pendingDemo: PendingDemoChoice | null;
   readonly onClearError: () => void;
   readonly onFiles: (files: File[]) => void;
-  readonly onSubmitStreamUrl: (url: string, sourceKind: 'clip' | 'vod') => void;
+  readonly onSubmitStreamUrl: (url: string, sourceKind: 'clip' | 'vod' | undefined) => void;
   readonly onSubmitShareCode: (code: string, format: ProduceFormat) => void;
   readonly onSubmitFaceit: (href: string) => void;
   readonly onSelectDemoFormat: (format: ProduceFormat) => void;
@@ -173,7 +173,9 @@ export function UniversalEntryBar({
 
             {classified.kind === 'stream-url' ? (
               <Badge tone="neutral" className="pointer-events-none absolute right-2.5 max-w-24 truncate">
-                {classified.providerLabel} · {classified.sourceKind === 'clip' ? 'Clip' : 'VOD'}
+                {classified.providerLabel}
+                {classified.sourceKind === 'clip' ? ' · Clip' : null}
+                {classified.sourceKind === 'vod' ? ' · VOD' : null}
               </Badge>
             ) : null}
             {classified.kind === 'share-code' ? (

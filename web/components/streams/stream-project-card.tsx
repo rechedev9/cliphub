@@ -48,7 +48,8 @@ export function StreamProjectCard({
   const duration = job.probe?.duration_seconds;
   const title = streamTitle(job);
   const kind = job.source_kind === 'vod' ? 'VOD completo' : 'Clip';
-  const meta = `${kind} · ${streamSourceLabel(job.source_url) ?? 'Archivo local'} · ${streamMomentsLabel(streamClipCount(job), streamJobShortCount(job))}`;
+  const origin = `${streamSourceLabel(job.source_url) ?? 'Archivo local'} · ${streamMomentsLabel(streamClipCount(job), streamJobShortCount(job))}`;
+  const meta = acquiring && job.source_kind === undefined ? origin : `${kind} · ${origin}`;
   const actions = streamProjectActions(job);
   const actionLabel = actions.shortsLabel;
   const renderPercent = job.status === 'rendering' ? streamRenderProgressView(job.render_progress)?.percent : undefined;

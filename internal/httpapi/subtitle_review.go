@@ -193,6 +193,9 @@ func (h *Handlers) streamReviewVideos(r *http.Request, j streamclips.Job) ([]str
 				return nil, fmt.Errorf("%w: unknown play id %q", errReviewScope, id)
 			}
 		}
+		if scan.Status != playScanDone {
+			scan.Plays = nil
+		}
 		plays = scan.Plays
 		if len(playIDs) > 0 {
 			plays = chosenPlays(scan.Plays, playIDs)

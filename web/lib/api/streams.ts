@@ -265,7 +265,7 @@ export type StreamSummary = {
   subtitles_notice?: string;
 };
 
-type StreamImportInput = { title?: string; sourceKind: StreamSourceKind };
+type StreamImportInput = { title?: string; sourceKind?: StreamSourceKind };
 export type StreamFileImportInput = StreamImportInput & { onUploadProgress?: (progress: UploadProgress) => void };
 
 export interface StreamsApiClient {

@@ -262,7 +262,6 @@
   "¿De quién es el vídeo?": ["Whose video is this?", "Чье это видео?", "De quem é este vídeo?"],
   "¿Dónde consigo una demo?": ["Where can I get a demo?", "Где взять демку?", "Onde consigo uma demo?"],
   "¿Eliminar «": ["Delete «", "Удалить «", "Excluir «"],
-  "¿Lo tienes en el PC?": ["Already on your PC?", "Файл на компьютере?", "Já está no seu PC?"],
   "¿Por qué nadie le aguanta un duelo? *Verán*, en esta ronda…\nUsa *palabra* para resaltar y {CS2|ce ese dos} para decir una cosa y mostrar otra.": ["Why can’t anyone win a duel against this player? *Look* at this round…\nUse *word* for emphasis and {CS2|C S two} to show one thing and say another.", "Почему никто не может победить этого игрока в дуэли? *Посмотрите* на этот раунд…\nВыделите *слово* или укажите {CS2|ка эс два}, чтобы на экране и в озвучке звучали разные варианты.", "Por que ninguém vence um duelo contra esse jogador? *Veja* esta rodada…\nUse *palavra* para destacar e {CS2|cê ésse dois} para mostrar um texto e narrar outro."],
   "¿Ya tienes el código de una partida?": ["Do you already have a match code?", "У вас уже есть код матча?", "Você já tem o código de uma partida?"],
   "Última": ["Last", "Последний", "Último"],
@@ -290,5 +289,10 @@
   "Últimos resultados: {0}": ["Recent results: {0}", "Последние результаты: {0}", "Últimos resultados: {0}"],
   "Últimos {0} días": ["Last {0} days", "Последние {0} дней", "Últimos {0} dias"],
   "▲▼ solo cuando la diferencia es fiable.": ["▲▼ appear only when the difference is reliable.", "▲▼ показываются только при достоверной разнице.", "▲▼ aparecem apenas quando a diferença é confiável."],
-  "▲▼ y color frente a": ["▲▼ and color compared with", "▲▼ и цвет в сравнении с", "▲▼ e cor em comparação com"]
+  "▲▼ y color frente a": ["▲▼ and color compared with", "▲▼ и цвет в сравнении с", "▲▼ e cor em comparação com"],
+  "Pega el enlace de tu directo": ["Paste your stream link", "Вставьте ссылку на стрим", "Cole o link da sua live"],
+  "Vale un directo entero o un clip de Twitch, YouTube o Kick.": ["A full stream or a clip from Twitch, YouTube or Kick works.", "Подойдёт целый стрим или клип с Twitch, YouTube или Kick.", "Vale uma live inteira ou um clipe da Twitch, YouTube ou Kick."],
+  "Elegir un vídeo del PC": ["Choose a video from this PC", "Выбрать видео на ПК", "Escolher um vídeo do PC"],
+  "Buscando tus jugadas": ["Looking for your plays", "Ищем ваши моменты", "Procurando suas jogadas"],
+  "Marcar momentos a mano": ["Mark moments by hand", "Отметить моменты вручную", "Marcar momentos à mão"]
 }
