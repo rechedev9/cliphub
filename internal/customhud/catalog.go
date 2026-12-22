@@ -10,7 +10,7 @@ import (
 	"github.com/rechedev9/cliphub/internal/hudthemes"
 )
 
-const Version = "broadcast-hud-v10"
+const Version = "broadcast-hud-v11"
 const TelemetryVersion = "broadcast-hud-v8"
 const CaptureProfile = "broadcast-clean-v2"
 const LegacyCaptureProfile = "broadcast-clean"
