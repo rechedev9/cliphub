@@ -28,7 +28,7 @@ export function CreatingFailure({
     video.unrecoverable !== true && (failure.kind === 'pov-acquisition' || failure.kind === 'pov-verification');
   const pending = video.changePending === true;
   const cancelled = failure.kind === 'cancelled';
-  const canRetry = !reopen && video.unrecoverable !== true && (pending || failure.retryCanHelp);
+  const canRetry = !reopen && video.unrecoverable !== true && ((pending && video.failureReason === undefined) || failure.retryCanHelp);
   const restart = seriesId === null ? flowHref(format) : seriesHref(seriesId, format);
   let title = 'No se ha podido crear el vídeo';
   let message = failure.message;

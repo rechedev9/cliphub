@@ -55,7 +55,10 @@ export function useLoteShorts(clips: HubModel['clips'] | null): LoteShortsRead {
     return () => controller.abort();
   }, [wanted]);
 
-  const retry = useCallback(() => setFailed((was) => (was.size === 0 ? was : NONE_FAILED)), []);
+  const retry = useCallback(() => {
+    setFailed((was) => (was.size === 0 ? was : NONE_FAILED));
+    setRead((was) => new Map([...was].filter(([, lote]) => lote.shorts.length > 0)));
+  }, []);
   const lotes = useMemo(() => new Map(Array.from(read, ([id, lote]) => [id, lote.shorts])), [read]);
   return { lotes, lost: failed.size > 0, retry };
 }
