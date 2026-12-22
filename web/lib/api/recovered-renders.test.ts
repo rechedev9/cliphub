@@ -71,3 +71,9 @@ test('jobs are probed once per status and only when they can hold render state',
   assert.deepEqual(recoveryProbes(jobs, new Map([[JOB, 'recorded']])), []);
   assert.equal(recoveryProbes(jobs, new Map([[JOB, 'failed']])).length, RECOVERY_VARIANTS.length);
 });
+
+test('a recovered render keeps the picture warnings of its capture', () => {
+  const warnings = ['segment seg-001 picture black for 3.000s from 2.000s (180 dark frames); the capture did not draw the game'];
+  const found = recoveredVideo(job, 'viral-60-clean', { status: 'ready', videoName: 'seg-001', segmentIds: ['seg-001'], warnings }, new Set());
+  assert.deepEqual(found?.video.warnings, warnings);
+});

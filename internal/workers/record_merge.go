@@ -55,6 +55,7 @@ func mergeRecordingResults(prev, next recording.RecordingResult, fullPlan *killp
 	for _, a := range prev.Artifacts {
 		if isSegmentClip(a) && !haveClip[a.SegmentID] && (haveSegment[a.SegmentID] || carriedReplay[a.SegmentID]) {
 			merged.Artifacts = append(merged.Artifacts, a)
+			merged.Warnings = appendMissing(merged.Warnings, recording.PictureDefectWarnings(a))
 		}
 	}
 	for i, s := range merged.Plan.Segments {
@@ -98,4 +99,14 @@ func keepRecordedRounds(segments, recorded []recording.RecordingSegment) {
 		round.SecondCamera, round.ReplayOnly = s.SecondCamera, true
 		segments[i] = round
 	}
+}
+
+func appendMissing(warnings, more []string) []string {
+	out := slices.Clone(warnings)
+	for _, warning := range more {
+		if !slices.Contains(out, warning) {
+			out = append(out, warning)
+		}
+	}
+	return out
 }
