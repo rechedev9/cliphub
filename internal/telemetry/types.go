@@ -225,6 +225,7 @@ func validateEventCode(event Event) error {
 				"desktop.orphan_close_failed": {"boot", "orphan_close_failed"},
 				"music.provision_failed":      {"boot", "music_provision_failed"},
 				"agent.session_write_failed":  {"boot", "agent_session_write_failed"},
+				"agent.mcp_copy_failed":       {"boot", "mcp_copy_failed"},
 				"close.work_unreadable":       {"shutdown", "orchestrator_unreachable"},
 			}
 			if labels, ok := allowed[event.Name]; ok && event.Stage == labels[0] && event.Class == labels[1] {
