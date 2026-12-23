@@ -133,9 +133,7 @@ and open a PR only after `node .claude/hooks/pr-gate.mjs --check` exits 0.
    or why a finding was dismissed.
 8. Run `git fetch origin`, bring the branch up to date with `origin/main`, run `pnpm run check`,
    push, and wait for CI to pass on the last commit (`gh pr checks <PR number> --watch`, in the
-   background). Never merge with CI red, pending or absent. If the newer commits of `main` merge
-   cleanly and touch none of the PR's files and no dependency or toolchain file, a passing CI run of
-   the previous commit still counts. The full suite also runs on `main` before each release
+   background). Never merge with CI red, pending or absent. The full suite also runs on `main` before each release
    ([Release check](.claude/skills/release-check/SKILL.md)).
 9. Merge that exact commit with `gh pr merge <PR number> --squash --match-head-commit <commit>`. In a
    cloud session, where `gh pr` fails, use

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -13,16 +14,34 @@ const slowDesktopTests = [
   "scripts/smoke-launch-contract.test.mjs",
   "scripts/local-process-job.test.mjs",
 ];
-const packages = ["web", "desktop", "landing", "mcp-apps", "tools/hltv-harvester", "content"];
+const packages = workspacePackages();
+
+function workspacePackages() {
+  const manifest = readFileSync(join(root, "pnpm-workspace.yaml"), "utf8").replaceAll("\r\n", "\n");
+  const block = /^packages:\n((?:[ \t]+-.*\n)+)/m.exec(manifest)?.[1] ?? "";
+  const dirs = [...block.matchAll(/-\s*["']?([^"'\n]+?)["']?\s*$/gm)].map((match) => match[1]);
+  if (dirs.length === 0 || dirs.some((dir) => dir.includes("*"))) {
+    throw new Error("scripts/check.mjs: list each package of pnpm-workspace.yaml without globs");
+  }
+  return dirs;
+}
 
 function git(...args) {
   return execFileSync("git", args, { cwd: root, encoding: "utf8" }).split("\n").filter(Boolean);
 }
 
+function mergeBase() {
+  try {
+    return git("merge-base", "HEAD", "origin/main")[0];
+  } catch {
+    console.log("origin/main is unavailable: only uncommitted Go changes are tested. Run git fetch origin.");
+    return "HEAD";
+  }
+}
+
 function changedGoPackages() {
-  const [base] = git("merge-base", "HEAD", "origin/main");
   const files = [
-    ...git("diff", "--name-only", base),
+    ...git("diff", "--name-only", mergeBase()),
     ...git("ls-files", "--others", "--exclude-standard"),
   ];
   const dirs = new Set(files.filter((file) => file.endsWith(".go")).map((file) => posix.dirname(file)));
@@ -35,12 +54,12 @@ function pnpm(dir, script) {
 }
 
 function desktopFastTests() {
-  const tests = git("ls-files", "desktop/src/*.test.ts", "desktop/src/*.test.mjs", "desktop/scripts/*.test.mjs")
+  const tests = git("ls-files", "--cached", "--others", "--exclude-standard", "desktop/src/*.test.ts", "desktop/src/*.test.mjs", "desktop/scripts/*.test.mjs")
     .map((file) => file.slice("desktop/".length))
     .filter((file) => !slowDesktopTests.includes(file));
   return [".ts", ".mjs"].map((extension) => ({
     name: `desktop test:unit (${extension.slice(1)})`,
-    command: `node --no-warnings --test --test-reporter=dot ${tests.filter((file) => file.endsWith(extension)).join(" ")}`,
+    command: `node --no-warnings --test --test-concurrency=${extension === ".mjs" ? 1 : 8} --test-reporter=dot ${tests.filter((file) => file.endsWith(extension)).join(" ")}`,
     cwd: "desktop",
   }));
 }
@@ -77,7 +96,15 @@ let expired = false;
 
 function killTree(child) {
   if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(child.pid), "/t", "/f"], { stdio: "ignore" });
-  else process.kill(-child.pid, "SIGKILL");
+  else {
+    try {
+      process.kill(-child.pid, "SIGKILL");
+    } catch (error) {
+      if (error.code !== "ESRCH") throw error;
+    }
+  }
+  child.stdout.destroy();
+  child.stderr.destroy();
 }
 
 function run(step) {
@@ -94,7 +121,10 @@ function run(step) {
     child.stderr.on("data", (chunk) => (output += chunk));
     child.on("close", (code) => {
       running.delete(child);
-      if (expired) return resolve(false);
+      if (expired) {
+        if (output.includes("FAIL") || output.includes("not ok")) failed.push({ name: `${step.name} (cut at the limit)`, output });
+        return resolve(false);
+      }
       pending.delete(step.name);
       const seconds = ((Date.now() - started) / 1000).toFixed(1);
       console.log(`${code === 0 ? "PASS" : "FAIL"} ${step.name} (${seconds}s)`);
@@ -110,6 +140,12 @@ async function runChain(steps) {
 
 const all = chains();
 for (const step of all.flat()) pending.add(step.name);
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  process.on(signal, () => {
+    for (const child of running) killTree(child);
+    process.exit(130);
+  });
+}
 const timer = setTimeout(() => {
   expired = true;
   for (const child of running) killTree(child);
@@ -120,5 +156,7 @@ clearTimeout(timer);
 for (const { name, output } of failed) console.error(`\n--- ${name}\n${output.trimEnd().split("\n").slice(-60).join("\n")}`);
 const skipped = expired ? [...pending] : [];
 if (skipped.length > 0) console.log(`\nNOT CHECKED within ${budgetMs / 1000}s, left to CI: ${skipped.join(", ")}`);
-console.log(`\n${failed.length === 0 ? "OK" : "FAILED"} in ${((Date.now() - started) / 1000).toFixed(1)}s`);
+console.log(`\nNOT CHECKED here, CI only: full Go suite, web builds, ${slowDesktopTests.map((file) => `desktop/${file}`).join(", ")}`);
+const verdict = failed.length > 0 ? "FAILED" : skipped.length > 0 ? `INCOMPLETE (${skipped.length} left to CI)` : "OK";
+console.log(`\n${verdict} in ${((Date.now() - started) / 1000).toFixed(1)}s`);
 process.exitCode = failed.length === 0 ? 0 : 1;
