@@ -345,6 +345,9 @@ func (r cinematicRun) capture(ctx context.Context, pasada cinematic.Pasada) (str
 		args = append(args, "--ffmpeg", cfg.FFmpegPath)
 	}
 	_, runErr := r.worker.runner.Run(ctx, cfg.RecorderPath, args...)
+	if runErr != nil {
+		restoreAfterFailedCapture(cfg.CS2Path, r.job.ID, tasks.TypeCinematic)
+	}
 	var result recording.RecordingResult
 	readErr := readJSONFile(filepath.Join(outDir, "recording-result.json"), &result)
 	if err := checkRunErrAndResult(runErr, readErr, result); err != nil {
