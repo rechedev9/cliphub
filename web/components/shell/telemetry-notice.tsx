@@ -2,7 +2,6 @@
 
 import { useEffect, useState, type ReactElement } from 'react';
 import { Activity, ShieldCheck } from 'lucide-react';
-import { reportTelemetryNotice } from '@/lib/app-tour-state';
 import { getDesktopSettingsBridge, type StudioTelemetryStatus } from '@/lib/desktop-settings';
 import { Button } from '@/components/ui/button';
 import {
@@ -25,25 +24,15 @@ export function TelemetryNotice(): ReactElement | null {
 
   useEffect(() => {
     const bridge = getDesktopSettingsBridge();
-    if (bridge === null) {
-      reportTelemetryNotice('settled');
-      return;
-    }
+    if (bridge === null) return;
     void bridge.getTelemetry().then((next) => {
       setStatus(next);
       setDiagnosticsEnabled(next.enabled);
       setUsageEnabled(next.usageEnabled ?? true);
-    }).catch(() => {
-      setFailed(true);
-      reportTelemetryNotice('settled');
-    });
+    }).catch(() => setFailed(true));
   }, []);
 
   const showing = status !== null && status.available && !status.noticeAcknowledged;
-
-  useEffect(() => {
-    if (status !== null) reportTelemetryNotice(showing ? 'open' : 'settled');
-  }, [status, showing]);
 
   if (!showing) return null;
 

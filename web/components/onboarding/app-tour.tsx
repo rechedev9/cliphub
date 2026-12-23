@@ -1,89 +1,35 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState, useSyncExternalStore, type ReactElement } from 'react';
+import { useSyncExternalStore, type ReactElement } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Check } from 'lucide-react';
 import { TOUR_TITLE, tourChaptersFor, type TourChapter } from '@/lib/app-tour';
 import {
   appTourSnapshot,
   closeAppTour,
-  markTourSeen,
   openAppTour,
   serverAppTourSnapshot,
   setAppTourChapter,
-  shouldAutoOpenTour,
   subscribeToAppTour,
-  tourWasSeen,
 } from '@/lib/app-tour-state';
-import { getDesktopSettingsBridge } from '@/lib/desktop-settings';
 import { currentEdition } from '@/lib/edition-routes';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-
-function browserStorage(): Storage | null {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-}
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 
 const CHAPTERS = tourChaptersFor(currentEdition());
 const LAST = CHAPTERS.length - 1;
 
-/**
- * Studio tour: one layer over the shell that walks every section. Opens by
- * itself once on a fresh install, and again from the command strip's "Guía".
- */
 export function AppTour(): ReactElement {
-  const [intro, setIntro] = useState(false);
   const state = useSyncExternalStore(subscribeToAppTour, appTourSnapshot, serverAppTourSnapshot);
   const index = Math.min(Math.max(state.chapter, 0), LAST);
   const chapter = CHAPTERS[index];
 
-  useEffect(() => {
-    const autoOpen = shouldAutoOpenTour({
-      desktop: getDesktopSettingsBridge() !== null,
-      seen: tourWasSeen(browserStorage()),
-      telemetryNotice: state.telemetryNotice,
-    });
-    if (autoOpen) {
-      setIntro(true);
-      openAppTour(0);
-    }
-  }, [state.telemetryNotice]);
-
-  const close = (): void => {
-    // Any exit counts: a tour dismissed on chapter two is still a tour seen.
-    markTourSeen(browserStorage(), Date.now());
-    setIntro(false);
-    closeAppTour();
-  };
-
-  if (intro && state.open) return (
-    <Dialog open onOpenChange={(open) => { if (!open) close(); }}>
-      <DialogContent>
-        <DialogTitle>Tu primer Short en SocialPro Studio</DialogTitle>
-        <DialogDescription>Tu demo y el vídeo se quedan en este equipo.</DialogDescription>
-        <ol className="grid gap-3 py-3 text-sm text-fg-1">
-          {['Importa una demo desde Inicio.', 'Elige al jugador que quieres seguir.', 'Selecciona sus jugadas y prepara el Short.', 'Revisa el resultado en Mis vídeos.'].map((step, i) => (
-            <li key={step} className="flex items-center gap-3"><span className="grid size-7 shrink-0 place-items-center rounded-full bg-surface-4">{i + 1}</span>{step}</li>
-          ))}
-        </ol>
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => setIntro(false)}>Guía completa</Button>
-          <Button onClick={close}>Empezar</Button>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-
   return (
-    <Dialog open={state.open} onOpenChange={(open) => (open ? openAppTour(index) : close())}>
+    <Dialog open={state.open} onOpenChange={(open) => (open ? openAppTour(index) : closeAppTour())}>
       <DialogContent
         data-testid="app-tour"
-        aria-describedby="app-tour-lead"
+        aria-describedby={undefined}
         className="max-h-[calc(100dvh-2rem)] gap-0 overflow-hidden p-0 sm:max-w-4xl"
       >
         <div className="grid min-h-0 md:grid-cols-[232px_minmax(0,1fr)]">
@@ -120,7 +66,7 @@ export function AppTour(): ReactElement {
             </ol>
           </nav>
 
-          <ChapterPanel chapter={chapter} index={index} last={LAST} onClose={close} />
+          <ChapterPanel chapter={chapter} index={index} last={LAST} onClose={closeAppTour} />
         </div>
       </DialogContent>
     </Dialog>
@@ -147,17 +93,7 @@ function ChapterPanel({
           {/* The rail names the chapter on a wide dialog; only a narrow one needs it here. */}
           <p className="mb-2 text-meta font-medium text-fg-2 md:hidden">{chapter.label}</p>
           <h3 className="pr-8 font-display text-title font-bold text-fg-1">{chapter.title}</h3>
-          <DialogDescription id="app-tour-lead" className="mt-2 text-body text-fg-2">
-            {chapter.lead}
-          </DialogDescription>
-          <dl className="mt-5 flex flex-col gap-3.5">
-            {chapter.points.map((point) => (
-              <div key={point.term} className="border-l-2 border-border-strong pl-3.5">
-                <dt className="font-display text-label font-bold text-fg-1">{point.term}</dt>
-                <dd className="mt-0.5 text-body-sm text-fg-2">{point.text}</dd>
-              </div>
-            ))}
-          </dl>
+          <ChapterBody chapter={chapter} />
           {chapter.link === undefined ? null : (
             <Button asChild variant="outline-primary" size="sm" className="mt-6">
               <Link href={chapter.link.href} onClick={onClose}>
@@ -178,11 +114,7 @@ function ChapterPanel({
             <ArrowLeft aria-hidden />
             Anterior
           </Button>
-        ) : (
-          <Button type="button" variant="ghost" size="sm" onClick={onClose}>
-            Saltar guía
-          </Button>
-        )}
+        ) : null}
         {index < last ? (
           <Button type="button" size="sm" onClick={() => setAppTourChapter(index + 1)}>
             Siguiente
@@ -190,10 +122,47 @@ function ChapterPanel({
           </Button>
         ) : (
           <Button type="button" size="sm" onClick={onClose}>
-            Empezar
+            Cerrar
           </Button>
         )}
       </div>
     </div>
+  );
+}
+
+function ChapterBody({ chapter }: { chapter: TourChapter }): ReactElement {
+  if ('pictures' in chapter) {
+    return (
+      <ol className="mt-5 flex flex-col gap-3">
+        {chapter.pictures.map((picture, i) => (
+          <li key={picture.src} className="grid items-center gap-3 sm:grid-cols-[minmax(0,280px)_minmax(0,1fr)]">
+            <img
+              src={picture.src}
+              alt={picture.alt}
+              width={640}
+              height={360}
+              className="aspect-video w-full rounded-lg border border-border bg-surface-3 object-contain"
+            />
+            <p className="flex items-baseline gap-2 text-body-sm text-fg-1">
+              <span aria-hidden className="tabular-nums text-fg-3">{i + 1}</span>
+              {picture.caption}
+            </p>
+          </li>
+        ))}
+      </ol>
+    );
+  }
+  return (
+    <>
+      <p className="mt-2 text-body text-fg-2">{chapter.lead}</p>
+      <dl className="mt-5 flex flex-col gap-3.5">
+        {chapter.points.map((point) => (
+          <div key={point.term} className="border-l-2 border-border-strong pl-3.5">
+            <dt className="font-display text-label font-bold text-fg-1">{point.term}</dt>
+            <dd className="mt-0.5 text-body-sm text-fg-2">{point.text}</dd>
+          </div>
+        ))}
+      </dl>
+    </>
   );
 }
