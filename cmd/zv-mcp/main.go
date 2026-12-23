@@ -449,12 +449,12 @@ hour are kept, and a marked one is a shout far over the streamer's own level, ra
 makes one 16:9 video of the plays (all, or play_ids). ignore_warmup on both tools (Studio's Ignorar calentamiento) leaves out
 the warmup plays and keeps any Studio is not sure about; render_stream makes one video per moment in a
 layout from list_stream_variants (9:16 Shorts or 16:9), or one per group. To edit before rendering, get_stream_edit_plan
-reads the moments and their speed, audio, fades and text (set in Revisar, per moment of each Short), the groups, the banners, music, kill feed and effects;
+reads the moments and their speed, audio, fades and text (set on the camera screen under Personalizar, per moment of each Short), the groups, the banners, music, kill feed and effects;
 kill_feed centered cuts the stream's own kill feed live, with feathered edges, and lays it centered below the scoreboard
 while the streamer's kills are on screen. edit_stream_plan changes them with expected_updated_at set to the updated_at it read (read again if
 the save fails). To reframe gameplay across all moments, send gameplay_crop with x, y, width and height in fractions
 of the source frame. Solo juego centers a 9:16 frame inside it. Reset with x=0, y=0, width=1 and height=1.
-A VOD's Momentos step shows one picture per jugada with up to three of the best already chosen. Under Ajustar momentos there, or in Revisar, the user can also join moments. A group (edit_stream_plan groups) joins 2 or more moments into one Short in its clip_ids
+A VOD's Jugadas step shows one picture per jugada with up to three of the best already chosen. Under Ajustar momentos there, or under Personalizar on the camera screen, the user can also join moments. A group (edit_stream_plan groups) joins 2 or more moments into one Short in its clip_ids
 order, with the same look and music running on; groups [] separates them. shorts says how many videos
 render_stream makes; warn the user when a joined Short passes 3 minutes, the YouTube Shorts limit. Both renders return a variant for wait_for_stream_render, which reports the percent
 and, for render_stream, the video being encoded (video 2 of 3); then list_stream_videos for the

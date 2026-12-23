@@ -1,5 +1,5 @@
-# The only hosted workflow in the repo: checks, then the unsigned Windows Studio installer.
-# There is no CI on pushes or PRs; a release only publishes when checks pass. Do not add a second workflow.
+# Checks, then the unsigned Windows Studio installer. Pull requests are checked by ci.yml;
+# a release only publishes when the checks of this workflow pass.
 name: Desktop release
 
 on:
@@ -160,7 +160,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Go vet, test, zv check
-        # -short skips the slowest FFmpeg renders; the full suite runs locally before a release.
+        # -short skips the slowest FFmpeg renders; the full suite runs on each pull request and before a release.
         run: |
           ffmpeg -hide_banner -version | Select-Object -First 1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -593,7 +593,7 @@ func streamRenderPlan(doc map[string]json.RawMessage, variant string, variants [
 		return streamRenderRequest{}, fmt.Errorf("unknown variant %q; valid variants: %s", cleanName(variant), strings.Join(names, ", "))
 	}
 	if !variants[idx].FullFrame && !current.Reviewed {
-		return streamRenderRequest{}, errors.New("this layout shows the facecam, and the camera has not been placed yet: ask the user to open the stream in Studio and tap their face in the Aspecto step, " +
+		return streamRenderRequest{}, errors.New("this layout shows the facecam, and the camera has not been placed yet: ask the user to open the stream in Studio and tap their face in the Cámara step, " +
 			"or pick a layout without facecam from list_stream_variants")
 	}
 	return streamRenderRequest{Variant: variant, PlanUpdatedAt: updatedAt}, nil

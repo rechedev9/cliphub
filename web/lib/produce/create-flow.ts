@@ -5,7 +5,7 @@ export type CreateFlow = (typeof CREATE_FLOW)[keyof typeof CREATE_FLOW];
 export const CREATE_FLOW_STEPS: Record<CreateFlow, readonly string[]> = {
   short: ['Demo', 'Jugador', 'Jugadas', 'Grabar'],
   full: ['Demo', 'Jugador', 'Ajustes', 'Grabar'],
-  stream: ['Vídeo', 'Momentos', 'Aspecto', 'Revisar', 'Guardar'],
+  stream: ['Vídeo', 'Jugadas', 'Cámara'],
 };
 
 export type CreateStepState = 'done' | 'current' | 'pending';

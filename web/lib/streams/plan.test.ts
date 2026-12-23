@@ -96,13 +96,13 @@ test('the known error bodies from the stream handlers and the local guard are tr
   );
   assert.equal(
     errorMessage(new Error('stream edit plan cannot change while a render is running'), 'fallback'),
-    'El plan no se puede editar mientras se exporta. Espera a que termine y vuelve a intentarlo.',
+    'El plan no se puede editar mientras se crea el vídeo. Espera a que termine y vuelve a intentarlo.',
   );
 });
 
 test('server bodies with a variable part are translated by shape, never shown raw', () => {
   const cases: [string, RegExp][] = [
-    ['stream job is not ready to render (status=acquiring)', /todavía no se puede exportar/],
+    ['stream job is not ready to render (status=acquiring)', /todavía no se pueden crear vídeos/],
     ['clip clip-1 text overlay text is required', /texto en pantalla vacío/],
     ['edit plan has no clips', /al menos un momento/],
     ['stream render variant "a" does not match edit plan variant "b"; save the requested variant before rendering', /formato cambió/],
