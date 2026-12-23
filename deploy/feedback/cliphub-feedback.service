@@ -8,6 +8,7 @@ Type=simple
 User=cliphub-feedback
 Group=cliphub-feedback
 Environment=CLIPHUB_FEEDBACK_DATABASE=/var/lib/cliphub-feedback/feedback.db
+EnvironmentFile=-/etc/cliphub-feedback.env
 ExecStart=/opt/cliphub-feedback/cliphub-feedback serve
 Restart=on-failure
 RestartSec=5s

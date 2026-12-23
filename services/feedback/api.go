@@ -13,17 +13,19 @@ import (
 
 type api struct {
 	store  *store
+	reader readerKey
 	hourly *sourceLimiter
 	daily  *sourceLimiter
 }
 
-func newAPI(s *store) *api {
-	return &api{store: s, hourly: newSourceLimiter(sourcePerHour, time.Hour), daily: newSourceLimiter(sourcePerDay, 24*time.Hour)}
+func newAPI(s *store, reader readerKey) *api {
+	return &api{store: s, reader: reader, hourly: newSourceLimiter(sourcePerHour, time.Hour), daily: newSourceLimiter(sourcePerDay, 24*time.Hour)}
 }
 
 func (a *api) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/feedback", a.receive)
+	a.readerRoutes(mux)
 	return mux
 }
 
