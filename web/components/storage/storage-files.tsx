@@ -13,16 +13,20 @@ import { formatBytes, storageLoadErrorMessage } from '@/lib/storage';
 import {
   STORAGE_FILE_KIND_LABEL,
   bulkDeleteWarning,
+  countVideosLostWithCopies,
   formatFileDate,
   groupByFolder,
   groupByKind,
   libraryCopyLabel,
   libraryVideoFor,
   matchLabel,
+  selectionParts,
+  selectionState,
   splitPath,
   totalBytes,
   type FileGroup,
   type LibraryCopyMatch,
+  type SelectionState,
 } from '@/lib/storage-files';
 import { studioQueryKeys } from '@/lib/studio-query/query-keys';
 import { useCapturePreflight } from '@/lib/studio-query/use-capture-preflight';
@@ -44,6 +48,7 @@ import { SectionHeader } from '@/components/ds/section-header';
 import { SegmentedControl, type SegmentedOption } from '@/components/ds/segmented-control';
 import { Surface } from '@/components/ds/surface';
 import { Switch } from '@/components/ds/switch';
+import { RowCheckbox, SelectAll, SelectionCheckbox } from './storage-selection';
 
 const ARCHIVO: CountNoun = { one: 'archivo', many: 'archivos', feminine: false };
 const GROUP_PREVIEW_ROWS = 6;
@@ -384,9 +389,10 @@ function ReadyBody({
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkResult, setBulkResult] = useState<{ text: string; failed: boolean } | null>(null);
 
-  const chosen = [...files.demos, ...files.videos, ...files.studioDemos.filter(hasJob)].filter((file) =>
-    selected.has(file.path),
-  );
+  const copies = files.studioDemos.filter(hasJob);
+  const chosen = [...files.demos, ...files.videos, ...copies].filter((file) => selected.has(file.path));
+  const parts = selectionParts(chosen);
+  const lostVideos = countVideosLostWithCopies(chosen, files.videos, videos);
 
   const toggle = (paths: readonly string[], on: boolean): void => {
     setSelected((current) => {
@@ -427,11 +433,13 @@ function ReadyBody({
     onReload();
   };
 
-  const groupProps = (group: FileGroup): { allChosen: boolean; onToggle: (on: boolean) => void } => ({
-    allChosen: group.files.every((file) => selected.has(file.path)),
-    onToggle: (on) => toggle(group.files.map((file) => file.path), on),
+  const selectionProps = (items: readonly StorageFile[]): GroupSelection => ({
+    selection: selectionState(items, selected, { key: (file) => file.path, bytes: (file) => file.sizeBytes }),
+    onToggle: (on) => toggle(items.map((file) => file.path), on),
+    disabled: bulkBusy,
   });
-  const rowProps = (file: StorageFile): { checked: boolean; onToggle: () => void } => ({
+  const rowProps = (file: StorageFile): RowSelection => ({
+    disabled: bulkBusy,
     checked: selected.has(file.path),
     onToggle: () => toggle([file.path], !selected.has(file.path)),
   });
@@ -455,9 +463,11 @@ function ReadyBody({
       {showDemos ? (
         <Surface level="z2" radius="card" className="flex flex-col gap-4 p-5">
           <SectionHeader
+            className="sm:flex-nowrap"
             title="Demos originales fuera de Studio"
             count={files.demos.length}
             description="Archivos .dem encontrados en tus discos, agrupados por carpeta."
+            actions={<SelectAll label="Seleccionar todas las demos de tu PC" {...selectionProps(files.demos)} />}
           />
           {demoGroups.length === 0 ? (
             <EmptyLine>
@@ -466,7 +476,7 @@ function ReadyBody({
           ) : (
             <div className="flex flex-col gap-3">
               {demoGroups.map((group) => (
-                <Group key={group.key} group={group} {...groupProps(group)}>
+                <Group key={group.key} group={group} {...selectionProps(group.files)}>
                   {group.files.map((file) => (
                     <FileRow
                       key={file.path}
@@ -488,20 +498,22 @@ function ReadyBody({
       {showVideos ? (
         <Surface level="z2" radius="card" className="flex flex-col gap-4 p-5">
           <SectionHeader
+            className="sm:flex-nowrap"
             title="Vídeos creados por Studio"
             count={files.videos.length}
             description={
               <>
-                Guardados en <span className="font-mono text-(--sp-ink-2)">{files.dataDir}</span>
+                Guardados en <span className="font-mono break-all text-(--sp-ink-2)">{files.dataDir}</span>
               </>
             }
+            actions={<SelectAll label="Seleccionar todos los vídeos de Studio" {...selectionProps(files.videos)} />}
           />
           {videoGroups.length === 0 ? (
             <EmptyLine>Todavía no has creado ningún vídeo.</EmptyLine>
           ) : (
             <div className="flex flex-col gap-3">
               {videoGroups.map((group) => (
-                <Group key={group.key} group={group} {...groupProps(group)}>
+                <Group key={group.key} group={group} {...selectionProps(group.files)}>
                   {group.files.map((file) => (
                     <FileRow
                       key={file.path}
@@ -524,9 +536,11 @@ function ReadyBody({
       {showCopies ? (
         <Surface level="z2" radius="card" className="flex flex-col gap-4 p-5">
           <SectionHeader
+            className="sm:flex-nowrap"
             title="Copias de demos en Studio"
             count={files.studioDemos.length}
             description="Al cargar una demo, Studio guarda una copia para analizarla y grabarla. Borrar la partida quita la copia, sus vídeos y sus capturas. Tu .dem original no se toca."
+            actions={<SelectAll label="Seleccionar todas las copias de Studio" {...selectionProps(copies)} />}
           />
           {files.studioDemos.length === 0 ? (
             <EmptyLine>Studio no guarda ninguna copia.</EmptyLine>
@@ -572,6 +586,11 @@ function ReadyBody({
             <span className="font-mono text-xs text-(--sp-ink-2) tabular-nums">
               {formatBytes(totalBytes(chosen))}
             </span>
+            {parts.length > 1 ? (
+              <span className="text-xs text-(--sp-ink-2)">
+                {parts.map((part) => `${part.label}: ${part.count}`).join(' · ')}
+              </span>
+            ) : null}
             {bulkResult ? (
               <span className={bulkResult.failed ? 'text-xs text-(--sp-warning)' : 'text-xs text-(--sp-success)'}>
                 {bulkResult.text}
@@ -585,7 +604,15 @@ function ReadyBody({
             <ConfirmDialog
               title={`Borrar ${chosen.length} ${chosen.length === 1 ? ARCHIVO.one : ARCHIVO.many}`}
               description={<>{bulkDeleteWarning(chosen)} No se puede deshacer.
+                {lostVideos > 0 ? (
+                  <span className="mt-2 block font-semibold text-(--sp-warning)">
+                    {`Con esas partidas se borran también vídeos que no has marcado: al menos ${lostVideos}, contando las Cinemáticas.`}
+                  </span>
+                ) : null}
                 <span className="mt-2 block font-semibold">Selección · {formatBytes(totalBytes(chosen))}</span>
+                {parts.map((part) => (
+                  <span className="block" key={part.key}>{part.label}: {part.count} · {formatBytes(part.bytes)}</span>
+                ))}
                 <span className="mt-1 block max-h-[30vh] overflow-y-auto">
                   {chosen.map((file) => <span className="block break-all py-1" key={file.path}>{file.path}</span>)}
                 </span></>}
@@ -607,15 +634,15 @@ function ReadyBody({
   );
 }
 
+type GroupSelection = { selection: SelectionState; onToggle: (on: boolean) => void; disabled: boolean };
+type RowSelection = { checked: boolean; onToggle: () => void; disabled: boolean };
+
 function Group({
   group,
-  allChosen,
-  onToggle,
   children,
-}: {
+  ...selectionProps
+}: GroupSelection & {
   group: FileGroup;
-  allChosen: boolean;
-  onToggle: (on: boolean) => void;
   children: ReactNode[];
 }): ReactNode {
   const [open, setOpen] = useState(false);
@@ -624,13 +651,7 @@ function Group({
     <Surface level="z1" radius="card" className="overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-(--sp-hairline) bg-(--sp-surface-elevated)/40 px-3.5 py-2.5">
         <label className="flex min-w-0 cursor-pointer items-center gap-2.5">
-          <input
-            type="checkbox"
-            aria-label={`Elegir todos los archivos de ${group.label}`}
-            checked={allChosen}
-            onChange={() => onToggle(!allChosen)}
-            className="size-4 shrink-0 accent-(--sp-cta-bg)"
-          />
+          <SelectionCheckbox label={`Elegir todos los archivos de ${group.label}`} {...selectionProps} />
           <span className="min-w-0 truncate font-mono text-xs text-(--sp-ink-1)" title={group.label}>
             {group.label}
           </span>
@@ -670,17 +691,14 @@ function FileRow({
   videos,
   callbacks,
   onRemoved,
-  checked,
-  onToggle,
-}: {
+  ...rowSelection
+}: RowSelection & {
   file: StorageFile;
   title: string;
   subtitle?: string;
   videos: readonly Video[];
   callbacks: DeleteCallbacks;
   onRemoved: (removed: Removed) => void;
-  checked: boolean;
-  onToggle: () => void;
 }): ReactNode {
   const [error, setError] = useState<string | null>(null);
   const meta = [subtitle, formatBytes(file.sizeBytes), formatFileDate(file.modifiedAt)].filter(Boolean).join(' · ');
@@ -698,15 +716,15 @@ function FileRow({
   return (
     <li className="flex flex-col gap-1.5 px-3.5 py-2.5 transition-colors hover:bg-(--sp-surface-elevated)/50">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <RowCheckbox name={title} checked={checked} onToggle={onToggle} />
+        <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
+          <RowCheckbox name={title} {...rowSelection} />
           <div className="flex min-w-0 flex-col gap-0.5">
             <span className="truncate text-[13px] font-medium text-(--sp-ink-1)" title={file.path}>
               {title}
             </span>
             <span className="font-mono text-xs text-(--sp-ink-3) tabular-nums">{meta}</span>
           </div>
-        </div>
+        </label>
         <div className="flex items-center gap-1">
           <RevealButton path={file.path} name={title} />
           <ConfirmDialog
@@ -748,15 +766,12 @@ function StudioDemoRow({
   label,
   onDeleteMatch,
   onDeleted,
-  checked,
-  onToggle,
-}: {
+  ...rowSelection
+}: RowSelection & {
   file: StorageFile;
   label: string | null;
   onDeleteMatch: (jobId: string) => Promise<void>;
   onDeleted: () => void;
-  checked: boolean;
-  onToggle: () => void;
 }): ReactNode {
   const [error, setError] = useState<string | null>(null);
   const title = label ?? (file.jobId ? 'Partida sin nombre' : 'Demo de la biblioteca');
@@ -776,11 +791,11 @@ function StudioDemoRow({
   return (
     <li className="flex flex-col gap-1.5 px-3.5 py-2.5 transition-colors hover:bg-(--sp-surface-elevated)/50">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
+        <label className={`flex min-w-0 flex-1 items-center gap-3 ${jobId === undefined ? '' : 'cursor-pointer'}`}>
           {jobId === undefined ? (
             <span aria-hidden className="size-4 shrink-0" />
           ) : (
-            <RowCheckbox name={title} checked={checked} onToggle={onToggle} />
+            <RowCheckbox name={title} {...rowSelection} />
           )}
           <div className="flex min-w-0 flex-col gap-0.5">
             <span className="truncate text-[13px] font-medium text-(--sp-ink-1)" title={file.path}>
@@ -790,7 +805,7 @@ function StudioDemoRow({
               {formatBytes(file.sizeBytes)} · {formatFileDate(file.modifiedAt)}
             </span>
           </div>
-        </div>
+        </label>
         <div className="flex items-center gap-1">
           <RevealButton path={file.path} name={title} />
           {jobId !== undefined ? (
@@ -847,18 +862,6 @@ function RevealButton({ path, name }: { path: string; name: string }): ReactNode
       <FolderOpen aria-hidden className="size-3.5" />
       <span className="hidden lg:inline">{failed ? 'No se pudo abrir' : 'Mostrar en carpeta'}</span>
     </Button>
-  );
-}
-
-function RowCheckbox({ name, checked, onToggle }: { name: string; checked: boolean; onToggle: () => void }): ReactNode {
-  return (
-    <input
-      type="checkbox"
-      aria-label={`Elegir ${name}`}
-      checked={checked}
-      onChange={onToggle}
-      className="size-4 shrink-0 accent-(--sp-cta-bg)"
-    />
   );
 }
 

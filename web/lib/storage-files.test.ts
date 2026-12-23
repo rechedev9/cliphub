@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { LibraryMatchTeam } from './api/library.ts';
 import { DEFAULT_EDIT_CONFIG } from './api/reel-store.ts';
 import type { StorageFile } from './api/storage.ts';
-import { bulkDeleteWarning, groupByFolder, groupByKind, libraryCopyLabel, libraryVideoFor, matchLabel, splitPath } from './storage-files.ts';
+import { bulkDeleteWarning, countVideosLostWithCopies, groupByFolder, groupByKind, libraryCopyLabel, libraryVideoFor, matchLabel, selectionParts, selectionState, splitPath } from './storage-files.ts';
 
 const file = (path: string, sizeBytes: number, kind: StorageFile['kind'] = 'demo'): StorageFile => ({
   path,
@@ -77,6 +77,30 @@ test('bulkDeleteWarning only mentions what the selection holds', () => {
     bulkDeleteWarning([file('c.dem', 1, 'studio_demo'), file('v.mp4', 1, 'short')]),
     'Cada copia de Studio se borra con su partida, sus vídeos y sus capturas. Los vídeos elegidos se borran.',
   );
+});
+
+test('selectionState counts only what is on the list, so a selected file from elsewhere never makes it look complete', () => {
+  const read = { key: (item: StorageFile) => item.path, bytes: (item: StorageFile) => item.sizeBytes };
+  const items = [file('a.dem', 10), file('b.dem', 5)];
+  assert.deepEqual(selectionState(items, new Set(['a.dem', 'other.dem']), read), { count: 1, total: 2, bytes: 10, totalBytes: 15 });
+});
+
+test('selectionParts splits a mixed selection so each section shows what goes', () => {
+  const parts = selectionParts([file('a.dem', 10), file('v.mp4', 3, 'short'), file('s.mp4', 4, 'stream'), file('c.dem', 1, 'studio_demo')]);
+  assert.deepEqual(parts.map(({ key, count, bytes }) => [key, count, bytes]), [['demos', 1, 10], ['videos', 2, 7], ['copies', 1, 1]]);
+  assert.deepEqual(selectionParts([file('a.dem', 10)]).map((part) => part.key), ['demos']);
+});
+
+test('countVideosLostWithCopies counts the unselected videos and Cinemáticas that go with a selected copy', () => {
+  const copy = { ...file('c.dem', 1, 'studio_demo'), jobId: 'j1' };
+  const lost = { ...file('lost.mp4', 1, 'full_demo'), jobId: 'j1' };
+  const marked = { ...file('marked.mp4', 1, 'short'), jobId: 'j1' };
+  const other = { ...file('other.mp4', 1, 'short'), jobId: 'j2' };
+  const stream = { ...file('stream.mp4', 1, 'stream'), jobId: 'j1' };
+  const cards = [{ jobId: 'j1', cinematic: true as const }, { jobId: 'j2', cinematic: true as const }, { jobId: 'j1' }];
+  assert.equal(countVideosLostWithCopies([copy, marked], [lost, marked, other, stream], []), 1);
+  assert.equal(countVideosLostWithCopies([copy], [], cards), 1);
+  assert.equal(countVideosLostWithCopies([marked], [lost, marked], cards), 0);
 });
 
 test('libraryCopyLabel names a library copy by its match, and gives up on unknown copies', () => {

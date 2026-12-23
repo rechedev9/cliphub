@@ -1,0 +1,17 @@
+{
+  "Borrar capturas elegidas: {0} · {1}": ["Delete selected recordings: {0} · {1}", "Удалить выбранные записи: {0} · {1}", "Apagar gravações selecionadas: {0} · {1}"],
+  "Borrar seleccionados": ["Delete selected", "Удалить выбранное", "Excluir selecionados"],
+  "Cancelar selección": ["Clear selection", "Снять выделение", "Cancelar seleção"],
+  "Capturas borradas: se han liberado {0}.": ["Recordings deleted: {0} freed.", "Записи удалены: освобождено {0}.", "Gravações apagadas: {0} liberados."],
+  "Capturas elegidas: {0} · {1}": ["Selected recordings: {0} · {1}", "Выбрано записей: {0} · {1}", "Gravações selecionadas: {0} · {1}"],
+  "Con esas partidas se borran también vídeos que no has marcado: al menos {0}, contando las Cinemáticas.": ["Those matches also take videos you did not select: at least {0}, counting cinematics.", "Вместе с этими матчами удалятся и не выбранные вами видео: не менее {0}, включая синематики.", "Com essas partidas também são excluídos vídeos que você não marcou: pelo menos {0}, contando as cinemáticas."],
+  "Copias de Studio": ["Studio copies", "Копии Studio", "Cópias do Studio"],
+  "Se borran las grabaciones de CS2 de estas demos completas. Los vídeos finales y sus versiones se quedan. Para editarlos habrá que volver a grabar sus rondas.": ["The CS2 recordings of these full demos are deleted. The final videos and their versions stay. Editing them will record their rounds again.", "Записи CS2 для этих полных демо будут удалены. Готовые видео и их версии останутся. Для правки раунды придётся записать заново.", "As gravações do CS2 dessas demos completas são excluídas. Os vídeos finais e suas versões ficam. Para editá-los será preciso gravar as rodadas de novo."],
+  "Seleccionar todas las capturas": ["Select all recordings", "Выбрать все записи", "Selecionar todas as gravações"],
+  "Seleccionar todas las copias de Studio": ["Select all Studio copies", "Выбрать все копии Studio", "Selecionar todas as cópias do Studio"],
+  "Seleccionar todas las demos de tu PC": ["Select all demos on your PC", "Выбрать все демо на вашем ПК", "Selecionar todas as demos do seu PC"],
+  "Seleccionar todo": ["Select all", "Выбрать всё", "Selecionar tudo"],
+  "Seleccionar todos los vídeos de Studio": ["Select all Studio videos", "Выбрать все видео Studio", "Selecionar todos os vídeos do Studio"],
+  "Selección de archivos": ["Selected files", "Выбранные файлы", "Arquivos selecionados"],
+  "Selección de capturas": ["Selected recordings", "Выбранные записи", "Gravações selecionadas"]
+}
