@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"os"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -11,8 +10,8 @@ import (
 	"github.com/rechedev9/cliphub/internal/tuiclient"
 )
 
-const cinematicPreviewInstructions = `
-Cinemática (preview): plan_cinematic plans a 16:9 video of one round of a one-player job, with the player's POV and
+const cinematicInstructions = `
+Cinemática: plan_cinematic plans a 16:9 video of one round of a one-player job, with the player's POV and
 cameras outside the player cut on the beat of a track. generate_cinematic then records and edits it: follow it with
 wait_for_job and variant "cinematic", and list_videos lists the result.
 `
@@ -43,21 +42,7 @@ func (in planCinematicIn) query() tuiclient.CinematicQuery {
 	return tuiclient.CinematicQuery{JobID: in.JobID, Round: in.Round, SongID: in.Music, Intensity: in.Intensity, NoCards: in.NoCards, Counter: in.Counter}
 }
 
-func cinematicPreview() bool {
-	return os.Getenv(cinematic.PreviewEnv) == "1"
-}
-
-func cinematicInstructions() string {
-	if !cinematicPreview() {
-		return ""
-	}
-	return cinematicPreviewInstructions
-}
-
 func registerCinematicTool(server *mcp.Server, s *studio) {
-	if !cinematicPreview() {
-		return
-	}
 	registerCinematicGenerateTool(server, s)
 	mcp.AddTool(server, &mcp.Tool{Name: "plan_cinematic",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},

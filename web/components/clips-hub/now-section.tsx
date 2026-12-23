@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { parseFailureReason } from '@/lib/api/failure-reason';
 import { prettifyMap } from '@/lib/api/map';
 import { isHighlightsVideo, OUTPUT_STATE, OUTPUT_TYPE, outputLabel, outputTagLabel, type HubModel } from '@/lib/clips/hub';
-import { CREATE_AGAIN_LABEL, videoKind, type StreamActivity } from '@/lib/clips/results';
+import { createAgain, type StreamActivity } from '@/lib/clips/results';
 import { ORPHAN_MATCH_SEGMENT, PRODUCE_FORMAT, produceHref } from '@/lib/clips/routes';
 import { deleteErrorMessage } from '@/lib/delete-error';
 import { creatingHref } from '@/lib/produce/creating';
@@ -84,11 +84,11 @@ function clipDetail(clip: HubClip): string {
 function CreateAnotherButton({ clip }: { clip: HubClip }): ReactNode {
   const matchId = clip.match?.id;
   if (matchId === undefined) return null;
-  const isShort = clip.type === OUTPUT_TYPE.short;
+  const again = createAgain(clip.video, matchId, clip.type === OUTPUT_TYPE.short ? PRODUCE_FORMAT.short : PRODUCE_FORMAT.full);
   return (
     <Button asChild size="sm" variant="ghost">
-      <Link href={produceHref(matchId, isShort ? PRODUCE_FORMAT.short : PRODUCE_FORMAT.full)}>
-        {CREATE_AGAIN_LABEL[videoKind(clip.video)]}
+      <Link href={again.href}>
+        {again.label}
         <ArrowRight aria-hidden className="size-3.5" />
       </Link>
     </Button>

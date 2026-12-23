@@ -7,7 +7,6 @@ import (
 	"io"
 	"log"
 	"net/http"
-	"os"
 	"path"
 	"strconv"
 	"strings"
@@ -132,10 +131,6 @@ type cinematicRunningItem struct {
 func (h *Handlers) ListCinematicVideos(w http.ResponseWriter, r *http.Request) {
 	videos := []cinematicListItem{}
 	running := []cinematicRunningItem{}
-	if os.Getenv(cinematic.PreviewEnv) != "1" {
-		writeJSON(w, http.StatusOK, map[string]any{"videos": videos, "jobs": running})
-		return
-	}
 	lister, ok := h.repo.(jobStatusLister)
 	if !ok {
 		writeError(w, http.StatusNotImplemented, "this library cannot list its jobs by status")
@@ -180,7 +175,7 @@ func cinematicWork(run *cinematicjob.Run) string {
 }
 
 func (h *Handlers) StartCinematic(w http.ResponseWriter, r *http.Request) {
-	if !cinematicAvailable(w) || !h.requireRecordEnabled(w) {
+	if !h.requireRecordEnabled(w) {
 		return
 	}
 	if !h.capabilities.RenderEnabled {

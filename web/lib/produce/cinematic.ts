@@ -42,7 +42,6 @@ export const CINEMATIC_CAMERA_LABEL: Readonly<Record<CinematicCamera, string>> =
 };
 
 export const CINEMATIC_ERRORS: Readonly<Record<string, string>> = {
-  cinematic_unavailable: 'La Cinemática todavía no está disponible en esta versión.',
   cinematic_not_ready: 'La demo todavía se está analizando.',
   cinematic_one_player: 'Una Cinemática graba a un solo jugador.',
   cinematic_reanalyse: 'Este análisis es antiguo. Vuelve a analizar la demo para preparar una Cinemática.',

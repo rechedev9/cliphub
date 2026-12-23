@@ -63,7 +63,6 @@ func cinematicRequest(t *testing.T, edit func(*job.Job, *recapplan.Facts), query
 }
 
 func TestGetCinematicPlanPlansTheBestRound(t *testing.T) {
-	t.Setenv(cinematic.PreviewEnv, "1")
 	rw := cinematicRequest(t, func(*job.Job, *recapplan.Facts) {}, "?intensity=fuerte&counter=true")
 	var got cinematic.Proposal
 	if err := json.Unmarshal(rw.Body.Bytes(), &got); err != nil || rw.Code != http.StatusOK {
@@ -78,7 +77,6 @@ func TestGetCinematicPlanPlansTheBestRound(t *testing.T) {
 }
 
 func TestGetCinematicPlanUsesTheStoredCameras(t *testing.T) {
-	t.Setenv(cinematic.PreviewEnv, "1")
 	ticks := []int{9000, 9200, 9400}
 	in := cinematic.Input{TickRate: 64, Round: cinematic.Round{Number: 2, StartTick: 6000}}
 	for _, tick := range ticks {
@@ -118,23 +116,21 @@ func TestGetCinematicPlanUsesTheStoredCameras(t *testing.T) {
 func TestGetCinematicPlanRefusals(t *testing.T) {
 	same := func(*job.Job, *recapplan.Facts) {}
 	for _, tc := range []struct {
-		name, preview, query, code string
-		status                     int
-		edit                       func(*job.Job, *recapplan.Facts)
+		name, query, code string
+		status            int
+		edit              func(*job.Job, *recapplan.Facts)
 	}{
-		{"preview off", "", "", "cinematic_unavailable", 404, same},
-		{"bad round", "1", "?round=0", "invalid_cinematic_options", 400, same},
-		{"bad intensity", "1", "?intensity=max", "invalid_cinematic_options", 400, same},
-		{"bad cards", "1", "?cards=si", "invalid_cinematic_options", 400, same},
-		{"round without bajas", "1", "?round=9", "cinematic_round", 400, same},
-		{"unknown song", "1", "?song_id=../x", "cinematic_song", 400, same},
-		{"not analysed", "1", "", "cinematic_not_ready", 409, func(j *job.Job, _ *recapplan.Facts) { j.KillPlan = nil }},
-		{"several players", "1", "", "cinematic_one_player", 400, func(j *job.Job, _ *recapplan.Facts) { j.MultiPOV = &job.MultiPOV{SteamIDs: []string{"1", "2"}} }},
-		{"old analysis", "1", "", "cinematic_reanalyse", 409, func(_ *job.Job, f *recapplan.Facts) { f.Rounds = nil }},
-		{"no bajas", "1", "", "cinematic_no_bajas", 409, func(_ *job.Job, f *recapplan.Facts) { f.Rounds = f.Rounds[:1]; f.Rounds[0].Kills = []killplan.Kill{} }},
+		{"bad round", "?round=0", "invalid_cinematic_options", 400, same},
+		{"bad intensity", "?intensity=max", "invalid_cinematic_options", 400, same},
+		{"bad cards", "?cards=si", "invalid_cinematic_options", 400, same},
+		{"round without bajas", "?round=9", "cinematic_round", 400, same},
+		{"unknown song", "?song_id=../x", "cinematic_song", 400, same},
+		{"not analysed", "", "cinematic_not_ready", 409, func(j *job.Job, _ *recapplan.Facts) { j.KillPlan = nil }},
+		{"several players", "", "cinematic_one_player", 400, func(j *job.Job, _ *recapplan.Facts) { j.MultiPOV = &job.MultiPOV{SteamIDs: []string{"1", "2"}} }},
+		{"old analysis", "", "cinematic_reanalyse", 409, func(_ *job.Job, f *recapplan.Facts) { f.Rounds = nil }},
+		{"no bajas", "", "cinematic_no_bajas", 409, func(_ *job.Job, f *recapplan.Facts) { f.Rounds = f.Rounds[:1]; f.Rounds[0].Kills = []killplan.Kill{} }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv(cinematic.PreviewEnv, tc.preview)
 			rw := cinematicRequest(t, tc.edit, tc.query)
 			if rw.Code != tc.status || !strings.Contains(rw.Body.String(), `"`+tc.code+`"`) {
 				t.Fatalf("status = %d, body = %s", rw.Code, rw.Body)

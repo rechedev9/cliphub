@@ -34,8 +34,8 @@ import {
 } from '@/lib/api/publications';
 import { changeNotice } from '@/lib/clips/change-notice';
 import { CLIP_SIZE, OUTPUT_TYPE, type ClipSize, type HubModel } from '@/lib/clips/hub';
-import { CREATE_AGAIN_LABEL, videoDisplayTitle, videoKind, type VideoKind } from '@/lib/clips/results';
-import { ORPHAN_MATCH_SEGMENT, PRODUCE_FORMAT, editVideoHref, produceHref, publishHref } from '@/lib/clips/routes';
+import { createAgain, videoDisplayTitle, videoKind, type VideoKind } from '@/lib/clips/results';
+import { ORPHAN_MATCH_SEGMENT, PRODUCE_FORMAT, editVideoHref, publishHref } from '@/lib/clips/routes';
 import { renderVideoFile } from '@/lib/clips/video-file';
 import { DEMO_TIMES_LABEL, demoTimesUrl } from '@/lib/clips/demo-times';
 import { deleteErrorMessage } from '@/lib/delete-error';
@@ -295,7 +295,7 @@ export function ClipCard({
           ) : null}
           {matchId === null ? null : (
             <DropdownMenuPrimitive.Item asChild className={MENU_ITEM_CLASS}>
-              <Link href={produceHref(matchId, produceFormat)}>{CREATE_AGAIN_LABEL[kind]}</Link>
+              <Link href={createAgain(video, matchId, produceFormat).href}>{createAgain(video, matchId, produceFormat).label}</Link>
             </DropdownMenuPrimitive.Item>
           )}
           {canReveal || canChangeMusic || editTarget !== null || matchId !== null ? (

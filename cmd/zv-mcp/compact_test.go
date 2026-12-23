@@ -49,7 +49,7 @@ func TestCompactKeepsAppsAndRoutesEveryOperation(t *testing.T) {
 			t.Errorf("missing %s", name)
 		}
 	}
-	if len(visible) != 28 {
+	if len(visible) != 29 {
 		t.Errorf("unexpected MCP Apps catalog: %d tools", len(visible))
 	}
 	f := codeModeFixture{cs: cs}

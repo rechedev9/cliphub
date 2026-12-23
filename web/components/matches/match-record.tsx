@@ -11,7 +11,7 @@ import { demoPlaybackItem } from '@/lib/api/playback';
 import type { Match, Video } from '@/lib/api/types';
 import { changeNotice } from '@/lib/clips/change-notice';
 import { OUTPUT_STATE, OUTPUT_TYPE, isHighlightsVideo, isWorking, outputLabel, outputState, outputType, toOutput, type OutputState } from '@/lib/clips/hub';
-import { MATCHES_HREF, PRODUCE_FORMAT, produceHref, publishHref, type ProduceFormat } from '@/lib/clips/routes';
+import { MATCHES_HREF, PRODUCE_FORMAT, produceHref, publishHref, RESULTS_HREF, type ProduceFormat } from '@/lib/clips/routes';
 import { currentEdition } from '@/lib/edition-routes';
 import { matchDateLabel, prettyMapName, timeAgo } from '@/lib/format';
 import { withoutDemo, withoutDemoReason } from '@/lib/library/partidas';
@@ -399,7 +399,7 @@ function VideoRow({ video, matchId, onChange }: { video: Video; matchId: string;
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {/* The link stretches over the row; the actions sit above it. */}
           <Link
-            href={publishHref(jobId, video.id)}
+            href={video.publishable === false ? RESULTS_HREF : publishHref(jobId, video.id)}
             className={cn('min-w-0 truncate rounded-sm text-body-sm font-semibold text-fg-1 after:absolute after:inset-0 hover:underline', FOCUS_RING)}
           >
             {video.title}

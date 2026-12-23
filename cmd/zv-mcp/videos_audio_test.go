@@ -21,6 +21,7 @@ func TestListVideosReportsAudioDefectsOfDeliveredVideos(t *testing.T) {
 	mux.HandleFunc("GET /api/jobs/"+waitJobID+"/renders/viral-60-clean", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"status":"ready","videos":["seg-001"],"warnings":["quality seg-001: unexpected_output_resolution","audio defect: gap at 1.000s in video seg-001, first seen in final video"]}`))
 	})
+	mux.HandleFunc("GET /api/jobs/"+waitJobID+"/cinematic", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`{}`)) })
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	s := closedStudio(t)

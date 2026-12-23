@@ -80,12 +80,10 @@ export function ProducePage({
   id,
   format,
   query,
-  cinematicPreview = false,
 }: {
   id: string;
   format: ProduceFormat;
   query: ProducePageQuery;
-  cinematicPreview?: boolean;
 }): ReactNode {
   const series = query[PRODUCE_QUERY.series];
   const seriesId = typeof series === 'string' && isSeriesId(series) ? series : null;
@@ -219,7 +217,7 @@ export function ProducePage({
 
   const stage = matchRowStage(match.status);
   const multiPov = povCount > 1;
-  const offered = longVideoKinds(povCount, cinematicPreview);
+  const offered = longVideoKinds(povCount);
   const kind = longVideoKind(offered, query[PRODUCE_QUERY.video]);
   const kinds = format === PRODUCE_FORMAT.full && stage === HUB_ROW_STAGE.ready ? offered : [];
   const chooseKind = (next: typeof kind): void => {
