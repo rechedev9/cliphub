@@ -167,6 +167,8 @@ export function jobToMatch(job: IndexedJob, enrichment?: { map?: string; player?
   // leave it off (no stray separator) for an unenriched or nameless entry.
   if (player?.name) match.player = player.name;
   if (job.demoSha256) match.demoSha256 = job.demoSha256;
+  if (job.seriesId) match.seriesId = job.seriesId;
+  if (job.targetSteamId) match.targetSteamId = job.targetSteamId;
   if (job.status === MATCH_STATUS_FAILED && job.failureReason) match.failureReason = job.failureReason;
   return match;
 }

@@ -26,6 +26,7 @@ import (
 	"github.com/rechedev9/cliphub/internal/obs"
 	"github.com/rechedev9/cliphub/internal/practice"
 	"github.com/rechedev9/cliphub/internal/reconcile"
+	"github.com/rechedev9/cliphub/internal/recording"
 	"github.com/rechedev9/cliphub/internal/steamclient"
 	"github.com/rechedev9/cliphub/internal/steamresolve"
 	"github.com/rechedev9/cliphub/internal/storage"
@@ -191,6 +192,9 @@ func run() error {
 	// Reconcile durable state whose process-local work vanished with the previous
 	// desktop process. Run every sweep before serving traffic so clients never
 	// observe an active state with no queue owner capable of advancing it.
+	if err := recording.RestoreCaptureSettings(cfg.CS2Path); err != nil {
+		log.Printf("startup: restore the CS2 settings of an interrupted capture: %v", err)
+	}
 	reconciled, err := reconcile.InterruptedWork(ctx, repo, streamRepo, editorProjects, files, observability)
 	if err != nil {
 		return fmt.Errorf("startup reconciliation: %w", err)

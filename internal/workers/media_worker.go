@@ -742,6 +742,9 @@ func (w *RecordWorker) record(ctx context.Context, j job.Job, req recordRequest)
 		_, runErr = w.runner.Run(ctx, cfg.RecorderPath, attemptArgs...)
 		stopProgress()
 		<-progressDone
+		if runErr != nil {
+			restoreAfterFailedCapture(cfg.CS2Path, j.ID, tasks.TypeRecordDemo)
+		}
 
 		resultPath = filepath.Join(attemptOutDir, "recording-result.json")
 		result = recording.RecordingResult{}

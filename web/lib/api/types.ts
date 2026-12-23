@@ -27,6 +27,8 @@ export type Match = {
   player?: string;
   /** Checksum of the demo file, shared by every job made from the same demo. */
   demoSha256?: string;
+  seriesId?: string;
+  targetSteamId?: string;
   /** Orchestrator job status when known (Partidas / constructors). */
   status?: string;
   /** Human text from the orchestrator when `status` is `failed`. */

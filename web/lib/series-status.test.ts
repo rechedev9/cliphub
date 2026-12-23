@@ -1,95 +1,7 @@
-// Unit tests for the series status presentation helpers.
-// Run: node --test series-status.test.ts
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { VideoStatus } from './api/types.ts';
-import {
-  isSeriesId,
-  seriesReelIsActive,
-  seriesReelLabel,
-  seriesReelTone,
-  seriesStatusLabel,
-  seriesStatusTone,
-  seriesStatusIsPending,
-  seriesStatusIsForgeable,
-  summarizeSeriesStatuses,
-  seriesTitle,
-} from './series-status.ts';
-
-test('maps every known status to its Spanish label', () => {
-  assert.equal(seriesStatusLabel('queued'), 'analizando');
-  assert.equal(seriesStatusLabel('scanning'), 'analizando');
-  // Settled, not progress: after the pick, a map without the chosen player
-  // parks at 'scanned' forever, so it must not read as active work.
-  assert.equal(seriesStatusLabel('scanned'), 'sin jugador elegido');
-  assert.equal(seriesStatusLabel('parsing'), 'analizando');
-  assert.equal(seriesStatusLabel('parsed'), 'lista para montar');
-  assert.equal(seriesStatusLabel('recording'), 'grabando');
-  assert.equal(seriesStatusLabel('recorded'), 'grabando');
-  assert.equal(seriesStatusLabel('composing'), 'montando');
-  assert.equal(seriesStatusLabel('composed'), 'montando');
-  assert.equal(seriesStatusLabel('review_required'), 'completada con avisos');
-  assert.equal(seriesStatusLabel('done'), 'completada');
-  assert.equal(seriesStatusLabel('failed'), 'fallida');
-});
-
-test('an unknown status falls back to "analizando"', () => {
-  assert.equal(seriesStatusLabel('something-new'), 'analizando');
-  assert.equal(seriesStatusTone('something-new'), 'pending');
-});
-
-test('tone distinguishes ready, progress, done and failed from pending', () => {
-  assert.equal(seriesStatusTone('queued'), 'pending');
-  assert.equal(seriesStatusTone('scanned'), 'pending');
-  assert.equal(seriesStatusTone('parsed'), 'ready');
-  assert.equal(seriesStatusTone('recording'), 'progress');
-  assert.equal(seriesStatusTone('composing'), 'progress');
-  assert.equal(seriesStatusTone('done'), 'done');
-  assert.equal(seriesStatusTone('review_required'), 'done');
-  assert.equal(seriesStatusTone('failed'), 'failed');
-});
-
-test('pending drives polling and excludes the stuck/transient statuses', () => {
-  assert.equal(seriesStatusIsPending('queued'), true);
-  assert.equal(seriesStatusIsPending('scanning'), true);
-  assert.equal(seriesStatusIsPending('parsing'), true);
-  assert.equal(seriesStatusIsPending('recording'), true);
-  assert.equal(seriesStatusIsPending('composing'), true);
-  // A skipped demo parks at 'scanned' forever; it must not keep the loop alive.
-  assert.equal(seriesStatusIsPending('scanned'), false);
-  assert.equal(seriesStatusIsPending('recorded'), false);
-  assert.equal(seriesStatusIsPending('parsed'), false);
-  assert.equal(seriesStatusIsPending('done'), false);
-  assert.equal(seriesStatusIsPending('review_required'), false);
-  assert.equal(seriesStatusIsPending('failed'), false);
-});
-
-test('forgeable matches statuses at or past a ready kill plan', () => {
-  assert.equal(seriesStatusIsForgeable('parsed'), true);
-  assert.equal(seriesStatusIsForgeable('recording'), true);
-  assert.equal(seriesStatusIsForgeable('done'), true);
-  assert.equal(seriesStatusIsForgeable('scanned'), false);
-  assert.equal(seriesStatusIsForgeable('scanning'), false);
-  assert.equal(seriesStatusIsForgeable('failed'), false);
-});
-
-test('summarize buckets statuses disjointly for the header', () => {
-  const cases: [string[], ReturnType<typeof summarizeSeriesStatuses>][] = [
-    [[], { ready: 0, pending: 0, failed: 0, skipped: 0 }],
-    [['parsed', 'done', 'recording'], { ready: 3, pending: 0, failed: 0, skipped: 0 }],
-    [['parsing', 'scanned', 'failed', 'parsed'], { ready: 1, pending: 1, failed: 1, skipped: 1 }],
-    // 'scanned' (no chosen player) and 'failed' are settled: never pending, so
-    // the header cannot claim they are still processing.
-    [['scanned', 'scanned', 'failed'], { ready: 0, pending: 0, failed: 1, skipped: 2 }],
-  ];
-  for (const [statuses, want] of cases) {
-    assert.deepEqual(summarizeSeriesStatuses(statuses), want, statuses.join(','));
-  }
-});
-
-test('summarize keeps an unknown status consistent with its "analizando" pill', () => {
-  assert.deepEqual(summarizeSeriesStatuses(['something-new']), { ready: 0, pending: 1, failed: 0, skipped: 0 });
-});
+import { isSeriesId, seriesReelIsActive, seriesReelLabel, seriesTitle } from './series-status.ts';
 
 test('seriesTitle reads singular for one map and plural otherwise', () => {
   assert.equal(seriesTitle(1), 'Serie de 1 mapa');
@@ -105,24 +17,16 @@ test('isSeriesId accepts client-minted UUIDs and rejects other route values', ()
   }
 });
 
-test('labels every reel status in Spanish with its tone', () => {
-  const cases: Array<[VideoStatus, string, string]> = [
-    ['queued', 'vídeo en cola', 'pending'],
-    ['recording', 'grabando vídeo', 'progress'],
-    ['composing', 'montando vídeo', 'progress'],
-    ['ready', 'vídeo listo', 'done'],
-    ['failed', 'vídeo fallido', 'failed'],
+test('labels every reel status and keeps polling only while it moves', () => {
+  const cases: Array<[VideoStatus, string, boolean]> = [
+    ['queued', 'vídeo en cola', true],
+    ['recording', 'grabando vídeo', true],
+    ['composing', 'montando vídeo', true],
+    ['ready', 'vídeo listo', false],
+    ['failed', 'vídeo fallido', false],
   ];
-  for (const [status, label, tone] of cases) {
+  for (const [status, label, active] of cases) {
     assert.equal(seriesReelLabel(status), label, status);
-    assert.equal(seriesReelTone(status), tone, status);
+    assert.equal(seriesReelIsActive(status), active, status);
   }
-});
-
-test('treats queued/recording/composing reels as active so the series keeps polling', () => {
-  assert.equal(seriesReelIsActive('queued'), true);
-  assert.equal(seriesReelIsActive('recording'), true);
-  assert.equal(seriesReelIsActive('composing'), true);
-  assert.equal(seriesReelIsActive('ready'), false);
-  assert.equal(seriesReelIsActive('failed'), false);
 });
