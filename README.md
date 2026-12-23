@@ -105,11 +105,11 @@ go run ./cmd/zv check
 pnpm run check                                        # fast checks, 30 seconds at most
 ```
 
-`make check` runs `pnpm run check`; `make test` runs the Go tests and `zv check`; `make build` builds the binaries. A few Full Demo editor tests depend on the FFmpeg version, and Studio ships FFmpeg 8.1.2. `pnpm run check` ends within 30 seconds; CI runs the slow checks on each pull request, and the release workflow runs its checks before it publishes. [AGENTS.md](AGENTS.md) describes how to verify a change by hand in the real app.
+`make check` runs `pnpm run check`; `make test` runs the Go tests and `zv check`; `make build` builds the binaries. A few Full Demo editor tests depend on the FFmpeg version, and Studio ships FFmpeg 8.1.2. `pnpm run check` ends within 30 seconds; CI runs the slow checks on each pull request, and a release publishes only when CI passed on its commit. [AGENTS.md](AGENTS.md) describes how to verify a change by hand in the real app.
 
 ## Releases
 
-Bump `desktop/package.json` and `landing/lib/site.ts`, commit `chore(release): prepare Studio X.Y.Z`, then push an annotated tag `vX.Y.Z`. The `desktop-release.yml` workflow builds the unsigned Windows installer and publishes the GitHub Release that the in-app updater reads.
+Bump `desktop/package.json` and `landing/lib/site.ts`, commit `chore(release): prepare Studio X.Y.Z` on `main` and run the `desktop-release.yml` workflow there: it builds the unsigned Windows installer. When that run and CI have passed, push an annotated tag `vX.Y.Z` on the same commit. The tag publishes that installer as the GitHub Release that the in-app updater reads.
 
 ## Documentation
 

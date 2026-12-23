@@ -321,8 +321,9 @@ Studio now always runs the latest official HLAE:
 - `ffmpeg/ffmpeg.ini`, which zv-recorder writes into the HLAE folder on
   every capture, is excluded from the tree digest, so a capture no longer
   forces a reinstall on the next boot.
-- `desktop-release.yml` runs `desktop/scripts/check-hlae-latest.mjs`, which
-  fails the release unless `hlae-tool.json` is advancedfx's latest release.
+- `desktop-release.yml` runs `desktop/scripts/check-hlae-latest.mjs` in the
+  rehearsal and compares the pin again before it publishes. Both fail unless
+  `hlae-tool.json` is advancedfx's latest release.
   Bump the pin (and prove it with a real capture) before tagging.
 - If CS2 updates while Studio is open, restarting Studio picks up a fixed
   HLAE. The lookup runs only at boot.
