@@ -378,7 +378,7 @@ func pasadaClip(result recording.RecordingResult, pasada cinematic.Pasada) (stri
 		if artifact.DurationSeconds > 0 && artifact.DurationSeconds < want-cinematicSourceSlack {
 			return "", fmt.Errorf("the capture has %.2f s and %.2f s were asked for", artifact.DurationSeconds, want)
 		}
-		if artifact.AudioDurationSeconds > 0 && math.Abs(artifact.AudioDurationSeconds-artifact.DurationSeconds) > cinematicAudioSlack {
+		if pasada.Kind == cinematic.PasadaPOV && artifact.DurationSeconds > 0 && math.Abs(artifact.AudioDurationSeconds-artifact.DurationSeconds) > cinematicAudioSlack {
 			return "", fmt.Errorf("%w: %.2f s of sound for %.2f s of picture", errPasadaAudio, artifact.AudioDurationSeconds, artifact.DurationSeconds)
 		}
 		return artifact.Path, nil

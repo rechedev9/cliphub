@@ -69,7 +69,7 @@ func (c *cinematicTools) Run(_ context.Context, exe string, args ...string) ([]b
 		}
 		seconds := float64(pasada.TickEnd-pasada.TickStart) / float64(pasada.TickRate)
 		sound := seconds
-		if c.badSoundTakes > 0 {
+		if c.badSoundTakes > 0 && pasada.Kind == cinematic.PasadaPOV {
 			c.badSoundTakes--
 			sound += 5
 		}
@@ -199,6 +199,15 @@ func TestCinematicRecordsATakeWithShiftedSoundAgain(t *testing.T) {
 		t.Fatal("a take with shifted sound twice reported success")
 	}
 	h.wantCalls("record pov", "record pov")
+
+	want := float64(cinematicRequest().Pasadas[1].TickEnd-cinematicRequest().Pasadas[1].TickStart) / 64
+	external := cinematicRequest().Pasadas[1]
+	result := recording.RecordingResult{Artifacts: []recording.RecordingArtifact{
+		{Role: "segment", Type: "video", SegmentID: external.ID(), Path: "clip.mp4", DurationSeconds: want, AudioDurationSeconds: want + 5},
+	}}
+	if _, err := pasadaClip(result, external); err != nil {
+		t.Fatalf("the unused sound of an external take was refused: %v", err)
+	}
 }
 
 func TestCinematicRetryKeepsTheValidPasada(t *testing.T) {

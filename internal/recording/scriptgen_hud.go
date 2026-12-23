@@ -13,6 +13,7 @@ func hudSetupCommands(plan RecordingPlan) []string {
 	if plan.Pasada != nil && plan.Pasada.Kind == cinematic.PasadaExternal {
 		return []string{
 			"spec_show_xray 0",
+			"cl_spec_show_bindings 0",
 			"cl_drawhud 1",
 			"cl_draw_only_deathnotices 1",
 			"cl_drawhud_force_deathnotices -1",
