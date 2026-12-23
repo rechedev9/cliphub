@@ -602,9 +602,10 @@ func buildRuntimeSchedule(plan RecordingPlan) ([]scheduledCommand, []seekStep, [
 			killfeedTick = max(killfeedTick, EffectiveRecordEndTick(captures[i-1], plan)+1)
 		}
 		commands = append(commands, povKillfeedCommands(plan, s, pass, killfeedTick)...)
+		commands = append(commands, cadenceLockCommands(plan, captures, i, firstReplay, pass)...)
 		commands = append(commands,
 			scheduledCommand{Pass: pass, Tick: recordStart, Key: "record-start-" + s.ID, Commands: []string{"mirv_streams record start"}},
-			scheduledCommand{Pass: pass, Tick: recordEnd, Key: "record-end-" + s.ID, Commands: []string{"mirv_streams record end"}},
+			scheduledCommand{Pass: pass, Tick: recordEnd, Key: "record-end-" + s.ID, Commands: recordEndCommands(plan, captures, i, firstReplay)},
 		)
 	}
 

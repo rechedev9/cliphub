@@ -311,7 +311,7 @@ func TestPerformanceTraceParsesRecorderMarkers(t *testing.T) {
 	monitor := &cs2ConsoleLogMonitor{trace: trace}
 	monitor.consumePerformanceMarkers("[zackvideo] armed at tick 100\n[zackvideo] seek 1 -> 200 attempt 1 ")
 	monitor.consumePerformanceMarkers("(at 120)\n[zackvideo] seek-landed -> 200 (at 198)\nnoise\n[zackvideo] record-start-seg:001: mirv_streams record start\n")
-	monitor.consumePerformanceMarkers("[zackvideo] record-end-seg:001: mirv_streams record end\n")
+	monitor.consumePerformanceMarkers("[zackvideo] record-end-seg:001: mirv_streams record end | host_framerate 0\n")
 
 	if got, want := len(run.Events), 5; got != want {
 		t.Fatalf("event count = %d, want %d: %#v", got, want, run.Events)

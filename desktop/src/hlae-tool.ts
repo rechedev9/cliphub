@@ -1,11 +1,11 @@
 // Keep this runtime constant aligned with hlae-tool.json. The unit test compares
 // both representations; build scripts consume the JSON manifest directly.
 export const PINNED_HLAE_TOOL = {
-  version: '2.193.2',
-  archiveName: 'hlae_2_193_2.zip',
-  url: 'https://github.com/advancedfx/advancedfx/releases/download/v2.193.2/hlae_2_193_2.zip',
-  sha256: '44eec643c4abbe2965b17a0b5e0a9afce5cb77f437b1907a5dd359c021e0dd86',
-  treeSha256: '95611999d06febf85c0a946c5bee484a6691e9db3908db12929f89d1c8fd0fbc',
+  version: '2.194.0',
+  archiveName: 'hlae_2_194_0.zip',
+  url: 'https://github.com/advancedfx/advancedfx/releases/download/v2.194.0/hlae_2_194_0.zip',
+  sha256: '82c3d4649ffcf9de93e1bc266061299280489ff465f9f2e6a38ac1877386eda1',
+  treeSha256: 'f3fba33e8eb030610d78d1f7aae4334062b9089e5f1449db52222d00f1748c15',
   kind: 'zip',
   exeRel: 'HLAE.exe',
   timeoutMs: 90_000,
