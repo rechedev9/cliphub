@@ -146,7 +146,7 @@
   "cmd/zv-recorder/job_other.go": 3,
   "cmd/zv-recorder/job_windows.go": 22,
   "cmd/zv-recorder/job_windows_test.go": 10,
-  "cmd/zv-recorder/main.go": 120,
+  "cmd/zv-recorder/main.go": 106,
   "cmd/zv-recorder/main_test.go": 10,
   "cmd/zv-scan-wasm/doc.go": 3,
   "cmd/zv-scan-wasm/main.go": 8,

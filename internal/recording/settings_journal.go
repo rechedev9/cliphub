@@ -3,10 +3,8 @@ package recording
 import (
 	"encoding/json"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
@@ -36,68 +34,17 @@ type SettingsJournal struct {
 }
 
 func BeginSettingsJournal(journalPath string, directories []string, ownerAlive func(int) (bool, error)) (*SettingsJournal, error) {
-	roots := []string{}
-	for _, dir := range directories {
-		resolved, err := filepath.EvalSymlinks(dir)
-		if err != nil {
-			return nil, fmt.Errorf("resolve capture settings directory: %w", err)
-		}
-		absolute, err := filepath.Abs(resolved)
-		if err != nil {
-			return nil, err
-		}
-		if !slices.Contains(roots, absolute) {
-			roots = append(roots, absolute)
-		}
+	roots, err := settingsRoots(directories)
+	if err != nil {
+		return nil, err
 	}
-	slices.Sort(roots)
 	if len(roots) > 256 {
 		return nil, fmt.Errorf("capture settings exceed directory resource limit")
 	}
 	if len(roots) == 0 {
 		return nil, fmt.Errorf("pov_contract_failed: no Steam CS2 settings directory could be isolated")
 	}
-	if err := os.MkdirAll(filepath.Dir(journalPath), 0700); err != nil {
-		return nil, err
-	}
-	if f, err := os.Open(journalPath); err == nil {
-		var previous SettingsJournal
-		dec := json.NewDecoder(io.LimitReader(f, maxSettingsJournalBytes+1))
-		dec.DisallowUnknownFields()
-		decodeErr := dec.Decode(&previous)
-		if decodeErr == nil && dec.Decode(new(any)) != io.EOF {
-			decodeErr = fmt.Errorf("trailing recovery journal data")
-		}
-		closeErr := f.Close()
-		if decodeErr != nil {
-			return nil, fmt.Errorf("read settings recovery journal: %w", decodeErr)
-		}
-		if closeErr != nil {
-			return nil, closeErr
-		}
-		previous.path = journalPath
-		if previous.SchemaVersion != "1.0" || !slices.Equal(previous.Directories, roots) {
-			return nil, fmt.Errorf("settings recovery journal does not match the current CS2 configuration directories")
-		}
-		if !previous.Restored {
-			if ownerAlive == nil {
-				return nil, fmt.Errorf("capture recovery requires checking the prior recorder process")
-			}
-			alive, err := ownerAlive(previous.OwnerPID)
-			if err != nil {
-				return nil, err
-			}
-			if alive {
-				return nil, fmt.Errorf("another recorder still owns the settings journal")
-			}
-			if err := previous.Restore(); err != nil {
-				return nil, err
-			}
-		}
-		if err := os.Rename(journalPath, journalPath+".recovered-"+uuid.NewString()); err != nil {
-			return nil, err
-		}
-	} else if !os.IsNotExist(err) {
+	if err := recoverSettingsJournal(journalPath, roots, ownerAlive); err != nil {
 		return nil, err
 	}
 	j := &SettingsJournal{SchemaVersion: "1.0", OwnerPID: os.Getpid(), StartedAt: time.Now().UTC(), Directories: roots, Files: []SavedSettingsFile{}, path: journalPath}

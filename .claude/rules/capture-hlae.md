@@ -44,3 +44,10 @@ A Cinemática records the same ticks twice: `pov` and `external` (`cinematic.Pas
 - **Demo scan failures reach the user with their cause**: a `demo_incompatible` scan on a fresh CS2 demo usually means the parser lags a demo-format change. Follow [Demo parser](demo-parser.md) before you touch the parser or the HLAE pin.
 
 Capture needs Steam and CS2 on the machine. Use demo files from outside the repo. The manual check is [Verify in Studio](../skills/verify-in-studio/SKILL.md).
+
+## The player's CS2 settings
+
+Every capture, not only the Full Demo, snapshots the Steam `730/local/cfg` folders in the recovery
+journal (`internal/recording/settings_journal.go`) before it patches them. A cancel kills
+`zv-recorder`, so its deferred restore never runs: the worker restores after a failed recorder run
+and the orchestrator at start (`RestoreCaptureSettings`).
