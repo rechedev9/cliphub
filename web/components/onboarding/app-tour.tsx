@@ -86,7 +86,7 @@ function ChapterPanel({
 }): ReactElement {
   return (
     <div className="flex max-h-[calc(100dvh-2rem)] min-h-0 flex-col md:max-h-[min(640px,calc(100dvh-2rem))]">
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-6 pb-5 md:px-8 md:pt-8">
+      <div key={chapter.id} className="min-h-0 flex-1 overflow-y-auto px-6 pt-6 pb-5 md:px-8 md:pt-8">
         {/* Below md the chapter rail is hidden, so the dialog title moves here. */}
         <p className="mb-3 text-meta font-medium text-fg-3 md:hidden">{TOUR_TITLE}</p>
         <div aria-live="polite">
@@ -135,7 +135,7 @@ function ChapterBody({ chapter }: { chapter: TourChapter }): ReactElement {
     return (
       <ol className="mt-5 flex flex-col gap-3">
         {chapter.pictures.map((picture, i) => (
-          <li key={picture.src} className="grid items-center gap-3 sm:grid-cols-[minmax(0,280px)_minmax(0,1fr)]">
+          <li key={picture.src} className="grid items-center gap-3 sm:grid-cols-[minmax(0,220px)_minmax(0,1fr)]">
             <img
               src={picture.src}
               alt={picture.alt}

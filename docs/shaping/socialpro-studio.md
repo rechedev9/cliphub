@@ -26,7 +26,7 @@
 
 ### En alcance (v1)
 - **Paso 1, sidebar:** en desktop el sidebar muestra el grupo Crear (Demo completa, Short, Clips de stream, Mis vídeos, Consejos) y Jugadores FACEIT. El pie conserva Demo, Voz, Almacenamiento, Ajustes y la pastilla de captura.
-- La Guía de desktop (`web/lib/app-tour.ts`) muestra solo los pasos de las secciones visibles.
+- La Guía de desktop (`web/lib/app-tour.ts`) enseña en capturas los tres caminos de creación.
 - **Paso 2, marca visible:** SocialPro Studio en la UI de desktop (wordmark, títulos, textos de error), ventana, instalador y accesos directos, pantalla de carga, textos del MCP (`serverInstructions`, `docs/studio-mcp.md`) y la landing `cliphub.rechedev.cloud` (sin cambiar el dominio).
 
 ### Fuera de alcance
@@ -106,7 +106,7 @@ flowchart LR
 ### Componentes
 - **Lista de permitidas de desktop** (`web/lib/nav-groups.ts`): ids de entrada que muestra el sidebar de desktop. Lo que no está, se oculta. `sidebarGroupsFor('desktop')` la aplica además de `isPathAvailable`.
 - **Sidebar de desktop:** grupos `/ CREAR` (Demo completa, Short, Clips de stream, Mis vídeos, Consejos) y `/ JUGADORES` (Jugadores FACEIT). El pie no cambia.
-- **Guía** (`web/lib/app-tour.ts`): se filtra con la misma lista.
+- **Guía** (`web/lib/app-tour.ts`): en desktop son capítulos fijos (Demo completa, Short, Clips de stream), sin filtrar por esa lista.
 - **Páginas ocultas:** siguen abriendo por URL y por enlace interno; el sidebar no marca entrada activa en ellas.
 - **Nombre del producto:** una constante por paquete (`web`, `desktop`, `cmd/zv-mcp`, `landing`) y un test que falla si "ClipHub Studio" vuelve a la UI de desktop.
 

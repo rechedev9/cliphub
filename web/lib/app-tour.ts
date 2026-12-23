@@ -42,11 +42,15 @@ const MATCH_PICTURE: TourPicture = {
   caption: 'Elige la partida o añade una.',
 };
 
+const FULL_MATCH_PICTURE: TourPicture = { ...MATCH_PICTURE, src: '/help/full-match.webp' };
+
 const PLAYER_PICTURE: TourPicture = {
   src: '/help/player.webp',
   alt: 'Pantalla «¿Quién sale en el vídeo?» con los jugadores de los dos equipos',
   caption: 'Toca al jugador que protagoniza el vídeo.',
 };
+
+const FULL_PLAYER_PICTURE: TourPicture = { ...PLAYER_PICTURE, src: '/help/full-player.webp' };
 
 export const STUDIO_CHAPTERS: readonly PictureChapter[] = [
   {
@@ -54,8 +58,8 @@ export const STUDIO_CHAPTERS: readonly PictureChapter[] = [
     label: 'Demo completa',
     title: 'La partida entera desde un jugador',
     pictures: [
-      MATCH_PICTURE,
-      PLAYER_PICTURE,
+      FULL_MATCH_PICTURE,
+      FULL_PLAYER_PICTURE,
       {
         src: '/help/full-ready.webp',
         alt: 'Pantalla de la demo completa con un ejemplo del HUD y los diseños para elegir',
@@ -97,7 +101,7 @@ export const STUDIO_CHAPTERS: readonly PictureChapter[] = [
       {
         src: '/help/stream-face.webp',
         alt: 'Pantalla de cámara con el vídeo del directo y una vista del Short',
-        caption: 'Toca tu cara para colocar la cámara.',
+        caption: 'Toca tu cara, o di que no sales.',
       },
     ],
     link: { href: STREAMS_HREF, label: 'Ir a Clips de stream' },
