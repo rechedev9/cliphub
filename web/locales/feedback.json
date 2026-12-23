@@ -21,7 +21,7 @@
   "Puedes enviar el mensaje sin registros.": ["You can send the message without logs.", "Можно отправить сообщение без журналов.", "Você pode enviar a mensagem sem registros."],
   "Referencia": ["Reference", "Номер обращения", "Referência"],
   "Registros que se enviarán": ["Logs that will be sent", "Журналы, которые будут отправлены", "Registros que serão enviados"],
-  "También se envía la versión de Studio. En el buzón, los registros se borran a los 30 días y el mensaje, al año.": ["The Studio version is also sent. In the inbox, logs are deleted after 30 days and the message after one year.", "Также отправляется версия Studio. В почтовом ящике журналы удаляются через 30 дней, а сообщение через год.", "A versão do Studio também é enviada. Na caixa de entrada, os registros são excluídos após 30 dias e a mensagem, após um ano."],
+  "También se envía la versión de Studio. En el buzón, los registros se borran a los 30 días y el mensaje, al año.": ["The Studio version is also sent. In the inbox, logs are deleted after 30 days and the message after one year.", "Также отправляется версия Studio. У нас журналы удаляются через 30 дней, а сообщение через год.", "A versão do Studio também é enviada. Na caixa de mensagens, os registros são excluídos após 30 dias e a mensagem, após um ano."],
   "Tipo de mensaje": ["Message type", "Тип сообщения", "Tipo de mensagem"],
   "Un fallo": ["A bug", "Ошибка", "Uma falha"],
   "Una idea": ["An idea", "Идея", "Uma ideia"],
