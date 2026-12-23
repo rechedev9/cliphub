@@ -18,6 +18,7 @@ import (
 	"github.com/rechedev9/cliphub/internal/demooverlay"
 	"github.com/rechedev9/cliphub/internal/keydropbanner"
 	"github.com/rechedev9/cliphub/internal/mediafont"
+	"github.com/rechedev9/cliphub/internal/pathguard"
 	"github.com/rechedev9/cliphub/internal/recapplan"
 )
 
@@ -1451,7 +1452,7 @@ func resolveEffectImagePath(root, raw string) (string, error) {
 		strings.Contains(raw, "://") {
 		return "", fmt.Errorf("image path %q must be relative to the effects script", raw)
 	}
-	resolvedRoot, err := filepath.EvalSymlinks(root)
+	resolvedRoot, err := pathguard.Resolve(root)
 	if err != nil {
 		return "", fmt.Errorf("resolve effects asset root: %w", err)
 	}
@@ -1463,7 +1464,7 @@ func resolveEffectImagePath(root, raw string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("resolve image path: %w", err)
 	}
-	candidate, err = filepath.EvalSymlinks(candidate)
+	candidate, err = pathguard.Resolve(candidate)
 	if err != nil {
 		return "", fmt.Errorf("resolve image path %q: %w", raw, err)
 	}

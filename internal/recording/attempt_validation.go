@@ -7,6 +7,8 @@ import (
 	"reflect"
 	"runtime"
 	"strings"
+
+	"github.com/rechedev9/cliphub/internal/pathguard"
 )
 
 // ValidateRecordingAttempt binds a successful recorder result to the exact
@@ -86,11 +88,11 @@ func validateAttemptFile(outDir, actualPath, expectedPath string, expectedSize i
 	if err != nil {
 		return fmt.Errorf("resolve output directory path: %w", err)
 	}
-	resolvedOut, err := filepath.EvalSymlinks(outAbs)
+	resolvedOut, err := pathguard.Resolve(outAbs)
 	if err != nil {
 		return fmt.Errorf("resolve output directory: %w", err)
 	}
-	resolvedPath, err := filepath.EvalSymlinks(actualAbs)
+	resolvedPath, err := pathguard.Resolve(actualAbs)
 	if err != nil {
 		return fmt.Errorf("resolve file: %w", err)
 	}

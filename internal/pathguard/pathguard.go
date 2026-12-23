@@ -70,11 +70,11 @@ func canonical(path string) (string, error) {
 		return "", err
 	}
 	abs = filepath.Clean(abs)
-	if resolved, err := filepath.EvalSymlinks(abs); err == nil {
+	if resolved, err := Resolve(abs); err == nil {
 		return filepath.Clean(resolved), nil
 	}
 	parent := filepath.Dir(abs)
-	if resolvedParent, err := filepath.EvalSymlinks(parent); err == nil {
+	if resolvedParent, err := Resolve(parent); err == nil {
 		return filepath.Join(resolvedParent, filepath.Base(abs)), nil
 	}
 	return abs, nil
