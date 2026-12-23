@@ -505,7 +505,9 @@ Scripts: to combine or filter several read-only calls (a rival's prep, a match r
 search_api for the TypeScript of the studio functions, then run_script with one async arrow function that returns only
 what the answer needs, so the large answers stay out of the conversation. Anything that changes Studio stays a normal call.
 When something fails and the user wants it reported, file a GitHub issue as described in
-https://github.com/rechedev9/cliphub/blob/main/CONTRIBUTING.md; studio_status returns the Studio
+https://github.com/rechedev9/cliphub/blob/main/CONTRIBUTING.md. Without GitHub, or for an idea or a comment,
+send_feedback sends it to the team's private inbox (Enviar comentarios in the sidebar): write what the user said, and set
+include_log only after they saw feedback_diagnostics. studio_status returns the Studio
 version, support code, studio.log path and preflight summary the report needs. studio_status data_folder is
 the folder that holds the library; only the user can move it to another disk, in Studio, Ajustes, Carpeta de datos. capture_preflight checks CS2,
 whether cs2.exe is open or CS2 updated since Studio started, Steam, HLAE (and AfxHookSource2.dll), the capture

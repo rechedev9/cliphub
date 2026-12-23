@@ -412,6 +412,7 @@ func run() error {
 		httpapi.WithLineupCatalog(lineupCatalog),
 		httpapi.WithPractice(practice.SteamGame{CS2Path: cfg.CS2Path}),
 		httpapi.WithCommunity(httpapi.OpenCommunity(cfg.DataDir, os.Getenv("ZV_COMMUNITY_URL"))),
+		httpapi.WithFeedback(httpapi.FeedbackDeps{ProfileDir: filepath.Dir(filepath.Clean(cfg.DataDir)), StudioVersion: os.Getenv("ZV_STUDIO_VERSION")}),
 		httpapi.WithVoice(voiceDeps(cfg)),
 		httpapi.WithReplayVideo(replayVideoDeps(cfg)),
 		httpapi.WithCompileVideos(compileVideosDeps(cfg)),

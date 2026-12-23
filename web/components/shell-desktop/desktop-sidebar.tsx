@@ -29,6 +29,7 @@ import { cn } from '@/lib/utils';
 import { DS_FOCUS_RING } from '@/components/ds/button';
 import { DesktopBrandMark, DesktopWordmark } from './desktop-brand';
 import { DesktopCaptureReadiness } from './desktop-capture-readiness';
+import { DesktopFeedback } from './desktop-feedback';
 
 type NavDestination = {
   id: SidebarEntryId;
@@ -125,6 +126,7 @@ export function DesktopSidebar({ collapsed, onNavigate }: DesktopSidebarProps): 
               onNavigate={onNavigate}
             />
           ))}
+          <DesktopFeedback collapsed={collapsed} />
         </div>
         <DesktopCaptureReadiness collapsed={collapsed} />
       </div>

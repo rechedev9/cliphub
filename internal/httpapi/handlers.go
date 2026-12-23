@@ -188,6 +188,7 @@ type Handlers struct {
 	lineups                    lineups.Catalog
 	practiceGame               practice.Game
 	references                 referenceCaches
+	feedback                   FeedbackDeps
 	voice                      *voiceService
 	replayVideo                *ReplayVideoDeps
 	compileVideos              *CompileVideosDeps

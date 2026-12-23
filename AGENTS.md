@@ -40,6 +40,7 @@ it. [ClipMind and the VPS](.claude/rules/clipmind.md).
 | `widepeek/` | Standalone Chrome and Firefox MV3 browser extension for CS2 on `faceit.com` (English UI, zero telemetry) |
 | `landing/` | The public site `cliphub.rechedev.cloud`, a static export |
 | `services/community` | Community API on the VPS: pro reference, rankings, pro lineups, pro matches (`pro_match_maps`) |
+| `services/feedback` | Private inbox on the VPS for Enviar comentarios. [ClipMind and the VPS](.claude/rules/clipmind.md) |
 | `services/telemetry` | Telemetry collector on the VPS. [Remote debugging](docs/remote-debug-tracing.md) |
 | `tools/hltv-harvester` | Operator Electron tool on the owner's PC that downloads HLTV demo archives |
 | `tools/chperf`, `tools/oxlint-no-comments` | A C performance probe, and the oxlint plugin behind `cliphub/no-comments` |
@@ -67,8 +68,8 @@ it. [ClipMind and the VPS](.claude/rules/clipmind.md).
   `cliphub-community prepare-hltv` scans them into analyses on the same PC; the community API on the
   VPS serves the pro match catalog that Studio reads. The harvester's `ingest` commands chain these
   steps: [tools/hltv-harvester/README.md](tools/hltv-harvester/README.md).
-- On the VPS (SSH alias `openclaw`), never in the installer: ClipMind, the community API, telemetry
-  and the landing.
+- On the VPS (SSH alias `openclaw`), never in the installer: ClipMind, the community API, the feedback
+  inbox, telemetry and the landing.
 
 ## Build and check
 
