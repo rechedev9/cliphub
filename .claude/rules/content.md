@@ -27,4 +27,4 @@ paths:
 
 - `pnpm --dir content run cli <tool> [json]` runs a tool in process; `pnpm --dir content run mcp` runs the server by hand.
 - Tests spawn a fake Studio MCP (`content/src/studio/fake-studio-server.ts`) and a temporary state file (`content/src/testing/harness.ts`). They never touch the real state or the real Studio.
-- `pnpm --dir content run typecheck`, `lint` and `test:unit`. The release workflow does not run them, so `pnpm run check` is the only gate for this package.
+- `pnpm --dir content run typecheck`, `lint` and `test:unit`. The release workflow does not run them; `pnpm run check` and CI do.
