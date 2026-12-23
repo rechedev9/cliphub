@@ -80,7 +80,9 @@ Rules that follow from it:
   bound that the program and decoded-AAC parser keeps (`silentPeakDBTP`).
   Only `parseVoiceLoudnessMeasurement` drops the bound.
   `TestFullDemoVoicePrepAcceptsAnUngatedTeamTrackWithAnAudibleClick` and
-  `TestFullDemoVoiceLoudnessWithoutGatedLoudnessIsSilent` pin it.
+  `TestFullDemoVoiceLoudnessWithoutGatedLoudnessIsSilent` pin it. A voice track
+  so quiet that loudnorm cannot reach the target (`target_offset` `inf`; a pro
+  demo of 2026-12-23 measured -66.75 LUFS) is silent too.
 
 ### How to diagnose a user's render failure
 
@@ -142,6 +144,22 @@ coverage error.
   shortfall up to the tolerance becomes the exact pad, kept in
   `bumper_pads` of the render evidence; a larger one fails at once with
   `full_demo_asset_invalid` and names the clip to re-export.
+
+### Incident: rounds lost their first frames when HLAE started recording (Studio 5.46.0, 2026-12-23)
+
+On CS2 1.42.0.2 a two-round Full Demo failed with `full_demo_capture_incomplete`
+in 8 of 10 captures, 3 or 4 frames short, with HLAE 2.193.2 and 2.194.0 and with
+the recorder of 5.46.0. The clips kept the same offset from their first frames on: the loss was
+at the start of the take. Before `mirv_streams record start` CS2 runs on the wall
+clock, so the slow frame that opens the take advances the demo 4 or 5 ticks. A
+traced failure asked for tick 10594, started at 10596 and drew its next frame at
+10600.
+
+- The schedule sets `host_framerate` to the capture rate half a second before each
+  window and frees it with the record end (`internal/recording/capture_cadence.go`,
+  `TestCaptureHoldsTheFrameRateFromBeforeEachRecordStart`), so a slow frame costs
+  time and not demo ticks. Windows closer than that share one lock. The tolerance
+  above stays at 2.
 
 ## Full Demo overlay format (`internal/demooverlay`, `recapplan.Options`)
 
@@ -338,6 +356,9 @@ what users run.
 - CS2 1.42.0.1 (2026-11-24): Studio 5.31.0 pins official 2.193.2
   (AfxHookSource2 0.42.2); a one-play Short capture of a Vertigo Valve demo
   with it recorded the game picture (2026-11-24).
+- CS2 1.42.0.2 (2026-12-23): Studio 5.47.0 pins official 2.194.0
+  (AfxHookSource2 0.43.0); a seven-play Short capture of a Dust2 pro demo with
+  it recorded the game picture and every play.
 
 ### Incident: frozen picture certified as a good capture (HLAE 2.192.7, 2026-10-09)
 

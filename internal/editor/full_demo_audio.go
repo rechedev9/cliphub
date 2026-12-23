@@ -88,7 +88,7 @@ func parseVoiceLoudnessMeasurement(output string) (LoudnessMeasurement, error) {
 	if err != nil {
 		return LoudnessMeasurement{}, err
 	}
-	if raw["input_i"] == "-inf" {
+	if raw["input_i"] == "-inf" || raw["target_offset"] == "inf" {
 		return LoudnessMeasurement{Status: "silent"}, nil
 	}
 	return finiteLoudnessMeasurement(raw)

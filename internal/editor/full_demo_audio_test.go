@@ -53,6 +53,7 @@ func TestFullDemoVoiceLoudnessWithoutGatedLoudnessIsSilent(t *testing.T) {
 		{"finite", `{"input_i":"-21.50","input_tp":"-5.0","input_lra":"2.1","input_thresh":"-33","target_offset":"0.03"}`, "measured", false},
 		{"ungated with an audible click", ungated, "silent", false},
 		{"ungated with a loud peak", `{"input_i":"-inf","input_tp":"-3"}`, "silent", false},
+		{"too quiet for the normalizer to reach the target", `{"input_i":"-66.75","input_tp":"-49.76","input_lra":"0.00","input_thresh":"-76.75","output_i":"-inf","target_offset":"inf"}`, "silent", false},
 		{"NaN", `{"input_i":"NaN","input_tp":"-3"}`, "", true},
 		{"no measurement", "decoder error", "", true},
 	} {

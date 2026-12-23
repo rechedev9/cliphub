@@ -195,6 +195,7 @@
         if (fullDemoAllowTailTrim && activeSegment === window.segmentId && Number.isInteger(endTick) && endTick < tick && endTick > window.liveEndTick && endTick > window.recordStart) {
             mirv.message(`[zackvideo] record-end-${window.segmentId}: certified tail trim\n`);
             mirv.exec("mirv_streams record end");
+            mirv.exec("host_framerate 0");
             fired[`record-end-${window.segmentId}`] = true;
             activeSegment = null;
             fullDemoEnd(window, endTick, reason);
