@@ -102,10 +102,10 @@ Repository layout:
 go vet ./...
 go test ./... -count=1 -timeout 30m
 go run ./cmd/zv check
-pnpm run check                                        # every package's typecheck, lint and test:unit, then zv check
+pnpm run check                                        # fast checks, 30 seconds at most
 ```
 
-`make check` runs `pnpm run check`; `make test` runs the Go tests and `zv check`; `make build` builds the binaries. A few Full Demo editor tests depend on the FFmpeg version, and Studio ships FFmpeg 8.1.2. There is no CI on pushes or pull requests; the release workflow runs the checks before it publishes, so run the checks for what you touched before you push. [AGENTS.md](AGENTS.md) describes how to verify a change by hand in the real app.
+`make check` runs `pnpm run check`; `make test` runs the Go tests and `zv check`; `make build` builds the binaries. A few Full Demo editor tests depend on the FFmpeg version, and Studio ships FFmpeg 8.1.2. `pnpm run check` ends within 30 seconds; CI runs the slow checks on each pull request, and the release workflow runs its checks before it publishes. [AGENTS.md](AGENTS.md) describes how to verify a change by hand in the real app.
 
 ## Releases
 

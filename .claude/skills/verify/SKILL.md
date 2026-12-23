@@ -11,10 +11,10 @@ This step answers whether the change works and follows the repository rules. Fin
 
 1. Stage only the intended changes. Leave unrelated edits and `scratch.txt` alone. Save the tree ID from `git write-tree`, inspect `git diff --cached` and run `git diff --cached --check`.
 2. Apply the relevant [golden rules](../../../AGENTS.md#golden-rules) for the touched paths, including MCP parity, store contracts, size limits, secrets and changes to rules or incident docs.
-3. Run only the applicable checks below. Reuse passing results for unchanged inputs. Check that unstaged edits do not mask failures in the staged version.
+3. Run `pnpm run check`. It ends within 30 seconds; do not run slow checks locally, CI runs them on the PR. Check that unstaged edits do not mask failures in the staged version.
 
-- Go changes require `go vet ./...` and tests for the touched packages. Run `go test ./cmd/zv -run 'TestGoFileLength|TestNoComments|TestCommentBaselinesOnlyShrink' -count=1` for Go source changes. Include `TestNoDeadCode` when functions or their callers change.
-- For each affected pnpm package, run its available `typecheck`, `lint` and `test:unit` scripts. Keep static imports together at the top, avoid re-exports and use typed options beyond two parameters. Outside test mocks, reject `any`, assertions except `as const`, non-null assertions, TypeScript suppressions and lint disables.
+- If it lists a test of your change as `NOT CHECKED`, say so in the report.
+- Keep static imports together at the top, avoid re-exports and use typed options beyond two parameters. Outside test mocks, reject `any`, assertions except `as const`, non-null assertions, TypeScript suppressions and lint disables.
 - Follow the no-comments rule and lower affected baselines. Changed tests should catch a named regression instead of pinning text or counts.
 - For visible changes, verify Spanish copy with accents and no em or en dashes, and check [translation placeholders](../../../web/locales/README.md) in the changed copy.
 - For documentation alone, check changed links and commands.
