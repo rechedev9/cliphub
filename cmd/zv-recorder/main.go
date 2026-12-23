@@ -1300,7 +1300,7 @@ var (
 	armedMarker          = regexp.MustCompile(`^\[zackvideo\] armed at tick (\d+)$`)
 	seekMarker           = regexp.MustCompile(`^\[zackvideo\] seek \d+ -> (\d+) attempt \d+ \(at (\d+)\)$`)
 	seekLandedMarker     = regexp.MustCompile(`^\[zackvideo\] seek-landed -> (\d+) \(at (\d+)\)$`)
-	recordMarker         = regexp.MustCompile(`^\[zackvideo\] record-(start|end)-(.+): mirv_streams record (start|end)$`)
+	recordMarker         = regexp.MustCompile(`^\[zackvideo\] record-(start|end)-(.+): mirv_streams record (start|end)(?: \| .+)?$`)
 	captureFailedPattern = regexp.MustCompile(`(?m)\[zackvideo\] capture_failed:\s*(.*?)\s*(?:\\n|$)`)
 )
 
