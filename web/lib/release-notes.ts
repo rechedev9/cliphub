@@ -10,6 +10,15 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    version: '5.49.0',
+    items: [
+      {
+        title: 'Demos de hasta 2 GB',
+        detail: 'Las partidas largas que superaban los 700 MB ya se pueden cargar. Si una demo pasa del máximo, el aviso te dice cuánto pesa.',
+      },
+    ],
+  },
+  {
     version: '5.48.0',
     items: [
       {
