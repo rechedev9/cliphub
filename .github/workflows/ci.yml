@@ -2,12 +2,14 @@ name: CI
 
 on:
   pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number }}
+  group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -41,9 +43,9 @@ jobs:
           NEXT_PUBLIC_CLIPHUB_EDITION: web
       - run: node mcp-apps/scripts/build.mjs --check
 
-  windows:
+  desktop:
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
     defaults:
       run:
         shell: pwsh
@@ -80,6 +82,66 @@ jobs:
       - run: pnpm --dir desktop run typecheck
       - run: pnpm --dir desktop run lint
       - run: pnpm --dir desktop run test:unit
-      - run: go vet ./...
-      - run: go test ./... -count=1 -timeout 30m
-      - run: go run ./cmd/zv check
+
+  go:
+    name: go (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: editor 1, package: ./internal/editor, shard: 0 }
+          - { name: editor 2, package: ./internal/editor, shard: 1 }
+          - { name: zv 1, package: ./cmd/zv, shard: 0 }
+          - { name: zv 2, package: ./cmd/zv, shard: 1 }
+          - { name: the rest, package: rest, shard: 0 }
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - name: Install Studio's FFmpeg
+        run: |
+          $script = @'
+            import { appendFileSync } from 'node:fs';
+            import { EOL } from 'node:os';
+            import { dirname, join } from 'node:path';
+            import { provisionRuntimeTools } from './desktop/src/runtime-tools.ts';
+            const env = await provisionRuntimeTools({ toolsDir: join(process.env.RUNNER_TEMP, 'studio-tools'), logLine: (s) => process.stdout.write(s) });
+            if (!env.ZV_FFMPEG_PATH || !env.ZV_FFPROBE_PATH) throw new Error('Studio FFmpeg was not installed');
+            appendFileSync(process.env.GITHUB_PATH, dirname(env.ZV_FFMPEG_PATH) + EOL);
+          '@
+          node --input-type=module -e $script
+      - run: pnpm install --frozen-lockfile
+      - name: Go tests of one half of a slow package
+        if: matrix.package != 'rest'
+        run: |
+          $names = @(go test ${{ matrix.package }} -list . | Select-String -CaseSensitive '^(Test|Fuzz|Example)' | ForEach-Object Line)
+          if ($LASTEXITCODE -ne 0 -or $names.Count -eq 0) { throw 'go test -list found no tests' }
+          $half = @(for ($i = ${{ matrix.shard }}; $i -lt $names.Count; $i += 2) { $names[$i] })
+          go test ${{ matrix.package }} -run "^($($half -join '|'))`$" -count=1 -timeout 30m
+      - name: Go vet, zv check and the other packages
+        if: matrix.package == 'rest'
+        run: |
+          go vet ./...
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go run ./cmd/zv check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $rest = @(go list ./... | Where-Object { $_ -notmatch '/(internal/editor|cmd/zv)$' })
+          go test $rest -count=1 -timeout 30m

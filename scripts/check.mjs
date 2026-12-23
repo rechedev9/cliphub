@@ -122,7 +122,8 @@ function run(step) {
     child.on("close", (code) => {
       running.delete(child);
       if (expired) {
-        if (output.includes("FAIL") || output.includes("not ok")) failed.push({ name: `${step.name} (cut at the limit)`, output });
+        const tail = output.trimEnd().split("\n").slice(-20).join("\n");
+        if (tail) console.log(`\n--- ${step.name} (cut at the limit)\n${tail}`);
         return resolve(false);
       }
       pending.delete(step.name);

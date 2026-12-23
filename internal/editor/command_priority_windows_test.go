@@ -89,6 +89,7 @@ func TestFullDemoItemPoolsStartTheirProcessesInTheirPriorityClass(t *testing.T) 
 		t.Skip("encodes real media with FFmpeg; runs without -short")
 	}
 	ffmpeg := fullDemoTestFFmpeg(t)
+	runAtNormalPriority(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	dir := t.TempDir()
@@ -120,6 +121,23 @@ func TestFullDemoItemPoolsStartTheirProcessesInTheirPriorityClass(t *testing.T) 
 			}
 		})
 	}
+}
+
+func runAtNormalPriority(t *testing.T) {
+	t.Helper()
+	self := windows.CurrentProcess()
+	before, err := windows.GetPriorityClass(self)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := windows.SetPriorityClass(self, windows.NORMAL_PRIORITY_CLASS); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := windows.SetPriorityClass(self, before); err != nil {
+			t.Error(err)
+		}
+	})
 }
 
 func observeItemPoolPriorityClasses(t *testing.T, run func() error) map[uint32]int {

@@ -29,7 +29,8 @@ This file holds the bar a branch clears and the release steps. The checklist tha
 
 ## The hosted workflows
 
-`.github/workflows/ci.yml` checks every pull request. The repository is public, so it runs only on
+`.github/workflows/ci.yml` checks every pull request, and `main` after each merge so that pull
+requests find a warm cache. The repository is public, so it runs only on
 GitHub-hosted standard runners, which are free, with a read-only token and no secrets.
 
 `.github/workflows/desktop-release.yml` builds and publishes. It splits checks across `checks-web` (`ubuntu-latest`: web, ClipMind build, landing export, MCP Apps and capturelab) and `checks-windows` (Go with `-short` and `desktop`), builds the installer in `windows-installer`, and publishes in `publish` (`ubuntu-latest`) only when every job passes.
