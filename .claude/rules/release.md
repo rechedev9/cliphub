@@ -22,11 +22,12 @@ This file holds the bar a branch clears and the release steps. The checklist tha
 
 ## Steps
 
-1. Bump the version in `desktop/package.json` and in `landing/lib/site.ts` (`DOWNLOAD_URL`, `RELEASE_VERSION`, `INSTALLER_SIZE`). `desktop/scripts/landing-version.test.mjs` fails when the two disagree. `INSTALLER_SIZE` is in MiB; take it from the last installer built, a small drift is fine.
-2. Commit `chore(release): prepare Studio X.Y.Z` on `main` and push it. The push starts `ci.yml`.
-3. Start the rehearsal at once, so that both run at the same time: `gh workflow run desktop-release.yml --ref main`. Check that its `headSha` is the commit of step 2 or a later one that you also want to ship.
-4. When both have passed on that commit, push an annotated tag `vX.Y.Z` ("SocialPro Studio X.Y.Z") that points to it. The workflow publishes the rehearsed installer as the `latest` GitHub Release, which the in-app updater reads. If either run is missing or failed, it stops without publishing: get it green on that commit and re-run the job. A fix that needs a new commit goes to `main`, and then both runs repeat there before the tag.
-5. Once the release is published, deploy ClipMind and the landing from the same commit: [ClipMind and the VPS](clipmind.md). Until then web users run older code than Studio, and the sync contract can refuse Studio.
+1. Add the notes of the new version to `web/lib/release-notes.ts`, in user language, with their translations in `web/locales/release-notes.json`; Studio shows them once after the update, and `desktop/scripts/release-notes-version.test.mjs` fails without them.
+2. Bump the version in `desktop/package.json` and in `landing/lib/site.ts` (`DOWNLOAD_URL`, `RELEASE_VERSION`, `INSTALLER_SIZE`). `desktop/scripts/landing-version.test.mjs` fails when the two disagree. `INSTALLER_SIZE` is in MiB; take it from the last installer built, a small drift is fine.
+3. Commit `chore(release): prepare Studio X.Y.Z` on `main` and push it. The push starts `ci.yml`.
+4. Start the rehearsal at once, so that both run at the same time: `gh workflow run desktop-release.yml --ref main`. Check that its `headSha` is the commit of step 3 or a later one that you also want to ship.
+5. When both have passed on that commit, push an annotated tag `vX.Y.Z` ("SocialPro Studio X.Y.Z") that points to it. The workflow publishes the rehearsed installer as the `latest` GitHub Release, which the in-app updater reads. If either run is missing or failed, it stops without publishing: get it green on that commit and re-run the job. A fix that needs a new commit goes to `main`, and then both runs repeat there before the tag.
+6. Once the release is published, deploy ClipMind and the landing from the same commit: [ClipMind and the VPS](clipmind.md). Until then web users run older code than Studio, and the sync contract can refuse Studio.
 
 ## The hosted workflows
 
