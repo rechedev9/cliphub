@@ -16,6 +16,7 @@ import { FLOW_PRODUCE_CTA } from '@/lib/produce/copy';
 import { oneRowPerDemo } from '@/lib/produce/demo-rows';
 import { demoSearchText, libraryOnlyRows, linkedLibraryRows, matchesDemoQuery, type LibraryDemoRow } from '@/lib/produce/library-rows';
 import { draftsByRow, tilesThatFit, tileWindow } from '@/lib/produce/match-tiles';
+import { foldSeriesRows } from '@/lib/produce/series-tiles';
 import { useDeleteMatchMutation, useMatches } from '@/lib/studio-query/use-demos';
 import { useRecentDrafts } from '@/lib/studio-query/use-drafts';
 import { useStreamJobs } from '@/lib/studio-query/use-streams';
@@ -29,6 +30,7 @@ import { CreationLayout } from '@/components/ds/creation-layout';
 import { Input } from '@/components/ds/input';
 import { AddMatchDialog, IMPORT_PANEL, ImportWays, SourceHelp, type ImportPanel } from '@/components/produce/add-match';
 import { LibraryTile, MatchTile } from '@/components/produce/match-tile';
+import { SeriesTile } from '@/components/produce/series-tile';
 import { LoadErrorPanel, OfflineBanner } from '@/components/produce/workspace-status';
 import { WorkspaceStepper } from '@/components/produce/workspace-stepper';
 
@@ -181,24 +183,33 @@ export function MatchPicker({
     return draftsByRow(rows, own);
   }, [rows, drafts, format]);
 
-  const total = rows.length + libraryRows.length;
+  const entries = useMemo(() => foldSeriesRows(rows), [rows]);
+  const total = entries.length + libraryRows.length;
   const loadError = matchesQuery.error ?? videosQuery.error ?? libraryQuery.error ?? null;
   const offline = loadError ? isDemoServiceUnavailable(loadError) : false;
   const view = contentView({ shown: total > 0, loaded: model !== null && library !== null, failed: loadError !== null });
   const empty = view === 'empty';
   const { overflow } = tileWindow({ total, slots, expanded });
 
-  const sorted = [...rows].sort((a, b) => Number(rowDrafts.has(b.jobIds[0] ?? '')) - Number(rowDrafts.has(a.jobIds[0] ?? '')));
+  const drafted = (entry: (typeof entries)[number]) => Number(entry.rows.some((row) => rowDrafts.has(row.jobIds[0] ?? '')));
+  const sorted = [...entries].sort((a, b) => drafted(b) - drafted(a));
   const items = [
-    ...sorted.map((row) => ({ key: row.match.id, row, library: linked.get(row.match.id), libraryOnly: null })),
-    ...libraryRows.map((entry) => ({ key: entry.demo.id, row: null, library: entry, libraryOnly: entry })),
+    ...sorted.map(({ seriesId, rows: group }) => ({
+      key: seriesId ?? group[0].match.id,
+      seriesId,
+      group,
+      row: group[0],
+      library: linked.get(group[0].match.id),
+      libraryOnly: null,
+    })),
+    ...libraryRows.map((entry) => ({ key: entry.demo.id, seriesId: null, group: null, row: null, library: entry, libraryOnly: entry })),
   ];
   const searching = overflow && query.trim() !== '';
   const found = searching
     ? items.filter((item) =>
         matchesDemoQuery(
           demoSearchText({
-            map: item.row?.match.map ?? item.libraryOnly?.match.map ?? '',
+            map: item.group?.map((row) => row.match.map).join(' ') ?? item.libraryOnly?.match.map ?? '',
             player: item.row?.match.player,
             title: item.library?.demo.title,
             library: item.library?.match,
@@ -208,6 +219,34 @@ export function MatchPicker({
       )
     : items;
   const visible = searching ? found : found.slice(0, tileWindow({ total, slots, expanded }).shown);
+
+  const renderTile = (item: (typeof items)[number]): ReactNode => {
+    if (item.row === null) {
+      return <LibraryTile key={item.key} row={item.libraryOnly} format={format} onTitleSaved={onTitleSaved} />;
+    }
+    if (item.seriesId !== null) {
+      return (
+        <SeriesTile
+          key={item.key}
+          seriesId={item.seriesId}
+          rows={item.group}
+          format={format}
+          onDelete={() => deleteJobs(item.group.flatMap((row) => row.jobIds), deleteMatch, refreshAll)}
+        />
+      );
+    }
+    return (
+      <MatchTile
+        key={item.key}
+        row={item.row}
+        format={format}
+        library={item.library}
+        drafts={rowDrafts.get(item.row.jobIds[0] ?? '') ?? []}
+        onTitleSaved={onTitleSaved}
+        onDelete={() => deleteJobs(item.row.jobIds, deleteMatch, refreshAll)}
+      />
+    );
+  };
 
   let title = '¿Qué partida?';
   let help = 'Pulsa una partida o suelta aquí una demo.';
@@ -248,21 +287,7 @@ export function MatchPicker({
   } else {
     body = (
       <ul className={GRID_CLASS}>
-        {visible.map((item) =>
-          item.row === null ? (
-            <LibraryTile key={item.key} row={item.libraryOnly} format={format} onTitleSaved={onTitleSaved} />
-          ) : (
-            <MatchTile
-              key={item.key}
-              row={item.row}
-              format={format}
-              library={item.library}
-              drafts={rowDrafts.get(item.row.jobIds[0] ?? '') ?? []}
-              onTitleSaved={onTitleSaved}
-              onDelete={() => deleteJobs(item.row.jobIds, deleteMatch, refreshAll)}
-            />
-          ),
-        )}
+        {visible.map((item) => renderTile(item))}
         <li className="h-48">
           <button
             type="button"

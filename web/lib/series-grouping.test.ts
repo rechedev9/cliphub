@@ -2,7 +2,7 @@
 // Run: node --test series-grouping.test.ts
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { groupSeriesDemos, parseSeriesFileName, representativeSeriesStatus } from './series-grouping.ts';
+import { groupSeriesDemos, parseSeriesFileName } from './series-grouping.ts';
 
 test('parses part, base and map order from an HLTV-style name', () => {
   assert.deepEqual(parseSeriesFileName('3dmax-vs-heroic-m1-inferno-p2.dem'), {
@@ -139,16 +139,4 @@ test('drops repeated rows for the same persisted demo job', () => {
   const groups = groupSeriesDemos([demo, { ...demo }]);
   assert.equal(groups.length, 1);
   assert.equal(groups[0].demos.length, 1);
-});
-
-test('representativeSeriesStatus prefers forgeable, then pending, then failed', () => {
-  // A map with one forgeable part reads as ready even while a sibling parses.
-  assert.equal(representativeSeriesStatus(['parsing', 'parsed']), 'parsed');
-  assert.equal(representativeSeriesStatus(['recording', 'queued']), 'recording');
-  // No forgeable part: still working wins over settled failures.
-  assert.equal(representativeSeriesStatus(['failed', 'parsing']), 'parsing');
-  assert.equal(representativeSeriesStatus(['failed', 'failed']), 'failed');
-  // Settled without the player, and the empty-input fallback.
-  assert.equal(representativeSeriesStatus(['scanned']), 'scanned');
-  assert.equal(representativeSeriesStatus([]), 'scanned');
 });

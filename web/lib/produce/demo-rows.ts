@@ -35,8 +35,10 @@ export function oneRowPerDemo(rows: readonly HubMatch[]): DemoRowGroup[] {
   }
   return Array.from(groups.values(), (group) => {
     const shown = group.find((row) => row.stage === HUB_ROW_STAGE.ready) ?? group[0];
+    const seriesId = group.find((row) => row.match.seriesId !== undefined)?.match.seriesId;
     return {
       ...shown,
+      match: seriesId === undefined ? shown.match : { ...shown.match, seriesId },
       shorts: group.flatMap((row) => row.shorts).sort(byNewest),
       fulls: group.flatMap((row) => row.fulls).sort(byNewest),
       jobIds: group.map((row) => row.match.id),
