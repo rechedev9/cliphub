@@ -45,8 +45,10 @@ overrides:
   "@xmldom/xmldom": 0.8.15
   # GHSA-2883-xcg3-v3hh (js-yaml): electron-builder config parsing.
   "js-yaml@4": 4.3.2
-  # Dependabot 152 (minimatch globparts DoS, >= 7 < 11.0.1): electron-builder's file matching.
-  "minimatch@>=7.0.0 <11.0.1": 11.0.3
+  # Dependabot minimatch DoS and escape advisories (>= 7 < 11.0.10, GHSA-3924-r96c-gp9w): electron-builder's file matching.
+  "minimatch@>=7.0.0 <11.0.10": 11.0.10
+  # GHSA-rfgr-cjwv-66j6 (semver range ReDoS): app-builder-lib pins ~7.7.3.
+  "semver@>=7.0.0 <7.8.6": 7.8.6
   # CVE-2026-69153 / GHSA-fxqj-rqcc-2cmp: 8.5.19 is below the patched 8.5.23.
   postcss: 8.5.23
   # Dependabot high (source-map-js < 1.2.2, sharp < 0.35.5): transitive through Next.
