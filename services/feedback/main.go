@@ -41,7 +41,7 @@ func run(args []string) error {
 		}
 		reader, err := parseReaderKey(os.Getenv("CLIPHUB_FEEDBACK_READER_SHA256"))
 		if err != nil {
-			return err
+			log.Printf("feedback stage=reader class=disabled error=%v", err)
 		}
 		return serve(ctx, newAPI(s, reader), address)
 	case "inbox":

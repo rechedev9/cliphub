@@ -131,17 +131,20 @@ func TestFeedbackReaderListsAndMarksDone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	list := func() []entry {
+	list := func(path string) readerPageBody {
 		t.Helper()
-		rec := asReader(h, testReaderKey, http.MethodGet, "/v1/feedback/inbox")
-		var out []entry
+		rec := asReader(h, testReaderKey, http.MethodGet, path)
+		var out readerPageBody
 		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || rec.Code != http.StatusOK {
 			t.Fatalf("list = %d %s (%v)", rec.Code, rec.Body, err)
 		}
 		return out
 	}
-	if got := list(); len(got) != 1 || got[0].Reference != referenceOf(id) || got[0].Log != "exit status 1" {
+	if got := list("/v1/feedback/inbox").Messages; len(got) != 1 || got[0].Reference != referenceOf(id) || !got[0].HasLog || got[0].Log != "" {
 		t.Fatalf("list = %+v", got)
+	}
+	if got := list("/v1/feedback/inbox/" + referenceOf(id)).Messages; len(got) != 1 || got[0].Log != "exit status 1" {
+		t.Fatalf("message = %+v", got)
 	}
 	if rec := asReader(h, testReaderKey, http.MethodPost, "/v1/feedback/inbox/00000000/done"); rec.Code != http.StatusNotFound {
 		t.Errorf("unknown reference = %d", rec.Code)
@@ -149,7 +152,7 @@ func TestFeedbackReaderListsAndMarksDone(t *testing.T) {
 	if rec := asReader(h, testReaderKey, http.MethodPost, "/v1/feedback/inbox/"+referenceOf(id)+"/done"); rec.Code != http.StatusOK {
 		t.Fatalf("done = %d %s", rec.Code, rec.Body)
 	}
-	if got := list(); len(got) != 0 {
+	if got := list("/v1/feedback/inbox").Messages; len(got) != 0 {
 		t.Errorf("a done message is still listed: %+v", got)
 	}
 	if rec := asReader(h, testReaderKey, http.MethodDelete, "/v1/feedback/inbox/"+referenceOf(id)); rec.Code == http.StatusOK {
@@ -157,6 +160,23 @@ func TestFeedbackReaderListsAndMarksDone(t *testing.T) {
 	}
 	if !strings.Contains(inbox(t, a, "-all"), "falla") {
 		t.Error("marking as done lost the message")
+	}
+}
+
+func TestFeedbackReaderPagesABacklogOldestFirst(t *testing.T) {
+	a, h := newTestAPI(t)
+	start := time.Now().Add(-time.Hour)
+	for i := range readerPage + 5 {
+		if _, err := a.store.add(t.Context(), feedback.Submission{Kind: feedback.KindBug, Message: fmt.Sprint(i)}, start.Add(time.Duration(i)*time.Second)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var got readerPageBody
+	if err := json.Unmarshal(asReader(h, testReaderKey, http.MethodGet, "/v1/feedback/inbox").Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Total != readerPage+5 || len(got.Messages) != readerPage || got.Messages[0].Message != "0" {
+		t.Errorf("total %d, %d messages, first %+v", got.Total, len(got.Messages), got.Messages[0])
 	}
 }
 
