@@ -87,7 +87,7 @@ func simulatePasada(t *testing.T, plan RecordingPlan, scenario map[string]any) (
 func TestExternalPasadaMovesTheCameraBetweenTicks(t *testing.T) {
 	plan := pasadaPlan(t, cinematic.PasadaExternal)
 	views, _ := simulatePasada(t, plan, map[string]any{"observer_mode": 3, "expect": map[string]any{
-		"outcome": "verified", "recorded_segments": []string{"cinematic-r05-external"}, "must_exec": []string{"spec_mode 3", "cl_drawhud 0", "mirv_streams record fps 120"}, "must_not_exec": []string{"spec_mode 2"},
+		"outcome": "verified", "recorded_segments": []string{"cinematic-r05-external"}, "must_exec": []string{"spec_mode 3", "cl_draw_only_deathnotices 1", "cl_drawhud_force_deathnotices -1", "mirv_streams record fps 120"}, "must_not_exec": []string{"spec_mode 2", "cl_drawhud 0"},
 	}})
 	if len(views) < 390 {
 		t.Fatalf("%d views recorded, want two per tick", len(views))
