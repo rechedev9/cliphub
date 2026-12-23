@@ -25,7 +25,7 @@ import {
   type SeriesBoardDemo,
 } from '@/lib/produce/series-board';
 import { creatingHref } from '@/lib/produce/creating';
-import { planSeriesFullDemo } from '@/lib/produce/series-full';
+import { planSeriesFullDemo, seriesFullDemoRounds } from '@/lib/produce/series-full';
 import { planSeriesShort, type SeriesShortPlan } from '@/lib/produce/series-short';
 import { formatClock } from '@/lib/produce/short-selection';
 import { STUDIO_POLL_INTERVALS } from '@/lib/studio-query/activity';
@@ -108,8 +108,22 @@ function createLabel(format: ProduceFormat, count: number, rendering: boolean): 
   return rendering ? 'Creando…' : 'Nada que crear';
 }
 
-function detailOf({ demo, format, plan, failed }: { demo: SeriesBoardDemo; format: ProduceFormat; plan: SeriesShortPlan | undefined; failed: boolean }): string {
+function detailOf({
+  demo,
+  format,
+  plan,
+  failed,
+  chosenRounds,
+}: {
+  demo: SeriesBoardDemo;
+  format: ProduceFormat;
+  plan: SeriesShortPlan | undefined;
+  failed: boolean;
+  chosenRounds: number | null;
+}): string {
   if (format !== PRODUCE_FORMAT.short) {
+    if (chosenRounds === 1) return '1 ronda elegida';
+    if (chosenRounds !== null) return `${chosenRounds} rondas elegidas`;
     return demo.match ? `Partida entera · ${demo.match.rounds} rondas` : 'Partida entera';
   }
   if (failed) return 'No se pudieron leer las jugadas.';
@@ -166,6 +180,16 @@ function SeriesReady({ id, format, demos: listed }: { id: string; format: Produc
       return plan ? [[demo.jobId, plan] as const] : [];
     }),
   );
+
+  const fullRounds = useQueries({
+    queries: ready.map((demo) => ({
+      queryKey: ['produce', 'series-full-rounds', demo.jobId],
+      queryFn: () => seriesFullDemoRounds(demo.jobId),
+      enabled: !short,
+      staleTime: 0,
+    })),
+  });
+  const roundsOf = new Map(ready.map((demo, index) => [demo.jobId, fullRounds[index]?.data ?? null] as const));
 
   const pending = ready.filter((demo) => {
     const reel = reels.get(demo.jobId);
@@ -327,7 +351,7 @@ function SeriesReady({ id, format, demos: listed }: { id: string; format: Produc
               player={matchOf.get(demo.jobId)?.player}
               reel={reels.get(demo.jobId)}
               reelHref={reelHref(reels.get(demo.jobId))}
-              detail={detailOf({ demo, format, plan: planOf.get(demo.jobId), failed: failedPlans.has(demo.jobId) })}
+              detail={detailOf({ demo, format, plan: planOf.get(demo.jobId), failed: failedPlans.has(demo.jobId), chosenRounds: roundsOf.get(demo.jobId) ?? null })}
               onRetry={failedPlans.get(demo.jobId) ?? null}
               problem={problems.get(demo.jobId) ?? planOf.get(demo.jobId)?.problem ?? null}
               editHref={produceHref(demo.jobId, format, id)}

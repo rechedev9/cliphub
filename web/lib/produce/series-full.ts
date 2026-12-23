@@ -10,6 +10,12 @@ import { fullDemoDraftKey, initialFullDemoOptions } from '@/lib/produce/full-dem
 import { FULL_DEMO_MISSING_FILES, hasMissingFullDemoFiles } from '@/lib/produce/full-demo-requirements';
 import type { CreateVideoRequest } from '@/lib/produce/series-short';
 
+export async function seriesFullDemoRounds(jobId: string): Promise<number | null> {
+  const loaded = await loadFullDemoPlan(jobId);
+  const start = await initialFullDemoOptions({ loaded, editing: false, focus: null, draftKey: fullDemoDraftKey(jobId) });
+  return start?.drafted.rounds?.length ?? null;
+}
+
 export async function planSeriesFullDemo(jobId: string): Promise<{ request: CreateVideoRequest | null; problem: string | null }> {
   const loaded = await loadFullDemoPlan(jobId);
   const start = await initialFullDemoOptions({ loaded, editing: false, focus: null, draftKey: fullDemoDraftKey(jobId) });
