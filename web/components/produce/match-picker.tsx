@@ -281,7 +281,7 @@ export function MatchPicker({
     body = (
       <div className="flex flex-col gap-4">
         <ImportWays extracting={intake.extracting} onFiles={intake.accept} onPanel={setPanel} />
-        <SourceHelp />
+        <SourceHelp extracting={intake.extracting} onFiles={intake.accept} onPanel={setPanel} />
       </div>
     );
   } else {
