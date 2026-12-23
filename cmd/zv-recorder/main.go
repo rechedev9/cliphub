@@ -299,15 +299,21 @@ func run() (retErr error) {
 	// for the run and put the originals back afterwards. validateExecutables
 	// already guaranteed cs2.exe is not running, so the file is safe to edit.
 	var settingsJournal *recording.SettingsJournal
-	if plan.FullDemo != nil {
-		configRoot, err := os.UserConfigDir()
-		if err != nil {
-			return fmt.Errorf("locate capture settings recovery directory: %w", err)
-		}
-		settingsJournal, err = recording.BeginSettingsJournal(filepath.Join(configRoot, "cliphub-studio", "capture-settings", "journal.json"), cs2SettingsDirectories(absCS2Exe), recording.SettingsOwnerAlive)
+	settingsDirectories := recording.CS2SettingsDirectories(absCS2Exe)
+	if plan.FullDemo != nil || len(settingsDirectories) > 0 {
+		journalPath, err := recording.SettingsJournalPath()
 		if err != nil {
 			return err
 		}
+		settingsJournal, err = recording.BeginSettingsJournal(journalPath, settingsDirectories, recording.SettingsOwnerAlive)
+		if err != nil {
+			if plan.FullDemo != nil {
+				return err
+			}
+			log.Printf("windowed capture: recording without patching the CS2 settings: %v", err)
+		}
+	}
+	if settingsJournal != nil {
 		defer func() {
 			if restoreErr := settingsJournal.Restore(); restoreErr != nil {
 				retErr = errors.Join(retErr, restoreErr)
@@ -316,13 +322,13 @@ func run() (retErr error) {
 			}
 		}()
 		if err := forceWindowedJournalConfigs(settingsJournal); err != nil {
-			result.Error = err.Error()
-			_ = writeResult(plan.OutputDir, result)
-			return err
+			if plan.FullDemo != nil {
+				result.Error = err.Error()
+				_ = writeResult(plan.OutputDir, result)
+				return err
+			}
+			log.Printf("windowed capture: %v", err)
 		}
-	} else {
-		restoreVideoConfig := forceWindowedVideoConfig(absCS2Exe)
-		defer restoreVideoConfig()
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), *timeout)
@@ -868,42 +874,7 @@ var windowedVideoSettings = []string{
 	"setting.nowindowborder",
 }
 
-// forceWindowedVideoConfig patches every Steam cs2_video.txt so the capture
-// runs in a real window, returning a restore func that puts the original
-// bytes back after the run (a hard-killed recorder leaves the settings
-// windowed, which the next capture re-patches harmlessly). Failures only log:
-// a missing config means CS2 already follows the launch flags.
-func forceWindowedVideoConfig(cs2Exe string) func() {
-	originals := map[string][]byte{}
-	for _, path := range cs2VideoConfigPaths(cs2Exe) {
-		// #nosec G304 -- paths are discovered under the local Steam install.
-		b, err := os.ReadFile(path)
-		if err != nil {
-			log.Printf("windowed capture: read %s: %v", path, err)
-			continue
-		}
-		patched, changed := patchWindowedVideoSettings(string(b))
-		if !changed {
-			continue
-		}
-		// #nosec G703 -- paths are enumerated beneath the detected Steam userdata root.
-		if err := os.WriteFile(path, []byte(patched), 0o600); err != nil {
-			log.Printf("windowed capture: patch %s: %v", path, err)
-			continue
-		}
-		log.Printf("windowed capture: patched %s (fullscreen/borderless off for this run)", path)
-		originals[path] = b
-	}
-	return func() {
-		for path, b := range originals {
-			if err := os.WriteFile(path, b, 0o600); err != nil {
-				log.Printf("windowed capture: restore %s: %v", path, err)
-			}
-		}
-	}
-}
-
-// Full Demo edits only files already snapshotted by the recovery journal.
+// Only files already snapshotted by the recovery journal are edited.
 // Any missing, changed or unwritable file prevents launching CS2.
 func forceWindowedJournalConfigs(journal *recording.SettingsJournal) error {
 	for _, saved := range journal.Files {
@@ -958,63 +929,6 @@ func patchWindowedVideoSettings(content string) (string, bool) {
 		content = next
 	}
 	return content, changed
-}
-
-// cs2VideoConfigPaths finds every cs2_video.txt under the Steam userdata
-// roots: the install that owns cs2.exe (walking up from the executable) plus
-// the default Steam location, since cs2 may live in a secondary library while
-// userdata stays in the main install.
-func cs2VideoConfigPaths(cs2Exe string) []string {
-	var paths []string
-	for _, dir := range cs2SettingsDirectories(cs2Exe) {
-		path := filepath.Join(dir, "cs2_video.txt")
-		if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
-			paths = append(paths, path)
-		}
-	}
-	return paths
-}
-
-func cs2SettingsDirectories(cs2Exe string) []string {
-	var roots []string
-	if dir := steamRootFromCS2Path(cs2Exe); dir != "" {
-		roots = append(roots, dir)
-	}
-	if pf := os.Getenv("ProgramFiles(x86)"); pf != "" {
-		roots = append(roots, filepath.Join(pf, "Steam"))
-	}
-	roots = append(roots, `C:\Program Files (x86)\Steam`)
-
-	seen := map[string]bool{}
-	var paths []string
-	for _, root := range roots {
-		matches, _ := filepath.Glob(filepath.Join(root, "userdata", "*", "730", "local", "cfg"))
-		for _, match := range matches {
-			if seen[match] {
-				continue
-			}
-			seen[match] = true
-			paths = append(paths, match)
-		}
-	}
-	return paths
-}
-
-// steamRootFromCS2Path walks up from cs2.exe to the directory containing
-// steamapps, i.e. the Steam (library) root. Returns "" when cs2.exe does not
-// live under a steamapps tree.
-func steamRootFromCS2Path(cs2Exe string) string {
-	dir := filepath.Dir(cs2Exe)
-	for {
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			return ""
-		}
-		if strings.EqualFold(filepath.Base(dir), "steamapps") {
-			return parent
-		}
-		dir = parent
-	}
 }
 
 // logCS2Build prints the installed CS2 build, so a capture failure in remote
