@@ -113,7 +113,7 @@ func (h *Handlers) ImportDemoURL(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if res.ContentLength > maxDemoBytes {
-		writeCodedError(w, http.StatusBadRequest, codeDemoTooLarge, "demo file exceeds the maximum allowed size")
+		writeDemoTooLarge(w)
 		return
 	}
 
@@ -138,6 +138,10 @@ func (h *Handlers) ImportDemoURL(w http.ResponseWriter, r *http.Request) {
 	demo := io.MultiReader(bytes.NewReader(header[:n]), demoSrc)
 
 	created, err := h.persistAndEnqueueDemo(r.Context(), demo, demoFileName, targetSteamID, seriesID, rules.Default())
+	if errors.Is(err, demozstd.ErrTooLarge) {
+		writeDemoTooLarge(w)
+		return
+	}
 	if errors.Is(err, parser.ErrTruncatedDemo) {
 		writeCodedError(w, http.StatusBadRequest, codeTruncatedDemo, "downloaded file is an incomplete CS2 demo")
 		return

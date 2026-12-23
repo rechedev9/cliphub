@@ -5,6 +5,8 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+
+	"github.com/rechedev9/cliphub/internal/demozstd"
 )
 
 // DemoHeaderLen is how many leading bytes of a CS2 demo CheckDemoLength reads:
@@ -18,8 +20,8 @@ const DemoHeaderLen = 16
 var ErrTruncatedDemo = errors.New("truncated_demo: the demo file is incomplete")
 
 // maxFileInfoOffset bounds a file info offset worth checking. Studio admits
-// demos up to 700 MiB, so a larger offset is not one CS2 wrote for a demo it reads.
-const maxFileInfoOffset = 700 << 20
+// demos up to 2 GiB, so a larger offset is not one CS2 wrote for a demo it reads.
+const maxFileInfoOffset = demozstd.MaxDemoBytes
 
 // CheckDemoLength returns ErrTruncatedDemo when header puts the demo's file
 // info at or past size bytes. A zero offset is a recording CS2 never closed;

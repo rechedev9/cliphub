@@ -3,6 +3,7 @@ package demozstd
 import (
 	"bufio"
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -16,13 +17,27 @@ var magic = []byte{0x28, 0xb5, 0x2f, 0xfd}
 // the decoder allocates its window.
 const maxWindow = 128 << 20
 
+const MaxDemoBytes = 2 << 30
+
+var ErrTooLarge = errors.New("demo_too_large: the demo is larger than the size limit")
+
 type reader struct {
 	src        io.Reader
 	closer     io.Closer
 	decompress bool
+	left       int64
 }
 
-func (r *reader) Read(p []byte) (n int, err error) {
+func (r *reader) Read(p []byte) (int, error) {
+	n, err := r.read(p)
+	if int64(n) > r.left || errors.Is(err, zstd.ErrDecoderSizeExceeded) {
+		return 0, ErrTooLarge
+	}
+	r.left -= int64(n)
+	return n, err
+}
+
+func (r *reader) read(p []byte) (n int, err error) {
 	if !r.decompress {
 		return r.src.Read(p)
 	}
@@ -55,14 +70,14 @@ func Open(src io.Reader, fileName string, maxBytes int64) (io.ReadCloser, string
 	}
 	name := DisplayName(fileName)
 	if !bytes.Equal(head, magic) {
-		return &reader{src: io.LimitReader(buffered, maxBytes+1)}, name, nil
+		return &reader{src: buffered, left: maxBytes}, name, nil
 	}
 	dec, err := zstd.NewReader(buffered, zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxMemory(uint64(maxBytes)+1<<20),
 		zstd.WithDecoderMaxWindow(maxWindow), zstd.WithDecoderLowmem(true))
 	if err != nil {
 		return nil, "", fmt.Errorf("open zstd demo: %w", err)
 	}
-	return &reader{src: io.LimitReader(dec, maxBytes+1), closer: closerFunc(dec.Close), decompress: true}, name, nil
+	return &reader{src: dec, left: maxBytes, closer: closerFunc(dec.Close), decompress: true}, name, nil
 }
 
 func DisplayName(fileName string) string {

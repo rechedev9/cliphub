@@ -15,16 +15,14 @@ import (
 	"github.com/rechedev9/cliphub/internal/parser"
 )
 
-// maxDemoBytes is Studio's import cap (maxDemoBytes in internal/httpapi),
-// counted on the decompressed demo.
-const maxDemoBytes = 700 << 20
+const maxDemoBytes = demozstd.MaxDemoBytes
 
 var (
 	gzipMagic = []byte{0x1f, 0x8b}
 
 	errNotADemo   = errors.New("este archivo no es una demo de CS2")
 	errCSGODemo   = errors.New("es una demo de CS:GO; solo se admiten demos de CS2")
-	errTooLarge   = errors.New("la demo descomprimida pasa de 700 MB")
+	errTooLarge   = errors.New("la demo descomprimida pasa de 2 GB")
 	errTruncated  = errors.New("la demo está incompleta: vuelve a descargarla")
 	errBadArchive = errors.New("el archivo comprimido está dañado")
 )
@@ -32,6 +30,7 @@ var (
 // demoStream is the decompressed .dem whatever the file held: .dem, .dem.zst
 // or .dem.gz. Its bytes are what Studio hashes and stores, so the SHA matches.
 type demoStream struct {
+	tooLarge bool
 	src    io.Reader
 	closer io.Closer
 	header []byte
@@ -82,7 +81,8 @@ func openDemo(src io.Reader) (*demoStream, error) {
 func (d *demoStream) Read(p []byte) (int, error) {
 	n, err := d.src.Read(p)
 	d.n += int64(n)
-	if d.n > maxDemoBytes {
+	if d.n > maxDemoBytes || errors.Is(err, demozstd.ErrTooLarge) {
+		d.tooLarge = true
 		return n, errTooLarge
 	}
 	return n, err
@@ -98,7 +98,7 @@ func (d *demoStream) finish(scanErr error) error {
 	if scanErr != nil {
 		_, _ = io.Copy(io.Discard, d)
 	}
-	if d.n > maxDemoBytes {
+	if d.tooLarge || d.n > maxDemoBytes {
 		return errTooLarge
 	}
 	if parser.CheckDemoLength(d.header, d.n) != nil {

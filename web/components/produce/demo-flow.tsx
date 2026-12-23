@@ -146,7 +146,7 @@ export function DemoFlow({ format, query }: { format: ProduceFormat; query: Demo
         setMatch(scan.match ?? null);
         setStage('picking');
       } catch (err) {
-        reset(demoScanError(err));
+        reset(demoScanError(err, file.size));
       }
     },
     [reset, scanDemoMutation],
@@ -197,7 +197,7 @@ export function DemoFlow({ format, query }: { format: ProduceFormat; query: Demo
           })
           .catch((err): ScanRow => {
             if (isDemoServiceUnavailable(err)) sawOffline = true;
-            return { fileName: file.name, status: 'error', reason: demoScanError(err) };
+            return { fileName: file.name, status: 'error', reason: demoScanError(err, file.size) };
           });
         if (run !== seriesRun.current) return;
         rows.push(row);

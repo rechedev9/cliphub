@@ -322,6 +322,9 @@ func (h *Handlers) importLibraryDemo(ctx context.Context, src io.Reader, rawName
 		h.discardLibraryDemo(id)
 		log.Printf("httpapi: store library demo %q: %v", name, err)
 		result.ErrorCode, result.Error = codeUnreadableDemo, "could not store the demo"
+		if errors.Is(err, demozstd.ErrTooLarge) {
+			result.ErrorCode, result.Error = codeDemoTooLarge, "the demo is larger than 2 GiB"
+		}
 		return result, nil
 	}
 	if err := counted.checkLength(); err != nil {

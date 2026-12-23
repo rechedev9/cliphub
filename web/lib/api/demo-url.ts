@@ -46,7 +46,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 const IMPORT_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   demo_url_blocked: 'Por seguridad no se permiten enlaces a direcciones locales o privadas.',
   invalid_demo_url: 'El enlace no es válido. Usa una URL HTTPS directa a una demo .dem o .dem.zst.',
-  demo_too_large: 'La demo supera el tamaño máximo permitido (700 MB).',
+  demo_too_large: 'La demo supera el máximo de 2 GB. Comprueba que sea la demo de un solo mapa.',
   demo_fetch_failed: 'No se pudo descargar la demo desde esa URL. Comprueba que el enlace siga activo.',
   unreadable_demo: 'No se pudo leer el archivo descargado. Asegúrate de que sea una demo .dem o .dem.zst.',
   not_a_demo: 'El archivo descargado no es una demo de CS2.',

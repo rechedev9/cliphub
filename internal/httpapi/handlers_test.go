@@ -423,13 +423,13 @@ func (q *fakeQueue) enqueue(t *asynq.Task, transition func(error) error, opts ..
 }
 
 // demoMagic is the CS2 (Source 2) demo header CreateJob validates against.
-var demoMagic = []byte("PBDEMS2\x00")
+var demoMagic = []byte("PBDEMS2\x00\x00\x00\x00\x00")
 
 func TestDemoUploadSizeLimits(t *testing.T) {
-	if got, want := maxDemoBytes, 700<<20; got != want {
+	if got, want := int64(maxDemoBytes), int64(2<<30); got != want {
 		t.Fatalf("maxDemoBytes = %d, want %d", got, want)
 	}
-	if got, want := maxMultipartBytes, maxDemoBytes+1<<20; got != want {
+	if got, want := int64(maxMultipartBytes), int64(maxDemoBytes+1<<20); got != want {
 		t.Fatalf("maxMultipartBytes = %d, want %d", got, want)
 	}
 }
@@ -1165,7 +1165,7 @@ func TestPostJobsValidatesDemoMagicBytes(t *testing.T) {
 		wantCode   string
 		wantError  string
 	}{
-		{name: "cs2 source2 demo", demo: []byte("PBDEMS2\x00rest-of-demo"), wantStatus: http.StatusCreated},
+		{name: "cs2 source2 demo", demo: []byte("PBDEMS2\x00\x00\x00\x00\x00rest-of-demo"), wantStatus: http.StatusCreated},
 		// demoinfocs v5 cannot parse CS:GO demos, so admitting one would only
 		// queue a scan that always fails behind a generic message.
 		{name: "legacy csgo demo", demo: []byte("HL2DEMO\x00rest-of-demo"), wantStatus: http.StatusBadRequest, wantCode: codeCSGODemo, wantError: "CS:GO demo"},
@@ -1250,7 +1250,7 @@ func TestPostJobsRefusesTruncatedDemo(t *testing.T) {
 }
 
 func TestPostJobsAcceptsZstdDemos(t *testing.T) {
-	plain := []byte("PBDEMS2\x00rest-of-demo")
+	plain := []byte("PBDEMS2\x00\x00\x00\x00\x00rest-of-demo")
 	tests := []struct {
 		name       string
 		filename   string

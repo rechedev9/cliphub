@@ -275,6 +275,10 @@ func (h *Handlers) importSteamShareCode(w http.ResponseWriter, ctx context.Conte
 		target = acc.SteamID
 	}
 	created, err := h.persistAndEnqueueDemo(ctx, demo, fileName, target, "", rules.Default())
+	if errors.Is(err, demozstd.ErrTooLarge) {
+		writeDemoTooLarge(w)
+		return nil, "", false
+	}
 	if errors.Is(err, parser.ErrTruncatedDemo) {
 		writeCodedError(w, http.StatusBadRequest, codeTruncatedDemo, "downloaded file is an incomplete CS2 demo")
 		return nil, "", false

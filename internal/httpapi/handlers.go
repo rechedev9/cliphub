@@ -5,8 +5,6 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -58,8 +56,8 @@ import (
 )
 
 const (
-	maxDemoBytes       = 700 << 20            // 700 MiB demo cap
-	maxMultipartBytes  = maxDemoBytes + 1<<20 // allow multipart headers around the demo
+	maxDemoBytes       = demozstd.MaxDemoBytes
+	maxMultipartBytes  = maxDemoBytes + 1<<20
 	multipartMemBudget = 32 << 20             // 32 MiB in-memory; spill beyond
 	maxJSONBodyBytes   = 1 << 20              // JSON control documents are small
 	renderUniqueTTL    = 24 * time.Hour
@@ -303,6 +301,11 @@ func (h *Handlers) CreateJob(w http.ResponseWriter, r *http.Request) {
 
 	// #nosec G120 -- r.Body is capped with MaxBytesReader immediately above.
 	if err := r.ParseMultipartForm(multipartMemBudget); err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			writeDemoTooLarge(w)
+			return
+		}
 		writeError(w, http.StatusBadRequest, "parsing multipart form: "+err.Error())
 		return
 	}
@@ -385,6 +388,10 @@ func (h *Handlers) CreateJob(w http.ResponseWriter, r *http.Request) {
 	}
 
 	created, err := h.persistAndEnqueueDemo(r.Context(), demo, demoFileName, cfg.TargetSteamID, seriesID, effectiveRules)
+	if errors.Is(err, demozstd.ErrTooLarge) {
+		writeDemoTooLarge(w)
+		return
+	}
 	if errors.Is(err, parser.ErrTruncatedDemo) {
 		writeCodedError(w, http.StatusBadRequest, codeTruncatedDemo, "uploaded file is an incomplete CS2 demo")
 		return
@@ -398,25 +405,6 @@ func (h *Handlers) CreateJob(w http.ResponseWriter, r *http.Request) {
 		"id":     created.ID,
 		"status": created.Status,
 	})
-}
-
-// persistAndEnqueueDemo stores a validated demo stream and queues parse or
-// roster scan. A demo shorter than its header announces is dropped with
-// parser.ErrTruncatedDemo.
-func (h *Handlers) persistAndEnqueueDemo(ctx context.Context, demo io.Reader, fileName, targetSteamID, seriesID string, effectiveRules rules.Rules) (*job.Job, error) {
-	j := newDemoJob(fileName, targetSteamID, seriesID, effectiveRules)
-	h256 := sha256.New()
-	stored := &storedDemo{r: demo}
-	if err := h.storage.Put(j.DemoPath, io.TeeReader(stored, h256)); err != nil {
-		return nil, fmt.Errorf("store demo: %w", err)
-	}
-	if err := stored.checkLength(); err != nil {
-		h.discardStoredDemo(j.DemoPath)
-		log.Printf("httpapi: refuse demo code=%s: %v", codeTruncatedDemo, err)
-		return nil, err
-	}
-	j.DemoSHA256 = hex.EncodeToString(h256.Sum(nil))
-	return h.admitDemoJob(ctx, j)
 }
 
 // storedDemo counts a demo as it is stored and keeps its first bytes, so the

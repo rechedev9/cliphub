@@ -2,6 +2,7 @@ package demozstd
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"math/bits"
 	"slices"
@@ -78,11 +79,27 @@ func TestOpenCapsDecompressedSize(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = rc.Close() })
 	got, err := io.ReadAll(rc)
-	if err != nil {
-		t.Fatal(err)
+	if !errors.Is(err, ErrTooLarge) {
+		t.Fatalf("read error = %v, want ErrTooLarge", err)
 	}
-	if int64(len(got)) > 33 {
-		t.Fatalf("read %d bytes, want capped at 33", len(got))
+	if len(got) > 32 {
+		t.Fatalf("read %d bytes, want at most 32", len(got))
+	}
+}
+
+func TestOpenAllowsADemoOfExactlyTheCap(t *testing.T) {
+	t.Parallel()
+	plain := bytes.Repeat([]byte("x"), 32)
+	for name, data := range map[string][]byte{"plain": plain, "zstd": zstdBytes(t, plain)} {
+		rc, _, err := Open(bytes.NewReader(data), "m.dem", 32)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := io.ReadAll(rc)
+		_ = rc.Close()
+		if err != nil || len(got) != 32 {
+			t.Fatalf("%s: read %d bytes, error %v", name, len(got), err)
+		}
 	}
 }
 

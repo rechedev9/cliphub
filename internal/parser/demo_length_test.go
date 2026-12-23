@@ -28,7 +28,7 @@ func TestCheckDemoLength(t *testing.T) {
 		{name: "cut at the file info", header: demoHeader(230188944), size: 230188944, want: ErrTruncatedDemo},
 		{name: "recording never closed", header: demoHeader(0), size: 4000000},
 		{name: "short header", header: demoHeader(230188944)[:8], size: 4000000},
-		{name: "offset no admitted demo reaches", header: []byte("PBDEMS2\x00rest-of-demo"), size: 20},
+		{name: "offset no admitted demo reaches", header: demoHeader(2<<30 + 1), size: 20},
 		{name: "not a CS2 demo",header: append([]byte("HL2DEMO\x00"), demoHeader(230188944)[8:]...), size: 4000000},
 	}
 	for _, tc := range cases {

@@ -201,7 +201,7 @@ export function InicioWorkbench(): ReactElement {
         setUpload(null);
         setBusyLabel(null);
         setPendingMatch(null);
-        setError({ message: demoScanError(err) });
+        setError({ message: demoScanError(err, demoFile.size) });
       }
     },
     [router, scanDemoMutation],

@@ -531,6 +531,10 @@ func (h *Handlers) importAutopilotFaceit(w http.ResponseWriter, r *http.Request,
 
 	targetSteamID := h.faceitAutopilotTargetSteamID(match.PlayerName)
 	created, err := h.persistAndEnqueueDemo(r.Context(), demo, fileName, targetSteamID, "", rules.Default())
+	if errors.Is(err, demozstd.ErrTooLarge) {
+		writeDemoTooLarge(w)
+		return
+	}
 	if errors.Is(err, parser.ErrTruncatedDemo) {
 		writeCodedError(w, http.StatusBadRequest, codeTruncatedDemo, "demo file is an incomplete CS2 demo")
 		return

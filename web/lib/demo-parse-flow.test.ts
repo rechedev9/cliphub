@@ -110,3 +110,9 @@ test('a scan that ran out of time twice gives slow-PC advice, not another file',
   assert.equal(demoScanError(Object.assign(new Error('interrupted'), { code: 'interrupted' })), DEMO_SCAN_HINTS.interrupted);
   assert.equal(demoSeriesParseError(err), DEMO_PARSE_HINTS.slowPc);
 });
+
+test('a too large demo says how much the file weighs', () => {
+  const err = Object.assign(new Error('too large'), { code: 'demo_too_large', status: 413 });
+  assert.equal(demoScanError(err), DEMO_SCAN_HINTS.tooLarge);
+  assert.match(demoScanError(err, 3 * 1024 ** 3), /2 GB: el archivo pesa 3/);
+});

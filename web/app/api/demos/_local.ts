@@ -32,8 +32,7 @@ import {
 
 /** Same-origin `/api/demos/*` proxy to the local orchestrator. */
 
-// Orchestrator 700 MiB demo cap plus 1 MiB for multipart overhead.
-const MAX_DEMO_REQUEST_BYTES = 701 * 1024 * 1024;
+const MAX_DEMO_REQUEST_BYTES = 2049 * 1024 * 1024;
 
 /** POST /api/demos/scan — forward the .dem as field `demo` to start a roster scan. */
 export async function localScan(request: Request): Promise<Response> {

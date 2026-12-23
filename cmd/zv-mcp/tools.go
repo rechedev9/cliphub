@@ -16,6 +16,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/rechedev9/cliphub/internal/cinematicjob"
+	"github.com/rechedev9/cliphub/internal/demozstd"
 	"github.com/rechedev9/cliphub/internal/moments"
 	"github.com/rechedev9/cliphub/internal/renderplan"
 	"github.com/rechedev9/cliphub/internal/tuiclient"
@@ -30,8 +31,7 @@ const (
 	defaultMomentsLimit = 10
 	// maxErrorRunes caps server messages and failure reasons, which can quote demo content.
 	maxErrorRunes = 200
-	// maxDemoBytes is the server's per-demo import cap (internal/httpapi maxDemoBytes).
-	maxDemoBytes = 700 << 20
+	maxDemoBytes = demozstd.MaxDemoBytes
 	// maxSummaryPlays caps how many plays an approval summary spells out.
 	maxSummaryPlays = 20
 	fullDemoVariant = "gameplay-pov-60"

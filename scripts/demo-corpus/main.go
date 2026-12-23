@@ -31,7 +31,7 @@ import (
 	"github.com/rechedev9/cliphub/internal/rules"
 )
 
-const maxDemoBytes int64 = 700 << 20
+const maxDemoBytes int64 = demozstd.MaxDemoBytes
 
 type source struct {
 	Path        string `json:"path"`
@@ -281,7 +281,7 @@ func prepare(path, out string) (s source) {
 		return
 	}
 	if s.Bytes > maxDemoBytes {
-		s.Error = "decoded demo exceeds Studio's 700 MiB limit"
+		s.Error = "decoded demo exceeds Studio's 2 GiB limit"
 		return
 	}
 	s.SHA256 = hex.EncodeToString(h.Sum(nil))

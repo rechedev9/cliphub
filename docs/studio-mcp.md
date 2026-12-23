@@ -536,7 +536,7 @@ Scripts (Code Mode), Studio over stdio only:
 The script tools are not in remote mode: a nested call loses the request's ClipMind key.
 
 `import_demo` accepts only an absolute local-drive path to a `.dem` or `.dem.zst` file (no UNC
-paths), refuses directories and files above the server's 700 MiB per-demo limit, and leaves real
+paths), refuses directories and files above the server's 2 GiB per-demo limit, and leaves real
 validation to the orchestrator. Every id argument is validated (UUIDs, `seg-` ids, strict variant
 and video names) before it reaches a URL (`cmd/zv-mcp/ids.go`), and a panic in a handler is recovered so the stdio
 server survives (`recoverPanics`, `TestRecoverPanicsKeepsTheServerAlive`): without that the client

@@ -2,6 +2,7 @@ import { JOB_WAIT_TIMEOUT_CODE, SERVICE_UNAVAILABLE_CODE } from './api/types.ts'
 import { MUTATION_CAPABILITY_ERROR } from './api/local-request-guard.ts';
 import { POV_DEMO_MESSAGE, TRUNCATED_DEMO_MESSAGE } from './api/failure-reason.ts';
 import { BRAND_NAME } from './product-name.ts';
+import { formatBytes } from './storage.ts';
 
 export const DEMO_SERVICE_OFFLINE_HINT =
   `${BRAND_NAME} perdió la conexión interna. Cierra y vuelve a abrir la aplicación.`;
@@ -27,7 +28,7 @@ export const DEMO_SCAN_HINTS = {
   povDemo: POV_DEMO_MESSAGE,
   incompatible:
     `${BRAND_NAME} no pudo leer esa demo: está dañada o viene de una actualización de CS2 que ${BRAND_NAME} aún no soporta. Vuelve a descargarla; si sigue fallando, escríbenos con tu código de soporte de Ajustes.`,
-  tooLarge: 'La demo supera el límite de 700 MB.',
+  tooLarge: 'La demo supera el máximo de 2 GB. Comprueba que sea la demo de un solo mapa.',
   // The scan keeps running server-side; re-uploading would start a duplicate job.
   timeout: 'El escaneo está tardando más de lo normal. Espera un minuto y búscala en la lista de demos cargadas antes de volver a cargarla.',
   slowPc: slowPcHint('escaneo', 'vuelve a cargarla'),
@@ -44,6 +45,7 @@ const SCAN_FAILURE_HINTS: Readonly<Record<string, string>> = {
   demo_incompatible: DEMO_SCAN_HINTS.incompatible,
   pov_demo: DEMO_SCAN_HINTS.povDemo,
   payload_too_large: DEMO_SCAN_HINTS.tooLarge,
+  demo_too_large: DEMO_SCAN_HINTS.tooLarge,
   [JOB_WAIT_TIMEOUT_CODE]: DEMO_SCAN_HINTS.timeout,
   parse_timeout: DEMO_SCAN_HINTS.slowPc,
   interrupted: DEMO_SCAN_HINTS.interrupted,
@@ -88,7 +90,13 @@ export function demoListLoadError(err: unknown): string {
  * DEMO_SCAN_FAIL_HINT ("prueba con otro .dem"), which is wrong advice for a
  * CS:GO demo, a demo newer than the parser, or an expired session.
  */
-export function demoScanError(err: unknown): string {
+export function demoScanError(err: unknown, fileBytes?: number): string {
+  const message = demoScanCause(err);
+  if (message !== DEMO_SCAN_HINTS.tooLarge || fileBytes === undefined) return message;
+  return `La demo supera el máximo de 2 GB: el archivo pesa ${formatBytes(fileBytes)}. Comprueba que sea la demo de un solo mapa.`;
+}
+
+function demoScanCause(err: unknown): string {
   if (isDemoServiceUnavailable(err)) return DEMO_SERVICE_OFFLINE_HINT;
   const code = errorField(err, 'code');
   if (typeof code === 'string' && Object.hasOwn(SCAN_FAILURE_HINTS, code)) return SCAN_FAILURE_HINTS[code] as string;

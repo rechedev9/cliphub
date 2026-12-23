@@ -16,9 +16,7 @@ import { TEAM_DOCUMENT_POLICY } from '../../../../lib/api/team-documents.ts';
 
 export const runtime = 'nodejs';
 
-// One demo per import request (the page sends files one by one): the 700 MiB
-// demo cap plus 1 MiB of multipart overhead, as for the Crear upload.
-const MAX_IMPORT_REQUEST_BYTES = 701 * 1024 * 1024;
+const MAX_IMPORT_REQUEST_BYTES = 2049 * 1024 * 1024;
 
 type Params = { params: Promise<{ path: string[] }> };
 
