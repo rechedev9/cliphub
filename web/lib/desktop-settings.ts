@@ -7,6 +7,7 @@
  */
 
 export type StudioAppInfo = {
+  releaseNotesSeen?: string | null;
   version: string;
   build: string;
   electronVersion: string;
@@ -87,6 +88,7 @@ export type StudioDataFolder = {
 export interface DesktopSettingsBridge {
   setLanguage?(language: string): Promise<unknown>;
   getAppInfo(): Promise<StudioAppInfo>;
+  markReleaseNotesSeen?(): Promise<unknown>;
   /** Optional so a current UI can still use settings exposed by an older preload. */
   getPlaybackInfo?(): Promise<StudioPlaybackInfo>;
   getTelemetry(): Promise<StudioTelemetryStatus>;
@@ -191,6 +193,7 @@ function isDesktopSettingsBridge(value: unknown): value is DesktopSettingsBridge
   if (!isRecord(value)) return false;
   return (value.setLanguage === undefined || typeof value.setLanguage === 'function')
     && typeof value.getAppInfo === 'function'
+    && (value.markReleaseNotesSeen === undefined || typeof value.markReleaseNotesSeen === 'function')
     && (value.getPlaybackInfo === undefined || typeof value.getPlaybackInfo === 'function')
     && typeof value.getTelemetry === 'function'
     && typeof value.updateTelemetry === 'function'

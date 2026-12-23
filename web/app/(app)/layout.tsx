@@ -10,6 +10,7 @@ import { RouteTitleProvider } from '@/components/shell/route-title';
 import { ShellActivityMonitor } from '@/components/shell/shell-activity-monitor';
 import { DesktopNavigation } from '@/components/shell/desktop-navigation';
 import { TelemetryNotice } from '@/components/shell/telemetry-notice';
+import { ReleaseNotesDialog } from '@/components/shell/release-notes-dialog';
 import { SIDEBAR_COOKIE_NAME } from '@/components/shell/shell-cookies';
 import { DesktopShell } from '@/components/shell-desktop/desktop-shell';
 import { StudioProviders, StudioQueryProvider } from '@/components/providers/studio-activity-provider';
@@ -28,6 +29,7 @@ export default async function AppLayout({ children }: { children: ReactNode }): 
           <DesktopNavigation />
           <TelemetryNotice />
           <AppTour />
+          <ReleaseNotesDialog />
           <DesktopShell defaultSidebarOpen={sidebarOpen}>{children}</DesktopShell>
         </RouteTitleProvider>
       </StudioProviders>

@@ -1,0 +1,21 @@
+{
+  "Al cancelar o fallar una grabación, tus ajustes del juego vuelven a como estaban.": ["When a recording is cancelled or fails, your game settings go back to how they were.", "Если запись отменена или не удалась, настройки игры возвращаются к прежним.", "Quando uma gravação é cancelada ou falha, suas configurações do jogo voltam a como estavam."],
+  "Ayuda con imágenes": ["Help with pictures", "Справка с картинками", "Ajuda com imagens"],
+  "Cancelar una grabación ya no cambia tu CS2": ["Cancelling a recording no longer changes your CS2", "Отмена записи больше не меняет настройки CS2", "Cancelar uma gravação não muda mais o seu CS2"],
+  "Cinemática, un vídeo nuevo": ["Cinematic, a new kind of video", "Новый тип видео: синематик", "Cinemática, um vídeo novo"],
+  "Con «Enviar comentarios», abajo en la barra lateral, puedes pedir una mejora o contar un fallo. Los registros solo se adjuntan si lo marcas.": ["With \"Send feedback\", at the bottom of the sidebar, you can ask for an improvement or report a problem. Logs are attached only if you tick the box.", "Кнопка «Оставить отзыв» внизу боковой панели позволяет предложить улучшение или сообщить об ошибке. Журналы прикрепляются, только если вы это отметите.", "Com «Enviar comentários», na parte de baixo da barra lateral, você pode pedir uma melhoria ou relatar uma falha. Os registros só são anexados se você marcar."],
+  "Creas los Shorts desde la pantalla de la cámara, sin pasar por Revisar ni Guardar.": ["You create the Shorts from the camera screen, with no Review or Save steps.", "Shorts создаются прямо с экрана камеры, без шагов проверки и сохранения.", "Você cria os Shorts na tela da câmera, sem passar por Revisar nem Salvar."],
+  "Elige al jugador una sola vez y crea un vídeo de cada mapa desde la misma pantalla. También puedes unirlos en uno.": ["Pick the player once and make a video of each map from the same screen. You can also join them into one.", "Выберите игрока один раз и создайте видео по каждой карте на одном экране. Их также можно объединить в одно.", "Escolha o jogador uma única vez e crie um vídeo de cada mapa na mesma tela. Você também pode juntá-los em um só."],
+  "En Vídeos largos puedes hacer un vídeo que combina la vista del jugador con cámaras exteriores.": ["In Long videos you can make a video that mixes the player's view with external cameras.", "В разделе длинных видео можно сделать ролик, который сочетает вид игрока с внешними камерами.", "Em Vídeos longos você pode fazer um vídeo que combina a visão do jogador com câmeras externas."],
+  "Entendido": ["Got it", "Понятно", "Entendi"],
+  "Escríbenos desde Studio": ["Write to us from Studio", "Напишите нам прямо из Studio", "Escreva para nós pelo Studio"],
+  "Esto es lo que trae la nueva versión.": ["Here is what the new version brings.", "Вот что появилось в новой версии.", "Veja o que a nova versão traz."],
+  "La guía y «¿Dónde consigo una demo?» ahora te lo enseñan con capturas en lugar de párrafos.": ["The guide and \"Where do I get a demo?\" now show you with screenshots instead of paragraphs.", "Руководство и раздел «Где взять демо?» теперь показывают всё на скриншотах, а не абзацами текста.", "O guia e «Onde consigo uma demo?» agora mostram com capturas de tela em vez de parágrafos."],
+  "Marca de una vez todos los archivos de una sección y mira cuánto espacio ocupan antes de borrarlos.": ["Tick every file of a section at once and see how much space they take before deleting them.", "Отметьте сразу все файлы раздела и посмотрите, сколько места они занимают, прежде чем удалять.", "Marque de uma vez todos os arquivos de uma seção e veja quanto espaço ocupam antes de excluí-los."],
+  "Novedades": ["What's new", "Что нового", "Novidades"],
+  "Novedades de": ["What's new in", "Что нового в", "Novidades do"],
+  "Seleccionar todo en Almacenamiento": ["Select all in Storage", "Выбрать всё в разделе «Хранилище»", "Selecionar tudo em Armazenamento"],
+  "Series BO3 y BO5 de una vez": ["BO3 and BO5 series in one go", "Серии BO3 и BO5 за один раз", "Séries BO3 e BO5 de uma vez"],
+  "Shorts de stream en menos pasos": ["Stream Shorts in fewer steps", "Shorts из стрима за меньшее число шагов", "Shorts de live em menos passos"],
+  "Ver las novedades": ["See what's new", "Посмотреть, что нового", "Ver as novidades"]
+}

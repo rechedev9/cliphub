@@ -1,0 +1,66 @@
+export interface ReleaseNoteItem {
+  readonly title: string;
+  readonly detail: string;
+}
+
+export interface ReleaseNoteEntry {
+  readonly version: string;
+  readonly items: readonly ReleaseNoteItem[];
+}
+
+export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
+  {
+    version: '5.48.0',
+    items: [
+      {
+        title: 'Series BO3 y BO5 de una vez',
+        detail: 'Elige al jugador una sola vez y crea un vídeo de cada mapa desde la misma pantalla. También puedes unirlos en uno.',
+      },
+      {
+        title: 'Cinemática, un vídeo nuevo',
+        detail: 'En Vídeos largos puedes hacer un vídeo que combina la vista del jugador con cámaras exteriores.',
+      },
+      {
+        title: 'Shorts de stream en menos pasos',
+        detail: 'Creas los Shorts desde la pantalla de la cámara, sin pasar por Revisar ni Guardar.',
+      },
+      {
+        title: 'Ayuda con imágenes',
+        detail: 'La guía y «¿Dónde consigo una demo?» ahora te lo enseñan con capturas en lugar de párrafos.',
+      },
+      {
+        title: 'Seleccionar todo en Almacenamiento',
+        detail: 'Marca de una vez todos los archivos de una sección y mira cuánto espacio ocupan antes de borrarlos.',
+      },
+      {
+        title: 'Escríbenos desde Studio',
+        detail: 'Con «Enviar comentarios», abajo en la barra lateral, puedes pedir una mejora o contar un fallo. Los registros solo se adjuntan si lo marcas.',
+      },
+      {
+        title: 'Cancelar una grabación ya no cambia tu CS2',
+        detail: 'Al cancelar o fallar una grabación, tus ajustes del juego vuelven a como estaban.',
+      },
+    ],
+  },
+];
+
+function compareVersions(a: string, b: string): number {
+  const left = a.split('.').map(Number);
+  const right = b.split('.').map(Number);
+  for (let i = 0; i < 3; i += 1) {
+    const difference = (left[i] ?? 0) - (right[i] ?? 0);
+    if (difference !== 0) return difference;
+  }
+  return 0;
+}
+
+export function unseenReleaseNotes(
+  running: string,
+  seen: string | null,
+  entries: readonly ReleaseNoteEntry[] = RELEASE_NOTES,
+): readonly ReleaseNoteEntry[] {
+  return entries.filter(
+    (entry) => compareVersions(entry.version, running) <= 0
+      && (seen === null || compareVersions(entry.version, seen) > 0),
+  );
+}

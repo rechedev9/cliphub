@@ -3,6 +3,7 @@ export const STUDIO_SETTINGS_CHANNEL = 'cliphub:studio-settings';
 export const STUDIO_SETTINGS_ACTION = {
   language: 'set-language',
   appInfo: 'app-info',
+  releaseNotesSeen: 'release-notes-seen',
   playbackInfo: 'playback-info',
   telemetryStatus: 'telemetry-status',
   telemetryUpdate: 'telemetry-update',
@@ -30,6 +31,7 @@ export function isLanguage(value: unknown): value is 'es' | 'en' | 'ru' | 'pt' {
 export type StudioSettingsRequest =
   | { action: typeof STUDIO_SETTINGS_ACTION.language; language: 'es' | 'en' | 'ru' | 'pt' }
   | { action: typeof STUDIO_SETTINGS_ACTION.appInfo }
+  | { action: typeof STUDIO_SETTINGS_ACTION.releaseNotesSeen }
   | { action: typeof STUDIO_SETTINGS_ACTION.playbackInfo }
   | { action: typeof STUDIO_SETTINGS_ACTION.telemetryStatus }
   | {
@@ -80,6 +82,7 @@ export function parseStudioSettingsRequest(value: unknown): StudioSettingsReques
     return { action, fix: value.fix };
   }
   if (action === STUDIO_SETTINGS_ACTION.appInfo
+    || action === STUDIO_SETTINGS_ACTION.releaseNotesSeen
     || action === STUDIO_SETTINGS_ACTION.playbackInfo
     || action === STUDIO_SETTINGS_ACTION.telemetryStatus
     || action === STUDIO_SETTINGS_ACTION.assistantStatus
