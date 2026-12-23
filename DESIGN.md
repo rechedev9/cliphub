@@ -74,7 +74,7 @@ Canonical design system contract for **SocialPro Studio** (desktop) and **Social
   - A row mounts its content only while it is open. Work that must go on with the panel closed, such as reading the team voices, lives in a hook outside the row.
 - **Closed DS Catalog (`web/components/ds/`):** `Surface`, `Button`, `Badge`, `PageHeader`, `SectionHeader`, `MetricPill`, `EmptyState`, `MediaCard`, `Dropzone`, `StageMonitor`, `Input`, `Select`, `Switch`, `Slider`, `SegmentedControl`, `ProgressBar`, `Dialog`, `ConfirmDialog`, `OptionsPanel`, `OptionRow`, `OptionsPanelButton`, `HubLayout`, `CreationLayout`, `WorkspaceSplitLayout`, `SettingsLayout`.
 - **Desktop Shell (`web/components/shell-desktop/`):**
-  - 7 content-creation destinations in 3 groups (`Inicio`, `Mis vídeos` | `Demo completa`, `Short`, `Clips de stream` | `Jugadores FACEIT`) + footer (`Almacenamiento`, `Ajustes`, `CaptureReadiness` pill). No `Consejos`, no duplicate `DEMO`/`VOZ` buttons.
+  - 7 content-creation destinations in 3 groups (`Inicio`, `Mis vídeos` | `Demo completa`, `Short`, `Clips de stream` | `Jugadores FACEIT`) + footer (`Almacenamiento`, `Ajustes`, `Enviar comentarios`, `CaptureReadiness` pill). No `Consejos`, no duplicate `DEMO`/`VOZ` buttons.
   - Fixed `40px` topbar with sidebar toggle, clean breadcrumb (no orange `/`), `Ctrl+K` creation command palette, persistent job activity pill across all 8 routes, and `?` help trigger.
 
 ## 6. Prohibitions

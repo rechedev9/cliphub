@@ -33,6 +33,10 @@ export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
         detail: 'Marca de una vez todos los archivos de una sección y mira cuánto espacio ocupan antes de borrarlos.',
       },
       {
+        title: 'Escríbenos desde Studio',
+        detail: 'Con «Enviar comentarios», abajo en la barra lateral, puedes pedir una mejora o contar un fallo. Los registros solo se adjuntan si lo marcas.',
+      },
+      {
         title: 'Cancelar una grabación ya no cambia tu CS2',
         detail: 'Al cancelar o fallar una grabación, tus ajustes del juego vuelven a como estaban.',
       },

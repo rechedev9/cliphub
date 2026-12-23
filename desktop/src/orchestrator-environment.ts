@@ -11,6 +11,7 @@ export interface OrchestratorEnvironmentOptions {
   toolEnvironment: object;
   /** User-supplied Steam credentials; absent when none are set. */
   steamEnvironment?: object;
+  studioVersion?: string;
   jobHolder?: { pid: number; memberPids: (number | undefined)[] };
 }
 
@@ -32,6 +33,7 @@ export function createOrchestratorEnvironment(
     ZV_RECORDER_PATH: options.recorderPath,
     ...(options.overlayRendererPath ? { ZV_OVERLAY_RENDERER_PATH: options.overlayRendererPath } : {}),
     ...(options.overlayRendererApp ? { ZV_OVERLAY_RENDERER_APP: options.overlayRendererApp } : {}),
+    ...(options.studioVersion ? { ZV_STUDIO_VERSION: options.studioVersion } : {}),
     ...(options.jobHolder ? {
       ZV_JOB_HOLDER_PID: String(options.jobHolder.pid),
       ZV_JOB_MEMBER_PIDS: options.jobHolder.memberPids.filter((pid) => pid !== undefined).join(','),

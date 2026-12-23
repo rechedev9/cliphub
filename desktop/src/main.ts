@@ -619,7 +619,7 @@ async function runBootAttempt(attempt: BootAttempt): Promise<void> {
       overlayRendererApp: app.isPackaged ? undefined : app.getAppPath(),
       securityEnvironment: orchestratorSecurityEnvironment(security),
       toolEnvironment: { ...toolEnv, ...savedCS2Environment(savedCS2File, process.env) },
-      steamEnvironment: steamEnvironment(process.env),
+      steamEnvironment: steamEnvironment(process.env), studioVersion: app.getVersion(),
       jobHolder: process.platform === 'win32' ? { pid: process.pid, memberPids: [web.pid] } : undefined,
     }),
   );

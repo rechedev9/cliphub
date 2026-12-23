@@ -209,6 +209,7 @@ func registerTools(server *mcp.Server, s *studio) {
 	registerShortOptions(server, s)
 	registerShortsBatchTool(server, s)
 	registerPlayFeedbackTool(server, s)
+	registerFeedbackTools(server, s)
 	registerSeriesTools(server, s)
 	registerMultiPOVTools(server, s)
 	registerPlayerCardTools(server, s)

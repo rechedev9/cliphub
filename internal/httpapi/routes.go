@@ -206,6 +206,8 @@ func Routes(h *Handlers) chi.Router {
 	r.Get("/api/jobs/{id}/player-card/png", h.GetPlayerCardPNG)
 	r.Post("/api/jobs/{id}/player-card/image", h.SetPlayerCardImage)
 	r.Delete("/api/jobs/{id}/player-card/image", h.DeletePlayerCardImage)
+	r.Get("/api/feedback/diagnostics", h.GetFeedbackDiagnostics)
+	r.Post("/api/feedback", h.SendFeedback)
 	r.Get("/api/brand-kit", h.GetBrandKit)
 	r.Put("/api/brand-kit", h.SaveBrandKit)
 	r.Get("/api/channel-style", h.GetChannelStyle)
