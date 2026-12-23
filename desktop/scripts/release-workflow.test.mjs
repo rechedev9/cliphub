@@ -24,7 +24,7 @@ const jobs = Object.fromEntries(
 test('desktop release workflow is the unsigned Windows publisher', () => {
   const required = [
     ['name: Desktop release', 'keep the single hosted pipeline name stable'],
-    ['"windows-latest"', 'cloud fallback must remain Windows for NSIS packaging'],
+    ['"windows-latest"', 'the installer must build on Windows for NSIS packaging'],
     ['["self-hosted","Windows","X64","cliphub-release"]', 'self-hosted runner must target Windows X64'],
     ['workflow_dispatch:', 'next unsigned cut must be triggerable manually'],
     ["- 'v*.*.*'", 'pushing a matching version tag must cut the same release'],
@@ -64,60 +64,39 @@ test('desktop release workflow is the unsigned Windows publisher', () => {
   );
 });
 
-test('desktop release workflow checks, builds on windows and publishes in a separate job', () => {
-  assert.deepEqual(Object.keys(jobs), ['checks-web', 'checks-windows', 'windows-installer', 'publish']);
-});
-
-test('a release publishes only after the checks pass', () => {
-  const checksWeb = jobs['checks-web'];
-  const checksWindows = jobs['checks-windows'];
-  for (const [name, job] of [
-    ['checks-web', checksWeb],
-    ['checks-windows', checksWindows],
-  ]) {
-    assert.match(job, /contents: read/, `${name} must request read-only contents`);
-    assert.doesNotMatch(job, /contents: write/, `${name} must not request write contents`);
-    assert.ok(
-      job.includes("if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')"),
-      `${name} must only run on main or v* tags`,
-    );
-  }
-  for (const command of ['go vet ./...', 'go test -short ./...', 'go run ./cmd/zv check']) {
-    assert.ok(checksWindows.includes(command), `checks-windows must run ${command}`);
-  }
-  const webScripts = {
-    web: ['typecheck', 'lint', 'test:unit', 'build'],
-    landing: ['typecheck', 'lint', 'build'],
-    'mcp-apps': ['typecheck', 'lint', 'test:unit'],
-  };
-  for (const [pkg, names] of Object.entries(webScripts)) {
-    for (const script of names) {
-      assert.ok(checksWeb.includes(`pnpm --dir ${pkg} run ${script}`), `checks-web must run ${pkg} ${script}`);
-    }
-  }
-  for (const script of ['typecheck', 'lint', 'test:unit']) {
-    assert.ok(checksWindows.includes(`pnpm --dir desktop run ${script}`), `checks-windows must run desktop ${script}`);
-  }
-  assert.ok(checksWeb.includes('NEXT_PUBLIC_CLIPHUB_EDITION: web'), 'checks-web must build the ClipMind web edition');
-  assert.ok(checksWeb.includes('mcp-apps/scripts/build.mjs --check'), 'checks-web must catch a stale embedded MCP App');
-  assert.match(jobs.publish, /needs: \[checks-web, checks-windows, windows-installer\]/);
-});
-
-test('the checks test the editor on Windows with the FFmpeg Studio installs', () => {
-  const checksWindows = jobs['checks-windows'];
-  assert.match(checksWindows, /runs-on:.*windows-latest.*self-hosted.*Windows/);
-  assert.ok(checksWindows.includes('provisionRuntimeTools'), 'checks-windows must install FFmpeg with Studio\'s pinned runtime tools');
-  assert.ok(checksWindows.includes('GITHUB_PATH'), 'the Go tests find ffmpeg and ffprobe on PATH');
-  assert.doesNotMatch(workflow, /apt-get|choco |winget /, 'no tool may come from a package mirror');
-});
-
-test('a manual run is a dry run by default', () => {
-  assert.match(workflow, /dry_run:\n(?: {8}.*\n)*? {8}default: true/, 'dry_run must default to true');
-  assert.match(
-    jobs.publish,
-    /if: github\.event_name == 'push' \|\| inputs\.dry_run == false/,
-    'publish must skip a dry run',
+test('a manual run on main builds the installer and a tag publishes it without building again', () => {
+  assert.deepEqual(Object.keys(jobs), ['windows-installer', 'publish']);
+  assert.ok(
+    jobs['windows-installer'].includes("if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'"),
+    'only a manual run from main may build the installer',
   );
+  assert.match(jobs.publish, /^ {4}if: github\.event_name == 'push'$/m, 'a manual run must never publish');
+  assert.doesNotMatch(jobs.publish, /^ {4}needs:/m, 'publish takes the installer of an earlier run');
+});
+
+test('a tag publishes only the installer rehearsed from its own commit, with CI passed on it', () => {
+  const publish = jobs.publish;
+  assert.ok(publish.includes('head_sha=$($env:GITHUB_SHA)'), 'both runs must belong to the tagged commit');
+  assert.ok(publish.includes('branch=main&status=success'), 'both runs must have passed on main');
+  assert.ok(publish.includes("Find-PassedRun 'ci.yml' 'push'"), 'the full suite of ci.yml must have passed');
+  assert.ok(
+    publish.includes("$rehearsal = Find-PassedRun 'desktop-release.yml' 'workflow_dispatch'"),
+    'a run that a pull request started must never provide the installer',
+  );
+  assert.ok(publish.includes('run-id: ${{ steps.rehearsal.outputs.run_id }}'), 'the installer must come from that rehearsal');
+  assert.match(publish, /sha256sum --check --strict SHA256SUMS\.txt/);
+  assert.ok(
+    publish.includes('repos/advancedfx/advancedfx/releases/latest'),
+    'HLAE can release between the rehearsal and the tag',
+  );
+});
+
+test('CI runs the full suite on every push to main, never on the self-hosted runner', () => {
+  const ci = readFileSync(join(dirname(workflowPath), 'ci.yml'), 'utf8').replaceAll('\r\n', '\n');
+  assert.match(ci, /^ {2}push:\n {4}branches: \[main\]$/m, 'a release looks for the CI run of its commit on main');
+  assert.doesNotMatch(ci, /self-hosted|secrets\./, 'pull request code must not reach the owner PC or a secret');
+  assert.doesNotMatch(ci, /go test [^\n]*-short/, 'a release relies on CI for the slow tests');
+  assert.ok(ci.includes('provisionRuntimeTools'), 'the editor is tested with the FFmpeg Studio installs');
 });
 
 test('only the publish job can write releases', () => {

@@ -17,7 +17,7 @@ Capture runs CS2 through HLAE (`zv-recorder`). The history is in `docs/incidents
 ## Pin and CS2 updates
 
 - The pin is `desktop/src/hlae-tool.json`. At boot, `provisionHLAE` (`desktop/src/runtime-tools.ts`) uses advancedfx's latest release when it is newer than the pin, and falls back to the pin when the lookup or its digest check fails. A CS2 update while Studio is open needs a Studio restart.
-- A release is refused unless the pin is advancedfx's latest release: `.github/workflows/desktop-release.yml` runs `node --no-warnings desktop/scripts/check-hlae-latest.mjs`. Bump the pin and prove it with a real capture before tagging. [Release](release.md).
+- A release is refused unless the pin is advancedfx's latest release: `.github/workflows/desktop-release.yml` runs `node --no-warnings desktop/scripts/check-hlae-latest.mjs` in the rehearsal and compares the pin again when the tag publishes. Bump the pin and prove it with a real capture before tagging. [Release](release.md).
 - Exit code 6 / `capture_incompatible` means HLAE against the CS2 build, not a ClipHub regression. Compare `PatchVersion` in `game\csgo\steam.inf` with the AfxHookSource2 changelog of the pinned release before you bisect ClipHub commits.
 
 ## Short capture rate

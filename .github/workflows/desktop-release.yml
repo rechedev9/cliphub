@@ -1,25 +1,17 @@
-# Checks, then the unsigned Windows Studio installer. Pull requests are checked by ci.yml;
-# a release only publishes when the checks of this workflow pass.
+# A manual run on main rehearses a release: it builds the unsigned Windows Studio installer and keeps it.
+# A version tag publishes that same installer, once ci.yml passed on the same commit.
 name: Desktop release
 
 on:
   workflow_dispatch:
     inputs:
-      dry_run:
-        description: Run the checks and build the installer without publishing
-        type: boolean
-        default: true
-      notes:
-        description: Optional release notes. Empty uses the unsigned-installer default.
-        required: false
-        default: ''
       runner:
-        description: Windows runner for Go/desktop checks and installer build
+        description: Windows runner for the installer build
         type: choice
-        default: self-hosted
+        default: windows-latest
         options:
-          - self-hosted
           - windows-latest
+          - self-hosted
   push:
     tags:
       - 'v*.*.*'
@@ -33,161 +25,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  checks-web:
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    env:
-      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
-      GOTOOLCHAIN: local
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Setup Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 26
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-
-      - name: Install the workspace dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Cache Next.js build (ClipMind web)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: web/.next/cache
-          key: next-web-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'web/next.config.mjs') }}
-          restore-keys: |
-            next-web-${{ runner.os }}-
-
-      - name: Capture simulator contracts
-        run: node --test scripts/capturelab/*.test.mjs
-
-      - name: Web typecheck, lint, unit
-        run: |
-          pnpm --dir web run typecheck
-          pnpm --dir web run lint
-          pnpm --dir web run test:unit
-
-      - name: ClipMind web edition build
-        # ClipMind ships from the same tag, so its edition must build too.
-        env:
-          NEXT_PUBLIC_CLIPHUB_EDITION: web
-        run: pnpm --dir web run build
-
-      - name: Landing typecheck, lint, static export
-        run: |
-          pnpm --dir landing run typecheck
-          pnpm --dir landing run lint
-          pnpm --dir landing run build
-
-      - name: MCP Apps typecheck, lint, unit, embedded view is current
-        run: |
-          pnpm --dir mcp-apps run typecheck
-          pnpm --dir mcp-apps run lint
-          pnpm --dir mcp-apps run test:unit
-          node mcp-apps/scripts/build.mjs --check
-
-  checks-windows:
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
-    # Studio is a Windows app and ships a Windows FFmpeg, so its editor and Electron shell are tested on Windows.
-    runs-on: ${{ fromJSON(inputs.runner == 'windows-latest' && '"windows-latest"' || '["self-hosted","Windows","X64","cliphub-release"]') }}
-    timeout-minutes: 30
-    defaults:
-      run:
-        shell: pwsh
-    permissions:
-      contents: read
-    env:
-      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
-      GOTOOLCHAIN: local
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Setup Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-
-      - name: Setup pnpm
-        if: runner.environment != 'self-hosted'
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 26
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-
-      - name: Install Studio's FFmpeg
-        # Studio's own installer and pins (FFmpeg 8.1.2 from our releases, checksummed), so a
-        # fresh install's downloads are proven too. Reuses RUNNER_TOOL_CACHE on self-hosted runners.
-        run: |
-          $script = @'
-            import { appendFileSync } from 'node:fs';
-            import { EOL } from 'node:os';
-            import { dirname, join } from 'node:path';
-            import { provisionRuntimeTools } from './desktop/src/runtime-tools.ts';
-            const base = process.env.RUNNER_TOOL_CACHE || process.env.RUNNER_TEMP;
-            const env = await provisionRuntimeTools({ toolsDir: join(base, 'studio-tools'), logLine: (s) => process.stdout.write(s) });
-            if (!env.ZV_FFMPEG_PATH || !env.ZV_FFPROBE_PATH) throw new Error('Studio FFmpeg was not installed');
-            appendFileSync(process.env.GITHUB_PATH, dirname(env.ZV_FFMPEG_PATH) + EOL);
-          '@
-          node --input-type=module -e $script
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Install the workspace dependencies
-        run: |
-          pnpm install --frozen-lockfile
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Go vet, test, zv check
-        # -short skips the slowest FFmpeg renders; the full suite runs on each pull request and before a release.
-        run: |
-          ffmpeg -hide_banner -version | Select-Object -First 1
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          go vet ./...
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          go test -short ./... -count=1 -timeout 20m
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          go run ./cmd/zv check
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Desktop typecheck, lint, unit
-        run: |
-          pnpm --dir desktop run typecheck
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          pnpm --dir desktop run lint
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          pnpm --dir desktop run test:unit
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
   windows-installer:
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
-    runs-on: ${{ fromJSON(inputs.runner == 'windows-latest' && '"windows-latest"' || '["self-hosted","Windows","X64","cliphub-release"]') }}
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ${{ fromJSON(inputs.runner == 'self-hosted' && '["self-hosted","Windows","X64","cliphub-release"]' || '"windows-latest"') }}
     timeout-minutes: 90
     permissions:
       contents: read
-    outputs:
-      version: ${{ steps.version.outputs.version }}
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       GOTOOLCHAIN: local
@@ -205,9 +48,6 @@ jobs:
           $version = (Get-Content -Raw desktop/package.json | ConvertFrom-Json).version
           if ($version -notmatch '^\d+\.\d+\.\d+$') {
             throw "invalid desktop version: $version"
-          }
-          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
-            throw "tag $($env:GITHUB_REF_NAME) does not match desktop/package.json $version"
           }
           "version=$version" >> $env:GITHUB_OUTPUT
 
@@ -273,21 +113,62 @@ jobs:
             desktop/dist-installer/SHA256SUMS.txt
 
   publish:
-    needs: [checks-web, checks-windows, windows-installer]
-    # A manual run is a dry run unless dry_run is unticked; a tag push always publishes.
-    if: github.event_name == 'push' || inputs.dry_run == false
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # The release environment only accepts main and v* tags (repo Settings → Environments).
     environment: release
     permissions:
+      actions: read
       contents: write
     steps:
+      - name: Find the rehearsed installer of this commit
+        id: rehearsal
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Find-PassedRun($workflow, $trigger) {
+            $query = "head_sha=$($env:GITHUB_SHA)&event=$trigger&branch=main&status=success"
+            $found = gh api "repos/$($env:GH_REPO)/actions/workflows/$workflow/runs?$query" | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0) { throw "cannot list the runs of $workflow" }
+            $run = $found.workflow_runs | Sort-Object id -Descending | Select-Object -First 1
+            if (-not $run) {
+              throw "$workflow has no passed $trigger run on main for commit $($env:GITHUB_SHA). Get one, then re-run this job."
+            }
+            Write-Host "$workflow passed on this commit: $($run.html_url)"
+            $run.id
+          }
+          Find-PassedRun 'ci.yml' 'push' | Out-Null
+          $rehearsal = Find-PassedRun 'desktop-release.yml' 'workflow_dispatch'
+          "run_id=$rehearsal" >> $env:GITHUB_OUTPUT
+
+      - name: Require that the rehearsed HLAE is still the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pin = gh api -H 'Accept: application/vnd.github.raw+json' "repos/$($env:GH_REPO)/contents/desktop/src/hlae-tool.json?ref=$($env:GITHUB_SHA)" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'cannot read the HLAE pin of this commit' }
+          $latest = gh api repos/advancedfx/advancedfx/releases/latest | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'cannot read the latest advancedfx release' }
+          $archive = $latest.assets | Where-Object name -eq $pin.archiveName
+          if ($latest.tag_name -ne "v$($pin.version)" -or $archive.digest -ne "sha256:$($pin.sha256)") {
+            throw "the rehearsed installer bundles HLAE $($pin.version), not the latest release $($latest.tag_name)"
+          }
+          Write-Host "HLAE $($pin.version) is the latest advancedfx release"
+
       - name: Download the release assets
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: studio-installer
           path: dist
+          run-id: ${{ steps.rehearsal.outputs.run_id }}
+          github-token: ${{ github.token }}
 
       - name: Check the downloaded assets against SHA256SUMS.txt
         working-directory: dist
@@ -297,26 +178,27 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_NOTES: ${{ github.event.inputs.notes || '' }}
-          VERSION: ${{ needs.windows-installer.outputs.version }}
+          REHEARSAL_RUN_ID: ${{ steps.rehearsal.outputs.run_id }}
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $false
-          $version = $env:VERSION
-          $tag = "v$version"
+          $tag = $env:GITHUB_REF_NAME
+          $version = $tag.Substring(1)
           $exe = "dist/ClipHub.Studio.Setup.$version.exe"
           $assets = @($exe, "$exe.blockmap", 'dist/SHA256SUMS.txt')
 
-          $notes = $env:RELEASE_NOTES
-          if ([string]::IsNullOrWhiteSpace($notes)) {
-            $notes = "Studio $version is the unsigned Windows installer built by this repository's windows-latest job.`n`nUnsigned by policy; verify SHA256SUMS.txt."
+          foreach ($path in $assets) {
+            if (-not (Test-Path -LiteralPath $path)) { throw "the rehearsal did not build $path" }
           }
+
+          $build = "https://github.com/$($env:GH_REPO)/actions/runs/$($env:REHEARSAL_RUN_ID)"
+          $notes = "Studio $version is the unsigned Windows installer built from commit $($env:GITHUB_SHA) by $build.`n`nUnsigned by policy; verify SHA256SUMS.txt."
 
           # A new release stays a draft until every asset is uploaded, so a partial run is never public.
           $release = gh release view $tag --json assets 2>$null | ConvertFrom-Json
           if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --draft --title "SocialPro Studio $version" --notes $notes --target $env:GITHUB_SHA
+            gh release create $tag --draft --title "SocialPro Studio $version" --notes $notes --verify-tag
             if ($LASTEXITCODE -ne 0) { throw "gh release create failed with exit $LASTEXITCODE" }
             $release = @{ assets = @() }
           }

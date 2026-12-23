@@ -192,7 +192,7 @@ Each rule names what enforces it. "Review only" means nothing fails when an agen
 - [Update pipeline goldens](.claude/skills/update-golden/SKILL.md): `go test ./internal/pipeline` fails on a golden diff.
 - [Verify in Studio](.claude/skills/verify-in-studio/SKILL.md): run Studio from source and check a change by hand.
 - [Verify](.claude/skills/verify/SKILL.md): before each commit, run the applicable checks, try the change and record the staged tree for `.githooks/pre-commit`.
-- [Release check](.claude/skills/release-check/SKILL.md): full checks and a dry-run release workflow before a tag. It does not publish.
+- [Release check](.claude/skills/release-check/SKILL.md): the HLAE check, CI and the installer rehearsal on the commit to tag. It does not publish.
 
 ### Docs
 
