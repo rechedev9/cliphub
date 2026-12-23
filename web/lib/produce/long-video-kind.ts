@@ -7,10 +7,9 @@ export type LongVideoKind = (typeof LONG_VIDEO_KIND)[keyof typeof LONG_VIDEO_KIN
 type ProduceQuery = Readonly<Record<string, string | string[] | undefined>>;
 
 /** One player films the whole match or a summary of their kills; 2 to 5 players make a summary. */
-export function longVideoKinds(povPlayers: number, cinematicPreview: boolean): LongVideoKind[] {
+export function longVideoKinds(povPlayers: number): LongVideoKind[] {
   if (povPlayers > 1) return [LONG_VIDEO_KIND.summary];
-  const kinds: LongVideoKind[] = [LONG_VIDEO_KIND.match, LONG_VIDEO_KIND.summary];
-  return cinematicPreview ? [...kinds, LONG_VIDEO_KIND.cinematic] : kinds;
+  return [LONG_VIDEO_KIND.match, LONG_VIDEO_KIND.summary, LONG_VIDEO_KIND.cinematic];
 }
 
 /** The kind the URL asks for when the players allow it, else the first one offered. */

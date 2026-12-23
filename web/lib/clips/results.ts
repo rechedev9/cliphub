@@ -2,6 +2,8 @@ import { studioCount } from '../studio-language.ts';
 import type { StreamJob } from '../api/streams.ts';
 import type { Video } from '../api/types.ts';
 import { prettyMapName } from '../format.ts';
+import { LONG_VIDEO_KIND, longVideoKindHref } from '../produce/long-video-kind.ts';
+import { produceHref, type ProduceFormat } from './routes.ts';
 import { streamRenderProgressView } from '../streams/render-progress.ts';
 import { streamTitle } from '../streams/title.ts';
 import { isHighlightsVideo, OUTPUT_STATE, OUTPUT_TYPE, type HubModel, type OutputState } from './hub.ts';
@@ -39,6 +41,13 @@ export const CREATE_AGAIN_LABEL = {
   summary: 'Crear otro resumen',
   stream: 'Crear otro clip',
 } as const satisfies Record<VideoKind, string>;
+
+export function createAgain(video: Video, matchId: string, format: ProduceFormat): { label: string; href: string } {
+  if (video.cinematic === true) {
+    return { label: 'Crear otra Cinemática', href: longVideoKindHref({ jobId: matchId, kind: LONG_VIDEO_KIND.cinematic, query: {} }) };
+  }
+  return { label: CREATE_AGAIN_LABEL[videoKind(video)], href: produceHref(matchId, format) };
+}
 
 const GENERIC_TITLES: ReadonlySet<string> = new Set(['Short', 'Demo completa', 'Resumen']);
 

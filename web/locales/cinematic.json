@@ -1,4 +1,5 @@
 {
+  "Crear otra Cinemática": ["Create another Cinematic", "Создать ещё один синематик", "Criar outra Cinemática"],
   "Cambia de lado: {0}": ["Switches side: {0}", "Другая сторона: {0}", "Muda de lado: {0}"],
   "Cinemática": ["Cinematic", "Синематик", "Cinemática"],
   "Contador de bajas": ["Kill counter", "Счётчик убийств", "Contador de abates"],
@@ -18,7 +19,6 @@
   "Hay bajas demasiado seguidas para dar un golpe a cada una, así que comparten uno.": ["Some kills are too close together to get a beat each, so they share one.", "Некоторые убийства идут слишком близко друг к другу, поэтому у них общий акцент.", "Há abates próximos demais para dar uma batida a cada um, então eles compartilham uma."],
   "Hombro": ["Shoulder", "Из-за плеча", "Ombro"],
   "Intensidad de los efectos": ["Effect intensity", "Интенсивность эффектов", "Intensidade dos efeitos"],
-  "La Cinemática todavía no está disponible en esta versión.": ["The Cinematic is not available in this version yet.", "Синематик пока недоступен в этой версии.", "A Cinemática ainda não está disponível nesta versão."],
   "La demo todavía se está analizando.": ["The demo is still being analyzed.", "Демо ещё анализируется.", "A demo ainda está sendo analisada."],
   "La primera baja llega muy pronto y no hay tiempo para los planos de entrada.": ["The first kill comes too early to fit the opening shots.", "Первое убийство происходит слишком рано, и на вступительные планы нет времени.", "O primeiro abate acontece cedo demais e não há tempo para os planos de entrada."],
   "lo tapa un humo": ["a smoke blocks it", "обзор закрывает дым", "uma smoke tapa a câmera"],

@@ -12,9 +12,10 @@ import (
 func TestListVideosReportsPictureDefectsOfDeliveredVideos(t *testing.T) {
 	mux := http.NewServeMux()
 	for path, body := range map[string]string{
-		"/healthz":                   "ok",
-		"GET /api/presets":           `{"default":"viral-60-clean","presets":[{"name":"viral-60-clean"}]}`,
-		"GET /api/jobs/" + waitJobID: `{"status":"recorded"}`,
+		"/healthz": "ok",
+		"GET /api/jobs/" + waitJobID + "/cinematic":              `{}`,
+		"GET /api/presets":                                       `{"default":"viral-60-clean","presets":[{"name":"viral-60-clean"}]}`,
+		"GET /api/jobs/" + waitJobID:                             `{"status":"recorded"}`,
 		"GET /api/jobs/" + waitJobID + "/renders/viral-60-clean": `{"status":"ready","videos":["seg-001"],"warnings":["quality seg-001: unexpected_output_resolution","segment seg-001 picture black for 3.000s from 2.000s (180 dark frames); the capture did not draw the game"]}`,
 	} {
 		mux.HandleFunc(path, func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(body)) })

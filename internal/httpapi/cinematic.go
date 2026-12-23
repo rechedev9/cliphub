@@ -57,18 +57,7 @@ func cinematicTrack(analysis rhythm.Analysis) *cinematic.Track {
 	return track
 }
 
-func cinematicAvailable(w http.ResponseWriter) bool {
-	if os.Getenv(cinematic.PreviewEnv) == "1" {
-		return true
-	}
-	writeCodedError(w, http.StatusNotFound, "cinematic_unavailable", "the Cinemática is not available in this version")
-	return false
-}
-
 func (h *Handlers) GetCinematicPlan(w http.ResponseWriter, r *http.Request) {
-	if !cinematicAvailable(w) {
-		return
-	}
 	opts, err := parseCinematicOptions(r)
 	if err != nil {
 		writeCodedError(w, http.StatusBadRequest, "invalid_cinematic_options", err.Error())

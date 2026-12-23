@@ -3,16 +3,12 @@ package main
 import (
 	"context"
 	"net/http"
-	"strings"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-
-	"github.com/rechedev9/cliphub/internal/cinematic"
 )
 
 func TestPlanCinematicReturnsThePlanWithCleanNames(t *testing.T) {
-	t.Setenv(cinematic.PreviewEnv, "1")
 	query := ""
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/jobs/"+batchJobID+"/cinematic/plan", func(w http.ResponseWriter, r *http.Request) {
@@ -42,23 +38,6 @@ func TestPlanCinematicReturnsThePlanWithCleanNames(t *testing.T) {
 		query = "untouched"
 		if res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "plan_cinematic", Arguments: args}); err != nil || !res.IsError || query != "untouched" {
 			t.Errorf("%v reached Studio: %+v, %v", args, res, err)
-		}
-	}
-}
-
-func TestPlanCinematicStaysOutOfReleases(t *testing.T) {
-	for _, value := range []string{"", "1"} {
-		t.Setenv(cinematic.PreviewEnv, value)
-		cs := serveTools(t, http.NewServeMux(), func(server *mcp.Server, s *studio) { registerTools(server, s) })
-		listed := false
-		for tool, err := range cs.Tools(context.Background(), nil) {
-			if err != nil {
-				t.Fatal(err)
-			}
-			listed = listed || tool.Name == "plan_cinematic"
-		}
-		if on := value == "1"; listed != on || strings.Contains(cinematicInstructions(), "plan_cinematic") != on {
-			t.Errorf("preview %q lists the tool: %t", value, listed)
 		}
 	}
 }

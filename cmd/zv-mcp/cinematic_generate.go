@@ -122,9 +122,6 @@ func cinematicRoundOf(name string) (int, error) {
 }
 
 func addCinematicVideos(ctx context.Context, c *tuiclient.Client, jobID, origin string, out *listVideosOut) error {
-	if !cinematicPreview() {
-		return nil
-	}
 	doc, err := c.GetCinematic(ctx, jobID)
 	if err != nil {
 		return err

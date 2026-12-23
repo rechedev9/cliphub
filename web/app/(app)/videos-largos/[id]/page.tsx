@@ -13,5 +13,5 @@ export const metadata: Metadata = { title: PRODUCE_DOCUMENT_TITLE.full };
 
 export default async function Page({ params, searchParams }: Props): Promise<ReactNode> {
   const [{ id }, query] = await Promise.all([params, searchParams]);
-  return <ProducePage id={id} format={PRODUCE_FORMAT.full} query={query} cinematicPreview={process.env.ZV_CINEMATICA_PREVIEW === '1'} />;
+  return <ProducePage id={id} format={PRODUCE_FORMAT.full} query={query} />;
 }
