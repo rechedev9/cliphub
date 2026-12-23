@@ -30,7 +30,10 @@ import (
 const (
 	cinematicSourceSlack = 0.25
 	cinematicVideoSlack  = 0.2
+	cinematicAudioSlack  = 0.25
 )
+
+var errPasadaAudio = errors.New("the captured sound does not match the picture")
 
 type CinematicWorker struct {
 	repo    StatusRepository
@@ -277,6 +280,13 @@ func (r cinematicRun) pasada(ctx context.Context, pasada cinematic.Pasada) (stri
 		return "", err
 	}
 	captured, err := r.capture(ctx, pasada)
+	if errors.Is(err, errPasadaAudio) && ctx.Err() == nil {
+		log.Printf("worker job=%s task=%s record the %s pasada again: %v", r.job.ID, tasks.TypeCinematic, pasada.Kind, err)
+		if err := os.RemoveAll(filepath.Join(r.workDir, pasada.ID())); err != nil {
+			return "", err
+		}
+		captured, err = r.capture(ctx, pasada)
+	}
 	if err != nil {
 		return "", fmt.Errorf("record the %s pasada: %w", pasada.Kind, err)
 	}
@@ -367,6 +377,9 @@ func pasadaClip(result recording.RecordingResult, pasada cinematic.Pasada) (stri
 		}
 		if artifact.DurationSeconds > 0 && artifact.DurationSeconds < want-cinematicSourceSlack {
 			return "", fmt.Errorf("the capture has %.2f s and %.2f s were asked for", artifact.DurationSeconds, want)
+		}
+		if artifact.AudioDurationSeconds > 0 && math.Abs(artifact.AudioDurationSeconds-artifact.DurationSeconds) > cinematicAudioSlack {
+			return "", fmt.Errorf("%w: %.2f s of sound for %.2f s of picture", errPasadaAudio, artifact.AudioDurationSeconds, artifact.DurationSeconds)
 		}
 		return artifact.Path, nil
 	}

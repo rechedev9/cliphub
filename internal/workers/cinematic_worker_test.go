@@ -33,6 +33,8 @@ type cinematicTools struct {
 	calls    []string
 	failKind cinematic.PasadaKind
 	onRecord func()
+
+	badSoundTakes int
 }
 
 func argAfter(args []string, flag string) string {
@@ -65,8 +67,14 @@ func (c *cinematicTools) Run(_ context.Context, exe string, args ...string) ([]b
 		if err := os.WriteFile(clip, []byte("clip"), 0o600); err != nil {
 			return nil, err
 		}
+		seconds := float64(pasada.TickEnd-pasada.TickStart) / float64(pasada.TickRate)
+		sound := seconds
+		if c.badSoundTakes > 0 {
+			c.badSoundTakes--
+			sound += 5
+		}
 		return nil, writeJSONFile(filepath.Join(out, "recording-result.json"), recording.RecordingResult{Artifacts: []recording.RecordingArtifact{
-			{Role: "segment", Type: "video", SegmentID: pasada.ID(), Path: clip, DurationSeconds: float64(pasada.TickEnd-pasada.TickStart) / float64(pasada.TickRate)},
+			{Role: "segment", Type: "video", SegmentID: pasada.ID(), Path: clip, DurationSeconds: seconds, AudioDurationSeconds: sound},
 		}})
 	case "editor":
 		c.calls = append(c.calls, "edit")
@@ -175,6 +183,22 @@ func TestCinematicReusesPasadas(t *testing.T) {
 	if got := h.state(); got != `{"Status":"ready","Videos":1}` {
 		t.Fatalf("state = %s", got)
 	}
+}
+
+func TestCinematicRecordsATakeWithShiftedSoundAgain(t *testing.T) {
+	h := newCinematicHarness(t)
+	h.tools.badSoundTakes = 1
+	if err := h.start(cinematicRequest()); err != nil {
+		t.Fatal(err)
+	}
+	h.wantCalls("record pov", "record pov", "record external", "edit")
+
+	h = newCinematicHarness(t)
+	h.tools.badSoundTakes = 2
+	if err := h.start(cinematicRequest()); err == nil {
+		t.Fatal("a take with shifted sound twice reported success")
+	}
+	h.wantCalls("record pov", "record pov")
 }
 
 func TestCinematicRetryKeepsTheValidPasada(t *testing.T) {
