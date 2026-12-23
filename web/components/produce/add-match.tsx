@@ -85,7 +85,15 @@ function focusField(node: HTMLElement | null): void {
   node?.querySelector('input')?.focus();
 }
 
-export function SourceHelp(): ReactNode {
+export function SourceHelp({
+  extracting,
+  onFiles,
+  onPanel,
+}: {
+  extracting: boolean;
+  onFiles: (files: FileList | null) => void;
+  onPanel: (panel: ImportPanel) => void;
+}): ReactNode {
   return (
     <details className="group/source">
       <summary
@@ -98,7 +106,7 @@ export function SourceHelp(): ReactNode {
         <ChevronDown aria-hidden className="size-3.5 shrink-0 transition-transform group-open/source:rotate-180" />
       </summary>
       <div className="mt-2">
-        <DemoSourceHelp titled={false} />
+        <DemoSourceHelp extracting={extracting} onFiles={onFiles} onSteam={() => onPanel(IMPORT_PANEL.steam)} />
       </div>
     </details>
   );
@@ -129,7 +137,7 @@ export function AddMatchDialog({
         {shown === IMPORT_PANEL.ways ? (
           <>
             <ImportWays extracting={extracting} onFiles={onFiles} onPanel={onPanel} />
-            <SourceHelp />
+            <SourceHelp extracting={extracting} onFiles={onFiles} onPanel={onPanel} />
           </>
         ) : (
           <Button type="button" variant="ghost" size="sm" className="w-fit" onClick={() => onPanel(IMPORT_PANEL.ways)}>
