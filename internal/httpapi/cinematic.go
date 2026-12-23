@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/rechedev9/cliphub/internal/cinematic"
+	"github.com/rechedev9/cliphub/internal/job"
 	"github.com/rechedev9/cliphub/internal/recapplan"
 	"github.com/rechedev9/cliphub/internal/rhythm"
 )
@@ -56,9 +57,16 @@ func cinematicTrack(analysis rhythm.Analysis) *cinematic.Track {
 	return track
 }
 
+func cinematicAvailable(w http.ResponseWriter) bool {
+	if os.Getenv(cinematic.PreviewEnv) == "1" {
+		return true
+	}
+	writeCodedError(w, http.StatusNotFound, "cinematic_unavailable", "the Cinemática is not available in this version")
+	return false
+}
+
 func (h *Handlers) GetCinematicPlan(w http.ResponseWriter, r *http.Request) {
-	if os.Getenv(cinematic.PreviewEnv) != "1" {
-		writeCodedError(w, http.StatusNotFound, "cinematic_unavailable", "the Cinemática is not available in this version")
+	if !cinematicAvailable(w) {
 		return
 	}
 	opts, err := parseCinematicOptions(r)
@@ -70,57 +78,72 @@ func (h *Handlers) GetCinematicPlan(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	proposed, ok := h.proposeCinematic(r.Context(), w, j, opts)
+	if !ok {
+		return
+	}
+	writeJSON(w, http.StatusOK, proposed.proposal)
+}
+
+type proposedCinematic struct {
+	proposal cinematic.Proposal
+	external *cinematic.External
+	music    string
+}
+
+func (h *Handlers) proposeCinematic(ctx context.Context, w http.ResponseWriter, j job.Job, opts cinematic.Options) (proposedCinematic, bool) {
+	var out proposedCinematic
 	if j.KillPlan == nil {
 		writeCodedError(w, http.StatusConflict, "cinematic_not_ready", "the demo is not analysed yet")
-		return
+		return out, false
 	}
 	if j.IsMultiPOV() {
 		writeCodedError(w, http.StatusBadRequest, "cinematic_one_player", "a Cinemática films one player")
-		return
+		return out, false
 	}
 	facts, found, err := recapplan.LoadFacts(h.storage, j.ID)
 	if err != nil {
 		internalError(w, "load round facts for the cinematic plan", err)
-		return
+		return out, false
 	}
 	if !found {
 		writeCodedError(w, http.StatusConflict, "cinematic_reanalyse", "analyse the demo again to plan a Cinemática")
-		return
+		return out, false
 	}
-	proposal := cinematic.Proposal{Rounds: cinematic.Rounds(facts, *j.KillPlan)}
-	if len(proposal.Rounds) == 0 {
+	out.proposal.Rounds = cinematic.Rounds(facts, *j.KillPlan)
+	if len(out.proposal.Rounds) == 0 {
 		writeCodedError(w, http.StatusConflict, "cinematic_no_bajas", cinematic.ErrNoBajas.Error())
-		return
+		return out, false
 	}
 	if opts.Round == 0 {
-		opts.Round = cinematic.BestRound(proposal.Rounds)
+		opts.Round = cinematic.BestRound(out.proposal.Rounds)
 	}
 	in, err := cinematic.InputFor(facts, *j.KillPlan, opts)
 	if err != nil {
 		writeCodedError(w, http.StatusBadRequest, "cinematic_round", err.Error())
-		return
+		return out, false
 	}
 	if opts.SongID != "" {
-		path := h.resolveSongFile(opts.SongID)
-		if path == "" {
+		out.music = h.resolveSongFile(opts.SongID)
+		if out.music == "" {
 			writeCodedError(w, http.StatusBadRequest, "cinematic_song", "unknown song")
-			return
+			return out, false
 		}
-		if in.Track, err = h.music.track(r.Context(), path, h.resolveFFmpeg()); err != nil {
+		if in.Track, err = h.music.track(ctx, out.music, h.resolveFFmpeg()); err != nil {
 			internalError(w, "analyse the cinematic track", err)
-			return
+			return out, false
 		}
 	}
-	proposal.Plan, err = h.cinematicPlan(r.Context(), j, in)
+	out.proposal.Plan, out.external, err = h.cinematicPlan(ctx, j, in)
 	if errors.Is(err, cinematic.ErrNoBajas) {
 		writeCodedError(w, http.StatusBadRequest, "cinematic_round", err.Error())
-		return
+		return out, false
 	}
 	if err != nil {
 		internalError(w, "build the cinematic plan", err)
-		return
+		return out, false
 	}
-	writeJSON(w, http.StatusOK, proposal)
+	return out, true
 }
 
 func parseCinematicOptions(r *http.Request) (cinematic.Options, error) {

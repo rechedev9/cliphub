@@ -18,6 +18,7 @@ func runCinematic(args []string) error {
 	if err != nil {
 		return err
 	}
+	request.Stage = func(stage string) { fmt.Println(stage) }
 	if err := cinematicrender.Render(context.Background(), request); err != nil {
 		return err
 	}

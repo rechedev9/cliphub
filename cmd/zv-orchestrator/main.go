@@ -280,6 +280,23 @@ func run() error {
 		labBundles = renderWorker
 		log.Printf("worker: render enabled")
 	}
+	if recordWorker != nil && renderWorker != nil {
+		cinematicWorker := workers.NewCinematicWorker(repo, files, workers.RecordWorkerConfig{
+			WorkDir:      cfg.MediaWorkDir,
+			RecorderPath: cfg.RecorderPath,
+			HLAEPath:     cfg.HLAEPath,
+			CS2Path:      cfg.CS2Path,
+			FFmpegPath:   recordFFmpegPath(cfg, captureSource),
+			Timeout:      cfg.RecordTimeout,
+		}, workers.RenderWorkerConfig{
+			WorkDir:     cfg.MediaWorkDir,
+			EditorPath:  cfg.EditorPath,
+			FFmpegPath:  cfg.FFmpegPath,
+			FFprobePath: cfg.FFprobePath,
+			Timeout:     cfg.RenderTimeout,
+		})
+		taskHandlers[tasks.TypeCinematic] = cinematicWorker.HandleCinematic
+	}
 	var streamWorker *workers.StreamRenderWorker
 	if cfg.streamRenderWorkerEnabled() && streamRepo != nil {
 		streamWorker = workers.NewStreamRenderWorker(streamRepo, files, workers.StreamRenderWorkerConfig{

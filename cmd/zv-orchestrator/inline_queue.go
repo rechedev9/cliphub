@@ -100,7 +100,7 @@ type inlineUniqueLock struct {
 // with "cs2.exe is already running". Every other task type keeps the
 // concurrent worker pool; see isRenderTaskType for the renders it holds back.
 func isCaptureTaskType(taskType string) bool {
-	return taskType == tasks.TypeRecordDemo
+	return taskType == tasks.TypeRecordDemo || taskType == tasks.TypeCinematic
 }
 
 // isRenderTaskType reports whether a task is an FFmpeg render. A render does
@@ -274,6 +274,7 @@ type inlineQueue struct {
 type inlineRunningAttempt struct {
 	cancel   context.CancelFunc
 	canceled bool
+	taskType string
 }
 
 func newInlineQueue(handlers map[string]taskHandler, concurrency int) *inlineQueue {
@@ -404,9 +405,17 @@ func (q *inlineQueue) enqueue(task *asynq.Task, transition func(error) error, op
 // whether there was anything to stop. A task between the FIFO and its first
 // attempt is missed, so a caller that must be sure calls again.
 func (q *inlineQueue) CancelJob(jobID uuid.UUID) bool {
+	return q.cancelTasks(jobID, "")
+}
+
+func (q *inlineQueue) CancelTask(jobID uuid.UUID, taskType string) bool {
+	return q.cancelTasks(jobID, taskType)
+}
+
+func (q *inlineQueue) cancelTasks(jobID uuid.UUID, taskType string) bool {
 	id := jobID.String()
 	matches := func(task inlineTask) bool {
-		return task.task != nil && obs.TaskJobID(task.task.Payload()) == id
+		return task.task != nil && obs.TaskJobID(task.task.Payload()) == id && (taskType == "" || task.task.Type() == taskType)
 	}
 	// Same order as closing: take the tasks under the unique lock, then
 	// compensate outside it with each lease still installed.
@@ -425,17 +434,21 @@ func (q *inlineQueue) CancelJob(jobID uuid.UUID) bool {
 
 	q.runningMu.Lock()
 	attempts := q.running[id]
+	stopped := 0
 	for attempt := range attempts {
+		if taskType != "" && attempt.taskType != taskType {
+			continue
+		}
 		attempt.canceled = true
 		attempt.cancel()
+		stopped++
 	}
-	stopped := len(attempts)
 	q.runningMu.Unlock()
 	return len(pending) > 0 || stopped > 0
 }
 
-func (q *inlineQueue) trackAttempt(jobID string, cancel context.CancelFunc) *inlineRunningAttempt {
-	attempt := &inlineRunningAttempt{cancel: cancel}
+func (q *inlineQueue) trackAttempt(jobID, taskType string, cancel context.CancelFunc) *inlineRunningAttempt {
+	attempt := &inlineRunningAttempt{cancel: cancel, taskType: taskType}
 	if jobID == "" {
 		return attempt
 	}
@@ -635,7 +648,7 @@ func (q *inlineQueue) handle(ctx context.Context, queued inlineTask, handler tas
 		if queued.policy.attemptTimeout > 0 {
 			attemptCtx, cancelTimeout = context.WithTimeout(attemptCtx, queued.policy.attemptTimeout)
 		}
-		running := q.trackAttempt(jobID, cancel)
+		running := q.trackAttempt(jobID, queued.task.Type(), cancel)
 		handlerStarted = true
 		startedAt := time.Now()
 		err = executeTracedTask(attemptCtx, queued.task, handler)

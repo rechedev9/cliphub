@@ -93,7 +93,14 @@ func BeginSettingsJournal(journalPath string, directories []string, ownerAlive f
 	return j, nil
 }
 
+func steamCloudCopy(name string) bool {
+	return strings.HasSuffix(strings.ToLower(name), ".vcfg_lastclouded")
+}
+
 func settingsFileName(name string) bool {
+	if steamCloudCopy(name) {
+		return true
+	}
 	switch strings.ToLower(filepath.Ext(name)) {
 	case ".cfg", ".vcfg", ".txt":
 		return true
@@ -153,7 +160,7 @@ func (j *SettingsJournal) Restore() error {
 		}
 		for _, entry := range entries {
 			path := filepath.Join(root, entry.Name())
-			if !settingsFileName(entry.Name()) || known[path] {
+			if !settingsFileName(entry.Name()) || steamCloudCopy(entry.Name()) || known[path] {
 				continue
 			}
 			info, err := entry.Info()

@@ -15,6 +15,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/rechedev9/cliphub/internal/cinematicjob"
 	"github.com/rechedev9/cliphub/internal/moments"
 	"github.com/rechedev9/cliphub/internal/renderplan"
 	"github.com/rechedev9/cliphub/internal/tuiclient"
@@ -383,6 +384,15 @@ func registerTools(server *mcp.Server, s *studio) {
 			out := jobOut{JobID: in.ID}
 			var variants []string
 			err = poll(ctx, in.WaitSeconds, func() (bool, error) {
+				if in.Variant == cinematicjob.Variant {
+					doc, err := c.GetCinematic(ctx, in.ID)
+					if err != nil {
+						return false, err
+					}
+					out = cinematicJobOut(in.ID, doc)
+					notify(ctx, req, donePercent(!out.Running, out.Percent), jobMessage(out))
+					return !out.Running, nil
+				}
 				st, err := c.GetJobStatus(ctx, in.ID)
 				if err != nil {
 					return false, err

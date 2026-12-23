@@ -78,6 +78,11 @@ func InterruptedWork(
 	if err != nil {
 		errs = append(errs, fmt.Errorf("demo render states: %w", err))
 	}
+	cinematics, err := sweepInterruptedCinematics(files, demoJobs)
+	result.DemoRenders += cinematics
+	if err != nil {
+		errs = append(errs, fmt.Errorf("Cinemática states: %w", err))
+	}
 	result.GenerateRuns, err = sweepInterruptedGenerateRuns(ctx, jobs, files, rec, demoJobs)
 	if err != nil {
 		errs = append(errs, fmt.Errorf("generate runs: %w", err))

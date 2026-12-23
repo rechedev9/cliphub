@@ -102,6 +102,7 @@ export function isHighlightsVideo(video: Video): boolean {
 
 /** "Short", "Resumen" or "Demo completa". */
 export function outputLabel(video: Video): string {
+  if (video.cinematic) return 'Cinemática';
   if (outputType(video) === OUTPUT_TYPE.short) return 'Short';
   return isHighlightsVideo(video) ? 'Resumen' : 'Demo completa';
 }

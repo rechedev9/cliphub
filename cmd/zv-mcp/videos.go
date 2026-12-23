@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -112,7 +113,15 @@ func registerVideoTools(server *mcp.Server, s *studio) {
 			}
 			// Before a capture no variant exists, and each probe would log a 404 in Studio.
 			if slices.Contains([]string{"queued", "parsing", "parsed"}, st.Status) {
-				return nil, listVideosOut{Videos: []videoOut{}, Note: "No video yet: this job has not been captured."}, nil
+				out := listVideosOut{Videos: []videoOut{}}
+				origin, _ := s.webOrigin()
+				if err := addCinematicVideos(ctx, c, in.JobID, origin, &out); err != nil {
+					return nil, listVideosOut{}, toolError(err)
+				}
+				if len(out.Videos) == 0 && len(out.OtherRenders) == 0 {
+					out.Note = "No video yet: this job has not been captured."
+				}
+				return nil, out, nil
 			}
 			presets, err := c.Presets(ctx)
 			if err != nil {
@@ -162,6 +171,9 @@ func registerVideoTools(server *mcp.Server, s *studio) {
 					out.Videos = append(out.Videos, v)
 				}
 			}
+			if err := addCinematicVideos(ctx, c, in.JobID, origin, &out); err != nil {
+				return nil, listVideosOut{}, toolError(err)
+			}
 			return nil, out, nil
 		})
 
@@ -192,6 +204,10 @@ func registerVideoTools(server *mcp.Server, s *studio) {
 	registerDemoTimesTool(server, s)
 	registerVideoThumbnailTools(server, s)
 	registerPublicationTools(server, s)
+}
+
+func cinematicVideoURL(origin, jobID string, round int) string {
+	return strings.TrimRight(origin, "/") + "/api/demos/" + url.PathEscape(jobID) + "/cinematic/videos/" + strconv.Itoa(round)
 }
 
 func audioDefects(variant string, warnings []string) []string {

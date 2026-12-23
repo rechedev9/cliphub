@@ -3,6 +3,7 @@
 import { useId, useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { SongPickerDialog } from '@/components/clips/song-picker-dialog';
+import { CinematicRun } from '@/components/produce/cinematic-run';
 import { Button } from '@/components/ds/button';
 import { SegmentedControl } from '@/components/ds/segmented-control';
 import { Select } from '@/components/ds/select';
@@ -100,7 +101,13 @@ export function CinematicPlanner({ jobId, stepper, topBanner }: CinematicPlanner
     <>
       <WorkspaceSplitLayout
         stepper={stepper}
-        stage={<div className="flex flex-col gap-4">{topBanner}{scheme}</div>}
+        stage={
+          <div className="flex flex-col gap-4">
+            {topBanner}
+            {scheme}
+            <CinematicRun jobId={jobId} options={options} round={look.round ?? proposal?.plan.round ?? null} plan={proposal?.plan} />
+          </div>
+        }
         inspector={
           <div className="flex flex-col gap-5">
             <div className="flex flex-col gap-1">

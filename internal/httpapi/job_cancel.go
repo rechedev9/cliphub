@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/rechedev9/cliphub/internal/cinematicjob"
 	"github.com/rechedev9/cliphub/internal/job"
 	"github.com/rechedev9/cliphub/internal/obs"
 	"github.com/rechedev9/cliphub/internal/renderplan"
@@ -48,6 +49,14 @@ func (h *Handlers) CancelJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out.Renders = renders
+	cinematicStopped, err := cinematicjob.FailActive(h.storage, j.ID, cancelledReason)
+	if err != nil {
+		internalError(w, "cancel the Cinemática", err)
+		return
+	}
+	if cinematicStopped {
+		out.Renders = append(out.Renders, cinematicjob.Variant)
+	}
 	if err := h.failActiveGenerateRun(j.ID); err != nil {
 		internalError(w, "cancel generate run", err)
 		return

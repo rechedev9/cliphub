@@ -7,6 +7,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/rechedev9/cliphub/internal/cinematicjob"
 	"github.com/rechedev9/cliphub/internal/tuiclient"
 )
 
@@ -59,6 +60,13 @@ func registerDeleteTools(server *mcp.Server, s *studio) {
 					c, err := s.client(ctx)
 					if err != nil {
 						return err
+					}
+					if in.Variant == cinematicjob.Variant {
+						round, err := cinematicRoundOf(in.Name)
+						if err != nil {
+							return err
+						}
+						return c.DeleteCinematicVideo(ctx, in.JobID, round)
 					}
 					return c.DeleteRenderVideo(ctx, in.JobID, in.Variant, in.Name)
 				})

@@ -21,44 +21,45 @@ const cinematicSceneTimeout = 5 * time.Minute
 
 var cinematicSlot = make(chan struct{}, 1)
 
-func (h *Handlers) cinematicPlan(ctx context.Context, j job.Job, in cinematic.Input) (cinematic.Plan, error) {
+func (h *Handlers) cinematicPlan(ctx context.Context, j job.Job, in cinematic.Input) (cinematic.Plan, *cinematic.External, error) {
 	source := mapgeo.Source{CS2Exe: h.cs2Path(), Map: in.Map}
-	if plan, ok := h.storedCinematicPlan(j, in, source); ok {
-		return plan, nil
+	if plan, external, ok := h.storedCinematicPlan(j, in, source); ok {
+		return plan, external, nil
 	}
 	select {
 	case cinematicSlot <- struct{}{}:
 	case <-ctx.Done():
-		return cinematic.Plan{}, ctx.Err()
+		return cinematic.Plan{}, nil, ctx.Err()
 	}
 	defer func() { <-cinematicSlot }()
-	if plan, ok := h.storedCinematicPlan(j, in, source); ok {
-		return plan, nil
+	if plan, external, ok := h.storedCinematicPlan(j, in, source); ok {
+		return plan, external, nil
 	}
 	external, err := h.resolveCinematicExternal(ctx, j, cinematiccapture.Request{Input: in, SteamID64: j.KillPlan.Target.SteamID64, Map: source})
 	if errors.Is(err, cinematic.ErrNoBajas) {
-		return cinematic.Plan{}, err
+		return cinematic.Plan{}, nil, err
 	}
 	if err != nil {
 		log.Printf("httpapi: check the cameras of round %d of job %s: %v", in.Options.Round, j.ID, err)
 		plan, err := cinematic.Build(in)
-		return plan.Unchecked(), err
+		return plan.Unchecked(), nil, err
 	}
-	return external.Plan(in)
+	plan, err := external.Plan(in)
+	return plan, &external, err
 }
 
-func (h *Handlers) storedCinematicPlan(j job.Job, in cinematic.Input, source mapgeo.Source) (cinematic.Plan, bool) {
+func (h *Handlers) storedCinematicPlan(j job.Job, in cinematic.Input, source mapgeo.Source) (cinematic.Plan, *cinematic.External, bool) {
 	stored, err := h.storage.Open(artifacts.CinematicExternalKey(j.ID, in.Options.Round))
 	if err != nil {
-		return cinematic.Plan{}, false
+		return cinematic.Plan{}, nil, false
 	}
 	defer stored.Close()
 	var external cinematic.External
 	if err := json.NewDecoder(stored).Decode(&external); err != nil || external.MapKey != cinematiccapture.MapKey(source) {
-		return cinematic.Plan{}, false
+		return cinematic.Plan{}, nil, false
 	}
 	plan, err := external.Plan(in)
-	return plan, err == nil
+	return plan, &external, err == nil
 }
 
 func (h *Handlers) resolveCinematicExternal(ctx context.Context, j job.Job, req cinematiccapture.Request) (cinematic.External, error) {
