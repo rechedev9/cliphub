@@ -24,6 +24,7 @@ interface PreloadBrowserScope {
 contextBridge.exposeInMainWorld('cliphubSettings', {
   setLanguage: (language: string): Promise<unknown> => ipcRenderer.invoke(STUDIO_SETTINGS_CHANNEL, { action: 'set-language', language }),
   getAppInfo: (): Promise<unknown> => ipcRenderer.invoke(STUDIO_SETTINGS_CHANNEL, { action: 'app-info' }),
+  markReleaseNotesSeen: (): Promise<unknown> => ipcRenderer.invoke(STUDIO_SETTINGS_CHANNEL, { action: 'release-notes-seen' }),
   getPlaybackInfo: (): Promise<unknown> => ipcRenderer.invoke(STUDIO_SETTINGS_CHANNEL, { action: 'playback-info' }),
   getTelemetry: (): Promise<unknown> => ipcRenderer.invoke(STUDIO_SETTINGS_CHANNEL, { action: 'telemetry-status' }),
   updateTelemetry: (update: unknown): Promise<unknown> => ipcRenderer.invoke(

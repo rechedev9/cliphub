@@ -46,6 +46,7 @@ import { createBootFailures } from './boot-failures';
 import { waitForDesktopServices } from './service-health';
 import { provisionMusicLibrary } from './music-library';
 import { allocateStableServicePorts } from './stable-ports';
+import { openReleaseNotesSeen } from './release-notes-seen';
 import { requestCanonicalSingleInstanceLock } from './user-data-lock';
 import {
   isTrustedSettingsSender,
@@ -215,6 +216,7 @@ process.on('unhandledRejection', (reason) => {
 });
 
 const portsFile = path.join(app.getPath('userData'), 'ports.json');
+const releaseNotes = openReleaseNotesSeen(path.join(app.getPath('userData'), 'release-notes.txt'), app.getVersion(), fs.existsSync(portsFile));
 const agentSessionFile = path.join(app.getPath('userData'), 'agent-session.json');
 const agentAccessFile = path.join(app.getPath('userData'), 'agent-access.json');
 const bootFailures = createBootFailures({
@@ -809,6 +811,7 @@ function registerStudioSettingsIPC(): void {
       return settingsFailure('Solicitud de Ajustes no válida.');
     }
     if (request.action === 'set-language') return saveLanguage(languageFile, request.language);
+    if (request.action === 'release-notes-seen') return releaseNotes.markSeen();
     if (request.action === 'telemetry-status' || request.action === 'telemetry-update') {
       return handleTelemetrySettingsAction(request, { client: telemetryClient, journal: telemetryJournal, diagnosticLogs, log: logLine });
     }
@@ -851,8 +854,7 @@ function registerStudioSettingsIPC(): void {
     if (request.action === 'capture-fix') return runCaptureFix(request.fix, captureFixHost());
     const teamspeak = { packagePath: resourcePath('bin', TEAMSPEAK_PLUGIN_FILE), exists: fs.existsSync, openPath: (file: string) => shell.openPath(file), logLine };
     if (request.action === 'teamspeak-plugin-install') return openTeamSpeakPlugin(teamspeak);
-    const build = app.isPackaged ? 'production' : 'development';
-    return { version: app.getVersion(), build, electronVersion: process.versions.electron, chromiumVersion: process.versions.chrome, language: readLanguage(languageFile), localeCountry: app.getLocaleCountryCode() };
+    return { version: app.getVersion(), build: app.isPackaged ? 'production' : 'development', electronVersion: process.versions.electron, chromiumVersion: process.versions.chrome, language: readLanguage(languageFile), localeCountry: app.getLocaleCountryCode(), releaseNotesSeen: releaseNotes.seen() };
   });
 }
 
