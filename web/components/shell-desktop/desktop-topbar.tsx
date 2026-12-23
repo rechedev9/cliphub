@@ -5,8 +5,8 @@ import { usePathname } from 'next/navigation';
 import type { ReactElement } from 'react';
 import { CircleHelp, Sparkles, Languages, PanelLeft } from 'lucide-react';
 import { openAppTour } from '@/lib/app-tour-state';
-import { RELEASE_NOTES } from '@/lib/release-notes';
-import { openReleaseNotes } from '@/lib/release-notes-state';
+import { getDesktopSettingsBridge } from '@/lib/desktop-settings';
+import { showInstalledReleaseNotes } from '@/lib/release-notes-state';
 import { FULL_SERIES_SEGMENT, LONG_VIDEOS_HREF, RESULTS_HREF, SHORTS_HREF } from '@/lib/clips/routes';
 import { editionSectionForPath } from '@/lib/edition';
 import { prettyMapName } from '@/lib/format';
@@ -116,7 +116,7 @@ export function DesktopTopbar({ onToggleSidebar }: DesktopTopbarProps): ReactEle
           data-testid="release-notes-trigger"
           aria-label="Ver las novedades"
           title="Novedades"
-          onClick={() => openReleaseNotes(RELEASE_NOTES)}
+          onClick={() => void showInstalledReleaseNotes(getDesktopSettingsBridge()).catch(() => undefined)}
           className={cn(
             'inline-flex size-7 shrink-0 items-center justify-center rounded-[var(--sp-radius-control)] text-(--sp-ink-2) transition-colors hover:bg-(--sp-surface-elevated) hover:text-(--sp-ink-1)',
             DS_FOCUS_RING,

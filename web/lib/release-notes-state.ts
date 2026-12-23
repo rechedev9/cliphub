@@ -1,4 +1,5 @@
-import type { ReleaseNoteEntry } from './release-notes.ts';
+import type { DesktopSettingsBridge } from './desktop-settings.ts';
+import { unseenReleaseNotes, type ReleaseNoteEntry } from './release-notes.ts';
 
 let current: readonly ReleaseNoteEntry[] | null = null;
 const listeners = new Set<() => void>();
@@ -29,4 +30,11 @@ export function openReleaseNotes(entries: readonly ReleaseNoteEntry[]): void {
 
 export function closeReleaseNotes(): void {
   set(null);
+}
+
+export async function showInstalledReleaseNotes(bridge: Pick<DesktopSettingsBridge, 'getAppInfo'> | null): Promise<void> {
+  if (bridge === null) return;
+  const { version } = await bridge.getAppInfo();
+  const installed = unseenReleaseNotes(version, null);
+  if (installed.length > 0) openReleaseNotes(installed);
 }
