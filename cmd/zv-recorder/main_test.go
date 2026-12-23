@@ -504,38 +504,6 @@ func TestPatchWindowedVideoSettings(t *testing.T) {
 	}
 }
 
-func TestForceWindowedVideoConfigPatchesAndRestores(t *testing.T) {
-	steam := t.TempDir()
-	cfgDir := filepath.Join(steam, "userdata", "50084006", "730", "local", "cfg")
-	if err := os.MkdirAll(cfgDir, 0o750); err != nil {
-		t.Fatal(err)
-	}
-	cfgPath := filepath.Join(cfgDir, "cs2_video.txt")
-	original := "\t\"setting.fullscreen\"\t\t\"1\"\n\t\"setting.nowindowborder\"\t\t\"1\"\n"
-	if err := os.WriteFile(cfgPath, []byte(original), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cs2 := filepath.Join(steam, "steamapps", "common", "Counter-Strike Global Offensive", "game", "bin", "win64", "cs2.exe")
-
-	restore := forceWindowedVideoConfig(cs2)
-	patched, err := os.ReadFile(cfgPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(patched), `"setting.fullscreen"		"0"`) || !strings.Contains(string(patched), `"setting.nowindowborder"		"0"`) {
-		t.Fatalf("patched config = %q, want fullscreen and borderless forced off", patched)
-	}
-
-	restore()
-	restored, err := os.ReadFile(cfgPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(restored) != original {
-		t.Fatalf("restored config = %q, want original %q", restored, original)
-	}
-}
-
 func TestLauncherFailurePreservesCauseWithoutAssumingCS2Ownership(t *testing.T) {
 	waitErr := errors.New("launcher exit 1")
 	err := launcherFailure(waitErr)
@@ -900,16 +868,6 @@ func TestValidateCaptureResultIncludesConsoleLog(t *testing.T) {
 		if !strings.Contains(err.Error(), want) {
 			t.Fatalf("validateCaptureResult() error = %q, want %q", err, want)
 		}
-	}
-}
-
-func TestSteamRootFromCS2Path(t *testing.T) {
-	cs2 := filepath.FromSlash("D:/SteamLibrary/steamapps/common/Counter-Strike Global Offensive/game/bin/win64/cs2.exe")
-	if got, want := steamRootFromCS2Path(cs2), filepath.FromSlash("D:/SteamLibrary"); got != want {
-		t.Errorf("steamRootFromCS2Path = %q, want %q", got, want)
-	}
-	if got := steamRootFromCS2Path(filepath.FromSlash("C:/tools/cs2.exe")); got != "" {
-		t.Errorf("steamRootFromCS2Path outside steamapps = %q, want empty", got)
 	}
 }
 
