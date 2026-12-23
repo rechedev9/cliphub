@@ -2,14 +2,19 @@ package recording
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/rechedev9/cliphub/internal/winproc"
 )
 
 func SettingsJournalPath() (string, error) {
@@ -20,12 +25,8 @@ func SettingsJournalPath() (string, error) {
 	return filepath.Join(root, "cliphub-studio", "capture-settings", "journal.json"), nil
 }
 
-func RecoverSettingsJournal(journalPath string, directories []string, ownerAlive func(int) (bool, error)) error {
-	roots, err := settingsRoots(directories)
-	if err != nil {
-		return err
-	}
-	return recoverSettingsJournal(journalPath, roots, ownerAlive)
+func RecoverSettingsJournal(journalPath string, ownerAlive func(int) (bool, error)) error {
+	return recoverSettingsJournal(journalPath, ownerAlive)
 }
 
 func settingsRoots(directories []string) ([]string, error) {
@@ -47,51 +48,62 @@ func settingsRoots(directories []string) ([]string, error) {
 	return roots, nil
 }
 
-func recoverSettingsJournal(journalPath string, roots []string, ownerAlive func(int) (bool, error)) error {
+func recoverSettingsJournal(journalPath string, ownerAlive func(int) (bool, error)) error {
 	if err := os.MkdirAll(filepath.Dir(journalPath), 0700); err != nil {
 		return err
 	}
-	if f, err := os.Open(journalPath); err == nil {
-		var previous SettingsJournal
-		dec := json.NewDecoder(io.LimitReader(f, maxSettingsJournalBytes+1))
-		dec.DisallowUnknownFields()
-		decodeErr := dec.Decode(&previous)
-		if decodeErr == nil && dec.Decode(new(any)) != io.EOF {
-			decodeErr = fmt.Errorf("trailing recovery journal data")
-		}
-		closeErr := f.Close()
-		if decodeErr != nil {
-			return fmt.Errorf("read settings recovery journal: %w", decodeErr)
-		}
-		if closeErr != nil {
-			return closeErr
-		}
-		previous.path = journalPath
-		if previous.SchemaVersion != "1.0" || (!previous.Restored && !slices.Equal(previous.Directories, roots)) {
-			return fmt.Errorf("settings recovery journal does not match the current CS2 configuration directories")
-		}
-		if !previous.Restored {
-			if ownerAlive == nil {
-				return fmt.Errorf("capture recovery requires checking the prior recorder process")
-			}
-			alive, err := ownerAlive(previous.OwnerPID)
-			if err != nil {
-				return err
-			}
-			if alive {
-				return fmt.Errorf("another recorder still owns the settings journal")
-			}
-			if err := previous.Restore(); err != nil {
-				return err
-			}
-		}
-		if err := os.Rename(journalPath, journalPath+".recovered-"+uuid.NewString()); err != nil {
-			return err
-		}
-	} else if !os.IsNotExist(err) {
+	previous, err := readSettingsJournal(journalPath)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if errors.Is(err, errUnreadableJournal) {
+		log.Printf("capture settings: set aside an unreadable recovery journal: %v", err)
+		return os.Rename(journalPath, journalPath+".unreadable-"+uuid.NewString())
+	}
+	if err != nil {
 		return err
 	}
-	return nil
+	if previous.Restored {
+		return os.Remove(journalPath)
+	}
+	if ownerAlive == nil {
+		return fmt.Errorf("capture recovery requires checking the prior recorder process")
+	}
+	alive, err := ownerAlive(previous.OwnerPID)
+	if err != nil {
+		return err
+	}
+	if alive {
+		return fmt.Errorf("another recorder still owns the settings journal")
+	}
+	if err := previous.Restore(); err != nil {
+		return err
+	}
+	return os.Rename(journalPath, journalPath+".recovered-"+uuid.NewString())
+}
+
+var errUnreadableJournal = errors.New("read settings recovery journal")
+
+func readSettingsJournal(journalPath string) (*SettingsJournal, error) {
+	f, err := os.Open(journalPath)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	var previous SettingsJournal
+	dec := json.NewDecoder(io.LimitReader(f, maxSettingsJournalBytes+1))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&previous); err != nil {
+		return nil, fmt.Errorf("%w: %v", errUnreadableJournal, err)
+	}
+	if dec.Decode(new(any)) != io.EOF {
+		return nil, fmt.Errorf("%w: trailing data", errUnreadableJournal)
+	}
+	if previous.SchemaVersion != "1.0" {
+		return nil, fmt.Errorf("%w: schema %q", errUnreadableJournal, previous.SchemaVersion)
+	}
+	previous.path = journalPath
+	return &previous, nil
 }
 
 func RestoreCaptureSettings(cs2Path string) error {
@@ -103,7 +115,27 @@ func RestoreCaptureSettings(cs2Path string) error {
 	if len(directories) == 0 {
 		return nil
 	}
-	return RecoverSettingsJournal(journal, directories, SettingsOwnerAlive)
+	if err := waitForCS2Exit(10*time.Second, winproc.Running); err != nil {
+		return err
+	}
+	return RecoverSettingsJournal(journal, SettingsOwnerAlive)
+}
+
+func waitForCS2Exit(limit time.Duration, running func(string) (bool, error)) error {
+	deadline := time.Now().Add(limit)
+	for {
+		open, err := running("cs2.exe")
+		if err != nil {
+			return fmt.Errorf("check for cs2.exe before restoring settings: %w", err)
+		}
+		if !open {
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("cs2.exe is still running; the settings recovery journal is kept")
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
 }
 
 func CS2SettingsDirectories(cs2Exe string) []string {

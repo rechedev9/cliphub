@@ -1,6 +1,7 @@
 package recording
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -44,7 +45,7 @@ func BeginSettingsJournal(journalPath string, directories []string, ownerAlive f
 	if len(roots) == 0 {
 		return nil, fmt.Errorf("pov_contract_failed: no Steam CS2 settings directory could be isolated")
 	}
-	if err := recoverSettingsJournal(journalPath, roots, ownerAlive); err != nil {
+	if err := recoverSettingsJournal(journalPath, ownerAlive); err != nil {
 		return nil, err
 	}
 	j := &SettingsJournal{SchemaVersion: "1.0", OwnerPID: os.Getpid(), StartedAt: time.Now().UTC(), Directories: roots, Files: []SavedSettingsFile{}, path: journalPath}
@@ -83,20 +84,11 @@ func BeginSettingsJournal(journalPath string, directories []string, ownerAlive f
 	if len(b) > maxSettingsJournalBytes {
 		return nil, fmt.Errorf("capture settings exceed encoded journal resource limit")
 	}
-	f, err := os.OpenFile(journalPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
-	if err != nil {
+	if err := os.MkdirAll(filepath.Dir(journalPath), 0700); err != nil {
 		return nil, err
 	}
-	_, writeErr := f.Write(b)
-	if writeErr == nil {
-		writeErr = f.Sync()
-	}
-	closeErr := f.Close()
-	if writeErr != nil {
-		return nil, writeErr
-	}
-	if closeErr != nil {
-		return nil, closeErr
+	if err := atomicSettingsWrite(journalPath, b, 0600); err != nil {
+		return nil, err
 	}
 	return j, nil
 }
@@ -147,6 +139,9 @@ func (j *SettingsJournal) Restore() error {
 	}
 	for _, file := range j.Files {
 		path := filepath.Join(j.Directories[file.Directory], file.Name)
+		if current, err := os.ReadFile(path); err == nil && bytes.Equal(current, file.Contents) {
+			continue
+		}
 		if err := atomicSettingsWrite(path, file.Contents, os.FileMode(file.Mode)&0777); err != nil {
 			return fmt.Errorf("restore capture settings: %w", err)
 		}

@@ -307,8 +307,13 @@ func run() (retErr error) {
 		}
 		settingsJournal, err = recording.BeginSettingsJournal(journalPath, settingsDirectories, recording.SettingsOwnerAlive)
 		if err != nil {
-			return err
+			if plan.FullDemo != nil {
+				return err
+			}
+			log.Printf("windowed capture: recording without patching the CS2 settings: %v", err)
 		}
+	}
+	if settingsJournal != nil {
 		defer func() {
 			if restoreErr := settingsJournal.Restore(); restoreErr != nil {
 				retErr = errors.Join(retErr, restoreErr)
@@ -317,9 +322,12 @@ func run() (retErr error) {
 			}
 		}()
 		if err := forceWindowedJournalConfigs(settingsJournal); err != nil {
-			result.Error = err.Error()
-			_ = writeResult(plan.OutputDir, result)
-			return err
+			if plan.FullDemo != nil {
+				result.Error = err.Error()
+				_ = writeResult(plan.OutputDir, result)
+				return err
+			}
+			log.Printf("windowed capture: %v", err)
 		}
 	}
 

@@ -37,7 +37,7 @@ func TestRecoverSettingsJournalAfterKilledCapture(t *testing.T) {
 		}
 	}
 	dead := func(int) (bool, error) { return false, nil }
-	if err := RecoverSettingsJournal(journal, []string{dir}, dead); err != nil {
+	if err := RecoverSettingsJournal(journal, dead); err != nil {
 		t.Fatal(err)
 	}
 	for name, want := range originals {
@@ -60,5 +60,22 @@ func TestRestoredJournalDoesNotBlockNewSteamAccounts(t *testing.T) {
 	}
 	if _, err := BeginSettingsJournal(journal, []string{first, second}, nil); err != nil {
 		t.Fatalf("new account after a restored journal: %v", err)
+	}
+}
+
+func TestUnreadableJournalDoesNotBlockCaptures(t *testing.T) {
+	journal := filepath.Join(t.TempDir(), "journal.json")
+	if err := os.WriteFile(journal, []byte(`{"schema_version":`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := BeginSettingsJournal(journal, []string{t.TempDir()}, nil); err != nil {
+		t.Fatalf("capture after a truncated journal: %v", err)
+	}
+}
+
+func TestWaitForCS2ExitKeepsTheJournalWhileCS2Runs(t *testing.T) {
+	open := func(string) (bool, error) { return true, nil }
+	if err := waitForCS2Exit(0, open); err == nil {
+		t.Fatal("waitForCS2Exit = nil while cs2.exe runs")
 	}
 }
