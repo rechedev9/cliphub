@@ -60,7 +60,7 @@ function buildVideoCard(video: Video): RecentCardItem {
     href: isShort ? visorHref(demoVisorEntryId(video.id)) : RESULTS_HREF,
     posterUrl: video.thumbnailUrl,
     map: video.map,
-    kindLabel: VIDEO_KIND_LABEL[kind],
+    kindLabel: video.cinematic ? 'Cinemática' : VIDEO_KIND_LABEL[kind],
     isDraft: false,
     isStream: false,
   };

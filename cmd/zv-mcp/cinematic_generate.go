@@ -121,10 +121,11 @@ func cinematicRoundOf(name string) (int, error) {
 	return round, nil
 }
 
-func addCinematicVideos(ctx context.Context, c *tuiclient.Client, jobID, origin string, out *listVideosOut) error {
+func addCinematicVideos(ctx context.Context, c *tuiclient.Client, jobID, origin string, out *listVideosOut) {
 	doc, err := c.GetCinematic(ctx, jobID)
 	if err != nil {
-		return err
+		out.Note = "The Cinemática videos of this job could not be read: " + toolError(err).Error()
+		return
 	}
 	for _, video := range doc.Videos {
 		v := videoOut{Variant: cinematicjob.Variant, Name: cinematicName(video.Round), Status: cinematicjob.StatusReady, DurationSeconds: video.Seconds}
@@ -136,5 +137,4 @@ func addCinematicVideos(ctx context.Context, c *tuiclient.Client, jobID, origin 
 	if run := doc.Run; run != nil && !run.Preview && run.Status != cinematicjob.StatusReady {
 		out.OtherRenders = append(out.OtherRenders, renderNote{Variant: cinematicjob.Variant, Status: cleanName(run.Status), Error: cleanText(run.Error, maxErrorRunes)})
 	}
-	return nil
 }

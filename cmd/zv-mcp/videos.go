@@ -115,10 +115,8 @@ func registerVideoTools(server *mcp.Server, s *studio) {
 			if slices.Contains([]string{"queued", "parsing", "parsed"}, st.Status) {
 				out := listVideosOut{Videos: []videoOut{}}
 				origin, _ := s.webOrigin()
-				if err := addCinematicVideos(ctx, c, in.JobID, origin, &out); err != nil {
-					return nil, listVideosOut{}, toolError(err)
-				}
-				if len(out.Videos) == 0 && len(out.OtherRenders) == 0 {
+				addCinematicVideos(ctx, c, in.JobID, origin, &out)
+				if len(out.Videos) == 0 && len(out.OtherRenders) == 0 && out.Note == "" {
 					out.Note = "No video yet: this job has not been captured."
 				}
 				return nil, out, nil
@@ -171,9 +169,7 @@ func registerVideoTools(server *mcp.Server, s *studio) {
 					out.Videos = append(out.Videos, v)
 				}
 			}
-			if err := addCinematicVideos(ctx, c, in.JobID, origin, &out); err != nil {
-				return nil, listVideosOut{}, toolError(err)
-			}
+			addCinematicVideos(ctx, c, in.JobID, origin, &out)
 			return nil, out, nil
 		})
 

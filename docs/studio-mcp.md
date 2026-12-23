@@ -47,7 +47,7 @@ The remote ClipMind server keeps its own catalog.
 With `--compact`, every client gets `search_api`, `run_script`, `read_studio` and `execute_action`.
 Clients that advertise `text/html;profile=mcp-app` in the `mimeTypes` array of the
 `io.modelcontextprotocol/ui` extension also get the interactive tools, waits and their
-dependencies (28 tools in total with the standard Studio catalog). A missing or incompatible
+dependencies (29 tools in total with the standard Studio catalog). A missing or incompatible
 declaration leaves the four tools. The server checks capabilities independently for each client.
 
 `search_api` searches the entire Studio catalog. A query returns matching read signatures
