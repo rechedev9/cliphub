@@ -912,7 +912,6 @@
   "internal/recording/segments.go": 17,
   "internal/recording/segments_test.go": 7,
   "internal/recording/settings_journal.go": 4,
-  "internal/recording/settings_process_windows.go": 2,
   "internal/recording/short_reuse.go": 3,
   "internal/recording/storage_keys.go": 5,
   "internal/recording/types.go": 96,
