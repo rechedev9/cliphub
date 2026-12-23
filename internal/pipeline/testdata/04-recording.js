@@ -150,6 +150,13 @@
         ]
       },
       {
+        "tick": 17687,
+        "key": "cadence-lock-seg-002",
+        "commands": [
+          "host_framerate 60"
+        ]
+      },
+      {
         "tick": 17713,
         "key": "hide-demoui",
         "commands": [
@@ -183,7 +190,8 @@
         "tick": 18103,
         "key": "record-end-seg-002",
         "commands": [
-          "mirv_streams record end"
+          "mirv_streams record end",
+          "host_framerate 0"
         ]
       },
       {
@@ -206,6 +214,13 @@
         "key": "timescale-reset-seg-004",
         "commands": [
           "demo_timescale 1"
+        ]
+      },
+      {
+        "tick": 22728,
+        "key": "cadence-lock-seg-004",
+        "commands": [
+          "host_framerate 60"
         ]
       },
       {
@@ -235,7 +250,8 @@
         "tick": 23215,
         "key": "record-end-seg-004",
         "commands": [
-          "mirv_streams record end"
+          "mirv_streams record end",
+          "host_framerate 0"
         ]
       },
       {
@@ -258,6 +274,13 @@
         "key": "timescale-reset-seg-011",
         "commands": [
           "demo_timescale 1"
+        ]
+      },
+      {
+        "tick": 61492,
+        "key": "cadence-lock-seg-011",
+        "commands": [
+          "host_framerate 60"
         ]
       },
       {
@@ -287,7 +310,8 @@
         "tick": 61828,
         "key": "record-end-seg-011",
         "commands": [
-          "mirv_streams record end"
+          "mirv_streams record end",
+          "host_framerate 0"
         ]
       },
       {
@@ -305,6 +329,14 @@
         "key": "timescale-reset-seg-002-victim",
         "commands": [
           "demo_timescale 1"
+        ]
+      },
+      {
+        "pass": 1,
+        "tick": 17559,
+        "key": "cadence-lock-seg-002-victim",
+        "commands": [
+          "host_framerate 60"
         ]
       },
       {
@@ -338,7 +370,8 @@
         "tick": 17815,
         "key": "record-end-seg-002-victim",
         "commands": [
-          "mirv_streams record end"
+          "mirv_streams record end",
+          "host_framerate 0"
         ]
       },
       {
@@ -364,6 +397,14 @@
         "key": "timescale-reset-seg-004-victim",
         "commands": [
           "demo_timescale 1"
+        ]
+      },
+      {
+        "pass": 1,
+        "tick": 22671,
+        "key": "cadence-lock-seg-004-victim",
+        "commands": [
+          "host_framerate 60"
         ]
       },
       {
@@ -397,7 +438,8 @@
         "tick": 22927,
         "key": "record-end-seg-004-victim",
         "commands": [
-          "mirv_streams record end"
+          "mirv_streams record end",
+          "host_framerate 0"
         ]
       },
       {
@@ -423,6 +465,14 @@
         "key": "timescale-reset-seg-011-victim",
         "commands": [
           "demo_timescale 1"
+        ]
+      },
+      {
+        "pass": 1,
+        "tick": 61476,
+        "key": "cadence-lock-seg-011-victim",
+        "commands": [
+          "host_framerate 60"
         ]
       },
       {
@@ -456,7 +506,8 @@
         "tick": 61732,
         "key": "record-end-seg-011-victim",
         "commands": [
-          "mirv_streams record end"
+          "mirv_streams record end",
+          "host_framerate 0"
         ]
       },
       {
