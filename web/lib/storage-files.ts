@@ -54,6 +54,52 @@ export function totalBytes(files: readonly StorageFile[]): number {
   return files.reduce((sum, file) => sum + file.sizeBytes, 0);
 }
 
+export type SelectionState = { count: number; total: number; bytes: number; totalBytes: number };
+
+export function selectionState<T>(
+  items: readonly T[],
+  selected: ReadonlySet<string>,
+  read: { key: (item: T) => string; bytes: (item: T) => number },
+): SelectionState {
+  const state: SelectionState = { count: 0, total: items.length, bytes: 0, totalBytes: 0 };
+  for (const item of items) {
+    const bytes = read.bytes(item);
+    state.totalBytes += bytes;
+    if (!selected.has(read.key(item))) continue;
+    state.count += 1;
+    state.bytes += bytes;
+  }
+  return state;
+}
+
+export type SelectionPart = { key: 'demos' | 'videos' | 'copies'; label: string; count: number; bytes: number };
+
+export function selectionParts(files: readonly StorageFile[]): SelectionPart[] {
+  const demos = files.filter((file) => file.kind === 'demo');
+  const copies = files.filter((file) => file.kind === 'studio_demo');
+  const videos = files.filter((file) => file.kind !== 'demo' && file.kind !== 'studio_demo');
+  const parts: SelectionPart[] = [
+    { key: 'demos', label: 'Demos en tu PC', count: demos.length, bytes: totalBytes(demos) },
+    { key: 'videos', label: 'Vídeos de Studio', count: videos.length, bytes: totalBytes(videos) },
+    { key: 'copies', label: 'Copias de Studio', count: copies.length, bytes: totalBytes(copies) },
+  ];
+  return parts.filter((part) => part.count > 0);
+}
+
+export function countVideosLostWithCopies(
+  chosen: readonly StorageFile[],
+  videos: readonly StorageFile[],
+  cards: readonly Pick<Video, 'jobId' | 'cinematic'>[],
+): number {
+  const jobs = new Set(chosen.filter((file) => file.kind === 'studio_demo').map((file) => file.jobId));
+  const paths = new Set(chosen.map((file) => file.path));
+  const files = videos.filter(
+    (file) => (file.kind === 'short' || file.kind === 'full_demo') && file.jobId !== undefined && jobs.has(file.jobId) && !paths.has(file.path),
+  );
+  const cinematics = cards.filter((card) => card.cinematic === true && jobs.has(card.jobId));
+  return files.length + cinematics.length;
+}
+
 /** "Mirage · s1mple" for a file of a known match, else null. */
 export function matchLabel(jobId: string | undefined, matches: ReadonlyMap<string, Pick<Match, 'map' | 'player'>>): string | null {
   const match = jobId === undefined ? undefined : matches.get(jobId);
