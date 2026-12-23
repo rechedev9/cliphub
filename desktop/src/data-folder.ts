@@ -269,8 +269,8 @@ export async function folderBytes(folder: string, skippedRootEntries: ReadonlySe
 
 export async function planMove(options: PlanOptions): Promise<MovePlan> {
   const { paths } = options;
+  assertLocalFolder(options.chosen);
   const chosen = path.resolve(options.chosen);
-  assertLocalFolder(chosen);
   const source = currentDataFolder(paths.dataDir);
   const copyRecord = `${paths.manifestFile}.copy`;
   const target = isOwnPartialCopy(chosen, copyRecord) ? chosen : newLibraryFolder(chosen);
@@ -776,7 +776,7 @@ function assertLinkable(paths: DataPaths, folder: string): void {
 }
 
 function assertLocalFolder(folder: string): void {
-  if (path.resolve(folder).startsWith('\\\\')) throw new Error('Elige una carpeta de un disco de este PC, no de una red.');
+  if ([folder, path.resolve(folder)].some((each) => each.startsWith('\\\\'))) throw new Error('Elige una carpeta de un disco de este PC, no de una red.');
 }
 
 function writeLocation(paths: DataPaths, location: DataLocation): void {
