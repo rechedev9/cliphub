@@ -20,8 +20,9 @@ func TestRecoverSettingsJournalAfterKilledCapture(t *testing.T) {
 	dir := t.TempDir()
 	journal := filepath.Join(t.TempDir(), "capture-settings", "journal.json")
 	originals := map[string]string{
-		"cs2_video.txt":            "\"setting.fullscreen\" \"1\"",
-		"cs2_machine_convars.vcfg": "\"spec_show_xray\" \"1\"",
+		"cs2_video.txt":                             "\"setting.fullscreen\" \"1\"",
+		"cs2_machine_convars.vcfg":                  "\"spec_show_xray\" \"1\"",
+		"cs2_user_convars_0_slot0.vcfg_lastclouded": "\"crosshair\" \"true\"",
 	}
 	for name, body := range originals {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
@@ -77,5 +78,23 @@ func TestWaitForCS2ExitKeepsTheJournalWhileCS2Runs(t *testing.T) {
 	open := func(string) (bool, error) { return true, nil }
 	if err := waitForCS2Exit(0, open); err == nil {
 		t.Fatal("waitForCS2Exit = nil while cs2.exe runs")
+	}
+}
+
+func TestRestoreLeavesCloudCopiesAnOlderJournalDidNotSave(t *testing.T) {
+	dir := t.TempDir()
+	journal, err := BeginSettingsJournal(filepath.Join(t.TempDir(), "journal.json"), []string{dir}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cloud := filepath.Join(dir, "cs2_user_convars_0_slot0.vcfg_lastclouded")
+	if err := os.WriteFile(cloud, []byte("cloud"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := journal.Restore(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(cloud); err != nil {
+		t.Fatalf("cloud copy moved away: %v", err)
 	}
 }
