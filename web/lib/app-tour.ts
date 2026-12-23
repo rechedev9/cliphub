@@ -186,7 +186,7 @@ export const TOUR_CHAPTERS: readonly TourChapter[] = [
     points: [
       {
         term: 'Elegir momentos',
-        text: `Añade las jugadas que ${BRAND_NAME} encuentra o marca tus momentos a mano. En Revisar decides qué momentos van juntos en un Short.`,
+        text: `Añade las jugadas que ${BRAND_NAME} encuentra o marca tus momentos a mano. En Personalizar decides qué momentos van juntos en un Short.`,
       },
       {
         term: 'Toca tu cara',

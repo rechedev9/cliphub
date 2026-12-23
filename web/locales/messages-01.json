@@ -379,7 +379,6 @@
   "Aviso": ["Notice", "Уведомление", "Aviso"],
   "Avisos del ataque": ["Attack Alerts", "Алерты атаки", "Alertas de ataque"],
   "Ayuda a detectar fallos de ClipHub": ["Helps detect ClipHub failures", "Помогает обнаруживать сбои ClipHub", "Ajuda a detectar falhas do ClipHub"],
-  "Añade al menos un momento antes de exportar.": ["Add at least one play before exporting.", "Добавьте хотя бы один момент перед экспортом.", "Adicione pelo menos uma jogada antes de exportar."],
   "Añade al menos un momento.": ["Add at least one play.", "Добавьте хотя бы один момент.", "Adicione pelo menos um momento."],
   "Añade las jugadas que quieras como Short, o marca tú el inicio y el final. Cada momento será un Short vertical.": ["Add any plays as Shorts, or mark the start and end yourself. Each moment will be a vertical Short.", "Добавляйте любые моменты как Shorts или сами отмечайте начало и конец. Каждый момент станет вертикальным Short.", "Adicione qualquer jogada como Short, ou marque o início e o fim. Cada momento será um Short vertical."],
   "Añade otro jugador de su equipo": ["Add another player from your team", "Добавьте еще одного игрока вашей команды", "Adicione outro jogador do seu time"],
