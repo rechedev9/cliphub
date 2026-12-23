@@ -74,6 +74,7 @@ export function StreamLookStep({
   onPlanChange,
   cameraVariant,
   onCameraVariantChange,
+  shortsSettings,
 }: {
   cameraVariant: StreamVariant;
   onCameraVariantChange: (variant: StreamVariant) => void;
@@ -86,6 +87,7 @@ export function StreamLookStep({
   songs: Song[] | null;
   busy: boolean;
   onPlanChange: (plan: StreamEditPlan) => void;
+  shortsSettings: ReactNode;
 }): ReactNode {
   const variantMeta = streamVariantMeta(plan.variant);
   const setVariant = (variant: StreamVariant) => onPlanChange({ ...plan, variant });
@@ -126,6 +128,7 @@ export function StreamLookStep({
       <details className="rounded-[var(--sp-radius-control)] border border-(--sp-hairline) bg-(--sp-surface-card) p-3">
         <summary className="cursor-pointer select-none font-display text-xs font-semibold text-(--sp-ink-1)">Personalizar</summary>
         <div className="mt-3 flex flex-col gap-4">
+      {shortsSettings}
       {variantMeta.needsFaceCrop ? <StreamLayoutBar faceOnly variant={plan.variant} disabled={busy} onVariantChange={setVariant} /> : null}
       {!variantMeta.needsFaceCrop && !variantMeta.landscape ? <GameFraming plan={plan} busy={busy} onPlanChange={onPlanChange} /> : null}
       {variantMeta.needsFaceCrop && plan.gameplay_crop && (plan.gameplay_crop.width < 1 || plan.gameplay_crop.height < 1) ? (
@@ -142,7 +145,7 @@ export function StreamLookStep({
         onPositionChange={setKillFeedPosition}
         onResetPosition={resetKillFeedPosition}
       />
-      <details className="rounded-[var(--sp-radius-control)] border border-(--sp-hairline) bg-(--sp-surface-card) p-3">
+      <details id="stream-banners" className="rounded-[var(--sp-radius-control)] border border-(--sp-hairline) bg-(--sp-surface-card) p-3">
         <summary className="cursor-pointer select-none font-display text-xs font-semibold text-(--sp-ink-1)">
           Banners · opcional
         </summary>

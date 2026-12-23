@@ -88,31 +88,31 @@ export function isServiceUnavailable(err: unknown): boolean {
  */
 export const KNOWN_STREAM_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   'stream edit plan cannot change while a render is running':
-    'El plan no se puede editar mientras se exporta. Espera a que termine y vuelve a intentarlo.',
+    'El plan no se puede editar mientras se crea el vídeo. Espera a que termine y vuelve a intentarlo.',
   'stream edit plan changed after approval; review the latest plan before rendering':
     'El plan cambió después de aprobarlo. Revísalo y vuelve a crear los Shorts.',
   'stream edit plan requires migration after approval; save and review the migrated plan before rendering':
-    'El plan necesita actualizarse tras la aprobación. Guárdalo y revísalo antes de exportar.',
+    'El plan necesita actualizarse tras la aprobación. Guárdalo y revísalo antes de crear.',
   'facecam crop requires explicit review before rendering':
-    'Toca tu cara antes de exportar.',
+    'Toca tu cara antes de crear el Short.',
   [MUTATION_CAPABILITY_ERROR]:
-    `La sesión de ${BRAND_NAME} caducó y no se puede guardar ni exportar. Cierra y vuelve a abrir Studio; tu borrador local se conserva.`,
+    `La sesión de ${BRAND_NAME} caducó y no se puede guardar ni crear vídeos. Cierra y vuelve a abrir Studio; tu borrador local se conserva.`,
 };
 
 /** Server bodies with a variable part (job status, clip id), matched by shape. */
 const STREAM_ERROR_PATTERNS: readonly { pattern: RegExp; message: string }[] = [
   {
     pattern: /^stream job is not ready to render/,
-    message: 'Este proyecto todavía no se puede exportar. Espera a que termine la tarea en curso y vuelve a intentarlo.',
+    message: 'Con este proyecto todavía no se pueden crear vídeos. Espera a que termine la tarea en curso y vuelve a intentarlo.',
   },
   {
     pattern: /text overlay text is required$/,
     message: 'Hay un texto en pantalla vacío. Escríbelo o quítalo para guardar los cambios.',
   },
-  { pattern: /has no clips/, message: 'Añade al menos un momento antes de exportar.' },
+  { pattern: /has no clips/, message: 'Añade al menos un momento antes de crear.' },
   {
     pattern: /^stream render variant .+ does not match edit plan variant/,
-    message: 'El formato cambió mientras se guardaba. Vuelve a exportar.',
+    message: 'El formato cambió mientras se guardaba. Vuelve a crear.',
   },
 ];
 

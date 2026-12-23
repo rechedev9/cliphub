@@ -2,7 +2,6 @@
 
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Check } from 'lucide-react';
 import { isLote } from '@/lib/api/auto-shorts';
 import type { Video } from '@/lib/api/types';
 import { captureProgressPercent } from '@/lib/capture-progress';
@@ -18,10 +17,10 @@ import {
 } from '@/lib/produce/creating';
 import { toStudioApiError } from '@/lib/studio-query/api-error';
 import { useCancelJobMutation } from '@/lib/studio-query/use-demos';
-import { cn } from '@/lib/utils';
 import { Button } from '@/components/ds/button';
 import { ConfirmDialog } from '@/components/ds/confirm-dialog';
 import { ProgressBar } from '@/components/ds/progress-bar';
+import { CreatingSteps } from '@/components/creating/creating-steps';
 
 function creatingTitle(video: Video): string {
   if (isLote(video)) return 'Creando tus Shorts';
@@ -70,23 +69,7 @@ export function CreatingProgress({ video, videos }: { video: Video; videos: read
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-8 py-10">
       <h1 className="text-center text-2xl font-semibold text-(--sp-ink-1)">{creatingTitle(video)}</h1>
-      <ol className="grid grid-cols-3 gap-3">
-        {CREATING_STEPS.map((label, index) => (
-          <li
-            key={label}
-            aria-current={index === step ? 'step' : undefined}
-            className={cn(
-              'flex flex-col items-center gap-2 rounded-[var(--sp-radius-card)] border px-3 py-6',
-              index === step ? 'border-(--sp-brand-pulse) text-(--sp-ink-1)' : 'border-(--sp-hairline) text-(--sp-ink-3)',
-            )}
-          >
-            <span aria-hidden className="grid size-10 place-items-center rounded-full border border-current font-mono text-base">
-              {index < step ? <Check className="size-5" /> : index + 1}
-            </span>
-            <span className="text-lg font-semibold">{label}</span>
-          </li>
-        ))}
-      </ol>
+      <CreatingSteps labels={CREATING_STEPS} current={step} />
       <div className="flex flex-col gap-2" role="status">
         <ProgressBar
           value={video.status === 'queued' ? 0 : (percent ?? 0)}
