@@ -270,7 +270,7 @@ export function StreamMomentsStep({
             <section className="flex flex-col gap-2 rounded-[var(--sp-radius-card)] border border-(--sp-hairline) p-3">
               <h3 className="text-sm font-semibold">Salida · {shortsWord(shorts.length)}</h3>
               <p className="text-xs text-(--sp-ink-2)">
-                {shorts.length === plan.clips.length ? 'Cada momento se exportará por separado.' : 'Los momentos agrupados se exportarán juntos.'}
+                {shorts.length === plan.clips.length ? 'Cada momento será un Short aparte.' : 'Los momentos agrupados irán en el mismo Short.'}
               </p>
               {shorts.length === plan.clips.length ? (
                 <Button size="sm" variant="secondary" disabled={busy} onClick={() => onPlanChange(joinStreamMoments(plan, plan.clips.map((clip) => clip.id)))}>
