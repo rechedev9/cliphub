@@ -79,17 +79,21 @@ it. [ClipMind and the VPS](.claude/rules/clipmind.md).
   catalog, usage text and command build targets). One test:
   `go test ./internal/<pkg> -run TestName -count=1`.
 - Fast local Go loop: `go test -short ./...` skips the slow FFmpeg renders and `TestNoDeadCode`.
-  Pre-PR runs use the full suite. `internal/editor` alone nears the 10 min default on Windows, so
+  CI runs the full suite on each PR. `internal/editor` alone nears the 10 min default on Windows, so
   pass `-timeout 30m` to a full run.
 - One root pnpm workspace (`pnpm-workspace.yaml`: `web`, `desktop`, `landing`, `mcp-apps`,
   `tools/hltv-harvester`, `content`) with one `pnpm-lock.yaml` and a hoisted `node_modules`: install once with
   `pnpm install`, never inside a package. Shared dependency versions live in the `catalog:` of
   `pnpm-workspace.yaml`; overrides, `allowBuilds` and patches live there too.
-- `pnpm run check` is the local gate: every package's `typecheck`, `lint` and `test:unit`, then
-  `go run ./cmd/zv check`. It does not run the Go tests or the builds. The release workflow runs
-  its own list of checks, which leaves out `content` and `tools/hltv-harvester`: this gate is the
-  only one those two have. The `Makefile` targets (`make check`, `make test`) are aliases for the
-  commands above; a Windows PC without `make` runs the commands.
+- `pnpm run check` is the local gate and ends within 30 seconds (`scripts/check.mjs`): in parallel,
+  every workspace package's `typecheck`, `lint` and `test:unit`, `go vet ./...`,
+  `go run ./cmd/zv check`, the length and comment tests, and `go test -short` of the Go packages the
+  branch changes. What does not finish in time is listed as `NOT CHECKED` and left to CI.
+- Slow checks run in CI (`.github/workflows/ci.yml`, on every PR, GitHub-hosted runners only): the
+  full Go suite, the web builds and the desktop tests that the local gate excludes. A slow new check
+  goes there, never into the local gate. Do not run them locally to open or merge a PR.
+  `pnpm run check:full` is the old sequential gate. The `Makefile` targets (`make check`,
+  `make test`) are aliases; a Windows PC without `make` runs the commands.
 - One package: `pnpm --dir <pkg> run typecheck`, `lint`, `test:unit`; `run build` for `web` and
   `landing`. One test: `pnpm --dir <pkg> exec node --test <path>.test.ts`. `landing`'s `test:unit`
   runs `next build` first, because its tests read the prerendered page.
@@ -125,16 +129,13 @@ and open a PR only after `node .claude/hooks/pr-gate.mjs --check` exits 0.
 6. When every finding is fixed or answered, record the reviewed commit in Git Bash:
    `git rev-parse HEAD > "$(git rev-parse --git-path review-head)"`. Never record a commit that the
    review did not cover, apart from the fixes to its findings and merges of `main`.
-7. Pass the full checks of [Build and check](#build-and-check), push, open the PR and write in its
-   body what the review found and fixed, or why a finding was dismissed.
-8. Run `git fetch origin`, bring the branch up to date with `origin/main` and pass the full checks
-   of [Build and check](#build-and-check) on the last commit.
-   Reuse a passing result when its inputs did not change. A lighter catch-up replaces the full
-   checks when they passed on the PR's current commits, and the newer commits of `main` merge
-   cleanly and touch none of the PR's files, no dependency or toolchain file, and not `content/` or
-   `tools/hltv-harvester/` if the PR touches them. Then run the type checks and the tests of every
-   package that the PR or those commits change, plus `go vet ./...`, `go run ./cmd/zv check` and
-   `TestNoDeadCode` when Go changed. The full suite runs on `main` before each release
+7. Run `pnpm run check`, push, open the PR and write in its body what the review found and fixed,
+   or why a finding was dismissed.
+8. Run `git fetch origin`, bring the branch up to date with `origin/main`, run `pnpm run check`,
+   push, and wait for CI to pass on the last commit (`gh pr checks <PR number> --watch`, in the
+   background). Never merge with CI red, pending or absent. If the newer commits of `main` merge
+   cleanly and touch none of the PR's files and no dependency or toolchain file, a passing CI run of
+   the previous commit still counts. The full suite also runs on `main` before each release
    ([Release check](.claude/skills/release-check/SKILL.md)).
 9. Merge that exact commit with `gh pr merge <PR number> --squash --match-head-commit <commit>`. In a
    cloud session, where `gh pr` fails, use
@@ -165,7 +166,7 @@ Each rule names what enforces it. "Review only" means nothing fails when an agen
 | A UI feature lands with its `cmd/zv-mcp` tool, `serverInstructions` and `docs/studio-mcp.md` row. [MCP parity](.claude/rules/mcp-parity.md) | `TestEveryRouteHasAnMCPTool` (`internal/httpapi`) for a new route; a feature on an existing route is review only |
 | A store method lands in SQLite and memory with a shared contract test. [SQLite store](.claude/rules/store-sqlite.md) | Contract tests in `internal/store` |
 | No new e2e suites, verification scripts, evidence folders or reports; the one test to extend is the `internal/pipeline` golden test. The `cmd/zv/*_e2e_test.go` CLI tests and the smoke and capture-lab scripts under `scripts/` are older than this rule: do not add siblings to them. [Render and the editor](.claude/rules/render-editor.md) | Review only |
-| No CI on pushes or pull requests; the full Go suite runs locally before a PR and a release. [Release](.claude/rules/release.md) | Review only |
+| Local checks end within 30 seconds; slow checks run in CI on the PR, which must pass before the merge. Pull request workflows never use the self-hosted runner. [Release](.claude/rules/release.md) | `scripts/check.mjs` (budget); the rest is review only |
 | Before each commit, invoke [`/verify`](.claude/skills/verify/SKILL.md) with the Skill tool to check the staged change, run it when behavior changes and record the tree. | With `CLAUDECODE` set, `.githooks/pre-commit` rejects a missing or mismatched tree ID. The `SessionStart` hook in `.claude/settings.json` sets `core.hooksPath`. |
 | Before opening a PR, `/verify` has passed on its head and [`/code-review`](#pull-request-review) has run once on the branch, plus `/security-review` for sensitive areas, with every finding fixed or answered. | `.claude/hooks/pr-gate.mjs` (`TestPullRequestGate` in `cmd/zv`) checks both records, in cloud project threads only when the agent runs it with `--check`; that the review ran and its findings were answered is review only |
 | A user-visible change is checked by hand in a throwaway Studio profile, never the real `%APPDATA%\cliphub-studio` or the session's `cliphub-studio` MCP; the profile is deleted after. [Verify in Studio](.claude/skills/verify-in-studio/SKILL.md) | Review only |
@@ -182,7 +183,7 @@ Each rule names what enforces it. "Review only" means nothing fails when an agen
 - [MCP parity](.claude/rules/mcp-parity.md): what a UI change updates under `cmd/zv-mcp` and in `docs/studio-mcp.md`.
 - [Web inside Electron](.claude/rules/web-electron.md): the desktop edition's Chromium, the local request guard, the capability cookie, `landing/`, the WebMCP preview, React attribute types.
 - [ClipMind and the VPS](.claude/rules/clipmind.md): the web edition, Studio sync, the servers on the VPS, and how ClipMind and the landing are deployed.
-- [Release](.claude/rules/release.md): the bar before a tag, and the one hosted workflow.
+- [Release](.claude/rules/release.md): the bar before a tag, and the hosted workflows.
 - [Content product](.claude/rules/content.md): `content/` is frozen; its boundaries, its derived state, and how to run and check it.
 
 ### Skills

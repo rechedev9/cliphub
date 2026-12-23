@@ -27,11 +27,14 @@ This file holds the bar a branch clears and the release steps. The checklist tha
 3. Push an annotated tag `vX.Y.Z` ("SocialPro Studio X.Y.Z"). The workflow builds the installer and publishes the GitHub Release as `latest`, which the in-app updater reads.
 4. Once the release is published, deploy ClipMind and the landing from the same commit: [ClipMind and the VPS](clipmind.md). Until then web users run older code than Studio, and the sync contract can refuse Studio.
 
-## The one hosted workflow
+## The hosted workflows
 
-`.github/workflows/desktop-release.yml` is the only workflow. It splits checks across `checks-web` (`ubuntu-latest`: web, ClipMind build, landing export, MCP Apps and capturelab) and `checks-windows` (Go with `-short` and `desktop`), builds the installer in `windows-installer`, and publishes in `publish` (`ubuntu-latest`) only when every job passes.
+`.github/workflows/ci.yml` checks every pull request. The repository is public, so it runs only on
+GitHub-hosted standard runners, which are free, with a read-only token and no secrets.
 
-- There is no CI on pushes or pull requests. Do not add a `pull_request` trigger, a branch `push` trigger or a second workflow.
+`.github/workflows/desktop-release.yml` builds and publishes. It splits checks across `checks-web` (`ubuntu-latest`: web, ClipMind build, landing export, MCP Apps and capturelab) and `checks-windows` (Go with `-short` and `desktop`), builds the installer in `windows-installer`, and publishes in `publish` (`ubuntu-latest`) only when every job passes.
+
+- The release workflow has no `pull_request` and no branch `push` trigger.
 - `checks-windows` and `windows-installer` default to the owner's self-hosted Windows runner (`cliphub-release` label). Manual dispatches expose a `runner` input (`self-hosted` or `windows-latest`) as a cloud fallback. Never attach `self-hosted` to a `pull_request` trigger.
 - `dry_run` defaults to true on a manual dispatch: the run builds the installer and does not publish. `publish` runs only on a `v*` tag push or with `dry_run=false`.
 - The check and installer jobs run only on `main` and `v*` tags, so dispatch the dry run from `main`.
