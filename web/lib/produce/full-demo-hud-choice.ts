@@ -1,5 +1,6 @@
 import {
   CUSTOM_HUD_CAPTURE_PROFILE,
+  CUSTOM_HUD_THEMES,
   NATIVE_HUD_CAPTURE_PROFILE,
   customHudTheme,
   hudTakesPortrait,
@@ -23,8 +24,6 @@ export type HudLook = {
   portrait?: FullDemoAssetRef | null | undefined;
 };
 
-export const FEATURED_HUDS: readonly string[] = ['arena', 'prism', 'glacier', 'tournament'];
-
 export function hudLookOf(options: FullDemoOptions): HudLook {
   const { hud_theme: theme, hud_custom: style, hud_portrait: portrait } = options.overlays;
   return { theme: customHudTheme(theme)?.id ?? null, style, portrait };
@@ -35,18 +34,14 @@ export function sameHudLook(a: HudLook, b: HudLook): boolean {
   return (a.style === undefined && b.style === undefined) || sameHudStyle(a.style, b.style);
 }
 
-export function isFeaturedHud(look: HudLook): boolean {
-  return look.theme !== null && look.style === undefined && FEATURED_HUDS.includes(look.theme);
-}
-
 export function ownHudLook(own: HudLook | null, current: HudLook): HudLook | null {
-  if (isFeaturedHud(current)) return current.theme === FEATURED_HUDS.at(-1) ? null : own;
+  if (current.theme !== null && current.style === undefined) return own;
   return own !== null && sameHudLook(own, current) && own.portrait?.id === current.portrait?.id ? own : current;
 }
 
-export function featuredHudLooks(own: HudLook | null): readonly HudLook[] {
-  const featured = FEATURED_HUDS.map((theme): HudLook => ({ theme }));
-  return own === null ? featured : [...featured.slice(0, -1), own];
+export function hudLooks(own: HudLook | null): readonly HudLook[] {
+  const catalog = CUSTOM_HUD_THEMES.map(({ id }): HudLook => ({ theme: id }));
+  return own === null ? catalog : [...catalog, own];
 }
 
 export function withHudTheme({

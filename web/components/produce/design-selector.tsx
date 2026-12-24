@@ -41,7 +41,7 @@ export type DesignSelectorShape = 'video' | 'band' | 'scoreboard';
 
 const SHAPE: Readonly<Record<DesignSelectorShape, { grid: string; thumb: string }>> = {
   video: { grid: 'grid-cols-[repeat(auto-fill,minmax(8rem,1fr))]', thumb: 'aspect-video' },
-  scoreboard: { grid: 'grid-cols-2', thumb: 'aspect-[16/5]' },
+  scoreboard: { grid: 'grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]', thumb: 'aspect-[16/5]' },
   band: { grid: 'grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]', thumb: 'aspect-[628/186]' },
 };
 

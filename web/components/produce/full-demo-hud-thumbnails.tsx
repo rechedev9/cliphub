@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { customHudLabel } from '@/lib/custom-hud';
 import type { FullDemoOptions } from '@/lib/full-demo-plan';
 import { hudPreviewUrl } from '@/lib/hud-themes';
-import { featuredHudLooks, hudLookOf, sameHudLook, type HudLook } from '@/lib/produce/full-demo-hud-choice';
+import { hudLookOf, hudLooks, sameHudLook, type HudLook } from '@/lib/produce/full-demo-hud-choice';
 import type { FullDemoHudChoice } from '@/hooks/use-full-demo-hud-choice';
 import { Surface } from '@/components/ds/surface';
 import { DesignSelector, SafeCoverImage } from './design-selector';
@@ -26,7 +26,7 @@ export function FullDemoHudThumbnails({
   disabled: boolean;
 }): ReactNode {
   const current = hudLookOf(options);
-  const looks = new Map(featuredHudLooks(hud.own).map((look, index) => [`${look.theme ?? NATIVE}-${index}`, look]));
+  const looks = new Map(hudLooks(hud.own).map((look, index) => [`${look.theme ?? NATIVE}-${index}`, look]));
   return (
     <Surface level="z2" radius="card" className="p-4">
       <DesignSelector
