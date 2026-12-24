@@ -10,6 +10,15 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    version: '5.51.0',
+    items: [
+      {
+        title: 'Vuelve el listado de jugadores',
+        detail: 'Elige quién sale en el vídeo con un clic en su fila, con sus estadísticas a la vista.',
+      },
+    ],
+  },
+  {
     version: '5.50.0',
     items: [
       {

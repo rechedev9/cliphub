@@ -1,4 +1,6 @@
 {
+  "Vuelve el listado de jugadores": ["The player list is back", "Список игроков вернулся", "A lista de jogadores voltou"],
+  "Elige quién sale en el vídeo con un clic en su fila, con sus estadísticas a la vista.": ["Pick who appears in the video by clicking their row, with their stats in view.", "Выберите, кто будет в видео, одним кликом по строке игрока: статистика сразу на виду.", "Escolha quem aparece no vídeo com um clique na linha, com as estatísticas à vista."],
   "Al cancelar o fallar una grabación, tus ajustes del juego vuelven a como estaban.": ["When a recording is cancelled or fails, your game settings go back to how they were.", "Если запись отменена или не удалась, настройки игры возвращаются к прежним.", "Quando uma gravação é cancelada ou falha, suas configurações do jogo voltam a como estavam."],
   "Ayuda con imágenes": ["Help with pictures", "Справка с картинками", "Ajuda com imagens"],
   "Cancelar una grabación ya no cambia tu CS2": ["Cancelling a recording no longer changes your CS2", "Отмена записи больше не меняет настройки CS2", "Cancelar uma gravação não muda mais o seu CS2"],
