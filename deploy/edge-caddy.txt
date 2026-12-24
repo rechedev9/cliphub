@@ -7,7 +7,8 @@
 cliphub.rechedev.cloud {
 	encode zstd gzip
 	import api_rate_limit cliphub_community 120 /v1/*
-	handle /v1/feedback {
+	@feedback path /v1/feedback /v1/feedback/*
+	handle @feedback {
 		request_body {
 			max_size 32KB
 		}

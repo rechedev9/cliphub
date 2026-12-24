@@ -118,7 +118,7 @@ export function DesktopFeedback({ collapsed }: { readonly collapsed: boolean }):
           >
             <DialogHeader>
               <DialogTitle>Enviar comentarios</DialogTitle>
-              <DialogDescription>Cuéntanos un fallo o una idea. Solo lo lee el equipo de Studio.</DialogDescription>
+              <DialogDescription>Cuéntanos un fallo o una idea. Lo lee el equipo de Studio, con ayuda de una IA.</DialogDescription>
             </DialogHeader>
 
             <fieldset disabled={send.isPending} className="grid min-w-0 gap-4">
@@ -170,7 +170,7 @@ export function DesktopFeedback({ collapsed }: { readonly collapsed: boolean }):
             ) : null}
 
             <p className="text-xs text-(--sp-ink-3)">
-              También se envía la versión de Studio. Los registros se borran a los 30 días y el mensaje, al año.
+              También se envía la versión de Studio. En el buzón, los registros se borran a los 30 días y el mensaje, al año.
             </p>
 
             {send.error !== null ? (

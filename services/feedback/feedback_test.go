@@ -16,6 +16,11 @@ import (
 	"github.com/rechedev9/cliphub/internal/feedback"
 )
 
+const (
+	testReaderKey  = "test"
+	testReaderHash = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+)
+
 func newTestAPI(t *testing.T) (*api, http.Handler) {
 	t.Helper()
 	s, err := openStore(t.Context(), filepath.Join(t.TempDir(), "feedback.db"))
@@ -23,7 +28,11 @@ func newTestAPI(t *testing.T) (*api, http.Handler) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = s.Close() })
-	a := newAPI(s)
+	reader, err := parseReaderKey(testReaderHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := newAPI(s, reader)
 	return a, a.routes()
 }
 
@@ -83,7 +92,95 @@ func TestFeedbackTravelsFromStudioToTheInbox(t *testing.T) {
 	}
 }
 
-func TestFeedbackCannotBeReadOverHTTP(t *testing.T) {
+func asReader(h http.Handler, key, method, path string) *httptest.ResponseRecorder {
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(method, path, nil)
+	req.Header.Set("Authorization", "Bearer "+key)
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestFeedbackReaderNeedsItsKey(t *testing.T) {
+	a, h := newTestAPI(t)
+	id, err := a.store.add(t.Context(), feedback.Submission{Kind: feedback.KindIdea, Message: "privado"}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := "/v1/feedback/inbox/" + referenceOf(id) + "/done"
+	keyless := newAPI(a.store, nil).routes()
+	for name, rec := range map[string]*httptest.ResponseRecorder{
+		"no key":         request(t, h, http.MethodGet, "/v1/feedback/inbox", nil),
+		"wrong key":      asReader(h, "other", http.MethodGet, "/v1/feedback/inbox"),
+		"empty key":      asReader(h, "", http.MethodGet, "/v1/feedback/inbox"),
+		"hash as key":    asReader(h, testReaderHash, http.MethodGet, "/v1/feedback/inbox"),
+		"done, no key":   request(t, h, http.MethodPost, done, nil),
+		"key not set up": asReader(keyless, testReaderKey, http.MethodGet, "/v1/feedback/inbox"),
+	} {
+		if rec.Code != http.StatusUnauthorized || strings.Contains(rec.Body.String(), "privado") {
+			t.Errorf("%s = %d %s", name, rec.Code, rec.Body)
+		}
+	}
+	if !strings.Contains(inbox(t, a), "privado") {
+		t.Error("a request without the key changed the message")
+	}
+}
+
+func TestFeedbackReaderListsAndMarksDone(t *testing.T) {
+	a, h := newTestAPI(t)
+	id, err := a.store.add(t.Context(), feedback.Submission{Kind: feedback.KindBug, Message: "falla", Log: "exit status 1"}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	list := func(path string) readerPageBody {
+		t.Helper()
+		rec := asReader(h, testReaderKey, http.MethodGet, path)
+		var out readerPageBody
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || rec.Code != http.StatusOK {
+			t.Fatalf("list = %d %s (%v)", rec.Code, rec.Body, err)
+		}
+		return out
+	}
+	if got := list("/v1/feedback/inbox").Messages; len(got) != 1 || got[0].Reference != referenceOf(id) || !got[0].HasLog || got[0].Log != "" {
+		t.Fatalf("list = %+v", got)
+	}
+	if got := list("/v1/feedback/inbox/" + referenceOf(id)).Messages; len(got) != 1 || got[0].Log != "exit status 1" {
+		t.Fatalf("message = %+v", got)
+	}
+	if rec := asReader(h, testReaderKey, http.MethodPost, "/v1/feedback/inbox/00000000/done"); rec.Code != http.StatusNotFound {
+		t.Errorf("unknown reference = %d", rec.Code)
+	}
+	if rec := asReader(h, testReaderKey, http.MethodPost, "/v1/feedback/inbox/"+referenceOf(id)+"/done"); rec.Code != http.StatusOK {
+		t.Fatalf("done = %d %s", rec.Code, rec.Body)
+	}
+	if got := list("/v1/feedback/inbox").Messages; len(got) != 0 {
+		t.Errorf("a done message is still listed: %+v", got)
+	}
+	if rec := asReader(h, testReaderKey, http.MethodDelete, "/v1/feedback/inbox/"+referenceOf(id)); rec.Code == http.StatusOK {
+		t.Error("the reader key can delete")
+	}
+	if !strings.Contains(inbox(t, a, "-all"), "falla") {
+		t.Error("marking as done lost the message")
+	}
+}
+
+func TestFeedbackReaderPagesABacklogOldestFirst(t *testing.T) {
+	a, h := newTestAPI(t)
+	start := time.Now().Add(-time.Hour)
+	for i := range readerPage + 5 {
+		if _, err := a.store.add(t.Context(), feedback.Submission{Kind: feedback.KindBug, Message: fmt.Sprint(i)}, start.Add(time.Duration(i)*time.Second)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var got readerPageBody
+	if err := json.Unmarshal(asReader(h, testReaderKey, http.MethodGet, "/v1/feedback/inbox").Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Total != readerPage+5 || len(got.Messages) != readerPage || got.Messages[0].Message != "0" {
+		t.Errorf("total %d, %d messages, first %+v", got.Total, len(got.Messages), got.Messages[0])
+	}
+}
+
+func TestFeedbackSubmitRouteDoesNotRead(t *testing.T) {
 	_, h := newTestAPI(t)
 	for _, path := range []string{"/v1/feedback", "/v1/feedback/"} {
 		if rec := request(t, h, http.MethodGet, path, nil); rec.Code != http.StatusMethodNotAllowed && rec.Code != http.StatusNotFound {

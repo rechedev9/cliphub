@@ -91,7 +91,7 @@ func (in sendFeedbackIn) withoutApproval() sendFeedbackIn {
 }
 
 func feedbackSummary(sub feedback.Submission, includeLog bool) string {
-	summary := "Enviar este mensaje al equipo de Studio, con la versión de Studio: «" + cleanText(sub.Message, feedback.MaxMessageRunes) + "»."
+	summary := "Enviar este mensaje al equipo de Studio, que lo lee con ayuda de una IA, con la versión de Studio: «" + cleanText(sub.Message, feedback.MaxMessageRunes) + "»."
 	if sub.Contact != "" {
 		summary += " Contacto para responder: " + "«" + cleanText(sub.Contact, feedback.MaxContactRunes) + "»."
 	}

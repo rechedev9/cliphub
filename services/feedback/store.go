@@ -92,6 +92,15 @@ func (s *store) list(ctx context.Context, all bool) ([]entry, error) {
 	return s.query(ctx, `status = ? OR ?`, statusNew, all)
 }
 
+func (s *store) oldestNew(ctx context.Context, limit int) (int, []entry, error) {
+	var total int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM feedback WHERE status = ?`, statusNew).Scan(&total); err != nil {
+		return 0, nil, err
+	}
+	entries, err := s.query(ctx, `id IN (SELECT id FROM feedback WHERE status = ? ORDER BY received_at, id LIMIT ?)`, statusNew, limit)
+	return total, entries, err
+}
+
 func (s *store) find(ctx context.Context, reference string) (entry, error) {
 	prefix := strings.ToLower(strings.TrimSpace(reference))
 	if len(prefix) < referenceLength {

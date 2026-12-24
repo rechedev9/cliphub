@@ -39,14 +39,18 @@ func run(args []string) error {
 		if address == "" {
 			address = defaultAddress
 		}
-		return serve(ctx, s, address)
+		reader, err := parseReaderKey(os.Getenv("CLIPHUB_FEEDBACK_READER_SHA256"))
+		if err != nil {
+			log.Printf("feedback stage=reader class=disabled error=%v", err)
+		}
+		return serve(ctx, newAPI(s, reader), address)
 	case "inbox":
 		return runInbox(ctx, s, args[1:], os.Stdout)
 	}
 	return fmt.Errorf("unknown command %q", args[0])
 }
 
-func serve(ctx context.Context, s *store, address string) error {
+func serve(ctx context.Context, a *api, address string) error {
 	host, _, err := net.SplitHostPort(address)
 	if err != nil {
 		return fmt.Errorf("address: %w", err)
@@ -59,14 +63,14 @@ func serve(ctx context.Context, s *store, address string) error {
 		return fmt.Errorf("listen: %w", err)
 	}
 	server := &http.Server{
-		Handler:           newAPI(s).routes(),
+		Handler:           a.routes(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,
 		IdleTimeout:       60 * time.Second,
 		MaxHeaderBytes:    16 << 10,
 	}
-	go purgeDaily(ctx, s)
+	go purgeDaily(ctx, a.store)
 	failed := make(chan error, 1)
 	go func() {
 		if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
