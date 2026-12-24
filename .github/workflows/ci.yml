@@ -91,8 +91,8 @@ jobs:
         include:
           - { name: editor 1, package: ./internal/editor, shard: 0 }
           - { name: editor 2, package: ./internal/editor, shard: 1 }
-          - { name: zv 1, package: ./cmd/zv, shard: 0 }
-          - { name: zv 2, package: ./cmd/zv, shard: 1 }
+          - { name: zv 1, package: ./cmd/zv, shard: 0, deadcode: linux }
+          - { name: zv 2, package: ./cmd/zv, shard: 1, deadcode: windows }
           - { name: the rest, package: rest, shard: 0 }
     runs-on: windows-latest
     timeout-minutes: 45
@@ -132,10 +132,12 @@ jobs:
       - name: Go tests of one half of a slow package
         if: matrix.package != 'rest'
         run: |
-          $names = @(go test ${{ matrix.package }} -list . | Select-String -CaseSensitive '^(Test|Fuzz|Example)' | ForEach-Object Line)
+          $names = @(go test ${{ matrix.package }} -list . | Select-String -CaseSensitive '^(Test|Fuzz|Example)' | ForEach-Object Line | Where-Object { $_ -cne 'TestNoDeadCode' })
           if ($LASTEXITCODE -ne 0 -or $names.Count -eq 0) { throw 'go test -list found no tests' }
           $half = @(for ($i = ${{ matrix.shard }}; $i -lt $names.Count; $i += 2) { $names[$i] })
-          go test ${{ matrix.package }} -run "^($($half -join '|'))`$" -count=1 -timeout 30m
+          $run = "^($($half -join '|'))`$"
+          if ('${{ matrix.deadcode }}') { $run += '|^TestNoDeadCode$/^${{ matrix.deadcode }}$' }
+          go test ${{ matrix.package }} -run $run -count=1 -timeout 30m
       - name: Go vet, zv check and the other packages
         if: matrix.package == 'rest'
         run: |
