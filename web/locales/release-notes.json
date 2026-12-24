@@ -19,5 +19,9 @@
   "Seleccionar todo en Almacenamiento": ["Select all in Storage", "Выбрать всё в разделе «Хранилище»", "Selecionar tudo em Armazenamento"],
   "Series BO3 y BO5 de una vez": ["BO3 and BO5 series in one go", "Серии BO3 и BO5 за один раз", "Séries BO3 e BO5 de uma vez"],
   "Shorts de stream en menos pasos": ["Stream Shorts in fewer steps", "Shorts из стрима за меньшее число шагов", "Shorts de live em menos passos"],
-  "Ver las novedades": ["See what's new", "Посмотреть, что нового", "Ver as novidades"]
+  "Ver las novedades": ["See what's new", "Посмотреть, что нового", "Ver as novidades"],
+  "Elige las jugadas de tu Short": ["Pick the plays for your Short", "Выберите моменты для своего Short", "Escolha as jogadas do seu Short"],
+  "El paso Jugadas vuelve a mostrar todas las jugadas, con las mejores ya marcadas. Quita, añade y cambia el orden en la misma pantalla.": ["The Plays step shows every play again, with the best ones already picked. Remove, add and reorder them on the same screen.", "Шаг «Моменты» снова показывает все моменты, лучшие уже отмечены. Убирайте, добавляйте и меняйте порядок на том же экране.", "A etapa Jogadas volta a mostrar todas as jogadas, com as melhores já marcadas. Remova, adicione e mude a ordem na mesma tela."],
+  "Los 15 HUD a la vista": ["All 15 HUDs in view", "Все 15 HUD на виду", "Os 15 HUDs à vista"],
+  "En demo completa ves todos los diseños de HUD sin entrar en Personalizar.": ["In full demo you see every HUD design without opening Customize.", "В полном демо все дизайны HUD видны без раздела «Настроить».", "Na demo completa você vê todos os designs de HUD sem entrar em Personalizar."]
 }

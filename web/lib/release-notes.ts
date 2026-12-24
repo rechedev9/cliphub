@@ -10,6 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    version: '5.50.0',
+    items: [
+      {
+        title: 'Elige las jugadas de tu Short',
+        detail: 'El paso Jugadas vuelve a mostrar todas las jugadas, con las mejores ya marcadas. Quita, añade y cambia el orden en la misma pantalla.',
+      },
+      {
+        title: 'Los 15 HUD a la vista',
+        detail: 'En demo completa ves todos los diseños de HUD sin entrar en Personalizar.',
+      },
+    ],
+  },
+  {
     version: '5.49.0',
     items: [
       {
