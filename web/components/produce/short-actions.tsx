@@ -4,8 +4,7 @@ import { Button, DS_FOCUS_RING } from '@/components/ds/button';
 import { OptionsPanelButton } from '@/components/ds/options-panel';
 import { CaptureGateSlot, type CaptureGateControl } from './capture-gate-slot';
 
-export function HintButton({ tone = 'neutral', onClick, children }: {
-  tone?: 'neutral' | 'warning';
+function HintButton({ onClick, children }: {
   onClick: () => void;
   children: ReactNode;
 }): ReactNode {
@@ -14,8 +13,7 @@ export function HintButton({ tone = 'neutral', onClick, children }: {
       type="button"
       onClick={onClick}
       className={cn(
-        'w-fit rounded-[4px] text-left text-xs underline decoration-(--sp-hairline-strong) underline-offset-4 hover:decoration-current',
-        tone === 'warning' ? 'text-(--sp-warning)' : 'text-(--sp-ink-1)',
+        'w-fit rounded-[4px] text-left text-xs text-(--sp-ink-1) underline decoration-(--sp-hairline-strong) underline-offset-4 hover:decoration-current',
         DS_FOCUS_RING,
       )}
     >

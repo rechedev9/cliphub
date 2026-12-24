@@ -67,6 +67,7 @@ import { StageMonitor } from '@/components/ds/stage-monitor';
 import { SongPickerDialog } from '@/components/clips/song-picker-dialog';
 import { MUSIC_VOLUME } from './music-options';
 import { ShortHero } from './short-hero';
+import { ShortPlaysOption } from './short-plays-option';
 import { playsInRounds } from '@/lib/library/analysis-video';
 import { ShortPreview } from './short-preview';
 import { AutoShortsDialog } from './auto-shorts-dialog';
@@ -435,7 +436,7 @@ export function ShortProducer({
   const verticalCta = batch ? batchCta : defaultCta;
   let styleLabel = presetLabel ?? (presets === null ? 'Cargando estilo' : 'Estilo pendiente');
   let footerHint: string | null = PRODUCE_SHORT_EMPTY_HINT;
-  let hintRow: ShortOptionId | null = 'plays';
+  let hintRow: ShortOptionId | null = null;
   if (presetsFailed) styleLabel = 'No se pudieron cargar los estilos.';
   if (selectedPlays.length > 0) {
     if (codeMissing) {
@@ -536,11 +537,9 @@ export function ShortProducer({
       >
         <ShortHero
           title={heroTitle}
-          plays={selectedPlays}
           count={batch ? shortCount : playCount}
           duration={batch ? `${formatClock(estimatedSeconds)} en total` : `${formatClock(estimatedSeconds)} aprox.`}
           overNotice={batchError ? null : overNotice}
-          onOverNotice={() => panel.show('plays')}
           notices={
             <ShortNotices
               focus={focusRounds && focusRounds.length > 0 ? { rounds: focusRounds, found: focusIds.length > 0, summary: onePlayerSummary } : null}
@@ -567,6 +566,41 @@ export function ShortProducer({
             />
           )}
         </ShortHero>
+        <ShortPlaysOption
+          plays={rowPlays}
+          positions={positions}
+          selectedIds={selectedIds}
+          visibleIds={visibleIds}
+          hiddenSelected={hiddenSelected}
+          deathReel={deathReel}
+          tone={tone}
+          targetMinutes={targetMinutes}
+          disabled={busy}
+          filters={{ options: filterOptions, value: playFilter, onChange: setPlayFilter }}
+          clashes={multiPov ? clashes : undefined}
+          notes={autoPov?.notes}
+          order={{
+            cues,
+            totalSeconds: estimatedSeconds,
+            targetSeconds: capSeconds,
+            onMove: busy || batch || multiPov ? undefined : (from, to) => {
+              const ids = move(from, to);
+              if (ids) updateSettings({ selectedIds: ids, manualOrder: true });
+            },
+          }}
+          onUndo={busy ? undefined : undo}
+          directNote={autoPovNote}
+          onFitTarget={onePlayerSummary || batch ? undefined : fitTarget}
+          direct={
+            (multiPov || onePlayerSummary) && !deathReel && !batch
+              ? { several: multiPov, busy: directing, available: killPlays.length > 0, onDirect: () => void chooseAutomatically() }
+              : undefined
+          }
+          onToggle={toggleSelect}
+          onSelectAll={() => select(addWithoutClashes(selectedPlays, visiblePlays).map((play) => play.id))}
+          onClear={() => select([])}
+          onKeepVisible={() => select(selectedIdList.filter((id) => visibleIds.has(id)))}
+        />
       </CreationLayout>
 
       <ShortOptionsPanel
@@ -589,41 +623,6 @@ export function ShortProducer({
         disabled={busy}
         limits={{ verticalHud: verticalHudAllowed(selectedPreset), radar: radarAllowed(selectedPreset) }}
         scope={playScope(selectedPlays)}
-        playsDetail={selectedPlays.length > 0 ? `${playCount} · ${formatClock(estimatedSeconds)}` : PRODUCE_SHORT_EMPTY_HINT}
-        plays={{
-          plays: rowPlays,
-          positions,
-          selectedIds,
-          visibleIds,
-          hiddenSelected,
-          deathReel,
-          tone,
-          targetMinutes,
-          disabled: busy,
-          filters: { options: filterOptions, value: playFilter, onChange: setPlayFilter },
-          clashes: multiPov ? clashes : undefined,
-          notes: autoPov?.notes,
-          order: {
-            cues,
-            totalSeconds: estimatedSeconds,
-            targetSeconds: capSeconds,
-            onMove: busy || batch || multiPov ? undefined : (from, to) => {
-              const ids = move(from, to);
-              if (ids) updateSettings({ selectedIds: ids, manualOrder: true });
-            },
-          },
-          onUndo: busy ? undefined : undo,
-          directNote: autoPovNote,
-          onFitTarget: onePlayerSummary || batch ? undefined : fitTarget,
-          direct:
-            (multiPov || onePlayerSummary) && !deathReel && !batch
-              ? { several: multiPov, busy: directing, available: killPlays.length > 0, onDirect: () => void chooseAutomatically() }
-              : undefined,
-          onToggle: toggleSelect,
-          onSelectAll: () => select(addWithoutClashes(selectedPlays, visiblePlays).map((play) => play.id)),
-          onClear: () => select([]),
-          onKeepVisible: () => select(selectedIdList.filter((id) => visibleIds.has(id))),
-        }}
         autoShorts={
           <AutoShortsDialog
             matchId={matchId}

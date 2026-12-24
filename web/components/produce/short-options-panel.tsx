@@ -28,7 +28,6 @@ import { OverlayOptions } from '@/components/clips/overlay-options';
 import { TextOptions } from '@/components/clips/text-options';
 import { ChannelStyleActions } from './channel-style-bar';
 import { MusicOptions, type MusicOptionsProps } from './music-options';
-import { ShortPlaysOption, type ShortPlaysOptionProps } from './short-plays-option';
 import { ShortStyleOption, type ShortStyleOptionProps } from './short-style-option';
 import { PreRollPicker } from './summary-options';
 import { SubtitleOptions } from './subtitles-panel';
@@ -49,8 +48,6 @@ export type ShortOptionsPanelProps = {
   onEdit: (next: EditConfig) => void;
   disabled: boolean;
   limits: { verticalHud: boolean; radar: boolean };
-  plays: ShortPlaysOptionProps;
-  playsDetail: ReactNode;
   scope: PhraseScope;
   autoShorts: ReactNode;
   onDeathReel: (deathReel: boolean) => void;
@@ -73,8 +70,6 @@ export function ShortOptionsPanel({
   onEdit,
   disabled,
   limits,
-  plays,
-  playsDetail,
   scope,
   autoShorts,
   onDeathReel,
@@ -105,9 +100,6 @@ export function ShortOptionsPanel({
   return (
     <OptionsPanel open={panel.open} onOpenChange={panel.setOpen} status={status}>
       {videoKind ? <VideoKindOption choice={videoKind} disabled={disabled} {...row('kind')} /> : null}
-      <OptionRow label="Jugadas" detail={playsDetail} {...row('plays')}>
-        <ShortPlaysOption {...plays} />
-      </OptionRow>
       {landscape ? null : (
         <>
           <OptionRow label="Contenido" detail={deathReel ? 'Muertes' : 'Kills'} {...row('source')}>
