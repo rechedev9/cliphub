@@ -1,22 +1,11 @@
 {
-  "Aces: {0}": ["Aces: {0}", "Эйсы: {0}", "Aces: {0}"],
   "Cambiar de jugador": ["Change player", "Сменить игрока", "Trocar de jogador"],
   "Con un clic pasas al siguiente paso.": ["One click takes you to the next step.", "Один клик переводит к следующему шагу.", "Um clique leva você à próxima etapa."],
   "Elegir": ["Choose", "Выбрать", "Escolher"],
   "Elegir otra partida": ["Choose another match", "Выбрать другой матч", "Escolher outra partida"],
   "Elegir solo uno": ["Choose just one", "Выбрать одного", "Escolher apenas um"],
   "Elegir varios del equipo": ["Choose several from a team", "Выбрать нескольких из команды", "Escolher vários do time"],
-  "Hizo un ace": ["Got an ace", "Сделал эйс", "Fez um ace"],
-  "Hizo una ronda de 3 kills": ["Had a 3-kill round", "Сделал 3 убийства за раунд", "Fez uma rodada de 3 abates"],
-  "Hizo una ronda de 4 kills": ["Had a 4-kill round", "Сделал 4 убийства за раунд", "Fez uma rodada de 4 abates"],
-  "Kills en la serie: {0}": ["Kills in the series: {0}", "Убийств за серию: {0}", "Abates na série: {0}"],
-  "Kills en la partida: {0}": ["Kills in the match: {0}", "Убийств за матч: {0}", "Abates na partida: {0}"],
   "Marca de 2 a 5 del mismo equipo.": ["Select 2 to 5 players from the same team.", "Отметьте от 2 до 5 игроков одной команды.", "Marque de 2 a 5 do mesmo time."],
   "No se pueden leer los jugadores de esta demo.": ["The players in this demo cannot be read.", "Не удаётся прочитать игроков этой демки.", "Não é possível ler os jogadores desta demo."],
-  "Ocultar estadísticas": ["Hide statistics", "Скрыть статистику", "Ocultar estatísticas"],
-  "Rondas de 3 kills: {0}": ["3-kill rounds: {0}", "Раунды с 3 убийствами: {0}", "Rodadas de 3 abates: {0}"],
-  "Rondas de 4 kills: {0}": ["4-kill rounds: {0}", "Раунды с 4 убийствами: {0}", "Rodadas de 4 abates: {0}"],
-  "Ver estadísticas": ["Show statistics", "Показать статистику", "Ver estatísticas"],
-  "{0} de 3 estrellas": ["{0} of 3 stars", "{0} из 3 звёзд", "{0} de 3 estrelas"],
   "¿Quién sale en el vídeo?": ["Who is in the video?", "Кто будет в видео?", "Quem aparece no vídeo?"]
 }
