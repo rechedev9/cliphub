@@ -14,7 +14,16 @@ import (
 // milliseconds, so the memory repository truncates the same way and both
 // read back identical values.
 func libraryNow() time.Time {
-	return time.Now().UTC().Truncate(time.Millisecond)
+	return libraryClock().UTC().Truncate(time.Millisecond)
+}
+
+var libraryClock = time.Now
+
+func editedAt(created, now time.Time) time.Time {
+	if first := created.Add(time.Millisecond); now.Before(first) {
+		return first
+	}
+	return now
 }
 
 func libraryTime(t time.Time) time.Time {
