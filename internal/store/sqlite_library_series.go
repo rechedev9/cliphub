@@ -202,7 +202,7 @@ func (r *SQLiteLibraryRepository) UpdateSeries(ctx context.Context, id uuid.UUID
 		if err := seriesTeamsExist(ctx, tx, s.TeamIDs); err != nil {
 			return err
 		}
-		res, err := tx.ExecContext(ctx, `UPDATE library_series SET format = ?, event = ?, veto = ?, veto_steps = ?, veto_auto = ?, team_a = ?, team_b = ?, updated_at = ? WHERE id = ?`,
+		res, err := tx.ExecContext(ctx, `UPDATE library_series SET format = ?, event = ?, veto = ?, veto_steps = ?, veto_auto = ?, team_a = ?, team_b = ?, updated_at = MAX(?, created_at + 1) WHERE id = ?`,
 			s.Format, s.Event, s.Veto, string(steps), s.VetoAuto, teamA, teamB, millis(libraryNow()), id.String())
 		if err != nil {
 			return fmt.Errorf("update series: %w", err)

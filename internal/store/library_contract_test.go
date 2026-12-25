@@ -641,6 +641,9 @@ func TestLibraryRepositoryContract(t *testing.T) {
 				if err != nil || updated.Event != "IEM" || len(updated.Vetoes) != 1 || len(updated.MatchIDs) != 1 {
 					t.Fatalf("UpdateSeries = %+v, %v", updated, err)
 				}
+				if !updated.UpdatedAt.After(updated.CreatedAt) {
+					t.Fatalf("an edit in the same clock tick as the creation reads as untouched: %v %v", updated.CreatedAt, updated.UpdatedAt)
+				}
 				if _, err := f.repo.UpdateSeries(f.ctx, uuid.New(), edited); !errors.Is(err, library.ErrNotFound) {
 					t.Fatalf("UpdateSeries(missing) = %v", err)
 				}

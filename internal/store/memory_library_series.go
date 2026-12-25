@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"sort"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -135,6 +136,9 @@ func (r *MemoryLibraryRepository) UpdateSeries(ctx context.Context, id uuid.UUID
 	stored.TeamIDs = append([]uuid.UUID{}, s.TeamIDs...)
 	stored.Vetoes = append([]library.VetoStep{}, s.Vetoes...)
 	stored.UpdatedAt = libraryNow()
+	if first := stored.CreatedAt.Add(time.Millisecond); stored.UpdatedAt.Before(first) {
+		stored.UpdatedAt = first
+	}
 	r.series[id] = stored
 	return r.seriesView(stored), nil
 }
