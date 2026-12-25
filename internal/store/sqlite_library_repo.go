@@ -675,7 +675,7 @@ func (r *SQLiteLibraryRepository) UpdateMatch(ctx context.Context, id uuid.UUID,
 			if _, err := tx.ExecContext(ctx, `UPDATE library_matches SET series_id = ? WHERE id = ?`, patch.SeriesID.String(), id.String()); err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx, `UPDATE library_series SET updated_at = ? WHERE id = ?`, now, patch.SeriesID.String()); err != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE library_series SET updated_at = MAX(?, created_at + 1) WHERE id = ?`, now, patch.SeriesID.String()); err != nil {
 				return err
 			}
 		}

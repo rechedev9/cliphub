@@ -577,7 +577,7 @@ func (r *MemoryLibraryRepository) UpdateMatch(ctx context.Context, id uuid.UUID,
 			r.mu.Unlock()
 			return library.Match{}, library.ErrNotFound
 		}
-		s.UpdatedAt = now
+		s.UpdatedAt = editedAt(s.CreatedAt, now)
 		r.series[s.ID] = s
 		m.seriesID = uuidPtr(*patch.SeriesID)
 	}

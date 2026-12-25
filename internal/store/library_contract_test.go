@@ -98,6 +98,40 @@ func matchIDs(ms []library.Match) []uuid.UUID {
 	return out
 }
 
+func TestSeriesEditedInItsCreationTickReadsAsEdited(t *testing.T) {
+	libraryClock = func() time.Time { return libraryEpoch }
+	t.Cleanup(func() { libraryClock = time.Now })
+	for name, repo := range libraryRepositoriesUnderTest(t) {
+		t.Run(name, func(t *testing.T) {
+			f := libraryFixture{t: t, ctx: t.Context(), repo: repo}
+			m := f.analyze(f.demo("tick", 0), "de_mirage", side{"Vitality", 13, nil}, side{"Spirit", 7, nil})
+			edits := map[string]func(library.Series) error{
+				"update": func(s library.Series) error {
+					_, err := repo.UpdateSeries(f.ctx, s.ID, s)
+					return err
+				},
+				"attach a match": func(s library.Series) error {
+					_, err := repo.UpdateMatch(f.ctx, m.ID, library.MatchPatch{SeriesID: &s.ID})
+					return err
+				},
+			}
+			for edit, apply := range edits {
+				s := library.Series{Format: library.FormatBO3}
+				if err := repo.CreateSeries(f.ctx, &s); err != nil {
+					t.Fatal(err)
+				}
+				if err := apply(s); err != nil {
+					t.Fatalf("%s: %v", edit, err)
+				}
+				got, err := repo.GetSeries(f.ctx, s.ID)
+				if err != nil || !got.UpdatedAt.After(got.CreatedAt) {
+					t.Fatalf("%s reads as untouched: %v %v %v", edit, got.CreatedAt, got.UpdatedAt, err)
+				}
+			}
+		})
+	}
+}
+
 func TestLibraryRepositoryContract(t *testing.T) {
 	cases := []struct {
 		name string
