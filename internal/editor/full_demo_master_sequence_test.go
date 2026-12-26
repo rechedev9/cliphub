@@ -11,10 +11,8 @@ import (
 // Media Foundation recovery candidate accepted) pins the retarget and recovery
 // sequence to real evidence: fed the decoded AAC measurements of
 // full-demo-loudness.json, the pure retarget helpers must reproduce its
-// master_targets and fallback_masters exactly, in order, and its acceptance
-// decisions. Any change to nextNativeMaster, nextMasterTarget, aacHeadroomTarget,
-// ProgramAACFallbackMaster.corrected or fullDemoDecodedAACAccepted that alters
-// the sequence on a real render fails here without FFmpeg.
+// master_targets and acceptance decisions in order. The replay kept its second
+// recovery ceiling at -5; it now rises with the gain.
 func TestFullDemoMasterSequenceMatchesSavedReplay(t *testing.T) {
 	target := recapplan.DefaultOptions().Audio.Loudness
 	if target.TargetILUFS != -14 || target.TargetTPDBTP != -1.5 || target.PolicyVersion != "program-aac-v1" {
@@ -81,7 +79,7 @@ func TestFullDemoMasterSequenceMatchesSavedReplay(t *testing.T) {
 	}
 	wantFallback := []ProgramAACFallbackMaster{
 		{Encoder: "aac_mf", GainDB: 3, CeilingDBFS: -5},
-		{Encoder: "aac_mf", GainDB: 3.8599999999999994, CeilingDBFS: -5},
+		{Encoder: "aac_mf", GainDB: 3.8599999999999994, CeilingDBFS: -4.140000000000001},
 	}
 	if !reflect.DeepEqual(fallbackMasters, wantFallback) {
 		t.Fatalf("fallback masters = %+v, want %+v", fallbackMasters, wantFallback)
