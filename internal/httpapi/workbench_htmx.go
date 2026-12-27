@@ -3,7 +3,6 @@ package httpapi
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"html/template"
 	"io"
@@ -759,15 +758,6 @@ func (h *Handlers) renderWorkbenchError(w http.ResponseWriter, op string, err er
 		Operation string
 		Message   string
 	}{Operation: op, Message: err.Error()})
-}
-
-func (h *Handlers) renderWorkbenchJobViewError(w http.ResponseWriter, err error) {
-	var clientErr *workbenchClientError
-	if errors.As(err, &clientErr) {
-		writeError(w, http.StatusBadRequest, clientErr.Error())
-		return
-	}
-	internalError(w, "load workbench job view", err)
 }
 
 func (h *Handlers) renderWorkbenchActionError(w http.ResponseWriter, op string, resp *bufferedResponse) {

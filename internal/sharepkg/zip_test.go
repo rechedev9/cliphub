@@ -24,7 +24,7 @@ type matchFixture struct {
 	blob []byte
 }
 
-func newMatchFixture(t *testing.T) matchFixture {
+func buildMatchFixture(t testing.TB) matchFixture {
 	t.Helper()
 	blob, err := tacticalplan.EncodePositions([]tacticalplan.RoundFrames{
 		{Round: 1, Frames: []tacticalplan.Frame{{Tick: 100, Samples: []tacticalplan.Sample{{Slot: 0, X: 1, Y: 2, Health: 100}}}}},
@@ -72,7 +72,7 @@ func writePackage(t *testing.T, m Manifest, f matchFixture) []byte {
 }
 
 func TestPackageRoundTrip(t *testing.T) {
-	f := newMatchFixture(t)
+	f := buildMatchFixture(t)
 	m := testManifest()
 	raw := writePackage(t, m, f)
 	pkg, err := Open(bytes.NewReader(raw), int64(len(raw)))
@@ -119,7 +119,7 @@ func manifestJSON(t *testing.T, m Manifest) []byte {
 }
 
 func TestOpenRefusesBadPackages(t *testing.T) {
-	f := newMatchFixture(t)
+	f := buildMatchFixture(t)
 	m := testManifest()
 	id := m.Matches[0].Match.ID
 	valid := map[string][]byte{manifestName: manifestJSON(t, m), documentName(id): f.doc, positionsName(id): f.blob}
@@ -163,7 +163,7 @@ func TestOpenRefusesBadPackages(t *testing.T) {
 }
 
 func TestMatchRefusesFilesThatDoNotBindTogether(t *testing.T) {
-	f := newMatchFixture(t)
+	f := buildMatchFixture(t)
 	m := testManifest()
 	id := m.Matches[0].Match.ID
 	tampered := append([]byte{}, f.blob...)

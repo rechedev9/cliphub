@@ -195,6 +195,7 @@ Each rule names what enforces it. "Review only" means nothing fails when an agen
 - [Verify](.claude/skills/verify/SKILL.md): before each commit, run the applicable checks, try the change and record the staged tree for `.githooks/pre-commit`.
 - [Release check](.claude/skills/release-check/SKILL.md): the HLAE check, CI and the installer rehearsal on the commit to tag. It does not publish.
 - [Nightly maintenance](.claude/skills/nightly-maintenance/SKILL.md): the unattended nightly run that improves one thing, reviews it and merges it.
+- [Nightly fuzz](.claude/skills/nightly-fuzz/SKILL.md): the unattended nightly run that attacks the app with damaged input and load, and fixes or reports what breaks.
 
 ### Docs
 
