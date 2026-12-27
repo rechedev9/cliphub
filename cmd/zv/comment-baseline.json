@@ -813,7 +813,7 @@
   "internal/patterndetect/detect.go": 36,
   "internal/patterndetect/detect_test.go": 4,
   "internal/pipeline/player_cards_test.go": 11,
-  "internal/pipeline/short_pipeline_test.go": 50,
+  "internal/pipeline/short_pipeline_test.go": 49,
   "internal/placename/placename.go": 9,
   "internal/placename/placename_test.go": 1,
   "internal/playercard/card.go": 9,

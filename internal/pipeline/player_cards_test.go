@@ -34,7 +34,26 @@ func TestMain(m *testing.M) {
 		}
 		os.Exit(0)
 	}
-	os.Exit(m.Run())
+	os.Exit(runWithOneFontCache(m))
+}
+
+var fontCacheRoot string
+
+func runWithOneFontCache(m *testing.M) int {
+	root, err := os.MkdirTemp("", "cliphub-pipeline-")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	defer func() { _ = os.RemoveAll(root) }()
+	fontCacheRoot = root
+	for _, name := range []string{"LocalAppData", "XDG_CACHE_HOME"} {
+		if err := os.Setenv(name, filepath.Join(root, "cache")); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+	}
+	return m.Run()
 }
 
 func fakeOverlayRender(requestPath string) error {
@@ -71,8 +90,6 @@ type cardShort struct {
 
 func newCardShort(t *testing.T, work string) cardShort {
 	t.Helper()
-	t.Setenv("LocalAppData", filepath.Join(work, "cache"))
-	t.Setenv("XDG_CACHE_HOME", filepath.Join(work, "cache"))
 	fixture := readFixture(t)
 	plan := buildKillPlan(t, fixture)
 	ranked := moments.Rank(plan)

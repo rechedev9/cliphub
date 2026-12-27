@@ -276,9 +276,6 @@ func TestDeathReelPipelineGolden(t *testing.T) {
 // per window, and the compiled edit in 9:16 and 16:9.
 func TestMultiPOVShortPipelineGolden(t *testing.T) {
 	work := t.TempDir()
-	// The player tags draw text, so the font lands under $WORK, not the user's cache.
-	t.Setenv("LocalAppData", filepath.Join(work, "cache"))
-	t.Setenv("XDG_CACHE_HOME", filepath.Join(work, "cache"))
 	fixture := readFixture(t)
 	teammate := fixture
 	teammate.Target, teammate.Kills = fixture.Teammate.Target, fixture.Teammate.Kills
@@ -629,7 +626,7 @@ func normalizedJSON(t *testing.T, work string, value any) string {
 	if err != nil {
 		t.Fatalf("encode golden value: %v", err)
 	}
-	return normalizePaths(string(encoded), work) + "\n"
+	return normalizePaths(normalizePaths(string(encoded), fontCacheRoot), work) + "\n"
 }
 
 // assertGolden compares got with testdata/<name>, or rewrites it under -update.

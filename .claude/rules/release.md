@@ -40,6 +40,8 @@ GitHub-hosted standard runners, which are free, with a read-only token and no se
 - The release workflow has no `pull_request` and no branch `push` trigger.
 - `windows-installer` defaults to `windows-latest`: it ends before `ci.yml` does, so the owner's PC would not make a release faster. The `runner` input still offers the owner's self-hosted runner (`cliphub-release` label). Never attach `self-hosted` to a `pull_request` trigger.
 
+`.github/workflows/flaky.yml` repeats the Go tests on `windows-latest` in random order, because `ci.yml` runs each one once. Its daily schedule takes one group of packages in turn; a manual run takes `packages`, `run` and `count` to check one suspect. It is not a release gate, and it has no `pull_request` or `push` trigger.
+
 ## Bundled music
 
 The installer bundles the local-only Suno tracks (catalog entries without a `downloadUrl`). Their audio is gitignored; `node desktop/scripts/seed-bundled-music.mjs` fetches it from the `music-assets-1` GitHub release and checks each file against the `sha256` in `data/music/catalog.json`, and `assemble.mjs` refuses a missing or different file.
