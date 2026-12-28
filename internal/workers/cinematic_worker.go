@@ -414,29 +414,43 @@ func (r cinematicRun) edit(ctx context.Context, sources map[cinematic.PasadaKind
 	if err := writeJSONFile(planPath, r.payload.Request.Plan); err != nil {
 		return "", err
 	}
-	args := []string{"cinematic", "--plan", planPath, "--pov", sources[cinematic.PasadaPOV], "--out", out}
-	if external := sources[cinematic.PasadaExternal]; external != "" {
-		args = append(args, "--external", external)
-	}
-	if music := r.payload.Request.Music; music != "" {
-		args = append(args, "--music", music)
-	}
-	if cfg.FFmpegPath != "" {
-		args = append(args, "--ffmpeg", cfg.FFmpegPath)
-	}
-	if cfg.FFprobePath != "" {
-		args = append(args, "--ffprobe", cfg.FFprobePath)
-	}
-	if stretch := r.payload.Request.Preview; stretch != nil {
-		args = append(args, "--preview-from", strconv.Itoa(stretch.FirstFrame), "--preview-to", strconv.Itoa(stretch.EndFrame))
+	argsFor := func(encoder string) []string {
+		args := []string{"cinematic", "--plan", planPath, "--pov", sources[cinematic.PasadaPOV], "--out", out}
+		if external := sources[cinematic.PasadaExternal]; external != "" {
+			args = append(args, "--external", external)
+		}
+		if music := r.payload.Request.Music; music != "" {
+			args = append(args, "--music", music)
+		}
+		if cfg.FFmpegPath != "" {
+			args = append(args, "--ffmpeg", cfg.FFmpegPath)
+		}
+		if cfg.FFprobePath != "" {
+			args = append(args, "--ffprobe", cfg.FFprobePath)
+		}
+		if stretch := r.payload.Request.Preview; stretch != nil {
+			args = append(args, "--preview-from", strconv.Itoa(stretch.FirstFrame), "--preview-to", strconv.Itoa(stretch.EndFrame))
+		}
+		if encoder != "" {
+			args = append(args, "--encoder", encoder)
+		}
+		return args
 	}
 	runCtx, cancel := context.WithTimeout(ctx, cfg.timeoutDuration())
 	defer cancel()
-	var err error
-	if runner, ok := r.worker.runner.(progressRunner); ok {
-		_, err = runner.RunProgress(runCtx, cfg.EditorPath, cinematicStages{r}, args...)
-	} else {
-		_, err = r.worker.runner.Run(runCtx, cfg.EditorPath, args...)
+	run := func(args []string) error {
+		if runner, ok := r.worker.runner.(progressRunner); ok {
+			_, err := runner.RunProgress(runCtx, cfg.EditorPath, cinematicStages{r}, args...)
+			return err
+		}
+		_, err := r.worker.runner.Run(runCtx, cfg.EditorPath, args...)
+		return err
+	}
+	encoder := studioRenderVideoEncoder(cfg.FFmpegPath)
+	err := run(argsFor(encoder))
+	if err != nil && encoder != "" && ctx.Err() == nil && runCtx.Err() == nil && hardwareEncoderUnavailable(err) {
+		log.Printf("worker job=%s task=%s render the Cinemática with libx264: %v", r.job.ID, tasks.TypeCinematic, err)
+		err = run(argsFor(""))
 	}
 	if err != nil {
 		return "", fmt.Errorf("edit the Cinemática: %w", err)

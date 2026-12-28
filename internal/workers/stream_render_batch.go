@@ -49,7 +49,7 @@ func (w *StreamRenderWorker) renderStreamBatch(ctx context.Context, cfg StreamRe
 	}
 	var warnings []string
 	err := run()
-	if err != nil && ctx.Err() == nil && b.inputs.VideoEncoder != "" && streamEncoderUnavailable(err) {
+	if err != nil && ctx.Err() == nil && b.inputs.VideoEncoder != "" && hardwareEncoderUnavailable(err) {
 		warnings = append(warnings, fmt.Sprintf("stream encoder %s unavailable, rendered with libx264", b.inputs.VideoEncoder))
 		b.inputs.VideoEncoder = ""
 		err = run()
@@ -65,7 +65,7 @@ func (w *StreamRenderWorker) renderStreamBatch(ctx context.Context, cfg StreamRe
 	return rendered, warnings, nil
 }
 
-func streamEncoderUnavailable(err error) bool {
+func hardwareEncoderUnavailable(err error) bool {
 	message := strings.ToLower(err.Error())
 	for _, codec := range []string{"h264_nvenc", "h264_amf"} {
 		if strings.Contains(message, "unknown encoder '"+codec+"'") {

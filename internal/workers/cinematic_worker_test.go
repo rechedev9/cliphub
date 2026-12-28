@@ -31,6 +31,8 @@ func (r oneJobRepo) UpdateStatus(context.Context, uuid.UUID, job.Status, string)
 
 type cinematicTools struct {
 	calls    []string
+	editArgs [][]string
+	failEdit func(args []string) error
 	failKind cinematic.PasadaKind
 	onRecord func()
 
@@ -78,6 +80,12 @@ func (c *cinematicTools) Run(_ context.Context, exe string, args ...string) ([]b
 		}})
 	case "editor":
 		c.calls = append(c.calls, "edit")
+		c.editArgs = append(c.editArgs, slices.Clone(args))
+		if c.failEdit != nil {
+			if err := c.failEdit(args); err != nil {
+				return nil, err
+			}
+		}
 		return nil, os.WriteFile(argAfter(args, "--out"), []byte("video"), 0o600)
 	default:
 		return []byte("video,20.000000\naudio,20.000000\n"), nil
@@ -238,6 +246,77 @@ func TestCinematicCancelledRunPublishesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.wantCalls("record pov")
+	if got := h.state(); got != `{"Status":"failed","Videos":0}` {
+		t.Fatalf("state = %s", got)
+	}
+}
+
+func TestCinematicPassesTheDetectedRenderEncoder(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		encoder string
+	}{
+		{name: "NVENC", encoder: recording.EncoderNVENC},
+		{name: "AMF", encoder: recording.EncoderAMF},
+		{name: "software only", encoder: ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			setStudioRenderEncoderForTest(t, tc.encoder)
+			h := newCinematicHarness(t)
+			if err := h.start(cinematicRequest()); err != nil {
+				t.Fatal(err)
+			}
+			h.wantCalls("record pov", "record external", "edit")
+			args := h.tools.editArgs[0]
+			if tc.encoder == "" {
+				if slices.Contains(args, "--encoder") {
+					t.Fatalf("software render passed --encoder: %v", args)
+				}
+				return
+			}
+			if got := argAfter(args, "--encoder"); got != tc.encoder {
+				t.Fatalf("--encoder = %q, want %q", got, tc.encoder)
+			}
+		})
+	}
+}
+
+func TestCinematicFallsBackToLibx264WhenTheHardwareEncoderFails(t *testing.T) {
+	setStudioRenderEncoderForTest(t, recording.EncoderNVENC)
+	h := newCinematicHarness(t)
+	tries := 0
+	h.tools.failEdit = func(args []string) error {
+		tries++
+		if tries > 1 {
+			return nil
+		}
+		if got := argAfter(args, "--encoder"); got != recording.EncoderNVENC {
+			t.Fatalf("first edit --encoder = %q, want %q", got, recording.EncoderNVENC)
+		}
+		return errors.New("exit status 1: [h264_nvenc @ 0x1] OpenEncodeSessionEx failed: out of memory")
+	}
+	if err := h.start(cinematicRequest()); err != nil {
+		t.Fatalf("render with hardware fallback = %v, want success", err)
+	}
+	h.wantCalls("record pov", "record external", "edit", "edit")
+	if slices.Contains(h.tools.editArgs[1], "--encoder") {
+		t.Fatalf("fallback edit kept the hardware encoder: %v", h.tools.editArgs[1])
+	}
+	if got := h.state(); got != `{"Status":"ready","Videos":1}` {
+		t.Fatalf("state = %s", got)
+	}
+}
+
+func TestCinematicDoesNotRetryAnUnrelatedEditFailure(t *testing.T) {
+	setStudioRenderEncoderForTest(t, recording.EncoderNVENC)
+	h := newCinematicHarness(t)
+	h.tools.failEdit = func([]string) error {
+		return errors.New("[h264_nvenc @ 0x1] Loaded NVENC API version\nError muxing a packet: No space left on device")
+	}
+	if err := h.start(cinematicRequest()); err == nil {
+		t.Fatal("a failed edit reported success")
+	}
+	h.wantCalls("record pov", "record external", "edit")
 	if got := h.state(); got != `{"Status":"failed","Videos":0}` {
 		t.Fatalf("state = %s", got)
 	}

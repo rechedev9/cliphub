@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/rechedev9/cliphub/internal/cinematic"
+	"github.com/rechedev9/cliphub/internal/recording"
 )
 
 func testPlan() cinematic.Plan {
@@ -30,6 +31,43 @@ func testPlan() cinematic.Plan {
 		Accents: []cinematic.Accent{{Frame: 60, Count: 1}},
 		Cards:   []cinematic.Card{{Kind: cinematic.CardOpening, FrameEnd: 40, Title: "player", Subtitle: "Ancient · Ronda 3"}},
 		Music:   &cinematic.Music{SongID: "song", StartSeconds: 1},
+	}
+}
+
+func TestCommandsEncodeOnlyTheFinalPassWithTheRequestedEncoder(t *testing.T) {
+	codec := func(args []string) string {
+		for i := 0; i+1 < len(args); i++ {
+			if args[i] == "-c:v" {
+				return args[i+1]
+			}
+		}
+		return ""
+	}
+	for _, tc := range []struct {
+		encoder string
+		want    string
+	}{
+		{recording.EncoderNVENC, "h264_nvenc"},
+		{recording.EncoderAMF, "h264_amf"},
+		{"", "libx264"},
+	} {
+		commands, _, _, err := Commands(Request{
+			Plan: testPlan(), Sources: Sources{POV: "pov.mp4", External: "external.mp4"}, Music: "song.wav", Out: "out.mp4", Encoder: tc.encoder,
+		}, "work", "fonts")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(commands) < 2 {
+			t.Fatalf("encoder %q: commands = %d, want planos and the final pass", tc.encoder, len(commands))
+		}
+		for i, command := range commands[:len(commands)-1] {
+			if got := codec(command.Args); got != "libx264" {
+				t.Fatalf("encoder %q: plano %d codec = %q, want libx264", tc.encoder, i, got)
+			}
+		}
+		if got := codec(commands[len(commands)-1].Args); got != tc.want {
+			t.Fatalf("encoder %q: final codec = %q, want %q", tc.encoder, got, tc.want)
+		}
 	}
 }
 

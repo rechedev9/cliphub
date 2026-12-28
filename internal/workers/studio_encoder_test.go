@@ -29,6 +29,20 @@ func setStudioCaptureEncoderForTest(t *testing.T, encoder string) {
 	})
 }
 
+func setStudioRenderEncoderForTest(t *testing.T, encoder string) {
+	t.Helper()
+	studioEncoders.mu.Lock()
+	prevProbed, prev := studioEncoders.renderProbed, studioEncoders.render
+	studioEncoders.renderProbed = true
+	studioEncoders.render = encoder
+	studioEncoders.mu.Unlock()
+	t.Cleanup(func() {
+		studioEncoders.mu.Lock()
+		studioEncoders.renderProbed, studioEncoders.render = prevProbed, prev
+		studioEncoders.mu.Unlock()
+	})
+}
+
 // Regression for the Studio NVENC rollout: the worker sent --encoder to the
 // recorder but built its expected plan without it, so ValidateRecordingAttempt
 // rejected every successful NVENC capture with "recording result plan does not
