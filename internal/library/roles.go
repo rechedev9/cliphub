@@ -33,6 +33,11 @@ type TeamRoleSheet struct {
 	UpdatedAt time.Time  `json:"updated_at,omitzero"`
 }
 
+type NamedTeamRoleSheet struct {
+	TeamRoleSheet
+	TeamName string
+}
+
 // CleanRoleSlots trims every slot and checks the names, players and limits.
 func CleanRoleSlots(slots []RoleSlot) ([]RoleSlot, error) {
 	if len(slots) > MaxRoleSlots {

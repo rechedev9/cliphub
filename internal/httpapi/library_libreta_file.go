@@ -101,16 +101,8 @@ func (h *Handlers) libretaFile(ctx context.Context) (stratbookFile, error) {
 	if err != nil {
 		return stratbookFile{}, err
 	}
-	names := map[uuid.UUID]string{}
 	for _, s := range sheets {
-		if _, ok := names[s.TeamID]; !ok {
-			team, err := h.libraryRepo.GetTeam(ctx, s.TeamID)
-			if err != nil {
-				return stratbookFile{}, err
-			}
-			names[s.TeamID] = team.Name
-		}
-		file.TeamRoles = append(file.TeamRoles, fileTeamRoles{TeamName: names[s.TeamID], Map: s.Map, T: s.T, CT: s.CT})
+		file.TeamRoles = append(file.TeamRoles, fileTeamRoles{TeamName: s.TeamName, Map: s.Map, T: s.T, CT: s.CT})
 	}
 	return file, nil
 }
