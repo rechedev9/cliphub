@@ -308,15 +308,24 @@ after 5.4.1 failed. Studio 5.4.2 pins official 2.192.6.
 
 Studio now always runs the latest official HLAE:
 
-- At boot, `provisionHLAE` (`desktop/src/runtime-tools.ts`) reads
-  advancedfx's `releases/latest` (`hlae-latest.ts`). When it is newer than
-  the bundled pin, Studio downloads its `hlae_X_Y_Z.zip`. The archive must
-  match the sha256 GitHub publishes for that asset (`digest`), and the
-  extracted tree digest is recorded in the install marker and checked on
-  every later boot. advancedfx signs releases with different PGP keys, so
-  the GitHub digest over HTTPS is the trust anchor, not a pinned key.
-- Offline, Studio reuses the newest install whose files still match its
-  marker. If the download or its verification fails, it falls back to the
+- At boot, `provisionHLAE` (`desktop/src/runtime-tools.ts`) asks for
+  advancedfx's `releases/latest` (`hlae-latest.ts`) and waits only a short
+  budget for the answer. When it is newer than the bundled pin, Studio
+  downloads its `hlae_X_Y_Z.zip`. The archive must match the sha256 GitHub
+  publishes for that asset (`digest`), and the extracted tree digest is
+  recorded in the install marker and checked on every later boot.
+  advancedfx signs releases with different PGP keys, so the GitHub digest
+  over HTTPS is the trust anchor, not a pinned key.
+- When the lookup does not answer within that budget, Studio starts with
+  the newest install whose files still match its marker, or the bundled pin
+  when there is none, and the lookup continues in the background. A newer
+  verified release it finds is installed for the next boot. The background
+  install only writes its own new version folder: it never touches or
+  removes the version in use, and it stops when the boot attempt is
+  cancelled, a retry starts or Studio quits. A PC whose lookup is always
+  slower than the budget still gets new HLAE versions on a later boot.
+- Offline, or when the lookup fails, Studio reuses the newest verified
+  install; if the download or its verification fails, it falls back to the
   bundled pin. A failed lookup never blocks capture.
 - `ffmpeg/ffmpeg.ini`, which zv-recorder writes into the HLAE folder on
   every capture, is excluded from the tree digest, so a capture no longer
@@ -326,7 +335,8 @@ Studio now always runs the latest official HLAE:
   `hlae-tool.json` is advancedfx's latest release.
   Bump the pin (and prove it with a real capture) before tagging.
 - If CS2 updates while Studio is open, restarting Studio picks up a fixed
-  HLAE. The lookup runs only at boot.
+  HLAE, including one the background lookup installed during the previous
+  run. The lookup starts only at boot.
 
 ### Known issue: picture frozen after a round end (HLAE 2.192.7, 2026-10-09)
 

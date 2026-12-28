@@ -21,6 +21,7 @@ export interface RuntimeToolProvisioningOptions {
   bundledHLAEArchive?: string;
   /** Latest official HLAE; Studio installs it when newer than the bundled pin. */
   resolveLatestHLAE?: (signal?: AbortSignal) => Promise<HLAERelease | null>;
+  hlaeLookupBudgetMs?: number;
   sha256File?: (filePath: string) => string;
   testOnlyTreeSha256?: Partial<Record<RuntimeToolName, string>>;
   download?: typeof downloadFile;
@@ -114,11 +115,29 @@ const INSTALL_MARKER = '.cliphub-install.json';
 const INSTALL_MARKER_SCHEMA_VERSION = 2;
 const SHA256_PATTERN = /^[a-f0-9]{64}$/;
 const PROGRESS_REPORT_MIN_INTERVAL_MS = 1000;
+const HLAE_LOOKUP_BOOT_BUDGET_MS = 1500;
 // Version folders a newer pin replaces; anything else in a tool's folder is the user's.
 const OBSOLETE_VERSION_DIRS: Partial<Record<RuntimeToolName, RegExp>> = {
   hlae: /^\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?$/,
   ytdlp: /^\d{4}\.\d{2}\.\d{2}(?:\.\d+)?$/,
 };
+
+type HLAELookupResult =
+  | { ok: true; candidate: RuntimeToolSpec | null }
+  | { ok: false; error: unknown };
+
+interface HLAEProvisionResult {
+  executable: string;
+  activeVersion: string;
+  pendingLookup: Promise<HLAELookupResult> | null;
+}
+
+interface BackgroundHLAEInstall {
+  controller: AbortController;
+  done: Promise<void>;
+}
+
+const backgroundHLAEInstalls = new Map<string, BackgroundHLAEInstall>();
 
 /** Installs pinned tools concurrently; cache hits skip the network. */
 export async function provisionRuntimeTools(
@@ -127,6 +146,8 @@ export async function provisionRuntimeTools(
 ): Promise<RuntimeToolEnvironment> {
   if ((options.platform ?? process.platform) !== 'win32') return {};
   throwIfProvisioningAborted(options.signal);
+  await stopBackgroundHLAEInstall(options.toolsDir);
+  throwIfProvisioningAborted(options.signal);
 
   const [hlae, ffmpeg, ytdlp] = await Promise.all([
     provisionHLAE(options, onStatus),
@@ -134,10 +155,132 @@ export async function provisionRuntimeTools(
     provisionRuntimeTool(options, 'ytdlp', onStatus),
   ]);
   throwIfProvisioningAborted(options.signal);
-  for (const [tool, executable] of [['hlae', hlae], ['ytdlp', ytdlp]] as const) {
+  for (const [tool, executable] of [['hlae', hlae.executable], ['ytdlp', ytdlp]] as const) {
     if (executable) cleanupObsoleteToolVersions({ toolsDir: options.toolsDir, tool, executable, logLine: options.logLine });
   }
-  return runtimeToolEnvironment({ hlae, ffmpeg, ytdlp });
+  if (hlae.pendingLookup) startBackgroundHLAEInstall(options, hlae.activeVersion, hlae.pendingLookup);
+  return runtimeToolEnvironment({ hlae: hlae.executable, ffmpeg, ytdlp });
+}
+
+async function stopBackgroundHLAEInstall(toolsDir: string): Promise<void> {
+  const key = path.resolve(toolsDir);
+  const pending = backgroundHLAEInstalls.get(key);
+  if (!pending) return;
+  pending.controller.abort();
+  await pending.done;
+}
+
+function startHLAELookup(
+  resolveLatestHLAE: (signal?: AbortSignal) => Promise<HLAERelease | null>,
+  pinned: RuntimeToolSpec,
+  signal?: AbortSignal,
+): Promise<HLAELookupResult> {
+  return (async (): Promise<HLAELookupResult> => {
+    try {
+      const latest = await resolveLatestHLAE(signal);
+      return { ok: true, candidate: latest ? { ...pinned, ...latest, treeSha256: undefined } : null };
+    } catch (error) {
+      return { ok: false, error };
+    }
+  })();
+}
+
+function waitForHLAELookup(
+  lookup: Promise<HLAELookupResult>,
+  budgetMs: number,
+  signal?: AbortSignal,
+): Promise<HLAELookupResult | null> {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let timer: NodeJS.Timeout | undefined;
+    const cleanup = (): void => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+    };
+    const onAbort = (): void => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(new Error('runtime tool provisioning aborted'));
+    };
+    if (signal?.aborted) {
+      onAbort();
+      return;
+    }
+    timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(null);
+    }, Math.max(1, budgetMs));
+    signal?.addEventListener('abort', onAbort, { once: true });
+    void lookup.then((result) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(result);
+    });
+  });
+}
+
+function awaitHLAELookupWithSignal(
+  lookup: Promise<HLAELookupResult>,
+  signal: AbortSignal,
+): Promise<HLAELookupResult | null> {
+  if (signal.aborted) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const onAbort = (): void => {
+      resolve(null);
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    void lookup.then((result) => {
+      signal.removeEventListener('abort', onAbort);
+      resolve(result);
+    });
+  });
+}
+
+function startBackgroundHLAEInstall(
+  options: RuntimeToolProvisioningOptions,
+  activeVersion: string,
+  lookup: Promise<HLAELookupResult>,
+): void {
+  const key = path.resolve(options.toolsDir);
+  const controller = new AbortController();
+  const callerSignal = options.signal;
+  const abort = (): void => controller.abort();
+  if (callerSignal?.aborted) controller.abort();
+  else callerSignal?.addEventListener('abort', abort, { once: true });
+  const entry: BackgroundHLAEInstall = { controller, done: Promise.resolve() };
+  backgroundHLAEInstalls.set(key, entry);
+  const backgroundOptions: RuntimeToolProvisioningOptions = { ...options, signal: controller.signal };
+  entry.done = (async (): Promise<void> => {
+    try {
+      const outcome = await awaitHLAELookupWithSignal(lookup, controller.signal);
+      if (outcome === null || controller.signal.aborted) return;
+      if (!outcome.ok) {
+        options.logLine(`[tools] latest HLAE lookup failed: ${String(outcome.error)}\n`);
+        return;
+      }
+      const candidate = outcome.candidate;
+      if (!candidate) {
+        options.logLine('[tools] latest HLAE release is unusable; keeping the installed HLAE\n');
+        return;
+      }
+      if (!(compareHLAEVersions(candidate.version, activeVersion) > 0)) return;
+      const executable = await provisionRuntimeTool(backgroundOptions, 'hlae', undefined, candidate);
+      if (executable) {
+        options.logLine(`[tools] installed HLAE ${candidate.version} in the background for the next boot\n`);
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        options.logLine(`[tools] background HLAE install failed: ${String(error)}\n`);
+      }
+    } finally {
+      callerSignal?.removeEventListener('abort', abort);
+      if (backgroundHLAEInstalls.get(key) === entry) backgroundHLAEInstalls.delete(key);
+    }
+  })().catch(() => {});
 }
 
 /** Converts resolved executable paths into the orchestrator's tool contract. */
@@ -161,31 +304,43 @@ function runtimeToolEnvironment(paths: RuntimeToolPaths): RuntimeToolEnvironment
 async function provisionHLAE(
   options: RuntimeToolProvisioningOptions,
   onStatus?: RuntimeToolStatusReporter,
-): Promise<string> {
+): Promise<HLAEProvisionResult> {
   const pinned = RUNTIME_TOOLS.hlae;
   let candidate: RuntimeToolSpec | null = null;
+  let pendingLookup: Promise<HLAELookupResult> | null = null;
   if (options.resolveLatestHLAE) {
-    try {
-      const latest = await options.resolveLatestHLAE(options.signal);
-      if (latest) candidate = { ...pinned, ...latest, treeSha256: undefined };
-      else options.logLine('[tools] latest HLAE release is unusable; keeping the installed HLAE\n');
-    } catch (err) {
+    const lookup = startHLAELookup(options.resolveLatestHLAE, pinned, options.signal);
+    const outcome = await waitForHLAELookup(
+      lookup,
+      options.hlaeLookupBudgetMs ?? HLAE_LOOKUP_BOOT_BUDGET_MS,
+      options.signal,
+    );
+    if (outcome === null) {
+      pendingLookup = lookup;
+      options.logLine('[tools] latest HLAE lookup is slow; starting with the installed HLAE and finishing in the background\n');
+      candidate = await newestInstalledHLAE(options.toolsDir, options.signal);
+    } else if (!outcome.ok) {
       throwIfProvisioningAborted(options.signal);
-      options.logLine(`[tools] latest HLAE lookup failed: ${String(err)}\n`);
+      options.logLine(`[tools] latest HLAE lookup failed: ${String(outcome.error)}\n`);
+      candidate = await newestInstalledHLAE(options.toolsDir, options.signal);
+    } else {
+      if (outcome.candidate) candidate = outcome.candidate;
+      else options.logLine('[tools] latest HLAE release is unusable; keeping the installed HLAE\n');
+      candidate ??= await newestInstalledHLAE(options.toolsDir, options.signal);
     }
-    candidate ??= await newestInstalledHLAE(options.toolsDir);
   }
   throwIfProvisioningAborted(options.signal);
   if (candidate && compareHLAEVersions(candidate.version, pinned.version) > 0) {
     const executable = await provisionRuntimeTool(options, 'hlae', onStatus, candidate);
-    if (executable) return executable;
+    if (executable) return { executable, activeVersion: candidate.version, pendingLookup };
     options.logLine(`[tools] HLAE ${candidate.version} unavailable; using bundled ${pinned.version}\n`);
   }
-  return provisionRuntimeTool(options, 'hlae', onStatus, pinned);
+  const executable = await provisionRuntimeTool(options, 'hlae', onStatus, pinned);
+  return { executable, activeVersion: pinned.version, pendingLookup };
 }
 
 /** The newest HLAE install whose files still match the marker it was installed with. */
-async function newestInstalledHLAE(toolsDir: string): Promise<RuntimeToolSpec | null> {
+async function newestInstalledHLAE(toolsDir: string, signal?: AbortSignal): Promise<RuntimeToolSpec | null> {
   const parent = path.join(toolsDir, 'hlae');
   let versions: string[];
   try {
@@ -197,6 +352,7 @@ async function newestInstalledHLAE(toolsDir: string): Promise<RuntimeToolSpec | 
     return null;
   }
   for (const version of versions) {
+    throwIfProvisioningAborted(signal);
     try {
       const marker: unknown = JSON.parse(fs.readFileSync(path.join(parent, version, INSTALL_MARKER), 'utf8'));
       if (!isRecord(marker) || typeof marker.sourceSha256 !== 'string') continue;
@@ -207,7 +363,7 @@ async function newestInstalledHLAE(toolsDir: string): Promise<RuntimeToolSpec | 
         sha256: marker.sourceSha256,
         treeSha256: undefined,
       };
-      if (await completeInstall(path.join(parent, version), spec, null)) return spec;
+      if (await completeInstall(path.join(parent, version), spec, null, signal)) return spec;
     } catch {
       // An unreadable marker is not a usable install.
     }
@@ -227,7 +383,7 @@ async function provisionRuntimeTool(
   try {
     restoreInterruptedPromotion(installDir);
     cleanupStagingInstall(installDir, options.logLine);
-    if (await completeInstall(installDir, tool, trustedTreeSha256(options, name, tool))) {
+    if (await completeInstall(installDir, tool, trustedTreeSha256(options, name, tool), options.signal)) {
       cleanupPreviousInstall(installDir, options.logLine);
       return executable;
     }
@@ -359,7 +515,8 @@ async function installRuntimeTool(
     if (!requiredFilesExist(stagingDir, tool)) {
       throw new Error(`installation is missing required files in ${stagingDir}`);
     }
-    const installedTree = await sha256InstallTree(stagingDir, collectInstallFiles(stagingDir, tool));
+    const installedTree = await sha256InstallTree(stagingDir, collectInstallFiles(stagingDir, tool), signal);
+    throwIfProvisioningAborted(signal);
     const expectedTreeSha256 = trustedTreeSha256(options, name, tool);
     if (expectedTreeSha256 !== null && installedTree.sha256 !== expectedTreeSha256) {
       throw new Error(
@@ -442,9 +599,11 @@ async function completeInstall(
   installDir: string,
   tool: RuntimeToolSpec,
   expectedTreeSha256: string | null,
+  signal?: AbortSignal,
 ): Promise<boolean> {
   if (!requiredFilesExist(installDir, tool)) return false;
   try {
+    throwIfProvisioningAborted(signal);
     const markerPath = path.join(installDir, INSTALL_MARKER);
     const markerInfo = fs.lstatSync(markerPath);
     if (!markerInfo.isFile() || markerInfo.isSymbolicLink()) return false;
@@ -455,7 +614,7 @@ async function completeInstall(
     const declared = new Map(value.files.map((file) => [file.path, file.sha256]));
     if (declared.size !== value.files.length || files.some((file) => !declared.has(file))) return false;
     const expected = expectedTreeSha256 ?? value.treeSha256;
-    return expected !== undefined && (await sha256InstallTree(installDir, files)).sha256 === expected;
+    return expected !== undefined && (await sha256InstallTree(installDir, files, signal)).sha256 === expected;
   } catch {
     return false;
   }
@@ -538,10 +697,12 @@ async function sha256InstallFile(filePath: string): Promise<string> {
 async function sha256InstallTree(
   installDir: string,
   files: string[],
+  signal?: AbortSignal,
 ): Promise<{ sha256: string; files: RuntimeToolFileDigest[] }> {
   const tree = createHash('sha256');
   const digests: RuntimeToolFileDigest[] = [];
   for (const relativePath of files) {
+    throwIfProvisioningAborted(signal);
     const digest = await sha256InstallFile(path.join(installDir, ...relativePath.split('/')));
     digests.push({ path: relativePath, sha256: digest });
     tree.update(relativePath, 'utf8');
