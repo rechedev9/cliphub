@@ -269,6 +269,8 @@ test('a boot retry waits for the cancelled background HLAE install instead of ra
   const firstDownloadStarted = new Promise<void>((resolve) => {
     markFirstDownloadStarted = resolve;
   });
+  let rejectFirstDownload!: (error: Error) => void;
+  let firstDownloadSettled = false;
   const downloads: string[] = [];
 
   const env = await provisionRuntimeTools(withFixtureTrust({
@@ -278,16 +280,15 @@ test('a boot retry waits for the cancelled background HLAE install instead of ra
     signal: firstController.signal,
     hlaeLookupBudgetMs: 25,
     resolveLatestHLAE: () => lookup.promise,
-    download: async (url, destination, { signal } = {}) => {
+    download: async (url, destination) => {
       downloads.push(`first:${url}`);
       fs.writeFileSync(destination, 'stale partial');
       markFirstDownloadStarted();
       return new Promise<string>((_resolve, reject) => {
-        const abort = (): void => {
-          setTimeout(() => reject(new Error('download aborted')), 60);
+        rejectFirstDownload = (error: Error) => {
+          firstDownloadSettled = true;
+          reject(error);
         };
-        if (signal?.aborted) abort();
-        else signal?.addEventListener('abort', abort, { once: true });
       });
     },
     extractArchive: extractLatestHLAE,
@@ -298,19 +299,40 @@ test('a boot retry waits for the cancelled background HLAE install instead of ra
   await firstDownloadStarted;
   firstController.abort();
 
-  const secondEnv = await provisionRuntimeTools(withFixtureTrust({
+  let secondLookupStarted = false;
+  let secondDownloadStarted = false;
+  let secondStartedBeforeFirstSettled = false;
+  const secondProvisioning = provisionRuntimeTools(withFixtureTrust({
     toolsDir,
     logLine: () => {},
     platform: 'win32',
-    resolveLatestHLAE: async () => LATEST_HLAE,
+    resolveLatestHLAE: async () => {
+      secondLookupStarted = true;
+      if (!firstDownloadSettled) secondStartedBeforeFirstSettled = true;
+      return LATEST_HLAE;
+    },
     download: async (url, destination) => {
+      secondDownloadStarted = true;
+      if (!firstDownloadSettled) secondStartedBeforeFirstSettled = true;
       downloads.push(`second:${url}`);
       fs.writeFileSync(destination, 'fresh archive');
       return LATEST_HLAE.sha256;
     },
     extractArchive: extractLatestHLAE,
   }));
+  try {
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.equal(secondLookupStarted, false, 'the retry must not start its lookup while the cancelled background install is still settling');
+    assert.equal(secondDownloadStarted, false, 'the retry must not start its download while the cancelled background install is still settling');
+  } finally {
+    rejectFirstDownload(new Error('download aborted'));
+    await secondProvisioning.catch(() => {});
+  }
+  const secondEnv = await secondProvisioning;
 
+  assert.equal(secondStartedBeforeFirstSettled, false);
+  assert.equal(secondLookupStarted, true);
+  assert.equal(secondDownloadStarted, true);
   const latestDir = path.join(toolsDir, 'hlae', LATEST_HLAE.version);
   assert.equal(secondEnv.ZV_HLAE_PATH, path.join(latestDir, 'HLAE.exe'));
   assert.deepEqual(downloads, [`first:${LATEST_HLAE.url}`, `second:${LATEST_HLAE.url}`]);
