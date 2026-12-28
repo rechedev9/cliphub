@@ -251,14 +251,15 @@ func TestCinematicCancelledRunPublishesNothing(t *testing.T) {
 	}
 }
 
-func TestCinematicPassesTheDetectedRenderEncoder(t *testing.T) {
+func TestCinematicPassesOnlyTheNVENCEncoder(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		encoder string
+		want    string
 	}{
-		{name: "NVENC", encoder: recording.EncoderNVENC},
-		{name: "AMF", encoder: recording.EncoderAMF},
-		{name: "software only", encoder: ""},
+		{name: "NVENC", encoder: recording.EncoderNVENC, want: recording.EncoderNVENC},
+		{name: "AMF keeps libx264", encoder: recording.EncoderAMF},
+		{name: "software keeps libx264", encoder: ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			setStudioRenderEncoderForTest(t, tc.encoder)
@@ -268,14 +269,14 @@ func TestCinematicPassesTheDetectedRenderEncoder(t *testing.T) {
 			}
 			h.wantCalls("record pov", "record external", "edit")
 			args := h.tools.editArgs[0]
-			if tc.encoder == "" {
+			if tc.want == "" {
 				if slices.Contains(args, "--encoder") {
-					t.Fatalf("software render passed --encoder: %v", args)
+					t.Fatalf("render passed --encoder: %v", args)
 				}
 				return
 			}
-			if got := argAfter(args, "--encoder"); got != tc.encoder {
-				t.Fatalf("--encoder = %q, want %q", got, tc.encoder)
+			if got := argAfter(args, "--encoder"); got != tc.want {
+				t.Fatalf("--encoder = %q, want %q", got, tc.want)
 			}
 		})
 	}

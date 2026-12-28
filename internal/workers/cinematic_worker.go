@@ -447,6 +447,9 @@ func (r cinematicRun) edit(ctx context.Context, sources map[cinematic.PasadaKind
 		return err
 	}
 	encoder := studioRenderVideoEncoder(cfg.FFmpegPath)
+	if encoder != recording.EncoderNVENC {
+		encoder = ""
+	}
 	err := run(argsFor(encoder))
 	if err != nil && encoder != "" && ctx.Err() == nil && runCtx.Err() == nil && hardwareEncoderUnavailable(err) {
 		log.Printf("worker job=%s task=%s render the Cinemática with libx264: %v", r.job.ID, tasks.TypeCinematic, err)
