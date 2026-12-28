@@ -6,17 +6,12 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { BookMarked, EllipsisVertical, GitMerge, Pencil, Shield } from 'lucide-react';
 import { toast } from 'sonner';
 import {
-  getLibraryTeam,
-  getTeamLineups,
-  getTeamProfile,
   isLibraryNotFound,
-  listLibraryMatches,
   listLibraryPlays,
   listLibraryTeams,
   type LibraryMatch,
   type LibraryTeam,
 } from '@/lib/api/library';
-import type { TeamLineups, TeamProfile } from '@/lib/api/team-insights';
 import { lineupSteamIds } from '@/lib/analysis/lineup';
 import { TEAMS_HREF, matchHref, teamHref, teamLibretaHref } from '@/lib/clips/routes';
 import { formatShortDate, prettyMapName } from '@/lib/format';
@@ -60,7 +55,7 @@ import { TeamBombsites } from './team-bombsites';
 import { TeamPositions } from './team-positions';
 import { TeamMapHistory } from './team-map-history';
 import { TeamRoster } from './team-roster';
-import { matchDetail, newTeamRequests, playerRole, recentMatchIds, type TeamRequests } from './team-requests';
+import { loadTeamRecord, type TeamRecordData } from './team-record-load';
 import { TeamPrepare } from './team-prepare';
 import { TEAM_REPLAY_FORMS, TeamReplay, type TeamReplayForm } from './team-replay';
 import { TEAM_REPLAY_FIELDS, TEAM_REPLAY_LIMITS } from '@/lib/analysis/team-replay-fields';
@@ -74,8 +69,7 @@ import { TeamPlayerPerformance } from './team-player-performance';
 import { BRAND_NAME } from '@/lib/product-name';
 
 /** `lineups` and `profile` are null when they could not be read; the views then count every round. */
-type Loaded = { team: LibraryTeam; matches: LibraryMatch[]; lineups: TeamLineups | null; profile: TeamProfile | null; requests: TeamRequests };
-type LoadState = { kind: 'loading' } | { kind: 'ready'; data: Loaded } | { kind: 'missing' } | { kind: 'failed'; error: unknown };
+type LoadState = { kind: 'loading' } | { kind: 'ready'; data: TeamRecordData } | { kind: 'missing' } | { kind: 'failed'; error: unknown };
 
 export function TeamRecord({ teamId }: { teamId: string }): ReactNode {
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
@@ -84,22 +78,9 @@ export function TeamRecord({ teamId }: { teamId: string }): ReactNode {
   useEffect(() => {
     let active = true;
     setState({ kind: 'loading' });
-    const requests = newTeamRequests();
-    const teamRead = getLibraryTeam(teamId);
-    const matchesRead = listLibraryMatches({ team_id: teamId });
-    teamRead
-      .then((team) => {
-        for (const entry of team.roster ?? []) void playerRole(requests, entry.steamid64).catch(() => undefined);
-      })
-      .catch(() => undefined);
-    matchesRead
-      .then((matches) => {
-        for (const id of recentMatchIds(matches)) void matchDetail(requests, id).catch(() => undefined);
-      })
-      .catch(() => undefined);
-    Promise.all([teamRead, matchesRead, getTeamLineups(teamId).catch(() => null), getTeamProfile(teamId).catch(() => null)])
-      .then(([team, matches, lineups, profile]) => {
-        if (active) setState({ kind: 'ready', data: { team, matches, lineups, profile, requests } });
+    loadTeamRecord(teamId)
+      .then((data) => {
+        if (active) setState({ kind: 'ready', data });
       })
       .catch((error: unknown) => {
         if (!active) return;
@@ -176,7 +157,7 @@ const COLUMN_TABS = new Set(['plantilla', 'veto', 'partidas']);
 const LEGACY_TABS: Readonly<Record<string, string>> = { scouting: 'preparar', series: 'partidas', radar: 'replay', granadas: 'replay' };
 const QUERY_TABS = [...TEAM_TABS, ...Object.keys(LEGACY_TABS)];
 
-function TeamRecordView({ data, onChanged }: { data: Loaded; onChanged: () => void }): ReactNode {
+function TeamRecordView({ data, onChanged }: { data: TeamRecordData; onChanged: () => void }): ReactNode {
   const { team, matches, lineups, profile, requests } = data;
   const [editing, setEditing] = useState(false);
   const [merging, setMerging] = useState(false);
