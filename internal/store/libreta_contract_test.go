@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"maps"
 	"testing"
 	"time"
 
@@ -114,12 +115,30 @@ func TestLibretaRepositoryContract(t *testing.T) {
 				save(vit.ID, "de_mirage", "AWP")
 				save(mouz.ID, "de_mirage", "Lurker")
 				save(mouz.ID, "de_nuke", "Apoyo")
+				listNames := func() map[string]int {
+					t.Helper()
+					sheets, err := f.repo.ListTeamRoles(f.ctx)
+					if err != nil {
+						t.Fatal(err)
+					}
+					names := map[string]int{}
+					for _, sheet := range sheets {
+						names[sheet.TeamName+" "+sheet.Map]++
+					}
+					return names
+				}
+				if got, want := listNames(), map[string]int{"Vitality de_mirage": 1, "MOUZ de_mirage": 1, "MOUZ de_nuke": 1}; !maps.Equal(got, want) {
+					t.Fatalf("ListTeamRoles = %v, want %v", got, want)
+				}
 				got, err := f.repo.GetTeamRoles(f.ctx, vit.ID, "de_mirage")
 				if err != nil || len(got.T) != 1 || got.T[0].Name != "AWP" || got.T[0].Task != "abre B" || got.CT[0].Callout != "BombsiteB" {
 					t.Fatalf("GetTeamRoles = %+v, %v; want the second save", got, err)
 				}
 				if _, err := f.repo.MergeTeams(f.ctx, mouz.ID, vit.ID); err != nil {
 					t.Fatal(err)
+				}
+				if got, want := listNames(), map[string]int{"Vitality de_mirage": 1, "Vitality de_nuke": 1}; !maps.Equal(got, want) {
+					t.Fatalf("ListTeamRoles after merge = %v, want %v", got, want)
 				}
 				for mapName, want := range map[string]string{"de_mirage": "AWP", "de_nuke": "Apoyo"} {
 					if got, err := f.repo.GetTeamRoles(f.ctx, vit.ID, mapName); err != nil || len(got.T) != 1 || got.T[0].Name != want {

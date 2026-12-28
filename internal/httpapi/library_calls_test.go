@@ -2,12 +2,16 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"github.com/rechedev9/cliphub/internal/artifacts"
 	"github.com/rechedev9/cliphub/internal/library"
+	"github.com/rechedev9/cliphub/internal/store"
 	"github.com/rechedev9/cliphub/internal/tacticalplan"
 )
 
@@ -142,5 +146,32 @@ func TestLibretaFileCarriesEverySection(t *testing.T) {
 		if resp.Sections[key] != want {
 			t.Fatalf("reimport %s = %+v, want one duplicate", key, resp.Sections[key])
 		}
+	}
+}
+
+type mergedAwayTeamsRepo struct {
+	*store.MemoryLibraryRepository
+}
+
+func (mergedAwayTeamsRepo) GetTeam(context.Context, uuid.UUID) (library.Team, error) {
+	return library.Team{}, library.ErrNotFound
+}
+
+func TestLibretaExportSurvivesATeamMergedMeanwhile(t *testing.T) {
+	repo := mergedAwayTeamsRepo{store.NewMemoryLibraryRepository()}
+	team := library.Team{Name: "Vitality"}
+	if err := repo.CreateTeam(t.Context(), &team); err != nil {
+		t.Fatal(err)
+	}
+	sheet := library.TeamRoleSheet{TeamID: team.ID, Map: "de_mirage", T: []library.RoleSlot{{Name: "AWP"}}}
+	if err := repo.SetTeamRoles(t.Context(), &sheet); err != nil {
+		t.Fatal(err)
+	}
+	h := NewHandlers(newFakeRepo(), newFakeStorage(), &fakeQueue{}, WithLibrary(repo))
+	env := libraryTestEnv{t: t, h: h, router: Routes(h)}
+	var file stratbookFile
+	env.json(http.MethodGet, "/api/library/libreta/export", nil, http.StatusOK, &file)
+	if len(file.TeamRoles) != 1 || file.TeamRoles[0].TeamName != "Vitality" {
+		t.Fatalf("role sheets = %+v, want the Vitality sheet", file.TeamRoles)
 	}
 }

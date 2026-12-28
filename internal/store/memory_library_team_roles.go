@@ -49,15 +49,15 @@ func (r *MemoryLibraryRepository) SetTeamRoles(ctx context.Context, sheet *libra
 	return nil
 }
 
-func (r *MemoryLibraryRepository) ListTeamRoles(ctx context.Context) ([]library.TeamRoleSheet, error) {
+func (r *MemoryLibraryRepository) ListTeamRoles(ctx context.Context) ([]library.NamedTeamRoleSheet, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	r.mu.Lock()
-	out := []library.TeamRoleSheet{}
+	out := []library.NamedTeamRoleSheet{}
 	for key, sheet := range r.libreta.teamRoles {
-		if _, ok := r.teams[key.teamID]; ok {
-			out = append(out, teamRolesCopy(sheet))
+		if team, ok := r.teams[key.teamID]; ok {
+			out = append(out, library.NamedTeamRoleSheet{TeamRoleSheet: teamRolesCopy(sheet), TeamName: team.name})
 		}
 	}
 	r.mu.Unlock()
