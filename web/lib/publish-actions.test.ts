@@ -6,7 +6,6 @@ import {
   PUBLISH_ASSISTANT_WAITING_COPY,
   downloadPublishMP4,
   downloadPublishThumbnail,
-  initialPublishDraft,
   openYouTubeStudio,
   publishAssistantAvailability,
   publishMP4FileName,
@@ -70,11 +69,6 @@ test('failed videos are not waiting for a YouTube draft', () => {
 
 test('selecting a recommendation replaces editable title, description, and tags', () => {
   const value = assistant();
-  assert.deepEqual(initialPublishDraft(value), {
-    title: 'Alex en Mirage',
-    description: 'POV completo.',
-    tags: ['CS2', 'Mirage'],
-  });
   assert.deepEqual(recommendedPublishDraft(value.recommendations[0]), {
     title: '4K de Alex en Mirage',
     description: 'Cuatro bajas de Alex en Mirage.',

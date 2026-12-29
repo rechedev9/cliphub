@@ -2,6 +2,7 @@
 
 import Link, { useLinkStatus } from 'next/link';
 import { useRecentDrafts } from '@/lib/studio-query/use-drafts';
+import { failedVideos } from '@/lib/shell-activity';
 import { useVideos } from '@/lib/studio-query/use-videos';
 import { usePathname } from 'next/navigation';
 import type { ReactElement } from 'react';
@@ -185,7 +186,7 @@ function SidebarLink({
 
 function LibraryCounts(): ReactElement {
   const count = useRecentDrafts('all').data?.length ?? 0;
-  const errors = useVideos().data?.filter((video) => video.status === 'failed').length ?? 0;
+  const errors = failedVideos(useVideos().data ?? []).length;
   return (
     <span className="flex items-center gap-1 font-mono text-xs tabular-nums">
       {count > 0 && <span title="Borradores" aria-label={count === 1 ? '1 borrador' : count + ' borradores'} className="rounded-md bg-white/10 px-1.5">{count}</span>}

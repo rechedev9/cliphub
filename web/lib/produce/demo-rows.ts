@@ -7,20 +7,22 @@ function byNewest(a: MatchOutput, b: MatchOutput): number {
   return b.video.createdAt - a.video.createdAt;
 }
 
-/** The armed delete text of a demo row, which removes every job of the demo and all their videos;
- * undefined keeps the button's default when there are no videos. */
-export function demoDeletePrompt(group: DemoRowGroup): string | undefined {
-  const videos = group.shorts.length + group.fulls.length;
-  if (videos === 0) return undefined;
-  return videos === 1 ? '¿Borrar con 1 vídeo?' : `¿Borrar con ${videos} vídeos?`;
+/** Title of the delete dialog of a demo row, naming only the map. */
+export function demoDeleteTitle(mapName: string): string {
+  return `¿Borrar la demo de ${mapName}?`;
 }
 
-/** What the card's bin deletes, for its label: "Borrar " plus this. The partida stays in Partidas. */
-export function demoDeleteLabel(group: DemoRowGroup, mapName: string): string {
+/** What the bin deletes, for the confirm dialog: the Studio copy, its videos and captures.
+ * The partida and its demo stay in Partidas. */
+export function demoDeleteDescription(group: DemoRowGroup): string {
   const videos = group.shorts.length + group.fulls.length;
-  const base = `la demo de ${mapName} en Crear`;
-  if (videos === 0) return base;
-  return videos === 1 ? `${base} y su vídeo` : `${base} y sus ${videos} vídeos`;
+  if (videos === 0) {
+    return 'Se borran esta copia de la demo y sus capturas. Si la partida está en Partidas, sigue ahí. No se puede deshacer.';
+  }
+  if (videos === 1) {
+    return 'Se borran esta copia de la demo, su vídeo y sus capturas. Si la partida está en Partidas, sigue ahí. No se puede deshacer.';
+  }
+  return `Se borran esta copia de la demo, sus ${videos} vídeos y sus capturas. Si la partida está en Partidas, sigue ahí. No se puede deshacer.`;
 }
 
 /** Folds the jobs of one demo (another POV, a job from Analizar) into one row that opens the

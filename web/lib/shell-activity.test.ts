@@ -3,6 +3,8 @@ import test, { beforeEach } from 'node:test';
 import type { Video } from './api/types.ts';
 import {
   collectShellJobs,
+  failedVideoCountLabel,
+  failedVideos,
   publishShellJobs,
   resetShellActivity,
   serverShellActivitySnapshot,
@@ -232,4 +234,15 @@ test('a rendering stream names the stream that Cancelar stops', () => {
     ],
   });
   assert.deepEqual(jobs.map((job) => job.cancel), [{ jobId: 's1', kind: 'stream' }, undefined]);
+});
+
+test('failed videos are the ones the sidebar counter counts, with the right plural', () => {
+  const videos = [
+    reel({ id: 'ready', status: 'ready' }),
+    reel({ id: 'failed', status: 'failed', failureReason: 'boom' }),
+    reel({ id: 'working', status: 'composing' }),
+  ];
+  assert.deepEqual(failedVideos(videos).map((video) => video.id), ['failed']);
+  assert.equal(failedVideoCountLabel(1), '1 vídeo con error');
+  assert.equal(failedVideoCountLabel(2), '2 vídeos con error');
 });

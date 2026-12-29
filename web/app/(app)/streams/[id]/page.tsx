@@ -36,10 +36,15 @@ import {
 } from '@/lib/streams/plan';
 import { STUDIO_POLL_INTERVALS } from '@/lib/studio-query/activity';
 import { studioQueryKeys } from '@/lib/studio-query/query-keys';
-import { useSaveStreamEditPlanMutation, useStartStreamRenderMutation } from '@/lib/studio-query/use-streams';
+import {
+  useCreateStreamFromUrlMutation,
+  useSaveStreamEditPlanMutation,
+  useStartStreamRenderMutation,
+} from '@/lib/studio-query/use-streams';
 import { CREATE_FLOW } from '@/lib/produce/create-flow';
 import { STREAMS_HREF } from '@/lib/clips/routes';
-import { findingView } from '@/lib/streams/finding';
+import { streamAcquireFailure } from '@/lib/streams/acquire-failure';
+import { findingHeading, findingView } from '@/lib/streams/finding';
 import { markPicksPending } from '@/lib/streams/pick';
 import { streamDocumentTitle, streamTitle } from '@/lib/streams/title';
 import { useStudioActivity } from '@/components/providers/studio-activity-provider';
@@ -81,6 +86,7 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
   const { windowActive, captureActive, sseConnected } = useStudioActivity();
   const savePlanMutation = useSaveStreamEditPlanMutation();
   const startRenderMutation = useStartStreamRenderMutation();
+  const createFromUrl = useCreateStreamFromUrlMutation();
 
   const [stage, setStage] = useState<Stage>('loading');
   const [job, setJob] = useState<StreamJob | null>(null);
@@ -94,6 +100,7 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
   const [renderPollTarget, setRenderPollTarget] = useState<RenderPollTarget | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [failure, setFailure] = useState<StreamFailure | null>(null);
+  const [retryError, setRetryError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [startByHand, setStartByHand] = useState(false);
   const [onCamera, setOnCamera] = useState(false);
@@ -177,6 +184,7 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
     initializedStateRef.current = '';
     setStage('loading');
     setRenderPollTarget(null);
+    setRetryError(null);
     return () => {
       editorLoad.current = nextStreamEditorLoad(editorLoad.current, '');
     };
@@ -456,6 +464,22 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
 
   const goBack = useCallback(() => router.push(STREAMS_HREF), [router]);
 
+  const retryAcquire = useCallback(async () => {
+    const sourceUrl = job?.source_url?.trim();
+    if (!job || !sourceUrl) return;
+    setRetryError(null);
+    try {
+      const created = await createFromUrl.mutateAsync({
+        sourceUrl,
+        title: job.title?.trim() || undefined,
+        sourceKind: job.source_kind,
+      });
+      router.push(`/streams/${created.id}`);
+    } catch (err) {
+      setRetryError(errorMessage(err, 'No se pudo volver a empezar la descarga. Vuelve a intentarlo.'));
+    }
+  }, [createFromUrl, job, router]);
+
   const editAfterFailure = useCallback(() => {
     setFailure(null);
     setRenderState(null);
@@ -537,7 +561,7 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
     return (
       <StreamFinding
         stepper={<WorkspaceStepper flow={CREATE_FLOW.stream} step={0} backHref={STREAMS_HREF} backLabel="Tus proyectos" />}
-        heading={!downloading || job?.source_kind === 'vod' ? 'Buscando tus jugadas' : 'Trayendo el vídeo'}
+        heading={findingHeading(downloading)}
         title={job?.title?.trim() || 'Stream sin título'}
         view={findingView(
           downloading
@@ -578,26 +602,58 @@ export default function StreamEditorPage({ params }: { params: Promise<{ id: str
   }
 
   if (stage === 'failed') {
+    const acquireFailure = streamAcquireFailure(job ?? {});
     return (
       <WorkspaceSplitLayout
-        stepper={<WorkspaceStepper flow={CREATE_FLOW.stream} step={1} backHref={STREAMS_HREF} backLabel="Tus proyectos" />}
+        stepper={<WorkspaceStepper flow={CREATE_FLOW.stream} step={0} backHref={STREAMS_HREF} backLabel="Tus proyectos" />}
         stage={
-          <StageMonitor aspect="16:9" title={job?.title?.trim() || 'Clips de stream'} subtitle="Error de procesamiento">
+          <StageMonitor aspect="16:9" title={job?.title?.trim() || 'Clips de stream'} subtitle="No se pudo descargar">
             <FormatStageArtwork format="stream" />
           </StageMonitor>
         }
         inspector={
-          <div role="alert">
-            <EmptyState
-              icon={<AlertTriangle className="size-6 text-(--sp-danger)" />}
-              title="No se pudo traer el vídeo"
-              description={failure?.reason ?? 'No se pudo obtener el vídeo de origen. Revisa el enlace y vuelve a importarlo.'}
-              action={
-                <Button type="button" variant="primary" onClick={goBack}>
-                  Importar otro vídeo
-                </Button>
-              }
-            />
+          <div className="flex flex-col gap-3">
+            <div role="alert">
+              <EmptyState
+                icon={<AlertTriangle className="size-6 text-(--sp-danger)" />}
+                title="No se pudo descargar el vídeo"
+                description={acquireFailure.message}
+                action={
+                  acquireFailure.canRetry ? (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      loading={createFromUrl.isPending}
+                      onClick={() => void retryAcquire()}
+                    >
+                      Reintentar
+                    </Button>
+                  ) : (
+                    <Button type="button" variant="primary" onClick={goBack}>
+                      Importar otro vídeo
+                    </Button>
+                  )
+                }
+                secondaryAction={
+                  acquireFailure.canRetry ? (
+                    <Button type="button" variant="secondary" onClick={goBack}>
+                      Importar otro vídeo
+                    </Button>
+                  ) : undefined
+                }
+              />
+            </div>
+            {retryError !== null ? (
+              <p role="alert" className="text-[13px] text-(--sp-danger)">
+                {retryError}
+              </p>
+            ) : null}
+            {acquireFailure.detail ? (
+              <details className="rounded-[var(--sp-radius-control)] border border-(--sp-hairline) bg-(--sp-surface-card) p-3 text-xs text-(--sp-ink-3)">
+                <summary className="cursor-pointer select-none font-medium text-(--sp-ink-2)">Detalle técnico</summary>
+                <p className="mt-2 max-h-48 overflow-y-auto break-words text-left font-mono">{acquireFailure.detail}</p>
+              </details>
+            ) : null}
           </div>
         }
       />

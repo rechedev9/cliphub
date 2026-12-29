@@ -12,7 +12,7 @@ import { fullChipLabel, HUB_ROW_STAGE } from '@/lib/clips/hub';
 import { deleteErrorMessage, deleteFeedbackTone } from '@/lib/delete-error';
 import { matchDateLabel, prettyMapName } from '@/lib/format';
 import { demoHeading } from '@/lib/library/demo-title';
-import { demoDeleteLabel, demoDeletePrompt, type DemoRowGroup } from '@/lib/produce/demo-rows';
+import { demoDeleteDescription, demoDeleteTitle, type DemoRowGroup } from '@/lib/produce/demo-rows';
 import { libraryRowTeams, type LibraryDemoRow } from '@/lib/produce/library-rows';
 import { tileFailure } from '@/lib/produce/match-tiles';
 import type { StudioDraftEntry } from '@/lib/studio-query/drafts';
@@ -242,16 +242,18 @@ export function MatchTile({ row, format, library, drafts, onTitleSaved, onDelete
           />
         </Link>
       ) : (
-        <div className="flex size-full flex-col justify-between gap-2 p-3">
-          <TileArt map={match.map} thumbnailUrl={match.thumbnailUrl} />
-          <span className="relative pr-9 text-[13px] font-semibold wrap-anywhere text-white">
+        <div className="flex size-full flex-col justify-between gap-2 bg-(--sp-surface-card) p-3">
+          <span className="pr-9 text-xs text-(--sp-ink-3)">
             {mapName} · {matchDateLabel(match)}
           </span>
-          <div role="status" className="relative flex flex-col gap-0.5">
-            <span className="text-[13px] font-semibold text-(--sp-danger)">{failure.title}</span>
-            <span className="text-xs text-white">{failureHint}</span>
+          <div role="status" className="flex flex-col gap-1">
+            <span className="flex items-center gap-2 text-[13px] font-semibold text-(--sp-ink-1)">
+              <span aria-hidden className="size-2 shrink-0 rounded-full bg-(--sp-danger)" />
+              {failure.title}
+            </span>
+            <span className="text-xs text-(--sp-ink-2)">{failureHint}</span>
           </div>
-          <div className="relative flex gap-2">
+          <div className="flex gap-2">
             {retryable ? (
               <Button type="button" variant="secondary" size="sm" loading={busy} onClick={() => openWithLibrary(false)}>
                 Reintentar
@@ -269,8 +271,8 @@ export function MatchTile({ row, format, library, drafts, onTitleSaved, onDelete
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}
-        title={demoDeletePrompt(row) ?? `¿Borrar ${demoDeleteLabel(row, mapName)}?`}
-        description={`Se borra ${demoDeleteLabel(row, mapName)}. No se puede deshacer.`}
+        title={demoDeleteTitle(mapName)}
+        description={demoDeleteDescription(row)}
         confirmLabel="Borrar"
         pendingLabel="Borrando…"
         onConfirm={confirmDelete}
