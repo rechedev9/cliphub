@@ -57,17 +57,23 @@ Rules that follow from it:
   filter to `-f null`). The measurement logs (`decoded-aac-*.txt`,
   `program-*-input.txt`) always say `dynamic` because they run without
   `measured_*`. `TestFullDemoNativeMasterHandsOverWhenRetargetDiverges` pins it.
-- AAC recovery corrects the limiter as well as the gain. Its first master
-  limits at `TargetTPDBTP - 3.5`; on a program whose loud parts carry the
-  integrated loudness, that limiter, not the gain, holds the candidate quiet.
-  Studio 5.28.0 (2026-11-26, a 14:45 Full Demo with no voice track) failed
-  three times with recovery at -18.45, -18.38 and -18.19 LUFS, every peak near
-  -4.9 dBTP: each step added 1.5 dB of gain that the limiter took back.
-  `ProgramAACFallbackMaster.corrected` now lifts the ceiling by the decoded
-  peak's headroom, up to `aacHeadroomTarget`, when the shortfall is larger
-  than one gain step; a smaller shortfall keeps the ceiling, so the saved
-  replay's sequence holds. `TestFullDemoAACRecoveryLiftsALimiterThatHoldsAQuietProgramDown`
-  and `TestFullDemoAACRecoveryDeliversAProgramItsLimiterHeldQuiet` pin it.
+- AAC recovery moves the limiter with the gain. Its first master limits at
+  `TargetTPDBTP - 3.5`; on a program whose loud parts carry the integrated
+  loudness, that limiter, not the gain, sets the level. Adding `x` dB to both
+  the gain and the ceiling scales the candidate by exactly `x` dB, so
+  `ProgramAACFallbackMaster.corrected` moves both by the whole shortfall, up or
+  down, when the decoded peak leaves room. Without room the ceiling stops at
+  `aacHeadroomTarget` and the gain still takes the whole shortfall, up to
+  `aacRecoveryMaxGainDB`. A program of short, isolated hits can still exhaust
+  the three attempts there, because the limiter takes the extra gain back.
+  Three attempts are too few for small steps. Studio 5.28.0 (2026-11-26) held a
+  14:45 Full Demo at -18.45, -18.38 and -18.19 LUFS because only the gain moved.
+  With gain steps of 1.5 dB, Studio 5.48.0 (2026-12-26) ended at -14.54 LUFS,
+  0.04 dB outside the window, and Studio 5.46.0 (2026-12-26) went -11.50,
+  -12.01, -12.63 on a program that dynamic loudnorm had left too loud.
+  `TestFullDemoAACRecoveryScalesACandidateThatFitsStraightToTheTarget`,
+  `TestFullDemoAACRecoveryLiftsALimiterThatHoldsAQuietProgramDown` and
+  `TestFullDemoAACRecoveryConvergesOnLoudBurstsAndSharpPeaks` pin it.
 - Media Foundation (`aac_mf`) is a Windows OS component, not something the
   installer can bundle. Stripped builds such as Atlas OS and "N/KN" editions
   lack it, so recovery falls back to FFmpeg's native `aac`. Do not bundle it.

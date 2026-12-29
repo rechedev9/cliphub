@@ -265,14 +265,14 @@ func TestFullDemoAACRecoveryCorrectionIsBounded(t *testing.T) {
 	for range 20 {
 		m = m.corrected(decoded, target)
 	}
-	if m.GainDB != 6 || m.CeilingDBFS != target.TargetTPDBTP-8 {
+	if m.GainDB != aacRecoveryMaxGainDB || m.CeilingDBFS != target.TargetTPDBTP-8 {
 		t.Fatalf("unbounded correction: %+v", m)
 	}
 	decoded.IntegratedLUFS = &high
 	for range 20 {
 		m = m.corrected(decoded, target)
 	}
-	if m.GainDB != -3 {
+	if m.GainDB != aacRecoveryMinGainDB {
 		t.Fatalf("unbounded attenuation: %+v", m)
 	}
 }
@@ -282,16 +282,59 @@ func TestFullDemoAACRecoveryLiftsALimiterThatHoldsAQuietProgramDown(t *testing.T
 	first := initialAACRecoveryMaster(target, "aac_mf")
 	lufs, peak := -18.45, -4.87
 	next := first.corrected(LoudnessMeasurement{Status: "measured", IntegratedLUFS: &lufs, TruePeakDBTP: &peak}, target)
-	if next.GainDB != first.GainDB+1.5 {
-		t.Fatalf("gain = %.2f, want one full step over %.2f", next.GainDB, first.GainDB)
+	if gain := first.GainDB + target.TargetILUFS - lufs; math.Abs(next.GainDB-gain) > 1e-9 {
+		t.Fatalf("gain = %.2f, want the whole shortfall added: %.2f", next.GainDB, gain)
 	}
 	if ceiling := first.CeilingDBFS + aacHeadroomTarget(target).TargetTPDBTP - peak; math.Abs(next.CeilingDBFS-ceiling) > 1e-9 {
 		t.Fatalf("ceiling = %.2f dBFS, want it lifted by the decoded peak's headroom to %.2f", next.CeilingDBFS, ceiling)
 	}
-	nearLUFS, nearPeak := -14.86, -3.2
-	near := first.corrected(LoudnessMeasurement{Status: "measured", IntegratedLUFS: &nearLUFS, TruePeakDBTP: &nearPeak}, target)
-	if near.CeilingDBFS != first.CeilingDBFS {
-		t.Fatalf("a shortfall one gain step covers moved the ceiling to %.2f", near.CeilingDBFS)
+}
+
+func TestFullDemoAACRecoveryScalesACandidateThatFitsStraightToTheTarget(t *testing.T) {
+	target := recapplan.DefaultOptions().Audio.Loudness
+	for _, tc := range []struct{ lufs, peak float64 }{
+		{-15.32, -4.00}, {-11.49, -4.95}, {-11.50, -4.97}, {-11.00, -4.96},
+	} {
+		first := initialAACRecoveryMaster(target, "aac_mf")
+		next := first.corrected(LoudnessMeasurement{Status: "measured", IntegratedLUFS: &tc.lufs, TruePeakDBTP: &tc.peak}, target)
+		shift := target.TargetILUFS - tc.lufs
+		if math.Abs(next.GainDB-first.GainDB-shift) > 1e-9 || math.Abs(next.CeilingDBFS-first.CeilingDBFS-shift) > 1e-9 {
+			t.Fatalf("%.2f LUFS / %.2f dBTP: %+v, want gain and ceiling moved by %.2f dB from %+v", tc.lufs, tc.peak, next, shift, first)
+		}
+	}
+}
+
+func TestFullDemoAACRecoveryConvergesOnLoudBurstsAndSharpPeaks(t *testing.T) {
+	mediaTest(t)
+	ffmpeg := fullDemoTestFFmpeg(t)
+	target := recapplan.DefaultOptions().Audio.Loudness
+	const duration = 120.0
+	for _, tc := range []struct{ name, audio string }{
+		{"loud bursts", `0.005*sin(2*PI*330*t)+gte(mod(t\,30)\,22)*lt(mod(t\,2)\,0.5)*0.17*sin(2*PI*800*t)`},
+		{"sharp peaks", `0.02*sin(2*PI*250*t)+lt(mod(t\,2)\,0.2)*0.9*sin(2*PI*120*t)*exp(-30*mod(t\,2))`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+			defer cancel()
+			dir := t.TempDir()
+			input := filepath.Join(dir, "program.nut")
+			command := []string{ffmpeg, "-y", "-v", "error", "-f", "lavfi", "-i", "aevalsrc=" + tc.audio + ":s=48000:d=" + decimal(duration), "-c:a", "pcm_f32le", "-ac", "2", input}
+			if _, err := runFFmpegOutput(ctx, command, "generate recovery program"); err != nil {
+				t.Fatal(err)
+			}
+			first, err := measureLoudness(ctx, ffmpeg, input, target, "", duration, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			result := runFullDemoAACRecoveryAttempts(ctx, fullDemoAACRecoveryOptions{
+				ffmpeg: ffmpeg, input: input, output: filepath.Join(dir, "final.mp4"), logDir: filepath.Join(dir, "logs"),
+				target: target, duration: duration, first: first, encoder: nativeAAC,
+			})
+			defer result.release()
+			if result.err != nil || result.candidate == "" {
+				t.Fatalf("recovery accepted no candidate: %v; attempts: %+v", result.err, result.attempts)
+			}
+		})
 	}
 }
 
