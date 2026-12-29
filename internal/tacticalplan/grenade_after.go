@@ -26,6 +26,7 @@ type GrenadeAfter struct {
 // afterRead is the round a grenade was thrown in, with the throwers' track.
 type afterRead struct {
 	doc   Document
+	idx   calloutIndex
 	round Round
 	team  map[uint8]bool
 	track []teamFrame
@@ -45,7 +46,7 @@ func grenadeAfter(a afterRead, tick int) GrenadeAfter {
 		}
 		won := ev.ActorSlot != nil && a.team[*ev.ActorSlot]
 		if won || (ev.TargetSlot != nil && a.team[*ev.TargetSlot]) {
-			first, out.Fight = ev.Tick, duelPlace(a.doc, ev, won)
+			first, out.Fight = ev.Tick, duelPlace(a.idx, ev, won)
 		}
 	}
 	out.Zones = stayedZones(a.track, from, from+GrenadeAfterSeconds)

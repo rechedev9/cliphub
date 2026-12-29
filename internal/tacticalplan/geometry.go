@@ -324,60 +324,6 @@ func cellLess(ax, ay, bx, by int) bool {
 	return ax < bx || (ax == bx && ay < by)
 }
 
-// calloutAt names the owner of the cell holding a position, else of the closest
-// owned neighbour, else ""; on a stacked cell the floor nearest z wins.
-func calloutAt(g MapGeometry, level string, x, y, z float64) string {
-	if g.CellSize <= 0 {
-		return ""
-	}
-	cx, cy := int(math.Floor(x/g.CellSize)), int(math.Floor(y/g.CellSize))
-	if name := cellOwner(g, level, cx, cy, z); name != "" {
-		return name
-	}
-	best, bestDist := "", math.Inf(1)
-	for dx := -1; dx <= 1; dx++ {
-		for dy := -1; dy <= 1; dy++ {
-			name := cellOwner(g, level, cx+dx, cy+dy, z)
-			if name == "" {
-				continue
-			}
-			d := math.Hypot(x-(float64(cx+dx)+0.5)*g.CellSize, y-(float64(cy+dy)+0.5)*g.CellSize)
-			if d < bestDist || (d == bestDist && name < best) {
-				best, bestDist = name, d
-			}
-		}
-	}
-	return best
-}
-
-func cellOwner(g MapGeometry, level string, cx, cy int, z float64) string {
-	best, bestGap := "", math.Inf(1)
-	for _, c := range g.Callouts {
-		if c.Level != level {
-			continue
-		}
-		i := sort.Search(len(c.Stacked), func(i int) bool { return !cellLess(c.Stacked[i][0], c.Stacked[i][1], cx, cy) })
-		if i < len(c.Stacked) && c.Stacked[i][0] == cx && c.Stacked[i][1] == cy {
-			if gap := math.Abs(z - float64(c.Stacked[i][2])); gap < bestGap || (gap == bestGap && c.Name < best) {
-				best, bestGap = c.Name, gap
-			}
-		}
-	}
-	if best != "" {
-		return best
-	}
-	for _, c := range g.Callouts {
-		if c.Level != level {
-			continue
-		}
-		i := sort.Search(len(c.Cells), func(i int) bool { return !cellLess(c.Cells[i][0], c.Cells[i][1], cx, cy) })
-		if i < len(c.Cells) && c.Cells[i] == [2]int{cx, cy} {
-			return c.Name
-		}
-	}
-	return ""
-}
-
 // NearestCallout names the place CS2 reported most in the grid cell of a world
 // position; off the grid, the callout whose centre of play is closest on the
 // same level, or "" when the geometry has no callouts.
@@ -388,27 +334,5 @@ func NearestCallout(g MapGeometry, pos [3]float64) string {
 // NearestCalloutOn is NearestCallout on a floor settled elsewhere, such as a heatmap cell's level;
 // an empty level is the upper floor.
 func NearestCalloutOn(g MapGeometry, level string, pos [3]float64) string {
-	if level == "" {
-		level = radarmap.LevelDefault
-	}
-	if name := calloutAt(g, level, pos[0], pos[1], pos[2]); name != "" {
-		return name
-	}
-	for _, sameLevel := range []bool{true, false} {
-		best, bestDist := "", math.Inf(1)
-		for _, c := range g.Callouts {
-			if sameLevel && c.Level != level {
-				continue
-			}
-			dx, dy := c.Center[0]-pos[0], c.Center[1]-pos[1]
-			d := dx*dx + dy*dy
-			if d < bestDist || (d == bestDist && c.Name < best) {
-				best, bestDist = c.Name, d
-			}
-		}
-		if best != "" {
-			return best
-		}
-	}
-	return ""
+	return nearestCalloutOnSource(g, g, level, pos)
 }

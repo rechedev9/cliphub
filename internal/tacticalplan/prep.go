@@ -205,9 +205,10 @@ func BuildPrep(matches []FramedMatch, opts PrepOptions) Prep {
 	prep.Matches = len(selected)
 	for _, m := range selected {
 		src := openFrames(m)
+		idx := newCalloutIndex(m.Document.Geometry)
 		for _, r := range f.rounds(m.ScoutMatch) {
 			prep.RoundCount++
-			if run.addRound(m, r, src.round(r.Number)) {
+			if run.addRound(m, idx, r, src.round(r.Number)) {
 				prep.Framed++
 			}
 		}
@@ -219,7 +220,7 @@ func BuildPrep(matches []FramedMatch, opts PrepOptions) Prep {
 }
 
 // addRound counts one round; it reports whether CT positions were read from it.
-func (run *prepRun) addRound(m FramedMatch, r Round, frames []Frame) bool {
+func (run *prepRun) addRound(m FramedMatch, idx calloutIndex, r Round, frames []Frame) bool {
 	doc := m.Document
 	side := doc.TeamSide(m.TeamKey, r)
 	won := r.Winner == side
@@ -236,7 +237,7 @@ func (run *prepRun) addRound(m FramedMatch, r Round, frames []Frame) bool {
 	}
 	g.add(won, start)
 
-	track := teamTrack(doc, r, team, frames)
+	track := teamTrack(doc, idx, r, team, frames)
 	tk := tempoKey{side: side, buy: buy}
 	acc, ok := run.tempo[tk]
 	if !ok {
@@ -244,7 +245,7 @@ func (run *prepRun) addRound(m FramedMatch, r Round, frames []Frame) bool {
 		run.tempo[tk] = acc
 	}
 	acc.group.add(won, start)
-	if tick := roundTempo(doc, r, side, team, sitePresence(track)); tick > 0 {
+	if tick := roundTempo(idx, r, side, team, sitePresence(track)); tick > 0 {
 		if secs, ok := secondsSince(r, tick, doc.Demo.Tickrate); ok {
 			acc.tempo = append(acc.tempo, secs)
 		}

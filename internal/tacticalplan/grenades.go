@@ -43,9 +43,10 @@ const GrenadePlaceReach = 600
 
 // grenadePlace is the callout a grenade point is in, or the nearest one on its
 // floor within GrenadePlaceReach.
-func grenadePlace(g MapGeometry, pos [3]float64) string {
+func grenadePlace(idx calloutIndex, pos [3]float64) string {
+	g := idx.geometry
 	level := g.Calibration.Level(pos[2])
-	if name := calloutAt(g, level, pos[0], pos[1], pos[2]); name != "" {
+	if name := calloutAtFrom(g.CellSize, idx, level, pos[0], pos[1], pos[2]); name != "" {
 		return name
 	}
 	best, bestDist := "", float64(GrenadePlaceReach*GrenadePlaceReach)
@@ -106,14 +107,15 @@ func CollectTeamGrenades(matches []FramedMatch, f ScoutFilter, q GrenadeQuery) T
 	for _, m := range selectFramed(matches, f) {
 		src := openFrames(m)
 		doc := m.Document
+		idx := newCalloutIndex(doc.Geometry)
 		for _, r := range f.rounds(m.ScoutMatch) {
 			side := doc.TeamSide(m.TeamKey, r)
 			if q.Opponents {
 				side = side.Opponent()
 			}
 			team := teamSlots(r, side)
-			track := teamTrack(doc, r, team, src.round(r.Number))
-			category, _ := readPlaybookTrack(doc, r, side, track).category()
+			track := teamTrack(doc, idx, r, team, src.round(r.Number))
+			category, _ := readPlaybookTrack(doc, idx, r, side, track).category()
 			round := grenadeRound(m.ScoutMatch, r, side, category)
 			round.TeamBuy = round.Buy
 			if q.Opponents {
@@ -127,8 +129,8 @@ func CollectTeamGrenades(matches []FramedMatch, f ScoutFilter, q GrenadeQuery) T
 				if len(q.Kinds) > 0 && !slices.Contains(q.Kinds, ev.Kind) {
 					continue
 				}
-				g := teamGrenade(m.ScoutMatch, r, side, ev)
-				g.After = grenadeAfter(afterRead{doc: doc, round: r, team: team, track: track}, ev.Tick)
+				g := teamGrenade(m.ScoutMatch, idx, r, side, ev)
+				g.After = grenadeAfter(afterRead{doc: doc, idx: idx, round: r, team: team, track: track}, ev.Tick)
 				out.Grenades = append(out.Grenades, g)
 			}
 		}
@@ -153,11 +155,11 @@ func grenadeRound(m ScoutMatch, r Round, side Side, category string) GrenadeRoun
 	return g
 }
 
-func teamGrenade(m ScoutMatch, r Round, side Side, ev Event) TeamGrenade {
+func teamGrenade(m ScoutMatch, idx calloutIndex, r Round, side Side, ev Event) TeamGrenade {
 	g := TeamGrenade{
 		MatchID: m.MatchID, Round: r.Number, Tick: ev.Tick, Kind: ev.Kind, Side: side,
 		Landing: ev.Pos, Buy: r.Economy.Buy(side), RoundWon: r.Winner == side,
-		LandPlace: grenadePlace(m.Document.Geometry, ev.Pos), Tickrate: m.Document.Demo.Tickrate,
+		LandPlace: grenadePlace(idx, ev.Pos), Tickrate: m.Document.Demo.Tickrate,
 	}
 	if secs, ok := secondsSince(r, ev.Tick, m.Document.Demo.Tickrate); ok {
 		g.Seconds = math.Round(secs*100) / 100
@@ -168,7 +170,7 @@ func teamGrenade(m ScoutMatch, r Round, side Side, ev Event) TeamGrenade {
 	if t := ev.Throw; t != nil {
 		origin, tick, view := t.Pos, t.Tick, [2]float64{t.Yaw, t.Pitch}
 		g.Origin, g.ThrowTick, g.View = &origin, &tick, &view
-		g.ThrowPlace = grenadePlace(m.Document.Geometry, t.Pos)
+		g.ThrowPlace = grenadePlace(idx, t.Pos)
 	}
 	return g
 }

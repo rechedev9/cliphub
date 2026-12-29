@@ -73,6 +73,10 @@ func ReadMatch(m MetricsMatch, opts MatchReadOptions) MatchRead {
 		}
 	}
 	zones := siteZones(m.Document)
+	var idx calloutIndex
+	if opts.Roles && len(opts.Opening) > 0 {
+		idx = newCalloutIndex(m.Document.Geometry)
+	}
 	for _, r := range m.Document.Rounds {
 		for _, pr := range r.Players {
 			steam, ok := steamBySlot[pr.Slot]
@@ -84,7 +88,7 @@ func ReadMatch(m MetricsMatch, opts MatchReadOptions) MatchRead {
 			if !opts.Roles || len(opts.Opening[r.Number]) == 0 {
 				continue
 			}
-			rr, ok := readRoleRound(roundReadInput{doc: m.Document, zones: zones, frames: opts.Opening[r.Number], round: r, slot: pr.Slot, side: pr.Side})
+			rr, ok := readRoleRound(roundReadInput{doc: m.Document, idx: idx, zones: zones, frames: opts.Opening[r.Number], round: r, slot: pr.Slot, side: pr.Side})
 			if !ok {
 				continue
 			}

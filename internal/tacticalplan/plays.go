@@ -88,12 +88,13 @@ func SketchRound(doc Document, r Round, teamKey string, frame *Frame) (PlaySketc
 	if side == "" {
 		return PlaySketch{}, fmt.Errorf("team %q is not in the document", teamKey)
 	}
+	idx := newCalloutIndex(doc.Geometry)
 	s := PlaySketch{
 		Map: doc.Demo.Map, Side: side, Kind: sidePattern(r, side), Site: r.Class.Site,
-		Grenades: playGrenades(doc, r, side), Positions: []PlayPosition{},
+		Grenades: playGrenades(doc, idx, r, side), Positions: []PlayPosition{},
 	}
 	if frame != nil {
-		s.Positions = playPositions(doc, r, side, *frame)
+		s.Positions = playPositions(doc, idx, r, side, *frame)
 		if secs, ok := secondsSince(r, frame.Tick, doc.Demo.Tickrate); ok {
 			s.PositionSeconds = math.Round(secs*10) / 10
 		}
@@ -103,7 +104,7 @@ func SketchRound(doc Document, r Round, teamKey string, frame *Frame) (PlaySketc
 
 // playGrenades lists the side's grenades from freeze end to the play cutoff,
 // in the order they landed.
-func playGrenades(doc Document, r Round, side Side) []PlayGrenade {
+func playGrenades(doc Document, idx calloutIndex, r Round, side Side) []PlayGrenade {
 	team := teamSlots(r, side)
 	cutoff := PlayCutoffTick(r)
 	out := []PlayGrenade{}
@@ -129,7 +130,7 @@ func playGrenades(doc Document, r Round, side Side) []PlayGrenade {
 			continue
 		}
 		seen[key] = true
-		g := PlayGrenade{Kind: ev.Kind, Pos: ev.Pos, Callout: NearestCallout(doc.Geometry, ev.Pos)}
+		g := PlayGrenade{Kind: ev.Kind, Pos: ev.Pos, Callout: idx.nearest(ev.Pos)}
 		if secs, ok := secondsSince(r, ev.Tick, doc.Demo.Tickrate); ok {
 			g.Seconds = math.Round(secs*10) / 10
 		}
@@ -140,7 +141,7 @@ func playGrenades(doc Document, r Round, side Side) []PlayGrenade {
 }
 
 // playPositions lists the side's alive players in a frame, by slot.
-func playPositions(doc Document, r Round, side Side, frame Frame) []PlayPosition {
+func playPositions(doc Document, idx calloutIndex, r Round, side Side, frame Frame) []PlayPosition {
 	team := teamSlots(r, side)
 	out := []PlayPosition{}
 	for _, sample := range frame.Samples {
@@ -149,7 +150,7 @@ func playPositions(doc Document, r Round, side Side, frame Frame) []PlayPosition
 		}
 		pos := [3]float64{sample.X, sample.Y, sample.Z}
 		p, _ := doc.PlayerBySlot(sample.Slot)
-		out = append(out, PlayPosition{Player: p.Name, SteamID64: p.SteamID64, Pos: pos, Callout: NearestCallout(doc.Geometry, pos)})
+		out = append(out, PlayPosition{Player: p.Name, SteamID64: p.SteamID64, Pos: pos, Callout: idx.nearest(pos)})
 	}
 	return out
 }
@@ -179,8 +180,8 @@ func FrameAt(blob []byte, doc Document, round, tick int) (Frame, bool, error) {
 
 // spotName is the token a position is compared by: its callout, or its grid
 // cell when the map has no callouts.
-func spotName(g MapGeometry, pos [3]float64) string {
-	if c := NearestCallout(g, pos); c != "" {
+func spotName(idx calloutIndex, pos [3]float64) string {
+	if c := idx.nearest(pos); c != "" {
 		return c
 	}
 	return fmt.Sprintf("cell:%d:%d", int(math.Floor(pos[0]/PlayGridCell)), int(math.Floor(pos[1]/PlayGridCell)))
@@ -249,6 +250,7 @@ type PlayDetection struct {
 // playRound is one round prepared for comparison.
 type playRound struct {
 	match    ScoutMatch
+	idx      calloutIndex
 	round    Round
 	side     Side
 	won      bool
@@ -300,6 +302,7 @@ func DetectPlays(matches []ScoutMatch, f ScoutFilter) PlayDetection {
 	keys := []playGroupKey{}
 	order := 0
 	for _, m := range selected {
+		idx := newCalloutIndex(m.Document.Geometry)
 		for _, r := range f.rounds(m) {
 			side := m.Document.TeamSide(m.TeamKey, r)
 			key := playGroupKey{mapName: m.Document.Demo.Map, side: side}
@@ -308,7 +311,7 @@ func DetectPlays(matches []ScoutMatch, f ScoutFilter) PlayDetection {
 			}
 			totals[key]++
 			det.Rounds++
-			pr, ok := preparePlayRound(m, r, side)
+			pr, ok := preparePlayRound(m, idx, r, side)
 			if !ok {
 				continue
 			}
@@ -334,25 +337,25 @@ func DetectPlays(matches []ScoutMatch, f ScoutFilter) PlayDetection {
 	return det
 }
 
-func preparePlayRound(m ScoutMatch, r Round, side Side) (playRound, bool) {
+func preparePlayRound(m ScoutMatch, idx calloutIndex, r Round, side Side) (playRound, bool) {
 	if r.Economy.Buy(side) == BuyEco {
 		return playRound{}, false
 	}
-	grenades := playGrenades(m.Document, r, side)
+	grenades := playGrenades(m.Document, idx, r, side)
 	if len(grenades) < PlayMinGrenades {
 		return playRound{}, false
 	}
 	pr := playRound{
-		match: m, round: r, side: side, won: r.Winner == side,
+		match: m, idx: idx, round: r, side: side, won: r.Winner == side,
 		utility: map[string]int{}, spots: map[string]int{}, grenades: grenades,
 	}
 	for _, g := range grenades {
-		pr.utility[string(g.Kind)+"@"+spotName(m.Document.Geometry, g.Pos)]++
+		pr.utility[string(g.Kind)+"@"+spotName(idx, g.Pos)]++
 	}
 	if frame, ok := m.Setup[r.Number]; ok {
-		pr.places = playPositions(m.Document, r, side, frame)
+		pr.places = playPositions(m.Document, idx, r, side, frame)
 		for _, p := range pr.places {
-			pr.spots[spotName(m.Document.Geometry, p.Pos)]++
+			pr.spots[spotName(idx, p.Pos)]++
 		}
 	}
 	return pr, true
@@ -488,7 +491,7 @@ func commonGrenades(members []playRound) []PlayGrenade {
 	for _, m := range members {
 		seen := map[string]bool{}
 		for _, g := range m.grenades {
-			spot := spotName(m.match.Document.Geometry, g.Pos)
+			spot := spotName(m.idx, g.Pos)
 			token := string(g.Kind) + "@" + spot
 			acc, ok := accs[token]
 			if !ok {
@@ -533,7 +536,7 @@ func commonPositions(members []playRound) []PlayPosition {
 	for _, m := range members {
 		seen := map[string]bool{}
 		for _, p := range m.places {
-			spot := spotName(m.match.Document.Geometry, p.Pos)
+			spot := spotName(m.idx, p.Pos)
 			acc, ok := accs[spot]
 			if !ok {
 				acc = &commonAcc{names: map[string]int{}, callout: p.Callout}

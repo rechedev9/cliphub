@@ -199,6 +199,7 @@ type framedRound struct {
 	m      FramedMatch
 	r      Round
 	frames []Frame
+	idx    calloutIndex
 }
 
 // attackRound is one T round as the attack prep reads it.
@@ -239,11 +240,12 @@ func BuildAttack(matches []FramedMatch, opts AttackOptions) AttackPrep {
 	rosters := make([]matchRoster, 0, len(selected))
 	for _, m := range selected {
 		src := openFrames(m)
+		idx := newCalloutIndex(m.Document.Geometry)
 		rounds := f.rounds(m.ScoutMatch)
 		rosters = append(rosters, rosterOf(m, rounds))
 		for _, r := range rounds {
 			prep.RoundCount++
-			if run.addRound(framedRound{m: m, r: r, frames: src.round(r.Number)}) {
+			if run.addRound(framedRound{m: m, r: r, frames: src.round(r.Number), idx: idx}) {
 				prep.Framed++
 			}
 		}
@@ -269,7 +271,7 @@ func BuildAttack(matches []FramedMatch, opts AttackOptions) AttackPrep {
 
 // addRound counts one T round; it reports whether positions were read from it.
 func (run *attackRun) addRound(in framedRound) bool {
-	read, framed := readPlaybookRound(in.m.Document, in.r, SideT, in.frames)
+	read, framed := readPlaybookRound(in.m.Document, in.idx, in.r, SideT, in.frames)
 	category, _ := read.category()
 	site := attackSite(in.r, attackRead{presence: read.presence, category: category})
 	ar := attackRound{
