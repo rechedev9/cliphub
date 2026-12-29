@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -168,6 +169,16 @@ func TestMatchRefusesFilesThatDoNotBindTogether(t *testing.T) {
 	id := m.Matches[0].Match.ID
 	tampered := append([]byte{}, f.blob...)
 	tampered[len(tampered)-1] ^= 0xff
+	var overflow tacticalplan.Document
+	if err := json.Unmarshal(f.doc, &overflow); err != nil {
+		t.Fatal(err)
+	}
+	overflow.Positions.RoundOffsets[0].ByteOffset = math.MaxInt64
+	overflow.Positions.RoundOffsets[0].ByteLength = 1 << 40
+	overflowDoc, err := json.Marshal(overflow)
+	if err != nil {
+		t.Fatal(err)
+	}
 	otherMap := m
 	otherMap.Matches = []Match{m.Matches[0]}
 	otherMap.Matches[0].Match.Map = "de_inferno"
@@ -175,6 +186,7 @@ func TestMatchRefusesFilesThatDoNotBindTogether(t *testing.T) {
 	for name, pkgBytes := range map[string][]byte{
 		"tampered positions": writePackage(t, m, matchFixture{doc: f.doc, blob: tampered}),
 		"other map":          writePackage(t, otherMap, f),
+		"offset overflow":    writePackage(t, m, matchFixture{doc: overflowDoc, blob: f.blob}),
 		"old schema":         writePackage(t, m, matchFixture{doc: bytes.Replace(f.doc, []byte(`"schema_version":"1.0"`), []byte(`"schema_version":"0.9"`), 1), blob: f.blob}),
 	} {
 		pkg, err := Open(bytes.NewReader(pkgBytes), int64(len(pkgBytes)))

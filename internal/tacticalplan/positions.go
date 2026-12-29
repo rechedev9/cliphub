@@ -111,6 +111,15 @@ type RoundOffset struct {
 	LastTick   int   `json:"last_tick"`
 }
 
+func (p Positions) CheckOffsets() error {
+	for _, o := range p.RoundOffsets {
+		if o.ByteOffset < positionsHeaderSize || o.ByteLength < 0 || o.ByteOffset > p.ByteLength || o.ByteLength > p.ByteLength-o.ByteOffset {
+			return fmt.Errorf("round %d points outside the position data", o.Round)
+		}
+	}
+	return nil
+}
+
 // Offset returns the descriptor for a round number.
 func (p Positions) Offset(round int) (RoundOffset, bool) {
 	for _, o := range p.RoundOffsets {
