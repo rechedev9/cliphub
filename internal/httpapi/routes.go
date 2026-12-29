@@ -32,6 +32,7 @@ func Routes(h *Handlers) chi.Router {
 	r.Get("/api/capture/preflight", h.GetCapturePreflight)
 	r.Get("/api/faceit/players", h.LookupFaceitPlayer)
 	r.Get("/api/faceit/matches/{roomId}", h.GetFaceitMatch)
+	r.With(h.capabilities.Activity.track("import")).Post("/api/faceit/matches/{roomId}/import", h.ImportFaceitMatchDemo)
 	r.Get("/api/faceit/players/{playerID}/avatar", h.ProxyFaceitAvatar)
 	r.Get("/api/faceit/players/{playerID}/matches", h.ListFaceitMatches)
 	r.Get("/api/faceit/matches/{roomId}", h.GetFaceitMatch)

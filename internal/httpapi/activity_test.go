@@ -40,6 +40,7 @@ func TestRoutesThatWriteToTheLibraryBlockAMove(t *testing.T) {
 		"/api/library/voice/recordings/{id}/attach": true,
 		"/api/library/document-uploads":             true,
 		"/api/library/import-package":               true,
+		"/api/faceit/matches/{roomId}/import":       true,
 	}
 	err := chi.Walk(router, func(method, route string, _ http.Handler, middlewares ...func(http.Handler) http.Handler) error {
 		if method != http.MethodPost || !pending[route] {

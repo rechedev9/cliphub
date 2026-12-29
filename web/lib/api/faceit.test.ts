@@ -3,8 +3,10 @@ import test from 'node:test';
 import {
   FACEIT_CODES,
   FaceitServiceError,
+  faceitDemoImportErrorMessage,
   followFaceitPlayer,
   getFaceitRanking,
+  importFaceitMatchDemo,
   isFaceitPlayerID,
   listFaceitCountries,
   listFaceitMatches,
@@ -12,6 +14,7 @@ import {
   lookupFaceitPlayer,
   unfollowFaceitPlayer,
 } from './faceit.ts';
+import { EditionApiError } from './edition-fetch.ts';
 import { FACEIT_NOT_CONFIGURED_CODE, SERVICE_UNAVAILABLE_CODE } from './types.ts';
 
 type FetchCall = { url: string; init?: RequestInit };
@@ -144,6 +147,53 @@ test('match list keeps score and stats', async () => {
     assert.equal(matches[0]?.score.for, 13);
   } finally {
     stub.restore();
+  }
+});
+
+test('importFaceitMatchDemo posts the room id, keeps the missing-demo code and hides in the web edition', async () => {
+  const stub = stubFetch((call) => {
+    assert.equal(call.url, '/api/faceit/matches/1-abc/import');
+    assert.equal(call.init?.method, 'POST');
+    assert.equal(call.init?.body, '{}');
+    return json({ id: 'job-1', status: 'queued' }, 201);
+  });
+  try {
+    assert.deepEqual(await importFaceitMatchDemo('1-abc'), { id: 'job-1', status: 'queued' });
+  } finally {
+    stub.restore();
+  }
+
+  const missing = stubFetch(() => json({ code: FACEIT_CODES.demoNotInDownloads, error: 'missing' }, 409));
+  try {
+    await assert.rejects(
+      importFaceitMatchDemo('1-abc'),
+      (err: unknown) => err instanceof FaceitServiceError && err.code === FACEIT_CODES.demoNotInDownloads && err.status === 409,
+    );
+  } finally {
+    missing.restore();
+  }
+
+  const invalid = stubFetch(() => json({}));
+  try {
+    await assert.rejects(
+      importFaceitMatchDemo('../bad'),
+      (err: unknown) => err instanceof FaceitServiceError && err.code === 'invalid_match_id',
+    );
+    assert.equal(invalid.calls.length, 0);
+  } finally {
+    invalid.restore();
+  }
+
+  const message = faceitDemoImportErrorMessage(new FaceitServiceError('could not read demo file', 'unreadable_demo', 400));
+  assert.match(message, /No se pudo leer la demo/);
+
+  const previous = process.env.NEXT_PUBLIC_CLIPHUB_EDITION;
+  process.env.NEXT_PUBLIC_CLIPHUB_EDITION = 'web';
+  try {
+    await assert.rejects(importFaceitMatchDemo('1-abc'), EditionApiError);
+  } finally {
+    if (previous === undefined) delete process.env.NEXT_PUBLIC_CLIPHUB_EDITION;
+    else process.env.NEXT_PUBLIC_CLIPHUB_EDITION = previous;
   }
 });
 
