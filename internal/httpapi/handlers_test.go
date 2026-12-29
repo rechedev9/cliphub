@@ -947,6 +947,15 @@ func TestWorkbenchHTMXFragmentsExposeLocalFlow(t *testing.T) {
 	}
 }
 
+func TestWorkbenchJobThatDoesNotExistIsNotFound(t *testing.T) {
+	r := Routes(NewHandlers(newFakeRepo(), newFakeStorage(), &fakeQueue{}))
+	rw := httptest.NewRecorder()
+	r.ServeHTTP(rw, httptest.NewRequest(http.MethodGet, "/ui/jobs/"+uuid.NewString(), nil))
+	if rw.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404; body=%s", rw.Code, rw.Body.String())
+	}
+}
+
 func TestWorkbenchCreateJobWithTargetEnqueuesParse(t *testing.T) {
 	repo := newFakeRepo()
 	queue := &fakeQueue{}

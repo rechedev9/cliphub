@@ -21,7 +21,7 @@ type libretaRepository interface {
 	DeleteLineup(ctx context.Context, id uuid.UUID) error
 	GetTeamRoles(ctx context.Context, teamID uuid.UUID, mapName string) (library.TeamRoleSheet, error)
 	SetTeamRoles(ctx context.Context, sheet *library.TeamRoleSheet) error
-	ListTeamRoles(ctx context.Context) ([]library.TeamRoleSheet, error)
+	ListTeamRoles(ctx context.Context) ([]library.NamedTeamRoleSheet, error)
 	SetTeamProfile(ctx context.Context, p *library.TeamProfile) error
 	ListTeamProfiles(ctx context.Context) ([]library.TeamProfile, error)
 	ListPinnedPlayers(ctx context.Context) ([]library.PinnedPlayer, error)

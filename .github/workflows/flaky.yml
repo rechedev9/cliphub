@@ -1,0 +1,89 @@
+name: flaky
+
+on:
+  schedule:
+    - cron: '0 19 * * *'
+  workflow_dispatch:
+    inputs:
+      packages:
+        description: Go packages, space separated (./internal/store ./cmd/zv-mcp)
+        type: string
+        required: false
+      run:
+        description: go test -run pattern
+        type: string
+        required: false
+      count:
+        description: go test -count
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Install Studio's FFmpeg
+        run: |
+          $script = @'
+            import { appendFileSync } from 'node:fs';
+            import { EOL } from 'node:os';
+            import { dirname, join } from 'node:path';
+            import { provisionRuntimeTools } from './desktop/src/runtime-tools.ts';
+            const env = await provisionRuntimeTools({ toolsDir: join(process.env.RUNNER_TEMP, 'studio-tools'), logLine: (s) => process.stdout.write(s) });
+            if (!env.ZV_FFMPEG_PATH || !env.ZV_FFPROBE_PATH) throw new Error('Studio FFmpeg was not installed');
+            appendFileSync(process.env.GITHUB_PATH, dirname(env.ZV_FFMPEG_PATH) + EOL);
+          '@
+          node --input-type=module -e $script
+      - name: Repeat the Go tests in random order
+        env:
+          PACKAGES: ${{ inputs.packages }}
+          RUN: ${{ inputs.run }}
+          COUNT: ${{ inputs.count }}
+        run: |
+          $count = 3
+          if ($env:PACKAGES -or $env:RUN) {
+            $packages = @("$env:PACKAGES" -split '\s+' | Where-Object { $_ })
+            if ($packages.Count -eq 0) { $packages = @('./...') }
+          } else {
+            $group = @('cmd', 'zv', 'editor', 'internal 1', 'internal 2')[(Get-Date).ToUniversalTime().DayOfYear % 5]
+            $all = @(go list ./...)
+            if ($LASTEXITCODE -ne 0 -or $all.Count -eq 0) { throw 'go list ./... failed' }
+            $internal = @($all | Where-Object { $_ -match '/internal/' -and $_ -notmatch '/internal/editor$' } | Sort-Object)
+            $half = [int][math]::Ceiling($internal.Count / 2)
+            $packages = @(switch ($group) {
+              'cmd' { $all | Where-Object { $_ -notmatch '/internal/|/cmd/zv$' } }
+              'zv' { './cmd/zv' }
+              'editor' { './internal/editor' }
+              'internal 1' { $internal | Select-Object -First $half }
+              'internal 2' { $internal | Select-Object -Skip $half }
+            })
+            if ($group -eq 'editor') { $count = 2 }
+            Write-Output "group: $group"
+          }
+          if ($env:COUNT) { $count = [int]$env:COUNT }
+          if ($count -lt 1) { throw 'count must be 1 or more' }
+          if ($packages.Count -eq 0) { throw 'no packages to test' }
+          $options = @("-count=$count", '-shuffle=on', '-timeout=45m', '-skip=^TestNoDeadCode$')
+          if ($env:RUN) { $options += "-run=$env:RUN" }
+          Write-Output "go test $options $packages"
+          go test @options @packages

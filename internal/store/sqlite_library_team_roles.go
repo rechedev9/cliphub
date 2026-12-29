@@ -65,18 +65,19 @@ func (r *SQLiteLibraryRepository) SetTeamRoles(ctx context.Context, sheet *libra
 	return nil
 }
 
-func (r *SQLiteLibraryRepository) ListTeamRoles(ctx context.Context) ([]library.TeamRoleSheet, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT team_id, map, t, ct, updated_at FROM library_team_roles ORDER BY team_id, map`)
+func (r *SQLiteLibraryRepository) ListTeamRoles(ctx context.Context) ([]library.NamedTeamRoleSheet, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT s.team_id, s.map, s.t, s.ct, s.updated_at, t.name
+		FROM library_team_roles s JOIN library_teams t ON t.id = s.team_id ORDER BY s.team_id, s.map`)
 	if err != nil {
 		return nil, fmt.Errorf("list team roles: %w", err)
 	}
 	defer rows.Close()
-	out := []library.TeamRoleSheet{}
+	out := []library.NamedTeamRoleSheet{}
 	for rows.Next() {
-		var s library.TeamRoleSheet
+		var s library.NamedTeamRoleSheet
 		var teamID, t, ct string
 		var updated int64
-		if err := rows.Scan(&teamID, &s.Map, &t, &ct, &updated); err != nil {
+		if err := rows.Scan(&teamID, &s.Map, &t, &ct, &updated, &s.TeamName); err != nil {
 			return nil, err
 		}
 		if s.TeamID, err = uuid.Parse(teamID); err != nil {
@@ -89,7 +90,8 @@ func (r *SQLiteLibraryRepository) ListTeamRoles(ctx context.Context) ([]library.
 			return nil, fmt.Errorf("decode team roles: %w", err)
 		}
 		s.UpdatedAt = fromMillis(updated)
-		out = append(out, teamRolesCopy(s))
+		s.TeamRoleSheet = teamRolesCopy(s.TeamRoleSheet)
+		out = append(out, s)
 	}
 	return out, rows.Err()
 }

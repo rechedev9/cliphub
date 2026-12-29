@@ -101,6 +101,9 @@ test('a second move repoints the link and deleting the original spares files Stu
 
 test('an interrupted or unverified copy leaves the original in use and can be retried', async (t) => {
   const app = studio(t);
+  const halfCopied = path.join(app.root, 'half-copied');
+  write(path.join(halfCopied, '.cliphub-move-incomplete'), '');
+  write(path.join(halfCopied, 'demos', 'one.dem'), 'half');
   const movePlan = await plan(app, app.disk);
   const aborted = new AbortController();
   aborted.abort(new Error('closed'));
@@ -115,8 +118,8 @@ test('an interrupted or unverified copy leaves the original in use and can be re
   fs.rmSync(path.join(app.disk, 'holiday.jpg'));
   assert.equal(currentDataFolder(app.paths.dataDir), app.paths.dataDir);
   assert.equal(read(app.paths.dataDir, 'demos', 'one.dem'), 'demo bytes');
-  write(path.join(app.disk, '.cliphub-move-incomplete'), '');
-  write(path.join(app.disk, 'demos', 'one.dem'), 'half');
+  fs.rmdirSync(app.disk);
+  fs.renameSync(halfCopied, app.disk);
   assert.equal((await move(app, app.disk)).target, path.join(app.disk, 'SocialPro Studio'));
   assert.equal(read(app.disk, 'demos', 'one.dem'), 'half');
   assert.equal(read(app.paths.dataDir, 'demos', 'one.dem'), 'demo bytes');

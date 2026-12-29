@@ -111,6 +111,15 @@ type RoundOffset struct {
 	LastTick   int   `json:"last_tick"`
 }
 
+func (p Positions) CheckOffsets() error {
+	for _, o := range p.RoundOffsets {
+		if o.ByteOffset < positionsHeaderSize || o.ByteLength < 0 || o.ByteOffset > p.ByteLength || o.ByteLength > p.ByteLength-o.ByteOffset {
+			return fmt.Errorf("round %d points outside the position data", o.Round)
+		}
+	}
+	return nil
+}
+
 // Offset returns the descriptor for a round number.
 func (p Positions) Offset(round int) (RoundOffset, bool) {
 	for _, o := range p.RoundOffsets {
@@ -298,6 +307,9 @@ func DecodeFrames(data []byte, byteOffset int64, frameCount int, desc Positions)
 	if byteOffset < positionsHeaderSize || byteOffset > int64(len(data)) {
 		return nil, fmt.Errorf("decode frames: offset %d is outside the %d-byte blob", byteOffset, len(data))
 	}
+	if frameCount < 0 || int64(frameCount) > (int64(len(data))-byteOffset)/positionsFrameHead {
+		return nil, fmt.Errorf("decode frames: %d frames do not fit in the %d bytes from offset %d", frameCount, int64(len(data))-byteOffset, byteOffset)
+	}
 	withGear := binary.LittleEndian.Uint16(data[6:]) >= positionsVersion
 	var gear gearDecoder
 	frames := make([]Frame, 0, frameCount)
@@ -310,14 +322,13 @@ func DecodeFrames(data []byte, byteOffset int64, frameCount int, desc Positions)
 		mask := binary.LittleEndian.Uint16(data[pos+4:])
 		pos += positionsFrameHead
 
-		present := bits.OnesCount16(mask)
-		if pos+present*positionsSampleSize > len(data) {
-			return nil, fmt.Errorf("decode frames: truncated samples at byte %d", pos)
-		}
-		frame := Frame{Tick: tick, Samples: make([]Sample, 0, present)}
+		frame := Frame{Tick: tick, Samples: make([]Sample, 0, bits.OnesCount16(mask))}
 		for slot := uint8(0); slot < maxSlots; slot++ {
 			if mask&(1<<slot) == 0 {
 				continue
+			}
+			if pos+positionsSampleSize > len(data) {
+				return nil, fmt.Errorf("decode frames: truncated samples at byte %d", pos)
 			}
 			frame.Samples = append(frame.Samples, Sample{
 				Slot:   slot,
