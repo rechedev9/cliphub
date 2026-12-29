@@ -73,6 +73,7 @@ function FieldRow({ id, label, counter, copied, onCopy, children }: FieldRowProp
 type RecommendationPickerProps = {
   recommendations: PublishRecommendation[];
   choice: string | undefined;
+  editable: boolean;
   note: string | undefined;
   onChoose: (recommendation: PublishRecommendation) => void;
 };
@@ -80,6 +81,7 @@ type RecommendationPickerProps = {
 function RecommendationPicker({
   recommendations,
   choice,
+  editable,
   note,
   onChoose,
 }: RecommendationPickerProps): ReactElement {
@@ -107,6 +109,7 @@ function RecommendationPicker({
                 name="publish-recommendation"
                 value={recommendation.title}
                 checked={active}
+                disabled={!editable}
                 onChange={() => onChoose(recommendation)}
                 className="mt-0.5 size-4 shrink-0 accent-white focus-visible:outline-none"
               />
@@ -139,6 +142,7 @@ function RecommendationPicker({
 
 type PublishTextsStepProps = {
   draft: EditablePublishDraft;
+  editable: boolean;
   assistant: PublishAssistant | undefined;
   assistantLoading: boolean;
   assistantError: boolean;
@@ -153,6 +157,7 @@ type PublishTextsStepProps = {
 
 export function PublishTextsStep({
   draft,
+  editable,
   assistant,
   assistantLoading,
   assistantError,
@@ -197,6 +202,7 @@ export function PublishTextsStep({
       <RecommendationPicker
         recommendations={assistant.recommendations}
         choice={draft.choice}
+        editable={editable}
         note={templates ? trends?.reason : undefined}
         onChoose={(choice) => {
           const picked = recommendedPublishDraft(choice);
@@ -238,6 +244,7 @@ export function PublishTextsStep({
           <Input
             id="publish-title"
             value={draft.title}
+            readOnly={!editable}
             onChange={(event) => onCommit({ ...draft, title: event.currentTarget.value })}
             maxLength={YOUTUBE_TITLE_MAX_LENGTH}
           />
@@ -251,6 +258,7 @@ export function PublishTextsStep({
           <textarea
             id="publish-description"
             value={draft.description}
+            readOnly={!editable}
             onChange={(event) => onCommit({ ...draft, description: event.currentTarget.value })}
             maxLength={YOUTUBE_DESCRIPTION_MAX_LENGTH}
             className={cn(TEXTAREA_CLASS, 'min-h-40 max-h-[32rem] [field-sizing:content]')}
@@ -265,6 +273,7 @@ export function PublishTextsStep({
           <textarea
             id="publish-tags"
             value={draft.tagsText}
+            readOnly={!editable}
             onChange={(event) => onCommit({ ...draft, tagsText: event.currentTarget.value })}
             className={cn(TEXTAREA_CLASS, 'min-h-16 [field-sizing:content]')}
             aria-describedby={keywords.length > 0 ? 'publish-keywords' : undefined}

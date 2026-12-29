@@ -251,6 +251,7 @@ function ReadySteps({ video, file, short, onCoverSelected }: PublishStepsProps):
   const assistant = assistantQuery.data;
   const savedPublication = findMatchingPublication(publicationsQuery.data ?? [], target);
   const publicationsSettled = !publicationsQuery.isLoading || publicationsQuery.isError;
+  const publicationsLoaded = publicationsQuery.data !== undefined;
 
   const [draft, setDraft] = useState<Draft>(() => defaultPublishDraft(video.title));
   const [urlInput, setUrlInput] = useState('');
@@ -266,6 +267,7 @@ function ReadySteps({ video, file, short, onCoverSelected }: PublishStepsProps):
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const editedRevisionRef = useRef<string | null>(null);
   const textsKeyRef = useRef<string | null>(null);
+  const serverTextsKeyRef = useRef<string | null>(null);
 
   const currentRevisionKey = `${video.id}:${target.revision}:${target.segmentId}`;
   useEffect(() => {
@@ -275,13 +277,20 @@ function ReadySteps({ video, file, short, onCoverSelected }: PublishStepsProps):
   }, [currentRevisionKey, publicationsSettled, savedPublication, urlKey]);
 
   useEffect(() => {
-    const textsKey = `${currentRevisionKey}:${assistant === undefined ? 'video' : 'assistant'}`;
+    const textsKey = [
+      currentRevisionKey,
+      assistant === undefined ? 'video' : 'assistant',
+      publicationsLoaded ? 'saved' : 'local',
+    ].join(':');
     if (!publicationsSettled || textsKeyRef.current === textsKey) return;
     textsKeyRef.current = textsKey;
-    if (editedRevisionRef.current === currentRevisionKey) {
+    const edited = editedRevisionRef.current === currentRevisionKey;
+    if (publicationsLoaded && (!edited || savedPublication === null)) serverTextsKeyRef.current = currentRevisionKey;
+    if (edited) {
       setDraft((current) => withRecommendationChoice(current, assistant));
       return;
     }
+    editedRevisionRef.current = null;
     const starting = startingPublishDraft({
       videoTitle: video.title,
       savedPublication,
@@ -294,6 +303,7 @@ function ReadySteps({ video, file, short, onCoverSelected }: PublishStepsProps):
   }, [
     assistant,
     currentRevisionKey,
+    publicationsLoaded,
     publicationsSettled,
     savedPublication,
     thumbnailHeadlineEdited,
@@ -310,6 +320,7 @@ function ReadySteps({ video, file, short, onCoverSelected }: PublishStepsProps):
 
   function persistServerDraft(next: Draft): void {
     if (saveTimerRef.current !== null) clearTimeout(saveTimerRef.current);
+    if (serverTextsKeyRef.current !== currentRevisionKey) return;
     saveTimerRef.current = setTimeout(() => {
       setDraftSaving(true);
       const keepPublished =
@@ -541,6 +552,7 @@ function ReadySteps({ video, file, short, onCoverSelected }: PublishStepsProps):
           />
           <PublishTextsStep
             draft={draft}
+            editable={publicationsSettled}
             assistant={assistant}
             assistantLoading={assistantQuery.isLoading}
             assistantError={assistantQuery.isError}
