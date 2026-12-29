@@ -10,6 +10,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    version: '5.51.1',
+    items: [
+      {
+        title: 'Las demos se analizan antes',
+        detail: 'Studio lee cada demo alrededor de un 30 % más rápido.',
+      },
+      {
+        title: 'Los archivos dañados ya no cierran el programa',
+        detail: 'Si una demo o un paquete compartido está dañado, verás un aviso y podrás seguir trabajando.',
+      },
+    ],
+  },
+  {
     version: '5.51.0',
     items: [
       {

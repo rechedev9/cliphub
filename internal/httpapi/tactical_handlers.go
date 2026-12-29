@@ -397,6 +397,19 @@ func (h *Handlers) readTacticalRoundFrames(positionsKey string, desc tacticalpla
 	if desc.Format != tacticalplan.PositionsFormat {
 		return nil, fmt.Errorf("tactical positions format %q is not %q", desc.Format, tacticalplan.PositionsFormat)
 	}
+	size, err := rs.Seek(0, io.SeekEnd)
+	if err != nil {
+		return nil, fmt.Errorf("measure tactical positions: %w", err)
+	}
+	if size != desc.ByteLength {
+		return nil, fmt.Errorf("tactical positions hold %d bytes, the analysis says %d", size, desc.ByteLength)
+	}
+	if err := desc.CheckOffsets(); err != nil {
+		return nil, err
+	}
+	if _, err := rs.Seek(0, io.SeekStart); err != nil {
+		return nil, fmt.Errorf("rewind tactical positions: %w", err)
+	}
 
 	// The decoder addresses frames by their offset inside a blob, so the buffer
 	// is the real header followed by exactly this round's bytes.

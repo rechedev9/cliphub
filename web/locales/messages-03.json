@@ -124,7 +124,6 @@
   "Falta el mapa del paso {0}.": ["Choose a map for step {0}.", "Выберите карту для шага {0}.", "Escolha o mapa da etapa {0}."],
   "Falta el rival o el mapa": ["Opponent or Map missing", "Отсутствует соперник или карта", "Falta o rival ou o mapa"],
   "Falta el vídeo de la intro, el sponsor o el outro. Vuelve a subirlo o quítalo en el paso 1 antes de crear.": ["Missing intro, sponsor, or outro video. Re-upload or remove it in step 1 before creating.", "Отсутствует видео интро, спонсора или аутро. Загрузите его снова или удалите на шаге 1 перед созданием.", "Falta o vídeo de intro, patrocinador ou outro. Re-suba ou remova no passo 1 antes de criar."],
-  "Falta elegir de quién es el vídeo.": ["Please select the video owner.", "Выберите владельца видео.", "Selecione o dono do vídeo."],
   "Falta la configuración de CS2: pulsa Instalar.": ["CS2 settings are missing: press Install.", "CS2-настройки отсутствуют: нажмите Установить.", "Configurações do CS2 estão faltando: pressione Instalar."],
   "Faltan {0} demos": ["{0} demos are missing", "Отсутствуют {0} демо", "Faltam {0} partidas"],
   "Familia del banner": ["Banner family", "Семья баннеров", "Família do banner"],

@@ -1,4 +1,8 @@
 {
+  "Las demos se analizan antes": ["Demos are analysed sooner", "Демо анализируются быстрее", "As demos são analisadas mais rápido"],
+  "Studio lee cada demo alrededor de un 30 % más rápido.": ["Studio reads each demo about 30% faster.", "Studio читает каждое демо примерно на 30 % быстрее.", "O Studio lê cada demo cerca de 30% mais rápido."],
+  "Los archivos dañados ya no cierran el programa": ["Damaged files no longer close the app", "Повреждённые файлы больше не закрывают программу", "Arquivos danificados não fecham mais o programa"],
+  "Si una demo o un paquete compartido está dañado, verás un aviso y podrás seguir trabajando.": ["If a demo or a shared package is damaged, you see a message and can keep working.", "Если демо или общий пакет повреждены, вы увидите сообщение и сможете продолжить работу.", "Se uma demo ou um pacote compartilhado estiver danificado, você verá um aviso e poderá continuar trabalhando."],
   "Vuelve el listado de jugadores": ["The player list is back", "Список игроков вернулся", "A lista de jogadores voltou"],
   "Elige quién sale en el vídeo con un clic en su fila, con sus estadísticas a la vista.": ["Pick who appears in the video by clicking their row, with their stats in view.", "Выберите, кто будет в видео, одним кликом по строке игрока: статистика сразу на виду.", "Escolha quem aparece no vídeo com um clique na linha, com as estatísticas à vista."],
   "Al cancelar o fallar una grabación, tus ajustes del juego vuelven a como estaban.": ["When a recording is cancelled or fails, your game settings go back to how they were.", "Если запись отменена или не удалась, настройки игры возвращаются к прежним.", "Quando uma gravação é cancelada ou falha, suas configurações do jogo voltam a como estavam."],
