@@ -144,10 +144,5 @@ func CheckProAnalysis(h ProAnalysisHeader, blob []byte) error {
 	if _, err := tacticalplan.DecodeHeader(blob); err != nil {
 		return err
 	}
-	for _, o := range desc.RoundOffsets {
-		if o.ByteOffset < tacticalplan.PositionsHeaderSize || o.ByteLength < 0 || o.ByteOffset+o.ByteLength > desc.ByteLength {
-			return fmt.Errorf("round %d points outside the position data", o.Round)
-		}
-	}
-	return nil
+	return desc.CheckOffsets()
 }
