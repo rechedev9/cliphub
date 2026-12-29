@@ -295,7 +295,7 @@ func Scout(matches []ScoutMatch, f ScoutFilter) ScoutReport {
 	openings := newOpeningAcc()
 
 	for _, m := range selected {
-		doc := m.Document
+		doc, idx := m.Document, newCalloutIndex(m.Document.Geometry)
 		summary := matchSummary(m)
 		for _, r := range f.rounds(m) {
 			side := doc.TeamSide(m.TeamKey, r)
@@ -314,10 +314,10 @@ func Scout(matches []ScoutMatch, f ScoutFilter) ScoutReport {
 			if !r.Class.HasTag(TagPistol) && r.Economy.Buy(side) == BuyFull {
 				switch side {
 				case SideT:
-					defaults.add(m, r, side, won, team)
+					defaults.add(m, idx, r, side, won, team)
 				case SideCT:
-					setups.add(m, r, side, won, team)
-					setups.addSetup(m, r, team)
+					setups.add(m, idx, r, side, won, team)
+					setups.addSetup(m, idx, r, team)
 				}
 			}
 			if side == SideT && (r.Class.TSide == TExecute || r.Class.TSide == TSplit) &&
@@ -327,10 +327,10 @@ func Scout(matches []ScoutMatch, f ScoutFilter) ScoutReport {
 					acc = newExecuteAcc()
 					executes[r.Class.Site] = acc
 				}
-				acc.add(m, r, won, team)
+				acc.add(m, idx, r, won, team)
 			}
-			awp.add(m, r, side, team)
-			openings.add(m, r, side, team)
+			awp.add(m, idx, r, side, team)
+			openings.add(m, idx, r, side, team)
 		}
 		economy.addMatch(m, f)
 		maps.addMatch(doc.Demo.Map, summary.Score > summary.OpponentScore)
@@ -577,7 +577,7 @@ func newUtilityTable() *utilityTable {
 
 // addRound records the team's grenades of one round that landed inside
 // [fromTick, toTick].
-func (u *utilityTable) addRound(m ScoutMatch, r Round, team map[uint8]bool, fromTick, toTick int) map[EventKind]int {
+func (u *utilityTable) addRound(m ScoutMatch, idx calloutIndex, r Round, team map[uint8]bool, fromTick, toTick int) map[EventKind]int {
 	seen := map[utilityKey]bool{}
 	kinds := map[EventKind]int{}
 	for _, ev := range r.Events {
@@ -588,7 +588,7 @@ func (u *utilityTable) addRound(m ScoutMatch, r Round, team map[uint8]bool, from
 			continue
 		}
 		kinds[ev.Kind]++
-		key := utilityKey{kind: ev.Kind, callout: NearestCallout(m.Document.Geometry, ev.Pos)}
+		key := utilityKey{kind: ev.Kind, callout: idx.nearest(ev.Pos)}
 		acc, ok := u.rows[key]
 		if !ok {
 			acc = &utilityAcc{throwers: newPlayerCounts()}
@@ -661,13 +661,13 @@ func newSectionAcc() *sectionAcc {
 	}
 }
 
-func (s *sectionAcc) add(m ScoutMatch, r Round, side Side, won bool, team map[uint8]bool) {
+func (s *sectionAcc) add(m ScoutMatch, idx calloutIndex, r Round, side Side, won bool, team map[uint8]bool) {
 	doc := m.Document
 	start := evidence(m, r, 0)
 	s.all.add(won, start)
 	s.patterns.add(side, sidePattern(r, side), r.Class.Site, won, start)
 	if doc.Demo.Tickrate > 0 {
-		s.utility.addRound(m, r, team, r.TickFreezeEnd, r.TickFreezeEnd+int(ScoutEarlyUtilitySeconds*doc.Demo.Tickrate))
+		s.utility.addRound(m, idx, r, team, r.TickFreezeEnd, r.TickFreezeEnd+int(ScoutEarlyUtilitySeconds*doc.Demo.Tickrate))
 	}
 	if secs, ok := secondsSince(r, r.Class.FirstContactTick, doc.Demo.Tickrate); ok && r.Class.FirstContactTick > 0 {
 		s.firstContact = append(s.firstContact, secs)
@@ -675,7 +675,7 @@ func (s *sectionAcc) add(m ScoutMatch, r Round, side Side, won bool, team map[ui
 	ev, ok := openingEvent(r)
 	place := ""
 	if ok {
-		place = duelPlace(doc, ev, ev.ActorSlot != nil && team[*ev.ActorSlot])
+		place = duelPlace(idx, ev, ev.ActorSlot != nil && team[*ev.ActorSlot])
 	}
 	if place != "" {
 		acc, found := s.places[place]
@@ -691,7 +691,7 @@ func (s *sectionAcc) add(m ScoutMatch, r Round, side Side, won bool, team map[ui
 	}
 }
 
-func (s *sectionAcc) addSetup(m ScoutMatch, r Round, team map[uint8]bool) {
+func (s *sectionAcc) addSetup(m ScoutMatch, idx calloutIndex, r Round, team map[uint8]bool) {
 	frame, ok := m.Setup[r.Number]
 	if !ok {
 		return
@@ -701,7 +701,7 @@ func (s *sectionAcc) addSetup(m ScoutMatch, r Round, team map[uint8]bool) {
 		if !team[sample.Slot] || !sample.Flags.Has(FlagAlive) {
 			continue
 		}
-		callout := NearestCallout(m.Document.Geometry, [3]float64{sample.X, sample.Y, sample.Z})
+		callout := idx.nearest([3]float64{sample.X, sample.Y, sample.Z})
 		if callout == "" {
 			continue
 		}
@@ -788,14 +788,14 @@ func (s *sectionAcc) setups() ScoutSetups {
 
 // duelPlace is where the scouted team's player stood in a duel: the killer's
 // place when the team won it, the victim's callout when the team lost it.
-func duelPlace(doc Document, ev Event, teamKilled bool) string {
+func duelPlace(idx calloutIndex, ev Event, teamKilled bool) string {
 	if teamKilled {
 		if ev.Place != "" {
 			return ev.Place
 		}
-		return NearestCallout(doc.Geometry, ev.Pos)
+		return idx.nearest(ev.Pos)
 	}
-	if callout := NearestCallout(doc.Geometry, ev.TargetPos); callout != "" {
+	if callout := idx.nearest(ev.TargetPos); callout != "" {
 		return callout
 	}
 	return ev.Place
@@ -931,7 +931,7 @@ func newAWPAcc() *awpAcc {
 	return &awpAcc{rows: map[awpRowKey]*awpRowAcc{}, sides: map[Side]*awpSideAcc{}}
 }
 
-func (a *awpAcc) add(m ScoutMatch, r Round, side Side, team map[uint8]bool) {
+func (a *awpAcc) add(m ScoutMatch, idx calloutIndex, r Round, side Side, team map[uint8]bool) {
 	s, ok := a.sides[side]
 	if !ok {
 		s = &awpSideAcc{}
@@ -949,7 +949,7 @@ func (a *awpAcc) add(m ScoutMatch, r Round, side Side, team map[uint8]bool) {
 		killed = true
 		place := ev.Place
 		if place == "" {
-			place = NearestCallout(m.Document.Geometry, ev.Pos)
+			place = idx.nearest(ev.Pos)
 		}
 		key := awpRowKey{side: side, place: place}
 		acc, found := a.rows[key]
@@ -1022,7 +1022,7 @@ func newOpeningAcc() *openingAcc {
 	return &openingAcc{players: map[openingKey]*openingPlayerAcc{}}
 }
 
-func (o *openingAcc) add(m ScoutMatch, r Round, side Side, team map[uint8]bool) {
+func (o *openingAcc) add(m ScoutMatch, idx calloutIndex, r Round, side Side, team map[uint8]bool) {
 	doc := m.Document
 	ev, hasEvent := openingEvent(r)
 	for _, pr := range r.Players {
@@ -1050,7 +1050,7 @@ func (o *openingAcc) add(m ScoutMatch, r Round, side Side, team map[uint8]bool) 
 			}
 		}
 		if hasEvent {
-			if place := duelPlace(doc, ev, pr.OpeningKill); place != "" {
+			if place := duelPlace(idx, ev, pr.OpeningKill); place != "" {
 				acc.places[place]++
 			}
 		}

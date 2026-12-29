@@ -32,7 +32,7 @@ func newExecuteAcc() *executeAcc {
 	return &executeAcc{patterns: newPatternGroups(), utility: newUtilityTable(), kindTotals: map[EventKind]int{}}
 }
 
-func (e *executeAcc) add(m ScoutMatch, r Round, won bool, team map[uint8]bool) {
+func (e *executeAcc) add(m ScoutMatch, idx calloutIndex, r Round, won bool, team map[uint8]bool) {
 	doc := m.Document
 	anchor := r.Class.FirstContactTick
 	if r.Bomb != nil && r.Bomb.PlantTick > 0 {
@@ -54,7 +54,7 @@ func (e *executeAcc) add(m ScoutMatch, r Round, won bool, team map[uint8]bool) {
 	}
 	if doc.Demo.Tickrate > 0 {
 		from := max(anchor-int(ScoutExecuteWindowSeconds*doc.Demo.Tickrate), r.TickFreezeEnd)
-		for kind, n := range e.utility.addRound(m, r, team, from, anchor) {
+		for kind, n := range e.utility.addRound(m, idx, r, team, from, anchor) {
 			e.kindTotals[kind] += n
 		}
 	}

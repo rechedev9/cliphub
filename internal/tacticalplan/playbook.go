@@ -173,20 +173,21 @@ type playbookRead struct {
 	zones    []ZoneHold
 	tempo    float64
 	hasTempo bool
+	idx      calloutIndex
 }
 
 // readPlaybookRound reads a round's team track, holds and tempo.
-func readPlaybookRound(doc Document, r Round, side Side, frames []Frame) (playbookRead, bool) {
+func readPlaybookRound(doc Document, idx calloutIndex, r Round, side Side, frames []Frame) (playbookRead, bool) {
 	team := teamSlots(r, side)
-	track := teamTrack(doc, r, team, frames)
-	return readPlaybookTrack(doc, r, side, track), len(track) > 0
+	track := teamTrack(doc, idx, r, team, frames)
+	return readPlaybookTrack(doc, idx, r, side, track), len(track) > 0
 }
 
 // readPlaybookTrack reads holds and tempo from a team track already named.
-func readPlaybookTrack(doc Document, r Round, side Side, track []teamFrame) playbookRead {
+func readPlaybookTrack(doc Document, idx calloutIndex, r Round, side Side, track []teamFrame) playbookRead {
 	team := teamSlots(r, side)
-	read := playbookRead{doc: doc, round: r, side: side, team: team, track: track, presence: sitePresence(track), zones: controlledZones(track)}
-	if tick := roundTempo(doc, r, side, team, read.presence); tick > 0 {
+	read := playbookRead{doc: doc, round: r, side: side, team: team, track: track, presence: sitePresence(track), zones: controlledZones(track), idx: idx}
+	if tick := roundTempo(idx, r, side, team, read.presence); tick > 0 {
 		read.tempo, read.hasTempo = secondsSince(r, tick, doc.Demo.Tickrate)
 	}
 	return read
@@ -252,7 +253,7 @@ func (p playbookRead) fakeSite() Site {
 		return ""
 	}
 	n := 0
-	for _, g := range playGrenades(p.doc, r, p.side) {
+	for _, g := range playGrenades(p.doc, p.idx, r, p.side) {
 		if g.Seconds < commitSecs && SiteFromPlace(g.Callout) == other {
 			n++
 		}
@@ -292,10 +293,11 @@ func BuildPlaybook(matches []FramedMatch, o PlaybookOptions) Playbook {
 	pb.Matches = len(selected)
 	for _, m := range selected {
 		src := openFrames(m)
+		idx := newCalloutIndex(m.Document.Geometry)
 		for _, r := range f.rounds(m.ScoutMatch) {
 			side := m.Document.TeamSide(m.TeamKey, r)
 			frames := src.round(r.Number)
-			read, framed := readPlaybookRound(m.Document, r, side, frames)
+			read, framed := readPlaybookRound(m.Document, idx, r, side, frames)
 			category, fake := read.category()
 			won := r.Winner == side
 			ref := evidence(m.ScoutMatch, r, 0)

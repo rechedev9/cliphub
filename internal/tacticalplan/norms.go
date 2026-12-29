@@ -85,8 +85,10 @@ func (b *NormsBuilder) Add(m FramedMatch) {
 	}
 	acc.matches[m.MatchID.String()] = true
 	var src frameSource
+	var idx calloutIndex
 	if b.playbook {
 		src = openFrames(m)
+		idx = newCalloutIndex(doc.Geometry)
 	}
 	for _, r := range doc.Rounds {
 		var frames []Frame
@@ -101,7 +103,7 @@ func (b *NormsBuilder) Add(m FramedMatch) {
 			if side == "" {
 				continue
 			}
-			b.addRound(m.Document, r, side, frames)
+			b.addRound(m.Document, idx, r, side, frames)
 			if r.Winner != "" {
 				sm := m.ScoutMatch
 				sm.TeamKey = team.Key
@@ -111,7 +113,7 @@ func (b *NormsBuilder) Add(m FramedMatch) {
 	}
 }
 
-func (b *NormsBuilder) addRound(doc Document, r Round, side Side, frames []Frame) {
+func (b *NormsBuilder) addRound(doc Document, idx calloutIndex, r Round, side Side, frames []Frame) {
 	won := r.Winner == side
 	mk := matchupKey{side: side, buy: r.Economy.Buy(side), opponentBuy: r.Economy.Buy(side.Opponent())}
 	c, ok := b.matchups[mk]
@@ -123,7 +125,7 @@ func (b *NormsBuilder) addRound(doc Document, r Round, side Side, frames []Frame
 	if !b.playbook {
 		return
 	}
-	read, _ := readPlaybookRound(doc, r, side, frames)
+	read, _ := readPlaybookRound(doc, idx, r, side, frames)
 	category, _ := read.category()
 	s := b.sides[side]
 	s.all.add(won)

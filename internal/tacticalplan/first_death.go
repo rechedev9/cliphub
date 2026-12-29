@@ -162,6 +162,7 @@ func BuildFirstDeathPositions(matches []FramedMatch, opts FirstDeathOptions) Fir
 	for _, m := range selected {
 		out.MatchList = append(out.MatchList, FirstDeathMatch{MatchID: m.MatchID, Opponent: m.Opponent, PlayedAt: m.PlayedAt})
 		src := openFrames(m)
+		idx := newCalloutIndex(m.Document.Geometry)
 		for _, r := range f.rounds(m.ScoutMatch) {
 			if m.Document.TeamSide(m.TeamKey, r) != f.Side {
 				continue
@@ -172,7 +173,7 @@ func BuildFirstDeathPositions(matches []FramedMatch, opts FirstDeathOptions) Fir
 				continue
 			}
 			out.Framed++
-			run.addRound(framedRound{m: m, r: r, frames: frames})
+			run.addRound(framedRound{m: m, r: r, frames: frames, idx: idx})
 		}
 	}
 	out.Players = run.rows(out.Map)
@@ -200,7 +201,7 @@ func (run *firstDeathRun) addRound(in framedRound) {
 	}
 	prev := map[uint8]lastSample{}
 	seen := map[string]bool{}
-	for _, fr := range teamTrack(doc, r, team, run.windowFrames(in, cut)) {
+	for _, fr := range teamTrack(doc, in.idx, r, team, run.windowFrames(in, cut)) {
 		if cut > 0 && fr.tick >= cut {
 			break
 		}

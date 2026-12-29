@@ -62,14 +62,14 @@ func TestSitePresenceAndContact(t *testing.T) {
 		t.Fatalf("presence = %v, want A at 10 s and B at 20 s", presence)
 	}
 	r := Round{TickFreezeEnd: 1, Bomb: &Bomb{PlantTick: 600, Site: SiteB}}
-	if tick, site := siteContact(Document{}, r, map[uint8]bool{2: true}, presence); tick != 600 || site != SiteB {
+	if tick, site := siteContact(newCalloutIndex(Document{}.Geometry), r, map[uint8]bool{2: true}, presence); tick != 600 || site != SiteB {
 		t.Fatalf("contact = %d at %s, want the earlier plant", tick, site)
 	}
 	slot := uint8(2)
 	r.Bomb = nil
 	r.Events = []Event{{Tick: 300, Kind: EventKill, TargetSlot: &slot, Place: "Palace", TargetPos: [3]float64{}}}
 	doc := Document{Geometry: MapGeometry{Callouts: []Callout{{Name: "BombsiteA", Level: "default"}}}}
-	if tick, site := siteContact(doc, r, map[uint8]bool{2: true}, presence); tick != 300 || site != SiteA {
+	if tick, site := siteContact(newCalloutIndex(doc.Geometry), r, map[uint8]bool{2: true}, presence); tick != 300 || site != SiteA {
 		t.Fatalf("contact = %d at %s, want the team's death on A", tick, site)
 	}
 }

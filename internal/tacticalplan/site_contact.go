@@ -51,7 +51,7 @@ func sitePresence(track []teamFrame) map[Site]int {
 
 // siteContact is when and where attackers first reached a bombsite: the earliest
 // of presence, plant and a duel one of them fought there; else 0 and SiteNone.
-func siteContact(doc Document, r Round, team map[uint8]bool, presence map[Site]int) (int, Site) {
+func siteContact(idx calloutIndex, r Round, team map[uint8]bool, presence map[Site]int) (int, Site) {
 	tick, site := 0, SiteNone
 	consider := func(t int, s Site) {
 		if t > 0 && isBombsite(s) && (tick == 0 || t < tick) {
@@ -69,10 +69,10 @@ func siteContact(doc Document, r Round, team map[uint8]bool, presence map[Site]i
 			continue
 		}
 		if ev.ActorSlot != nil && team[*ev.ActorSlot] {
-			consider(ev.Tick, SiteFromPlace(duelPlace(doc, ev, true)))
+			consider(ev.Tick, SiteFromPlace(duelPlace(idx, ev, true)))
 		}
 		if ev.TargetSlot != nil && team[*ev.TargetSlot] {
-			consider(ev.Tick, SiteFromPlace(duelPlace(doc, ev, false)))
+			consider(ev.Tick, SiteFromPlace(duelPlace(idx, ev, false)))
 		}
 	}
 	return tick, site
@@ -80,10 +80,10 @@ func siteContact(doc Document, r Round, team map[uint8]bool, presence map[Site]i
 
 // roundTempo is the tick a round's pace is read at: the site contact for the
 // attackers, the round's first kill for the defenders. 0 means never.
-func roundTempo(doc Document, r Round, side Side, team map[uint8]bool, presence map[Site]int) int {
+func roundTempo(idx calloutIndex, r Round, side Side, team map[uint8]bool, presence map[Site]int) int {
 	if side == SideCT {
 		return r.Class.FirstContactTick
 	}
-	tick, _ := siteContact(doc, r, team, presence)
+	tick, _ := siteContact(idx, r, team, presence)
 	return tick
 }

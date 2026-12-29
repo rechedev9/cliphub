@@ -155,10 +155,10 @@ func TestGrenadePlaceNamesOnlyANearCallout(t *testing.T) {
 	var g MapGeometry
 	level := g.Calibration.Level(0)
 	g.Callouts = []Callout{{Name: "Ramp", Level: level, Center: [2]float64{0, 0}}, {Name: "Hut", Level: level, Center: [2]float64{2000, 0}}}
-	if got := grenadePlace(g, [3]float64{500, 0, 0}); got != "Ramp" {
+	if got := grenadePlace(newCalloutIndex(g), [3]float64{500, 0, 0}); got != "Ramp" {
 		t.Errorf("near Ramp = %q", got)
 	}
-	if got := grenadePlace(g, [3]float64{1000, 0, 0}); got != "" {
+	if got := grenadePlace(newCalloutIndex(g), [3]float64{1000, 0, 0}); got != "" {
 		t.Errorf("past the reach of both = %q, want no name", got)
 	}
 }

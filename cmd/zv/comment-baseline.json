@@ -1141,7 +1141,7 @@
   "internal/tacticalplan/first_death_test.go": 3,
   "internal/tacticalplan/first_movement.go": 12,
   "internal/tacticalplan/framed_match.go": 13,
-  "internal/tacticalplan/geometry.go": 48,
+  "internal/tacticalplan/geometry.go": 46,
   "internal/tacticalplan/geometry_test.go": 16,
   "internal/tacticalplan/grenade_after.go": 22,
   "internal/tacticalplan/grenade_spots.go": 19,

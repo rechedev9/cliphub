@@ -102,7 +102,7 @@ func (p playbookRead) roundTactics(row PlaybookRound, frames []Frame) []string {
 	}
 	if ev, ok := openingEvent(p.round); ok {
 		won := ev.ActorSlot != nil && p.team[*ev.ActorSlot]
-		if place := duelPlace(p.doc, ev, won); place != "" {
+		if place := duelPlace(p.idx, ev, won); place != "" {
 			out = append(out, tacticKey(TacticOpening, place))
 		}
 		result := "lost"
@@ -135,7 +135,7 @@ func (p playbookRead) awpSpots(frames []Frame) []string {
 			if !p.team[s.Slot] || !s.Flags.Has(FlagAlive) || !carries(s.Gear, awp) {
 				continue
 			}
-			if callout := NearestCallout(p.doc.Geometry, [3]float64{s.X, s.Y, s.Z}); callout != "" {
+			if callout := p.idx.nearest([3]float64{s.X, s.Y, s.Z}); callout != "" {
 				out = append(out, callout)
 			}
 		}
@@ -167,7 +167,7 @@ func (p playbookRead) keyUtility() []string {
 		if ev.Tick < r.TickFreezeEnd || (cutoff > 0 && ev.Tick > cutoff) {
 			continue
 		}
-		if callout := NearestCallout(p.doc.Geometry, ev.Pos); callout != "" {
+		if callout := p.idx.nearest(ev.Pos); callout != "" {
 			out = append(out, tacticKey(TacticUtility, string(ev.Kind)+"@"+callout))
 		}
 	}

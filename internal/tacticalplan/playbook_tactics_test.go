@@ -87,7 +87,7 @@ func TestPlaybookAWPSpotReadsTheCarrierAtTheStart(t *testing.T) {
 	awp := &Gear{ActiveWeapon: EquipmentByName("knife"), Inventory: []InventoryItem{{Item: EquipmentByName("awp"), Count: 1}}}
 	rifle := &Gear{ActiveWeapon: EquipmentByName("ak47")}
 	doc := Document{Demo: Demo{Tickrate: pbRate}, Geometry: pbGeometry()}
-	read := playbookRead{doc: doc, round: Round{Number: 1, TickFreezeEnd: pbFreezeEnd(1)}, team: map[uint8]bool{2: true, 3: true}}
+	read := playbookRead{doc: doc, idx: newCalloutIndex(doc.Geometry), round: Round{Number: 1, TickFreezeEnd: pbFreezeEnd(1)}, team: map[uint8]bool{2: true, 3: true}}
 	frames := []Frame{
 		{Tick: pbTick(1, 5), Samples: []Sample{{Slot: 2, X: pbTSpawn.x, Y: pbTSpawn.y, Flags: FlagAlive, Gear: awp}}},
 		{Tick: pbTick(1, AWPStartSeconds), Samples: []Sample{

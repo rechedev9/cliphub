@@ -335,8 +335,12 @@ func Metrics(matches []MetricsMatch, opts MetricsOptions) MetricsReport {
 			seenMap[name] = true
 			maps = append(maps, name)
 		}
+		var idx calloutIndex
+		if len(m.Setup) > 0 {
+			idx = newCalloutIndex(m.Document.Geometry)
+		}
 		for _, r := range m.Document.Rounds {
-			if run.round(m, r, &report) {
+			if run.round(m, r, &report, idx) {
 				report.Rounds++
 			}
 		}
@@ -447,7 +451,7 @@ type killAt struct {
 }
 
 // round runs one round and reports whether any tracked player played it.
-func (run *metricsRun) round(m MetricsMatch, r Round, report *MetricsReport) bool {
+func (run *metricsRun) round(m MetricsMatch, r Round, report *MetricsReport, idx calloutIndex) bool {
 	doc := m.Document
 	s := &roundState{
 		m: m, r: r, side: map[uint8]Side{}, equip: map[uint8]int{}, alive: map[uint8]bool{},
@@ -597,7 +601,7 @@ func (run *metricsRun) round(m MetricsMatch, r Round, report *MetricsReport) boo
 		a := tracked[slot]
 		for _, pr := range r.Players {
 			if pr.Slot == slot {
-				position(a, m, r, pr, roundWPA[slot])
+				position(a, m, r, pr, roundWPA[slot], idx)
 				addBuyRound(a, start[slot], r, pr.Side, roundWPA[slot])
 				addBoxRound(&a.m.Box, pr, doc.UtilityEffects)
 			}
@@ -772,7 +776,7 @@ func grenadeDamage(g *GrenadeDamage, ev *Event, e Evidence, order int) damageAt 
 	return d
 }
 
-func position(a *playerAcc, m MetricsMatch, r Round, pr PlayerRound, wpa float64) {
+func position(a *playerAcc, m MetricsMatch, r Round, pr PlayerRound, wpa float64, idx calloutIndex) {
 	frame, ok := m.Setup[r.Number]
 	if !ok {
 		return
@@ -781,7 +785,7 @@ func position(a *playerAcc, m MetricsMatch, r Round, pr PlayerRound, wpa float64
 		if sample.Slot != pr.Slot || !sample.Flags.Has(FlagAlive) {
 			continue
 		}
-		callout := NearestCallout(m.Document.Geometry, [3]float64{sample.X, sample.Y, sample.Z})
+		callout := idx.nearest([3]float64{sample.X, sample.Y, sample.Z})
 		if callout == "" {
 			return
 		}

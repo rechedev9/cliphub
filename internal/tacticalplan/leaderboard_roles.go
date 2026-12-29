@@ -296,6 +296,7 @@ func dist3(a, b [3]float64) float64 {
 // of the round and the player's slot and side in it.
 type roundReadInput struct {
 	doc    Document
+	idx    calloutIndex
 	zones  map[string]siteZone
 	frames []Frame
 	round  Round
@@ -316,7 +317,7 @@ func readRoleRound(in roundReadInput) (roundRead, bool) {
 				continue
 			}
 			zoneTally.add(zoneOf(zones, doc, s), i)
-			if place := NearestCallout(doc.Geometry, [3]float64{s.X, s.Y, s.Z}); place != "" {
+			if place := in.idx.nearest([3]float64{s.X, s.Y, s.Z}); place != "" {
 				places.add(place, i)
 			}
 		}

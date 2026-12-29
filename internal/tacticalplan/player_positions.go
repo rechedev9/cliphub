@@ -234,6 +234,7 @@ func newMapPositionsAcc() *mapPositionsAcc {
 // sideRound is one round of the player to count on a side.
 type sideRound struct {
 	match PositionMatch
+	idx   calloutIndex
 	round Round
 	slot  uint8
 	side  Side
@@ -243,7 +244,7 @@ type sideRound struct {
 func (s *sidePositionsAcc) addRound(in sideRound) {
 	m, r, slot, zones := in.match, in.round, in.slot, in.zones
 	if frames := m.Opening[r.Number]; len(frames) > 0 {
-		if rr, ok := readRoleRound(roundReadInput{doc: m.Document, zones: zones, frames: frames, round: r, slot: slot, side: in.side}); ok {
+		if rr, ok := readRoleRound(roundReadInput{doc: m.Document, idx: in.idx, zones: zones, frames: frames, round: r, slot: slot, side: in.side}); ok {
 			s.roles.add(rr.counts)
 		}
 	}
@@ -271,7 +272,7 @@ func (s *sidePositionsAcc) addRound(in sideRound) {
 			}
 			seen = true
 			zoneTally.add(zoneOf(zones, m.Document, sample), i)
-			if place := NearestCallout(m.Document.Geometry, [3]float64{sample.X, sample.Y, sample.Z}); place != "" {
+			if place := in.idx.nearest([3]float64{sample.X, sample.Y, sample.Z}); place != "" {
 				places.add(place, i)
 			}
 		}
@@ -359,10 +360,14 @@ func PlayerPositions(steamID string, matches []PositionMatch) PlayerPositionsRep
 		}
 		acc.matches[m.MatchID] = true
 		zones := siteZones(m.Document)
+		var idx calloutIndex
+		if len(m.Opening) > 0 {
+			idx = newCalloutIndex(m.Document.Geometry)
+		}
 		for _, r := range m.Document.Rounds {
 			for _, pr := range r.Players {
 				if pr.Slot == slot && acc.sides[pr.Side] != nil {
-					acc.sides[pr.Side].addRound(sideRound{match: m, round: r, slot: slot, side: pr.Side, zones: zones})
+					acc.sides[pr.Side].addRound(sideRound{match: m, idx: idx, round: r, slot: slot, side: pr.Side, zones: zones})
 				}
 			}
 		}

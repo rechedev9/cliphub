@@ -50,7 +50,7 @@ type teamFrame struct {
 
 // teamTrack turns a round's frames into team frames, from freeze end to the
 // round end. Each sample is named once here, since naming is the costly part.
-func teamTrack(doc Document, r Round, team map[uint8]bool, frames []Frame) []teamFrame {
+func teamTrack(doc Document, idx calloutIndex, r Round, team map[uint8]bool, frames []Frame) []teamFrame {
 	end := roundEndTick(r)
 	out := make([]teamFrame, 0, len(frames))
 	for _, f := range frames {
@@ -67,7 +67,7 @@ func teamTrack(doc Document, r Round, team map[uint8]bool, frames []Frame) []tea
 				continue
 			}
 			at := [3]float64{s.X, s.Y, s.Z}
-			if callout := NearestCallout(doc.Geometry, at); callout != "" {
+			if callout := idx.nearest(at); callout != "" {
 				tf.callouts[s.Slot] = callout
 				tf.pos[s.Slot] = at
 			}
