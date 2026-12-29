@@ -20,6 +20,14 @@ export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
         title: 'Los archivos dañados ya no cierran el programa',
         detail: 'Si una demo o un paquete compartido está dañado, verás un aviso y podrás seguir trabajando.',
       },
+      {
+        title: 'Más vídeos de demo completa llegan al final',
+        detail: 'Algunos fallaban al terminar porque el sonido no quedaba en el volumen correcto. Ahora Studio lo ajusta mejor.',
+      },
+      {
+        title: 'Studio abre aunque la red vaya lenta',
+        detail: 'Si tarda en encontrar una versión nueva de la herramienta de grabación, Studio abre igualmente y la instala para la próxima vez.',
+      },
     ],
   },
   {
