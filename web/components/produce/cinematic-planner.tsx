@@ -2,14 +2,15 @@
 
 import { useId, useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { ChevronRight } from 'lucide-react';
 import { SongPickerDialog } from '@/components/clips/song-picker-dialog';
-import { CinematicRun } from '@/components/produce/cinematic-run';
-import { Button } from '@/components/ds/button';
+import { CinematicActions, CinematicMedia, useCinematicRun } from '@/components/produce/cinematic-run';
+import { Button, DS_FOCUS_RING } from '@/components/ds/button';
+import { CreationLayout } from '@/components/ds/creation-layout';
 import { SegmentedControl } from '@/components/ds/segmented-control';
 import { Select } from '@/components/ds/select';
 import { Surface } from '@/components/ds/surface';
 import { Switch } from '@/components/ds/switch';
-import { WorkspaceSplitLayout } from '@/components/ds/workspace-split-layout';
 import { humanErrorText } from '@/lib/human-error';
 import {
   accentsIn,
@@ -73,11 +74,17 @@ export function CinematicPlanner({ jobId, stepper, topBanner }: CinematicPlanner
     retry: false,
   });
   const proposal = query.data;
+  const round = look.round ?? proposal?.plan.round ?? null;
+  const control = useCinematicRun({ jobId, options, round, plan: proposal?.plan });
   const chooseSong = (next: CinematicSong | null): void => {
     setSong(next);
     rememberSong(next);
     setSongOpen(false);
   };
+
+  let planState: 'loading' | 'error' | 'ready' = 'loading';
+  if (query.isError) planState = 'error';
+  else if (proposal !== undefined) planState = 'ready';
 
   let scheme: ReactNode;
   if (query.isError) {
@@ -99,63 +106,68 @@ export function CinematicPlanner({ jobId, stepper, topBanner }: CinematicPlanner
 
   return (
     <>
-      <WorkspaceSplitLayout
+      <CreationLayout
         stepper={stepper}
+        banner={topBanner}
+        stageShape="landscape"
         stage={
-          <div className="flex flex-col gap-4">
-            {topBanner}
+          <div className="flex min-w-0 flex-col gap-4">
+            <CinematicMedia jobId={jobId} active={control.active} video={control.video} preview={control.preview} />
             {scheme}
-            <CinematicRun jobId={jobId} options={options} round={look.round ?? proposal?.plan.round ?? null} plan={proposal?.plan} />
           </div>
         }
-        inspector={
-          <div className="flex flex-col gap-5">
-            <div className="flex flex-col gap-1">
-              <h1 className="text-[18px] font-semibold text-(--sp-ink-1)">Prepara tu Cinemática</h1>
-              <p className="text-xs leading-relaxed text-(--sp-ink-2)">
-                Una ronda con el POV del jugador y cámaras externas, montada al ritmo de la música.
-              </p>
-            </div>
-            <label className="flex flex-col gap-1.5 text-[13px] text-(--sp-ink-2)">
-              Ronda
-              <Select
-                value={look.round ?? proposal?.plan.round ?? ''}
-                disabled={proposal === undefined}
-                onChange={(event) => setLook({ ...look, round: Number(event.target.value) })}
-              >
-                {proposal?.rounds.map(({ round, bajas }) => (
+        actions={<CinematicActions planState={planState} round={round} control={control} />}
+      >
+        <Surface level="z2" radius="card" className="flex flex-col gap-5 p-4">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-[18px] font-semibold text-(--sp-ink-1)">Prepara tu Cinemática</h1>
+            <p className="text-xs leading-relaxed text-(--sp-ink-2)">
+              Una ronda con el POV del jugador y cámaras externas, montada al ritmo de la música.
+            </p>
+          </div>
+          <label className="flex flex-col gap-1.5 text-[13px] text-(--sp-ink-2)">
+            Ronda
+            <Select
+              value={proposal === undefined ? '' : (look.round ?? proposal.plan.round)}
+              disabled={proposal === undefined}
+              onChange={(event) => setLook({ ...look, round: Number(event.target.value) })}
+            >
+              {proposal === undefined ? (
+                <option value="">{query.isError ? 'Sin rondas' : 'Cargando rondas'}</option>
+              ) : (
+                proposal.rounds.map(({ round, bajas }) => (
                   <option key={round} value={round}>{`Ronda ${round} · ${bajas} ${bajas === 1 ? 'baja' : 'bajas'}`}</option>
-                ))}
-              </Select>
-            </label>
-            <div className="flex flex-col gap-1.5">
-              <span className="text-[13px] text-(--sp-ink-2)">Música</span>
-              <p className="truncate text-sm text-(--sp-ink-1)" title={song?.title}>{song?.title ?? 'Sin música'}</p>
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="secondary" onClick={() => setSongOpen(true)}>Elegir música</Button>
-                {song ? <Button type="button" variant="ghost" onClick={() => chooseSong(null)}>Quitar</Button> : null}
-              </div>
-            </div>
-            <div className="flex flex-col items-start gap-1.5">
-              <span className="text-[13px] text-(--sp-ink-2)">Intensidad de los efectos</span>
-              <SegmentedControl
-                aria-label="Intensidad de los efectos"
-                value={look.intensity}
-                onValueChange={(intensity) => setLook({ ...look, intensity })}
-                options={CINEMATIC_INTENSITIES.map((value) => ({ value, label: INTENSITY_LABEL[value] }))}
-              />
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <span id={`${ids}-cards`} className="text-[13px] text-(--sp-ink-1)">Rótulos de inicio y cierre</span>
-              <Switch checked={look.cards} onCheckedChange={(cards) => setLook({ ...look, cards })} aria-labelledby={`${ids}-cards`} />
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <span id={`${ids}-counter`} className="text-[13px] text-(--sp-ink-1)">Contador de bajas</span>
-              <Switch checked={look.counter} onCheckedChange={(counter) => setLook({ ...look, counter })} aria-labelledby={`${ids}-counter`} />
+                ))
+              )}
+            </Select>
+          </label>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[13px] text-(--sp-ink-2)">Música</span>
+            <p className="truncate text-sm text-(--sp-ink-1)" title={song?.title}>{song?.title ?? 'Sin música'}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="secondary" onClick={() => setSongOpen(true)}>Elegir música</Button>
+              {song ? <Button type="button" variant="ghost" onClick={() => chooseSong(null)}>Quitar</Button> : null}
             </div>
           </div>
-        }
-      />
+          <div className="flex flex-col items-start gap-1.5">
+            <span className="text-[13px] text-(--sp-ink-2)">Intensidad de los efectos</span>
+            <SegmentedControl
+              aria-label="Intensidad de los efectos"
+              value={look.intensity}
+              onValueChange={(intensity) => setLook({ ...look, intensity })}
+              options={CINEMATIC_INTENSITIES.map((value) => ({ value, label: INTENSITY_LABEL[value] }))}
+            />
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <span id={`${ids}-cards`} className="text-[13px] text-(--sp-ink-1)">Rótulos de inicio y cierre</span>
+            <Switch checked={look.cards} onCheckedChange={(cards) => setLook({ ...look, cards })} aria-labelledby={`${ids}-cards`} />
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <span id={`${ids}-counter`} className="text-[13px] text-(--sp-ink-1)">Contador de bajas</span>
+            <Switch checked={look.counter} onCheckedChange={(counter) => setLook({ ...look, counter })} aria-labelledby={`${ids}-counter`} />
+          </div>
+        </Surface>
+      </CreationLayout>
       <SongPickerDialog
         open={songOpen}
         onOpenChange={setSongOpen}
@@ -171,6 +183,7 @@ function PlanScheme({ plan, updating }: { plan: CinematicPlan; updating: boolean
   const percent = (frames: number): string => `${(frames / plan.totalFrames) * 100}%`;
   const place = (from: number, to: number) => ({ left: percent(from), width: percent(to - from) });
   const notices = cinematicNotices(plan);
+  const shots = plan.planos.length === 1 ? 'Ver el plano' : `Ver los ${plan.planos.length} planos`;
   return (
     <Surface aria-busy={updating} className={cn('flex flex-col gap-5 p-4 transition-opacity duration-150', updating && 'opacity-60')}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -220,22 +233,33 @@ function PlanScheme({ plan, updating }: { plan: CinematicPlan; updating: boolean
         </ul>
       ) : null}
 
-      <ol aria-label="Planos" className="divide-y divide-(--sp-hairline) text-[13px]">
-        {plan.planos.map((plano) => (
-          <li key={plano.frameStart} className="grid grid-cols-[3.5rem_6.5rem_minmax(0,1fr)] gap-3 py-2">
-            <span className="text-(--sp-ink-3) tabular-nums">{frameClock(plano.frameStart, plan.fps)}</span>
-            <span className="text-(--sp-ink-1)">{CINEMATIC_CAMERA_LABEL[plano.camera]}</span>
-            <span className="flex min-w-0 flex-col gap-0.5 text-(--sp-ink-2)">
-              {plano.change ? <span className="break-words">{plano.change}</span> : null}
-              {accentsIn(plan, plano).map((accent) => (
-                <span key={accent.frame} className="break-words tabular-nums">
-                  {`${frameClock(accent.frame, plan.fps)} · Mata a ${accent.victims.join(', ')}`}
-                </span>
-              ))}
-            </span>
-          </li>
-        ))}
-      </ol>
+      <details className="group/plans">
+        <summary
+          className={cn(
+            'flex min-h-7 w-fit cursor-pointer list-none items-center gap-1.5 rounded-[var(--sp-radius-control)] text-[13px] text-(--sp-ink-1) [&::-webkit-details-marker]:hidden',
+            DS_FOCUS_RING,
+          )}
+        >
+          <ChevronRight aria-hidden className="size-3.5 transition-transform duration-150 group-open/plans:rotate-90" />
+          {shots}
+        </summary>
+        <ol aria-label="Planos" className="mt-2 divide-y divide-(--sp-hairline) text-[13px]">
+          {plan.planos.map((plano) => (
+            <li key={plano.frameStart} className="grid grid-cols-[3.5rem_6.5rem_minmax(0,1fr)] gap-3 py-2">
+              <span className="text-(--sp-ink-3) tabular-nums">{frameClock(plano.frameStart, plan.fps)}</span>
+              <span className="text-(--sp-ink-1)">{CINEMATIC_CAMERA_LABEL[plano.camera]}</span>
+              <span className="flex min-w-0 flex-col gap-0.5 text-(--sp-ink-2)">
+                {plano.change ? <span className="break-words">{plano.change}</span> : null}
+                {accentsIn(plan, plano).map((accent) => (
+                  <span key={accent.frame} className="break-words tabular-nums">
+                    {`${frameClock(accent.frame, plan.fps)} · Mata a ${accent.victims.join(', ')}`}
+                  </span>
+                ))}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </details>
 
       {plan.cards.length > 0 ? (
         <ul aria-label="Rótulos" className="flex flex-col gap-1 text-[13px] text-(--sp-ink-2)">
