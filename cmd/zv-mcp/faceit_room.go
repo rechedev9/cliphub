@@ -51,6 +51,12 @@ type faceitMatchRoomIn struct {
 	RoomID string `json:"room_id" jsonschema:"FACEIT match room id, e.g. 1-63c8199e-efe6-44b2-b2ba-be93c6570a90"`
 }
 
+type importFaceitDemoOut struct {
+	JobID      string `json:"job_id"`
+	Status     string `json:"status"`
+	StudioPath string `json:"studio_path"`
+}
+
 type faceitMatchRoomOut struct {
 	ID          string                   `json:"id"`
 	RoomURL     string                   `json:"room_url,omitempty"`
@@ -149,7 +155,7 @@ func registerFaceitRoomTools(server *mcp.Server, s *studio) {
 		})
 
 	mcp.AddTool(server, &mcp.Tool{Name: "get_faceit_match", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-		Description: "Read a FACEIT match room by room_id: status, map, score, teams, players and demo_url when available, plus studio_path for /partidas/faceit/{roomId}."},
+		Description: "Read a FACEIT match room by room_id: status, map, score, teams, players and demo_url when available, plus studio_path for /partidas/faceit/{roomId}. demo_url is metadata; its host may not resolve for downloads."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in faceitMatchRoomIn) (*mcp.CallToolResult, faceitMatchRoomOut, error) {
 			if !faceitIDPattern.MatchString(in.RoomID) {
 				return nil, faceitMatchRoomOut{}, errors.New("room_id must be a FACEIT match room id")
@@ -205,5 +211,30 @@ func registerFaceitRoomTools(server *mcp.Server, s *studio) {
 				out.Teams = append(out.Teams, team)
 			}
 			return nil, out, nil
+		})
+
+	mcp.AddTool(server, &mcp.Tool{Name: "import_faceit_demo",
+		Description: "Find a finished FACEIT match's demo in the user's Downloads folder by room_id and enqueue a Studio job; never downloads from FACEIT and never takes a path. " +
+			"Returns faceit_demo_not_in_downloads until the user has downloaded the demo from the FACEIT room. Follow with wait_for_job until scanned, then job_players and pick_player."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, in faceitMatchRoomIn) (*mcp.CallToolResult, importFaceitDemoOut, error) {
+			if !faceitIDPattern.MatchString(in.RoomID) {
+				return nil, importFaceitDemoOut{}, errors.New("room_id must be a FACEIT match room id")
+			}
+			c, err := s.uploadClient(ctx)
+			if err != nil {
+				return nil, importFaceitDemoOut{}, toolError(err)
+			}
+			res, err := c.ImportFaceitMatchDemo(ctx, in.RoomID)
+			if err != nil {
+				if tuiclient.ErrorCode(err) == tuiclient.FaceitDemoNotInDownloads {
+					return nil, importFaceitDemoOut{}, errors.New("the FACEIT demo was not found in Downloads yet. Ask the user to download it from https://www.faceit.com/en/cs2/room/" + in.RoomID + " and call import_faceit_demo again")
+				}
+				return nil, importFaceitDemoOut{}, toolError(err)
+			}
+			return nil, importFaceitDemoOut{
+				JobID:      res.JobID,
+				Status:     cleanName(res.Status),
+				StudioPath: "/shorts?job=" + res.JobID,
+			}, nil
 		})
 }

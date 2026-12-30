@@ -55,6 +55,12 @@ test('edition: player analysis stays while Jugadores FACEIT is desktop only', ()
   assert.equal(isPathAvailable('/jugadores/faceit/abc', 'web'), false);
 });
 
+test('edition: importing a FACEIT demo from Downloads is a Studio action', () => {
+  assert.equal(isPathAvailable('/api/faceit/matches/1-abc/import', 'web'), false);
+  assert.equal(isPathAvailable('/api/faceit/matches/1-abc/import', 'desktop'), true);
+  assert.equal(isPathAvailable('/api/faceit/matches/1-abc', 'web'), true);
+});
+
 test('edition: the desktop API prefixes hide with their nested paths', () => {
   const prefixes = [
     '/api/events',

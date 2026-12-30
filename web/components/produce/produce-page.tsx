@@ -36,6 +36,7 @@ import {
   PRODUCE_SUMMARY_NO_KILLS,
 } from '@/lib/produce/copy';
 import { CREATE_FLOW } from '@/lib/produce/create-flow';
+import { produceReadyScreen } from '@/lib/produce/ready-screen';
 import {
   LONG_VIDEO_KIND,
   longVideoKind,
@@ -292,10 +293,28 @@ export function ProducePage({
   }
 
   if (stage === HUB_ROW_STAGE.ready) {
-    const shortUnavailable = plays.length === 0 && deathPlays.length === 0;
-    const onePlayerSummary = format === PRODUCE_FORMAT.full && !multiPov;
+    const readyScreen = produceReadyScreen({
+      format,
+      multiPov,
+      kills: clipsQuery.data,
+      deaths: deathPlays,
+      killsError: clipsQuery.isError,
+    });
 
-    if (shortUnavailable && onePlayerSummary) {
+    if (readyScreen === 'kills-error') {
+      return (
+        <CreationLayout stepper={stepper} banner={pollBanner}>
+          <Surface level="z2" radius="card" role="alert" className="flex flex-col items-start gap-4 px-5 py-6">
+            <h1 className="text-[20px] leading-tight font-semibold text-(--sp-ink-1)">No se pudieron cargar las jugadas.</h1>
+            <Button type="button" variant="primary" size="lg" loading={clipsQuery.isFetching} onClick={() => void clipsQuery.refetch()}>
+              Reintentar
+            </Button>
+          </Surface>
+        </CreationLayout>
+      );
+    }
+
+    if (readyScreen === 'summary-empty') {
       return (
         <WorkspaceSplitLayout
           stepper={stepper}
@@ -326,20 +345,7 @@ export function ProducePage({
       );
     }
 
-    if (shortUnavailable && clipsQuery.isError) {
-      return (
-        <CreationLayout stepper={stepper} banner={pollBanner}>
-          <Surface level="z2" radius="card" role="alert" className="flex flex-col items-start gap-4 px-5 py-6">
-            <h1 className="text-[20px] leading-tight font-semibold text-(--sp-ink-1)">No se pudieron cargar las jugadas.</h1>
-            <Button type="button" variant="primary" size="lg" loading={clipsQuery.isFetching} onClick={() => void clipsQuery.refetch()}>
-              Reintentar
-            </Button>
-          </Surface>
-        </CreationLayout>
-      );
-    }
-
-    if (shortUnavailable) {
+    if (readyScreen === 'episode-empty') {
       const names = multiPov ? (match.povPlayers ?? []).map((player) => player.name) : [match.player ?? ''];
       return (
         <CreationLayout stepper={stepper} banner={pollBanner}>

@@ -3,16 +3,41 @@ package httpapi
 import (
 	"context"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 
+	"github.com/rechedev9/cliphub/internal/autopilot"
 	"github.com/rechedev9/cliphub/internal/faceit"
 )
 
 type cachedFaceitMatchRoom struct {
 	room  faceit.MatchRoom
 	until time.Time
+}
+
+func (h *Handlers) ImportFaceitMatchDemo(w http.ResponseWriter, r *http.Request) {
+	roomID := chi.URLParam(r, "roomId")
+	if _, err := uuid.Parse(strings.TrimPrefix(roomID, "1-")); err != nil || !faceit.ValidPlayerID(roomID) {
+		writeError(w, http.StatusBadRequest, "FACEIT match id is invalid")
+		return
+	}
+	found, ok := autopilot.FindFaceitDemoInDownloads(h.resolvedAutopilotDownloadsDir(), roomID, time.Time{})
+	if !ok {
+		writeFaceitDemoNotInDownloads(w, "https://www.faceit.com/en/cs2/room/"+roomID)
+		return
+	}
+	created, ok := h.importFaceitDemoFile(w, r, found, "")
+	if !ok {
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{
+		"id":     created.ID,
+		"status": created.Status,
+		"job_id": created.ID,
+	})
 }
 
 func (h *Handlers) GetFaceitMatch(w http.ResponseWriter, r *http.Request) {
