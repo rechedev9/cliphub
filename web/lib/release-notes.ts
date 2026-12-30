@@ -10,6 +10,31 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    version: '5.52.0',
+    items: [
+      {
+        title: 'Tus demos de FACEIT, sin buscar carpetas',
+        detail: 'Descarga la demo en FACEIT y pulsa Buscar en la sala: Studio la encuentra en Descargas. También puedes arrastrarla.',
+      },
+      {
+        title: 'Los botones ya no se esconden',
+        detail: 'En Cinemática, en los Shorts de un directo y al añadir música, el botón, el progreso y los errores quedan siempre a la vista.',
+      },
+      {
+        title: 'Errores que se entienden',
+        detail: 'Si falla una descarga, una demo o un vídeo, Studio te dice qué ha pasado y te deja reintentarlo cuando puede servir.',
+      },
+      {
+        title: 'Textos de YouTube siempre editables',
+        detail: 'Puedes escribir el título, la descripción y las etiquetas aunque no lleguen las sugerencias.',
+      },
+      {
+        title: 'Aviso cuando queda poco disco',
+        detail: 'Almacenamiento te avisa si falta espacio para grabar y te lleva a las capturas que puedes borrar.',
+      },
+    ],
+  },
+  {
     version: '5.51.2',
     items: [
       {
