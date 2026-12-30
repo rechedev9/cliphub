@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Match, Video } from '../api/types.ts';
 import { HUB_ROW_STAGE, toOutput, type HubMatch, type HubRowStage } from '../clips/hub.ts';
-import { demoDeleteLabel, demoDeletePrompt, oneRowPerDemo } from './demo-rows.ts';
+import { demoDeleteDescription, demoDeleteTitle, oneRowPerDemo } from './demo-rows.ts';
 
 function row(id: string, stage: HubRowStage, demoSha256?: string, shortAt?: number): HubMatch {
   const match: Match = {
@@ -33,16 +33,25 @@ test('a demo with no ready job shows its newest job, and jobs without a checksum
   assert.deepEqual(groups.map((group) => group.match.id), ['b', 'x', 'y']);
 });
 
-test('the delete prompt of a folded demo counts the videos of all its jobs', () => {
-  const [mirage, anubis] = oneRowPerDemo([row('pov', HUB_ROW_STAGE.ready, 'sha-mirage', 2), row('short', HUB_ROW_STAGE.ready, 'sha-mirage', 1), row('anubis', HUB_ROW_STAGE.ready, 'sha-anubis')]);
-  assert.ok(mirage !== undefined && anubis !== undefined);
-  assert.equal(demoDeletePrompt(mirage), '¿Borrar con 2 vídeos?');
-  assert.equal(demoDeletePrompt(anubis), undefined);
+test('the delete dialog names the map without internal flow words', () => {
+  assert.equal(demoDeleteTitle('Cache'), '¿Borrar la demo de Cache?');
 });
 
-test('the bin label names the demo and how many videos go with it', () => {
+test('the delete dialog counts the videos of every job of the demo and keeps the partida in Partidas', () => {
   const [mirage, anubis] = oneRowPerDemo([row('pov', HUB_ROW_STAGE.ready, 'sha-mirage', 2), row('short', HUB_ROW_STAGE.ready, 'sha-mirage', 1), row('anubis', HUB_ROW_STAGE.ready, 'sha-anubis')]);
   assert.ok(mirage !== undefined && anubis !== undefined);
-  assert.equal(demoDeleteLabel(mirage, 'Mirage'), 'la demo de Mirage en Crear y sus 2 vídeos');
-  assert.equal(demoDeleteLabel(anubis, 'Anubis'), 'la demo de Anubis en Crear');
+  assert.equal(
+    demoDeleteDescription(mirage),
+    'Se borran esta copia de la demo, sus 2 vídeos y sus capturas. Si la partida está en Partidas, sigue ahí. No se puede deshacer.',
+  );
+  assert.equal(
+    demoDeleteDescription(anubis),
+    'Se borran esta copia de la demo y sus capturas. Si la partida está en Partidas, sigue ahí. No se puede deshacer.',
+  );
+  const [one] = oneRowPerDemo([row('short', HUB_ROW_STAGE.ready, 'sha-cache', 1)]);
+  assert.ok(one !== undefined);
+  assert.equal(
+    demoDeleteDescription(one),
+    'Se borran esta copia de la demo, su vídeo y sus capturas. Si la partida está en Partidas, sigue ahí. No se puede deshacer.',
+  );
 });

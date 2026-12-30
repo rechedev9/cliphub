@@ -3,6 +3,10 @@ import { acquireProgressView } from './acquire-progress.ts';
 
 export type FindingView = { stage: string; percent?: number; detail?: string };
 
+export function findingHeading(downloading: boolean): string {
+  return downloading ? 'Trayendo el vídeo' : 'Buscando tus jugadas';
+}
+
 export type FindingPhase =
   | { kind: 'download'; search: boolean; download: StreamDownloadProgress | undefined }
   | { kind: 'search'; downloaded: boolean; progress: number };

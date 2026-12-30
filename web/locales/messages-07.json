@@ -318,8 +318,6 @@
   "· últimos 30 días": ["· last 30 days", "· последние 30 дней", "· últimos 30 dias"],
   "» es este equipo. Las demás partidas con ese clan cambian con él.": ["» is this team. Other matches with that clan change with it.", "» означает эта команда. Другие матчи с этим кланом меняются вместе с ним.", "» é esta equipe. Outras partidas com esse clã mudam junto com ele."],
   "»? No se puede deshacer. Si solo quieres sacarla de la lista, pásala a Archivo.": ["Can't undo. If you just want to remove it from the list, move it to File.", "Нельзя отменить. Если вы просто хотите убрать из списка, переместите в «Архив».", "Não é possível desfazer. Se quiser apenas removê-lo da lista, mova para Arquivo."],
-  "¿Borrar con 1 vídeo?": ["Delete with 1 video?", "Удалить с 1 видео?", "Excluir com 1 vídeo?"],
-  "¿Borrar con {0} vídeos?": ["Delete with {0} videos?", "Удалить с {0} видео?", "Excluir com {0} vídeos?"],
   "¿Borrar esta nota": ["Delete this note?", "Удалить эту заметку?", "Excluir esta nota?"],
   "¿Borrar este vídeo?": ["Delete this video?", "Удалить это видео?", "Apagar este vídeo?"],
   "¿Borrar «": ["Delete «", "Удалить «", "Excluir «"],

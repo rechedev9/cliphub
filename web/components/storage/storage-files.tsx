@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { FolderOpen, HardDrive, Loader2, RefreshCw, Trash2 } from 'lucide-react';
 import { listLibraryMatches } from '@/lib/api/library';
@@ -49,6 +49,7 @@ import { SegmentedControl, type SegmentedOption } from '@/components/ds/segmente
 import { Surface } from '@/components/ds/surface';
 import { Switch } from '@/components/ds/switch';
 import { RowCheckbox, SelectAll, SelectionCheckbox } from './storage-selection';
+import { StorageDiskWarning } from './storage-disk-warning';
 
 const ARCHIVO: CountNoun = { one: 'archivo', many: 'archivos', feminine: false };
 const GROUP_PREVIEW_ROWS = 6;
@@ -88,6 +89,15 @@ export function StorageFilesScreen({ children }: { children?: ReactNode }): Reac
   const [scope, setScope] = useState<StorageScope>('all');
   const [notice, setNotice] = useState<{ text: string; failed: boolean } | null>(null);
   const [rescanError, setRescanError] = useState<string | null>(null);
+  const [jumpToCaptures, setJumpToCaptures] = useState(false);
+  const capturesRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!jumpToCaptures) return;
+    if (scope !== 'all' && scope !== 'captures') return;
+    capturesRef.current?.scrollIntoView({ block: 'start' });
+    setJumpToCaptures(false);
+  }, [jumpToCaptures, scope]);
 
   const files = filesQuery.data;
   const scanning = files?.scanning ?? false;
@@ -151,6 +161,14 @@ export function StorageFilesScreen({ children }: { children?: ReactNode }): Reac
   } else if (files !== undefined) {
     body = (
       <div className="flex flex-col gap-6">
+        <StorageDiskWarning
+          disk={disk}
+          recoverableBytes={recoverable}
+          onReviewCaptures={() => {
+            setScope('captures');
+            setJumpToCaptures(true);
+          }}
+        />
         <StorageBreakdownCard
           demosBytes={demosTotal}
           demosCount={files.demos.length}
@@ -176,7 +194,7 @@ export function StorageFilesScreen({ children }: { children?: ReactNode }): Reac
           onReload={onReload}
         />
 
-        {scope === 'all' || scope === 'captures' ? children : null}
+        {scope === 'all' || scope === 'captures' ? <div ref={capturesRef} className="scroll-mt-14">{children}</div> : null}
       </div>
     );
   }

@@ -148,6 +148,7 @@ export type StreamJob = {
   /** Videos the plan exports: a joined group of moments is one. */
   short_count?: number;
   failure_reason?: string;
+  failure_code?: string;
   created_at: string;
   updated_at?: string;
   /** Immutable, published render artifacts available to the Library. */

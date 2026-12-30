@@ -208,3 +208,11 @@ function sameJob(job: ShellJob, other: ShellJob | undefined): boolean {
     job.progress?.stage === other.progress?.stage
   );
 }
+
+export function failedVideos(videos: readonly Video[]): Video[] {
+  return videos.filter((video) => video.status === 'failed');
+}
+
+export function failedVideoCountLabel(count: number): string {
+  return count === 1 ? '1 vídeo con error' : `${count} vídeos con error`;
+}

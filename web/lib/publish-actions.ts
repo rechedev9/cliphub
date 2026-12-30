@@ -1,6 +1,5 @@
 import {
   YOUTUBE_STUDIO_URL,
-  type PublishAssistant,
   type PublishRecommendation,
 } from './api/publish-assistant.ts';
 import type { VideoStatus } from './api/types.ts';
@@ -30,14 +29,6 @@ export type PublishDraft = {
   description: string;
   tags: string[];
 };
-
-export function initialPublishDraft(assistant: PublishAssistant): PublishDraft {
-  return {
-    title: assistant.metadata.title,
-    description: assistant.metadata.description,
-    tags: [...assistant.metadata.tags],
-  };
-}
 
 export function recommendedPublishDraft(recommendation: PublishRecommendation): PublishDraft {
   return {

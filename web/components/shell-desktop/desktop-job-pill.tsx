@@ -4,13 +4,23 @@ import Link from 'next/link';
 import { useEffect, useState, type ReactElement } from 'react';
 import { ChevronDown, Loader2 } from 'lucide-react';
 import { Popover as PopoverPrimitive } from 'radix-ui';
+import { parseFailureReason } from '@/lib/api/failure-reason';
+import type { Video } from '@/lib/api/types';
 import { captureProgressPercent } from '@/lib/capture-progress';
+import { isHighlightsVideo } from '@/lib/clips/hub';
 import { RESULTS_HREF } from '@/lib/clips/routes';
+import { videoDisplayTitle } from '@/lib/clips/results';
 import { stallNotice } from '@/lib/job-stall';
-import type { ShellJob, ShellJobStage } from '@/lib/shell-activity';
+import {
+  failedVideoCountLabel,
+  failedVideos,
+  type ShellJob,
+  type ShellJobStage,
+} from '@/lib/shell-activity';
 import { toStudioApiError } from '@/lib/studio-query/api-error';
 import { useCancelJobMutation } from '@/lib/studio-query/use-demos';
 import { useCancelStreamMutation } from '@/lib/studio-query/use-streams';
+import { useVideos } from '@/lib/studio-query/use-videos';
 import { cn } from '@/lib/utils';
 import { useStudioActivity } from '@/components/providers/studio-activity-provider';
 import { Button, DS_FOCUS_RING } from '@/components/ds/button';
@@ -99,6 +109,9 @@ function StageEstimate({ job }: { job: ShellJob }): ReactElement | null {
 
 export function DesktopJobPill(): ReactElement {
   const activity = useStudioActivity();
+  const videos = useVideos().data;
+  const failed = failedVideos(videos ?? []);
+  const failedCount = failed.length;
   const [open, setOpen] = useState(false);
   const now = useNow(open);
 
@@ -107,15 +120,62 @@ export function DesktopJobPill(): ReactElement {
   const queuedCount = activity.counts.queued;
   const extraCount = activity.jobs.length - 1;
 
+  let pillLabel = 'Trabajos: sin trabajos activos';
+  if (top !== undefined) {
+    pillLabel = failedCount > 0
+      ? `Trabajos: ${pillTag(top)}, ${top.title}, ${failedVideoCountLabel(failedCount)}`
+      : `Trabajos: ${pillTag(top)}, ${top.title}`;
+  } else if (failedCount > 0) {
+    pillLabel = `Trabajos: ${failedVideoCountLabel(failedCount)}`;
+  }
+
+  let summary = 'Actividad · Sin trabajos';
+  if (activity.jobs.length > 0) {
+    summary = failedCount > 0
+      ? `Actividad · ${activeCount} activos · ${queuedCount} en cola · ${failedCount} con error`
+      : `Actividad · ${activeCount} activos · ${queuedCount} en cola`;
+  } else if (failedCount > 0) {
+    summary = `Actividad · ${failedVideoCountLabel(failedCount)}`;
+  }
+
+  let pillBody: ReactElement;
+  if (top !== undefined) {
+    pillBody = (
+      <>
+        <StageIndicator stage={top.stage} />
+        <span className={cn('font-mono tabular-nums', STAGE_META[top.stage].tone)}>{pillTag(top)}</span>
+        {top.progress && <StageEstimate key={[top.id, top.stage, top.progress.stage].join('/')} job={top} />}
+        {extraCount > 0 ? (
+          <>
+            <span aria-hidden className="h-3 w-px shrink-0 bg-(--sp-hairline-strong)" />
+            <span className="font-mono text-(--sp-ink-2) tabular-nums">+{extraCount}</span>
+          </>
+        ) : null}
+      </>
+    );
+  } else if (failedCount > 0) {
+    pillBody = (
+      <>
+        <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-(--sp-warning)" />
+        <span className="truncate text-(--sp-ink-1)">{failedVideoCountLabel(failedCount)}</span>
+      </>
+    );
+  } else {
+    pillBody = (
+      <>
+        <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-(--sp-ink-3)" />
+        <span className="truncate text-(--sp-ink-3)">Sin trabajos activos</span>
+      </>
+    );
+  }
+
   return (
     <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
       <PopoverPrimitive.Trigger asChild>
         <button
           type="button"
           data-slot="desktop-job-pill"
-          aria-label={
-            top === undefined ? 'Trabajos: sin trabajos activos' : `Trabajos: ${pillTag(top)}, ${top.title}`
-          }
+          aria-label={pillLabel}
           className={cn(
             'inline-flex h-7 min-w-0 items-center gap-2 rounded-[var(--sp-radius-control)] border px-2.5 text-xs transition-colors duration-150',
             top?.stage === 'recording' || top?.stage === 'composing'
@@ -124,24 +184,7 @@ export function DesktopJobPill(): ReactElement {
             DS_FOCUS_RING,
           )}
         >
-          {top === undefined ? (
-            <>
-              <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-(--sp-ink-3)" />
-              <span className="truncate text-(--sp-ink-3)">Sin trabajos activos</span>
-            </>
-          ) : (
-            <>
-              <StageIndicator stage={top.stage} />
-              <span className={cn('font-mono tabular-nums', STAGE_META[top.stage].tone)}>{pillTag(top)}</span>
-              {top.progress && <StageEstimate key={[top.id, top.stage, top.progress.stage].join('/')} job={top} />}
-              {extraCount > 0 ? (
-                <>
-                  <span aria-hidden className="h-3 w-px shrink-0 bg-(--sp-hairline-strong)" />
-                  <span className="font-mono text-(--sp-ink-2) tabular-nums">+{extraCount}</span>
-                </>
-              ) : null}
-            </>
-          )}
+          {pillBody}
           <ChevronDown aria-hidden className="size-3 shrink-0 text-(--sp-ink-3)" />
         </button>
       </PopoverPrimitive.Trigger>
@@ -150,20 +193,16 @@ export function DesktopJobPill(): ReactElement {
         <PopoverPrimitive.Content
           align="end"
           sideOffset={6}
-          aria-label="Trabajos en marcha"
+          aria-label="Actividad"
           className="z-50 w-[390px] max-w-[calc(100vw-1rem)] overflow-hidden rounded-[var(--sp-radius-modal)] border border-(--sp-hairline-strong) bg-(--sp-surface-elevated) text-(--sp-ink-1) shadow-(--sp-rim-light) outline-none"
         >
           <div className="flex h-10 items-center justify-between gap-3 border-b border-(--sp-hairline) px-3.5 text-xs text-(--sp-ink-3)">
-            <span className="tabular-nums">
-              {activity.jobs.length === 0
-                ? 'Actividad · Sin trabajos'
-                : `Actividad · ${activeCount} activos · ${queuedCount} en cola`}
-            </span>
+            <span className="min-w-0 truncate tabular-nums">{summary}</span>
             <Link
               href={RESULTS_HREF}
               onClick={() => setOpen(false)}
               className={cn(
-                'font-medium text-(--sp-ink-1) underline decoration-white/30 underline-offset-4 hover:decoration-white',
+                'shrink-0 font-medium text-(--sp-ink-1) underline decoration-white/30 underline-offset-4 hover:decoration-white',
                 DS_FOCUS_RING,
               )}
             >
@@ -171,27 +210,70 @@ export function DesktopJobPill(): ReactElement {
             </Link>
           </div>
 
-          {activity.jobs.length === 0 ? (
+          {activity.jobs.length === 0 && failedCount === 0 ? (
             <p className="px-3.5 py-4 text-xs text-(--sp-ink-2)">
               Aquí aparecerá el progreso de tus capturas y renders.
             </p>
           ) : (
-            <ul className="max-h-[60vh] overflow-y-auto">
-              {activity.jobs.map((job) => (
-                <li key={job.id} className="border-b border-(--sp-hairline) last:border-b-0">
-                  <JobRow
-                    job={job}
-                    since={activity.progressSince.get(job.id)}
-                    now={now}
-                    onNavigate={() => setOpen(false)}
-                  />
-                </li>
-              ))}
-            </ul>
+            <div className="max-h-[60vh] overflow-y-auto">
+              {activity.jobs.length > 0 ? (
+                <ul>
+                  {activity.jobs.map((job) => (
+                    <li key={job.id} className="border-b border-(--sp-hairline)">
+                      <JobRow
+                        job={job}
+                        since={activity.progressSince.get(job.id)}
+                        now={now}
+                        onNavigate={() => setOpen(false)}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {failedCount > 0 ? (
+                <div className={cn(activity.jobs.length > 0 && 'border-t border-(--sp-hairline)')}>
+                  {activity.jobs.length > 0 ? (
+                    <p className="px-3.5 pt-2.5 text-xs text-(--sp-ink-3)">Con error</p>
+                  ) : null}
+                  <ul>
+                    {failed.map((video) => (
+                      <li key={video.id} className="border-b border-(--sp-hairline) last:border-b-0">
+                        <FailedVideoRow video={video} onNavigate={() => setOpen(false)} />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </div>
           )}
         </PopoverPrimitive.Content>
       </PopoverPrimitive.Portal>
     </PopoverPrimitive.Root>
+  );
+}
+
+function FailedVideoRow({ video, onNavigate }: { video: Video; onNavigate: () => void }): ReactElement {
+  const title = videoDisplayTitle(video, video.targetName);
+  const fullDemo = video.editConfig?.fullDemo;
+  const failure = parseFailureReason(video.failureReason, {
+    fullDemo: fullDemo !== undefined && !isHighlightsVideo(video),
+    fullDemoPlannerVersion: fullDemo?.document.planner_version,
+  });
+  return (
+    <div className="flex items-center justify-between gap-3 px-3.5 py-3">
+      <span className="flex min-w-0 flex-col gap-1">
+        <span className="flex min-w-0 items-center gap-2 text-[13px] font-medium text-(--sp-ink-1)">
+          <span aria-hidden className="size-2 shrink-0 rounded-full bg-(--sp-warning)" />
+          <span className="truncate">{title}</span>
+        </span>
+        <span className="line-clamp-2 text-xs text-(--sp-ink-2)">{failure.message}</span>
+      </span>
+      <Button asChild variant="secondary" size="sm">
+        <Link href={RESULTS_HREF} aria-label={`Ver el fallo de ${title}`} onClick={onNavigate}>
+          Ver el fallo
+        </Link>
+      </Button>
+    </div>
   );
 }
 

@@ -544,7 +544,6 @@
   "No se pudo subir el documento.": ["Failed to upload document.", "Не удалось загрузить документ.", "Falha ao carregar o documento."],
   "No se pudo subir el retrato.": ["Portrait upload failed.", "Не удалось загрузить портрет.", "Falha ao carregar o retrato."],
   "No se pudo subir la imagen.": ["Failed to upload image.", "Не удалось загрузить изображение.", "Não foi possível enviar a imagem."],
-  "No se pudo traer el vídeo": ["Failed to fetch video", "Не удалось загрузить видео", "Falha ao buscar o vídeo"],
   "No se pudo verificar el retrato.": ["Portrait verification failed.", "Не удалось проверить портрет.", "Falha na verificação do retrato."],
   "No se pudo volver a montar el vídeo con la música.": ["Failed to remount video with music.", "Не удалось снова смонтировать видео с музыкой.", "Falha ao remontar o vídeo com música."],
   "No se pudo volver a montar el vídeo. Espera o cambia la pista o el volumen.": ["Failed to remount the video. Wait or change the track or volume.", "Не удалось перемонтировать видео. Подождите или измените дорожку или громкость.", "Falha ao remontar o vídeo. Aguarde ou altere a faixa ou o volume."],

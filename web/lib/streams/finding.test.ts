@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { awaitsFirstSearch, findingView, searchInProgress, tapeMarks } from './finding.ts';
+import { awaitsFirstSearch, findingHeading, findingView, searchInProgress, tapeMarks } from './finding.ts';
 import type { StreamPlay } from '../api/streams.ts';
 
 const download = (percent: number | undefined) => ({ downloaded_bytes: 10, total_bytes: 20, percent });
@@ -20,6 +20,11 @@ test('a clip download and a local file search use the whole bar', () => {
 test('an unknown download length shows no number', () => {
   assert.equal(findingView({ kind: 'download', search: true, download: download(undefined) }).percent, undefined);
   assert.equal(findingView({ kind: 'download', search: true, download: undefined }).percent, undefined);
+});
+
+test('the heading names the download until the search begins', () => {
+  assert.equal(findingHeading(true), 'Trayendo el vídeo');
+  assert.equal(findingHeading(false), 'Buscando tus jugadas');
 });
 
 test('the tape places each jugada at its first kill', () => {
