@@ -52,20 +52,37 @@ export function StreamCreating({
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 py-10">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 py-6">
       <h1 className="text-center text-2xl font-semibold text-(--sp-ink-1)">{title}</h1>
       <div className="mx-auto w-full max-w-2xl">
         <CreatingSteps labels={STREAM_CREATING_STEPS} current={streamCreatingStep(renderState)} />
       </div>
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-2" role="status">
-        <ProgressBar value={progress?.percent ?? 0} indeterminate={!queued && progress === null} tone="brand" label={title} />
-        <p className="min-h-4 text-center font-mono text-xs text-(--sp-ink-2) tabular-nums">{progress?.clipLabel ?? null}</p>
+      <div className="mx-auto flex w-full max-w-2xl flex-col items-center gap-3">
+        <div className="flex w-full flex-col gap-2" role="status">
+          <ProgressBar value={progress?.percent ?? 0} indeterminate={!queued && progress === null} tone="brand" label={title} />
+          {progress !== null ? (
+            <p className="text-center font-mono text-xs text-(--sp-ink-2) tabular-nums">
+              {[progress.clipLabel, `${progress.percent} %`].filter(Boolean).join(' · ')}
+            </p>
+          ) : null}
+        </div>
+        <p className="text-center text-sm text-(--sp-ink-2)">{help}</p>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <Button asChild variant="primary">
+            <Link href={RESULTS_HREF}>Seguir en Mis vídeos</Link>
+          </Button>
+          <Button type="button" variant="ghost" onClick={() => setConfirm(true)}>
+            Cancelar
+          </Button>
+        </div>
+        {error !== null ? <p role="alert" className="text-center text-xs text-(--sp-danger)">{error}</p> : null}
       </div>
-      <StreamPhones>
+      <StreamPhones compact>
         {shorts.map((short, index) => (
           <StreamPhone
             key={short.id}
             landscape={landscape}
+            compact
             screen={
               progress !== null && index < progress.clip - 1 ? (
                 <Check aria-label="Montado" className="size-8 text-(--sp-success)" />
@@ -79,16 +96,6 @@ export function StreamCreating({
           </StreamPhone>
         ))}
       </StreamPhones>
-      <p className="text-center text-sm text-(--sp-ink-2)">{help}</p>
-      <div className="flex flex-wrap items-center justify-center gap-3">
-        <Button asChild variant="primary">
-          <Link href={RESULTS_HREF}>Seguir en Mis vídeos</Link>
-        </Button>
-        <Button type="button" variant="ghost" onClick={() => setConfirm(true)}>
-          Cancelar
-        </Button>
-      </div>
-      {error !== null ? <p role="alert" className="text-center text-xs text-(--sp-danger)">{error}</p> : null}
       <ConfirmDialog
         open={confirm}
         onOpenChange={setConfirm}
