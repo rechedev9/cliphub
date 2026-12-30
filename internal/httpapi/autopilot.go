@@ -20,6 +20,7 @@ import (
 	"github.com/rechedev9/cliphub/internal/autopilot"
 	"github.com/rechedev9/cliphub/internal/demozstd"
 	"github.com/rechedev9/cliphub/internal/events"
+	"github.com/rechedev9/cliphub/internal/job"
 	"github.com/rechedev9/cliphub/internal/moments"
 	"github.com/rechedev9/cliphub/internal/parser"
 	"github.com/rechedev9/cliphub/internal/rules"
@@ -494,56 +495,15 @@ func (h *Handlers) importAutopilotFaceit(w http.ResponseWriter, r *http.Request,
 	} else {
 		found, ok := autopilot.FindFaceitDemoInDownloads(h.resolvedAutopilotDownloadsDir(), match.ExternalID, match.PlayedAt)
 		if !ok {
-			writeJSON(w, http.StatusConflict, map[string]string{
-				"code":     faceitDemoNotInDownloads,
-				"error":    "No se encontró la demo en Descargas. Descárgala desde la sala de FACEIT e inténtalo de nuevo.",
-				"room_url": match.FaceitRoomURL,
-			})
+			writeFaceitDemoNotInDownloads(w, match.FaceitRoomURL)
 			return
 		}
 		resolvedPath = found
 	}
-
-	file, err := os.Open(resolvedPath)
-	if err != nil {
-		internalError(w, "open faceit demo", err)
+	created, ok := h.importFaceitDemoFile(w, r, resolvedPath, match.PlayerName)
+	if !ok {
 		return
 	}
-	defer file.Close()
-
-	opened, fileName, err := demozstd.Open(file, sanitizeDemoFileName(filepath.Base(resolvedPath)), maxDemoBytes)
-	if err != nil {
-		writeCodedError(w, http.StatusBadRequest, codeUnreadableDemo, "could not read demo file")
-		return
-	}
-	defer opened.Close()
-
-	var header [8]byte
-	n, err := io.ReadFull(opened, header[:])
-	if err != nil && err != io.ErrUnexpectedEOF && err != io.EOF {
-		internalError(w, "read faceit demo header", err)
-		return
-	}
-	if rejectDemoHeader(w, header[:n], "faceit") {
-		return
-	}
-	demo := io.MultiReader(bytes.NewReader(header[:n]), opened)
-
-	targetSteamID := h.faceitAutopilotTargetSteamID(match.PlayerName)
-	created, err := h.persistAndEnqueueDemo(r.Context(), demo, fileName, targetSteamID, "", rules.Default())
-	if errors.Is(err, demozstd.ErrTooLarge) {
-		writeDemoTooLarge(w)
-		return
-	}
-	if errors.Is(err, parser.ErrTruncatedDemo) {
-		writeCodedError(w, http.StatusBadRequest, codeTruncatedDemo, "demo file is an incomplete CS2 demo")
-		return
-	}
-	if err != nil {
-		internalError(w, "admit faceit autopilot demo", err)
-		return
-	}
-	h.recordFunnel("funnel.demo_imported")
 	status := autopilot.StatusImported
 	updated, err := h.autopilotRepo.UpdateAutopilotMatch(r.Context(), match.ID, autopilot.Patch{
 		Status: &status,
@@ -559,6 +519,59 @@ func (h *Handlers) importAutopilotFaceit(w http.ResponseWriter, r *http.Request,
 		"job_id": created.ID,
 		"match":  h.buildAutopilotMatchView(r.Context(), updated),
 	})
+}
+
+func writeFaceitDemoNotInDownloads(w http.ResponseWriter, roomURL string) {
+	writeJSON(w, http.StatusConflict, map[string]string{
+		"code":     faceitDemoNotInDownloads,
+		"error":    "No se encontró la demo en Descargas. Descárgala desde la sala de FACEIT e inténtalo de nuevo.",
+		"room_url": roomURL,
+	})
+}
+
+func (h *Handlers) importFaceitDemoFile(w http.ResponseWriter, r *http.Request, resolvedPath, playerName string) (*job.Job, bool) {
+	file, err := os.Open(resolvedPath)
+	if err != nil {
+		internalError(w, "open faceit demo", err)
+		return nil, false
+	}
+	defer file.Close()
+
+	opened, fileName, err := demozstd.Open(file, sanitizeDemoFileName(filepath.Base(resolvedPath)), maxDemoBytes)
+	if err != nil {
+		writeCodedError(w, http.StatusBadRequest, codeUnreadableDemo, "could not read demo file")
+		return nil, false
+	}
+	defer opened.Close()
+
+	var header [8]byte
+	n, err := io.ReadFull(opened, header[:])
+	if err != nil && err != io.ErrUnexpectedEOF && err != io.EOF {
+		log.Printf("httpapi: read faceit demo header: %v", err)
+		writeCodedError(w, http.StatusBadRequest, codeUnreadableDemo, "could not read demo file")
+		return nil, false
+	}
+	if rejectDemoHeader(w, header[:n], "faceit") {
+		return nil, false
+	}
+	demo := io.MultiReader(bytes.NewReader(header[:n]), opened)
+
+	targetSteamID := h.faceitAutopilotTargetSteamID(playerName)
+	created, err := h.persistAndEnqueueDemo(r.Context(), demo, fileName, targetSteamID, "", rules.Default())
+	if errors.Is(err, demozstd.ErrTooLarge) {
+		writeDemoTooLarge(w)
+		return nil, false
+	}
+	if errors.Is(err, parser.ErrTruncatedDemo) {
+		writeCodedError(w, http.StatusBadRequest, codeTruncatedDemo, "demo file is an incomplete CS2 demo")
+		return nil, false
+	}
+	if err != nil {
+		internalError(w, "admit faceit demo", err)
+		return nil, false
+	}
+	h.recordFunnel("funnel.demo_imported")
+	return created, true
 }
 
 func (h *Handlers) resolvedAutopilotDownloadsDir() string {

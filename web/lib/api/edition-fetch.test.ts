@@ -22,7 +22,7 @@ afterEach(() => {
 
 test('the web edition refuses Studio-only APIs before the network', async () => {
   useEdition('web');
-  for (const path of ['/api/demos/jobs', '/api/imported-videos', '/api/streams', '/api/presets', '/api/demos/batch-status?ids=a', '/api/videos/publications', '/api/youtube/status']) {
+  for (const path of ['/api/demos/jobs', '/api/imported-videos', '/api/streams', '/api/presets', '/api/demos/batch-status?ids=a', '/api/videos/publications', '/api/youtube/status', '/api/faceit/matches/1-abc/import']) {
     await assert.rejects(apiFetch(path), EditionApiError);
   }
   assert.deepEqual(requested, []);

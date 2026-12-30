@@ -74,6 +74,10 @@ const DESKTOP_RETIRED_ROUTES = Object.entries(RETIRED_ROUTES)
   .filter(([, target]) => DESKTOP_PAGE_ROUTES.some((route) => matchesPrefix(target, route)))
   .map(([from]) => from);
 
+const DESKTOP_ONLY_PATTERNS: readonly RegExp[] = [
+  /^\/api\/faceit\/matches\/[^/]+\/import$/,
+];
+
 const DESKTOP_ONLY_PREFIXES: readonly string[] = [
   ...DESKTOP_PAGE_ROUTES,
   ...DESKTOP_RETIRED_ROUTES,
@@ -86,7 +90,8 @@ export function currentEdition(): Edition {
 
 export function isPathAvailable(pathname: string, edition: Edition): boolean {
   if (edition === 'desktop') return !WEB_ONLY_PAGE_ROUTES.some((prefix) => matchesPrefix(pathname, prefix));
-  return !DESKTOP_ONLY_PREFIXES.some((prefix) => matchesPrefix(pathname, prefix));
+  return !DESKTOP_ONLY_PREFIXES.some((prefix) => matchesPrefix(pathname, prefix))
+    && !DESKTOP_ONLY_PATTERNS.some((pattern) => pattern.test(pathname));
 }
 
 export function isPublicWebPath(pathname: string): boolean {

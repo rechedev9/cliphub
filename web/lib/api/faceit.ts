@@ -1,5 +1,5 @@
 import { FACEIT_NOT_CONFIGURED_CODE, SERVICE_UNAVAILABLE_CODE } from './types.ts';
-import { apiFetch } from './edition-fetch.ts';
+import { apiFetch, EditionApiError } from './edition-fetch.ts';
 
 export const FACEIT_CODES = {
   notConfigured: FACEIT_NOT_CONFIGURED_CODE,
@@ -7,7 +7,28 @@ export const FACEIT_CODES = {
   rateLimited: 'faceit_rate_limited',
   unavailable: 'faceit_unavailable',
   invalidResponse: 'faceit_invalid_response',
+  demoNotInDownloads: 'faceit_demo_not_in_downloads',
 } as const;
+
+export type FaceitDemoImportResult = {
+  id: string;
+  status: string;
+};
+
+const FACEIT_DEMO_IMPORT_ERRORS: Readonly<Record<string, string>> = {
+  invalid_match_id: 'El identificador de la sala no es válido.',
+  demo_too_large: 'La demo supera el máximo de 2 GB. Comprueba que sea la de un solo mapa.',
+  unreadable_demo: 'No se pudo leer la demo de Descargas. Asegúrate de que sea un archivo .dem o .dem.zst completo.',
+  not_a_demo: 'El archivo de Descargas no es una demo de CS2.',
+  csgo_demo: 'El archivo es una demo de CS:GO; solo se admiten demos de CS2.',
+  truncated_demo: 'La demo descargada está incompleta. Vuelve a descargarla desde FACEIT.',
+  [SERVICE_UNAVAILABLE_CODE]: 'El servicio local de Studio no está disponible.',
+};
+
+export function faceitDemoImportErrorMessage(error: unknown): string {
+  const known = error instanceof FaceitServiceError ? FACEIT_DEMO_IMPORT_ERRORS[error.code] : undefined;
+  return known ?? 'No se pudo importar la demo.';
+}
 
 export class FaceitServiceError extends Error {
   readonly code: string;
@@ -160,6 +181,26 @@ export async function getFaceitMatch(roomId: string): Promise<FaceitMatchRoom> {
   return parseMatchRoom(await res.json());
 }
 
+export async function importFaceitMatchDemo(roomId: string): Promise<FaceitDemoImportResult> {
+  if (!isFaceitPlayerID(roomId)) {
+    throw new FaceitServiceError('FACEIT match id is invalid', 'invalid_match_id', 400);
+  }
+  const res = await request(`/api/faceit/matches/${encodeURIComponent(roomId)}/import`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: '{}',
+  });
+  if (!res.ok) throw await serviceError(res);
+  const body: unknown = await res.json();
+  const record = asRecord(body);
+  const id = optionalString(record?.id) ?? optionalString(record?.job_id);
+  const status = optionalString(record?.status);
+  if (id === undefined || status === undefined) {
+    throw new FaceitServiceError('FACEIT demo import response is invalid', FACEIT_CODES.invalidResponse, 502);
+  }
+  return { id, status };
+}
+
 export async function listFollowedFaceitPlayers(): Promise<FaceitFollowedList> {
   const res = await request('/api/faceit/followed');
   if (!res.ok) throw await serviceError(res);
@@ -212,6 +253,7 @@ async function request(url: string, init?: RequestInit): Promise<Response> {
   try {
     return await apiFetch(url, { cache: 'no-store', ...init });
   } catch (err) {
+    if (err instanceof EditionApiError) throw err;
     throw new FaceitServiceError(`servicio local inaccesible: ${String(err)}`, SERVICE_UNAVAILABLE_CODE, 503);
   }
 }

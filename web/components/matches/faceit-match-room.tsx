@@ -1,24 +1,29 @@
 'use client';
 
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Download, ExternalLink, Link2, ShieldAlert, Trophy, Users } from 'lucide-react';
-import { demoUrlErrorMessage, validateDemoImportUrl } from '@/lib/api/demo-url';
-import { FACEIT_CODES, FaceitServiceError, type FaceitMatchRoom as FaceitMatchRoomData, type FaceitMatchRoomTeam } from '@/lib/api/faceit';
+import { ArrowLeft, ExternalLink, ShieldAlert, Trophy, Users } from 'lucide-react';
+import {
+  FACEIT_CODES,
+  FaceitServiceError,
+  faceitDemoImportErrorMessage,
+  type FaceitMatchRoom as FaceitMatchRoomData,
+  type FaceitMatchRoomTeam,
+} from '@/lib/api/faceit';
 import { FACEIT_NOT_CONFIGURED_CODE, SERVICE_UNAVAILABLE_CODE } from '@/lib/api/types';
 import { demoScanError } from '@/lib/demo-parse-flow';
 import { FACEIT_PLAYERS_HREF, flowHref, PRODUCE_FORMAT } from '@/lib/clips/routes';
+import { faceitNoDemoMessage } from '@/lib/faceit-room-state';
 import { formatDecimal, formatShortDate, prettyMapName } from '@/lib/format';
-import { useImportDemoUrlMutation, useScanDemoMutation } from '@/lib/studio-query/use-demos';
-import { useFaceitMatch } from '@/lib/studio-query/use-faceit';
+import { useScanDemoMutation } from '@/lib/studio-query/use-demos';
+import { useFaceitMatch, useImportFaceitMatchDemoMutation } from '@/lib/studio-query/use-faceit';
 import { cn } from '@/lib/utils';
 import { MapCover } from '@/components/brand/map-cover';
 import { Badge } from '@/components/ds/badge';
 import { Button } from '@/components/ds/button';
 import { EmptyState } from '@/components/ds/empty-state';
 import { HubLayout } from '@/components/ds/hub-layout';
-import { Input } from '@/components/ds/input';
 import { Surface } from '@/components/ds/surface';
 import { LevelBadge } from '@/components/players/level-badge';
 import { PlayerAvatar } from '@/components/players/player-avatar';
@@ -46,45 +51,39 @@ function fallbackRoomUrl(roomId: string): string {
 export function FaceitMatchRoom({ roomId }: { roomId: string }): ReactNode {
   const router = useRouter();
   const matchQuery = useFaceitMatch(roomId);
-  const importUrlMutation = useImportDemoUrlMutation();
+  const importMutation = useImportFaceitMatchDemoMutation();
   const scanDemoMutation = useScanDemoMutation();
 
-  const [manualUrl, setManualUrl] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
-  const [importingUrl, setImportingUrl] = useState<string | null>(null);
+  const [notInDownloads, setNotInDownloads] = useState(false);
 
   const match = matchQuery.data ?? null;
   const roomUrl = match?.room_url ?? fallbackRoomUrl(roomId);
   const statusInfo = statusBadge(match?.status);
   const mapLabel = match?.map ? prettyMapName(match.map) : 'Sala de FACEIT';
+  const blockedMessage = match !== null ? faceitNoDemoMessage(match.status) : null;
+  const loadingMatch = match === null && matchQuery.isLoading;
 
-  async function handleImportUrl(targetUrl: string): Promise<void> {
-    const check = validateDemoImportUrl(targetUrl);
-    if (!check.ok) {
-      setImportError(check.message);
-      return;
-    }
+  async function handleFindDemo(): Promise<void> {
     setImportError(null);
-    setImportingUrl(check.url);
+    setNotInDownloads(false);
     try {
-      const result = await importUrlMutation.mutateAsync({ url: check.url });
+      const result = await importMutation.mutateAsync(roomId);
       router.push(flowHref(PRODUCE_FORMAT.short, { job: result.id }));
     } catch (err) {
-      setImportError(demoUrlErrorMessage(err));
-    } finally {
-      setImportingUrl(null);
+      if (err instanceof FaceitServiceError && err.code === FACEIT_CODES.demoNotInDownloads) {
+        setNotInDownloads(true);
+        return;
+      }
+      setImportError(faceitDemoImportErrorMessage(err));
     }
-  }
-
-  async function handleUrlSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
-    await handleImportUrl(manualUrl);
   }
 
   async function handleFiles(files: File[]): Promise<void> {
     const file = files[0];
     if (file === undefined || scanDemoMutation.isPending) return;
     setImportError(null);
+    setNotInDownloads(false);
     try {
       const scan = await scanDemoMutation.mutateAsync({ file });
       router.push(flowHref(PRODUCE_FORMAT.short, { job: scan.jobId }));
@@ -93,7 +92,94 @@ export function FaceitMatchRoom({ roomId }: { roomId: string }): ReactNode {
     }
   }
 
-  const busy = importUrlMutation.isPending || scanDemoMutation.isPending;
+  const busy = importMutation.isPending || scanDemoMutation.isPending;
+
+  let asideBody: ReactNode;
+  if (loadingMatch) {
+    asideBody = (
+      <div aria-hidden="true" className="flex flex-col gap-2.5">
+        <div className="h-10 animate-pulse rounded-[var(--sp-radius-control)] border border-(--sp-hairline) bg-(--sp-surface-elevated)" />
+        <div className="h-10 animate-pulse rounded-[var(--sp-radius-control)] border border-(--sp-hairline) bg-(--sp-surface-elevated)" />
+      </div>
+    );
+  } else if (blockedMessage !== null) {
+    asideBody = <p className="text-xs leading-relaxed text-(--sp-ink-2)">{blockedMessage}</p>;
+  } else {
+    asideBody = (
+      <>
+        <ol className="flex flex-col gap-2.5">
+          <li className="flex items-center justify-between gap-3">
+            <span className="flex min-w-0 items-center gap-2.5">
+              <span
+                aria-hidden="true"
+                className="grid size-6 shrink-0 place-items-center rounded-full border border-(--sp-hairline-strong) text-xs font-semibold text-(--sp-ink-2)"
+              >
+                1
+              </span>
+              <span className="text-[13px] font-medium text-(--sp-ink-1)">
+                Descarga la demo en FACEIT
+              </span>
+            </span>
+            <Button asChild variant="primary" size="md">
+              <a href={roomUrl} target="_blank" rel="noreferrer">
+                Abrir FACEIT
+                <ExternalLink aria-hidden className="size-3.5" />
+              </a>
+            </Button>
+          </li>
+          <li className="flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-3">
+              <span className="flex min-w-0 items-center gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className="grid size-6 shrink-0 place-items-center rounded-full border border-(--sp-hairline-strong) text-xs font-semibold text-(--sp-ink-2)"
+                >
+                  2
+                </span>
+                <span className="text-[13px] font-medium text-(--sp-ink-1)">
+                  Studio la busca en Descargas
+                </span>
+              </span>
+              <Button
+                type="button"
+                variant="secondary"
+                size="md"
+                loading={importMutation.isPending}
+                loadingText="Buscando…"
+                disabled={busy}
+                onClick={() => void handleFindDemo()}
+              >
+                Buscar
+              </Button>
+            </div>
+            {notInDownloads ? (
+              <p role="status" className="pl-[34px] text-xs leading-relaxed text-(--sp-warning)">
+                La demo todavía no está en Descargas. Descárgala en FACEIT, espera a que termine y vuelve a pulsar Buscar.
+              </p>
+            ) : null}
+          </li>
+        </ol>
+
+        <div className="space-y-2 border-t border-(--sp-hairline) pt-3">
+          <p className="text-xs text-(--sp-ink-3)">¿Está en otra carpeta? Arrástrala aquí.</p>
+          <DemoDropzone
+            compact
+            disabled={busy}
+            onFiles={(files) => void handleFiles(files)}
+          />
+        </div>
+
+        {importError ? (
+          <p
+            role="alert"
+            className="rounded-[var(--sp-radius-control)] border border-(--sp-danger)/45 bg-(--sp-danger)/10 px-3 py-2 text-xs text-(--sp-danger)"
+          >
+            {importError}
+          </p>
+        ) : null}
+      </>
+    );
+  }
 
   return (
     <HubLayout
@@ -125,122 +211,22 @@ export function FaceitMatchRoom({ roomId }: { roomId: string }): ReactNode {
               Jugadores FACEIT
             </Link>
           </Button>
-          <Button asChild variant="secondary" size="sm">
-            <a href={roomUrl} target="_blank" rel="noreferrer">
-              <span>Abrir sala en FACEIT</span>
-              <ExternalLink aria-hidden className="size-3.5" />
-            </a>
-          </Button>
+          {blockedMessage !== null ? (
+            <Button asChild variant="secondary" size="sm">
+              <a href={roomUrl} target="_blank" rel="noreferrer">
+                <span>Abrir sala en FACEIT</span>
+                <ExternalLink aria-hidden className="size-3.5" />
+              </a>
+            </Button>
+          ) : null}
         </div>
       }
       aside={
         <Surface level="z2" radius="card" className="flex flex-col gap-4 p-4">
-          <div className="space-y-1">
-            <h2 className="text-[15px] font-semibold text-(--sp-ink-1)">
-              Importar demo y crear Short
-            </h2>
-            <p className="text-xs leading-relaxed text-(--sp-ink-2)">
-              Descarga la demo en tu PC desde este enlace o sube el archivo .dem / .dem.zst para elegir jugador y montar un Short.
-            </p>
-          </div>
-
-          {match?.demo_url ? (
-            <div className="flex flex-col gap-2 rounded-[var(--sp-radius-control)] border border-(--sp-brand-pulse)/35 bg-(--sp-brand-pulse)/10 p-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-(--sp-ink-1)">
-                  Demo de FACEIT detectada
-                </span>
-                <Badge tone="brand" size="sm">
-                  1 clic
-                </Badge>
-              </div>
-              <p className="truncate font-mono text-[11px] text-(--sp-ink-2)" title={match.demo_url}>
-                {match.demo_url}
-              </p>
-              <Button
-                type="button"
-                variant="primary"
-                size="md"
-                loading={importingUrl === match.demo_url}
-                loadingText="Descargando demo…"
-                disabled={busy}
-                onClick={() => void handleImportUrl(match.demo_url ?? '')}
-              >
-                <Download aria-hidden className="size-4" />
-                Importar demo por URL
-              </Button>
-              {match.demo_resource_urls.length > 1 ? (
-                <div className="mt-1 flex flex-col gap-1 border-t border-(--sp-hairline) pt-2">
-                  <span className="text-[11px] text-(--sp-ink-3)">
-                    Otros mapas o partes disponibles ({match.demo_resource_urls.length - 1})
-                  </span>
-                  {match.demo_resource_urls.slice(1).map((url, index) => (
-                    <Button
-                      key={url}
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      loading={importingUrl === url}
-                      loadingText="Descargando…"
-                      disabled={busy}
-                      onClick={() => void handleImportUrl(url)}
-                    >
-                      Importar parte {index + 2}
-                    </Button>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-
-          <form onSubmit={(event) => void handleUrlSubmit(event)} className="flex flex-col gap-2" noValidate>
-            <label htmlFor="faceit-demo-url-input" className="text-xs font-medium text-(--sp-ink-2)">
-              Pegar URL de la demo (.dem o .dem.zst)
-            </label>
-            <div className="flex gap-2">
-              <Input
-                id="faceit-demo-url-input"
-                type="url"
-                value={manualUrl}
-                onChange={(event) => setManualUrl(event.target.value)}
-                placeholder="https://..."
-                disabled={busy}
-                autoComplete="off"
-                spellCheck={false}
-              />
-              <Button
-                type="submit"
-                variant="secondary"
-                size="md"
-                loading={importUrlMutation.isPending && importingUrl !== match?.demo_url}
-                loadingText="Importando…"
-                disabled={busy || manualUrl.trim() === ''}
-              >
-                <Link2 aria-hidden className="size-4" />
-                Importar desde URL
-              </Button>
-            </div>
-          </form>
-
-          <div className="space-y-2 border-t border-(--sp-hairline) pt-3">
-            <p className="text-xs font-medium text-(--sp-ink-2)">
-              O sube el archivo descargado
-            </p>
-            <DemoDropzone
-              compact
-              disabled={busy}
-              onFiles={(files) => void handleFiles(files)}
-            />
-          </div>
-
-          {importError ? (
-            <p
-              role="alert"
-              className="rounded-[var(--sp-radius-control)] border border-(--sp-danger)/45 bg-(--sp-danger)/10 px-3 py-2 text-xs text-(--sp-danger)"
-            >
-              {importError}
-            </p>
-          ) : null}
+          <h2 className="text-[15px] font-semibold text-(--sp-ink-1)">
+            Crear un Short de esta partida
+          </h2>
+          {asideBody}
         </Surface>
       }
     >
