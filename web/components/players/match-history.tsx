@@ -1,9 +1,11 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
+import Link from 'next/link';
 import { ChevronLeft, ChevronRight, ExternalLink, RefreshCw } from 'lucide-react';
 import type { FaceitMatch, FaceitMatchStats } from '@/lib/api/faceit';
 import { currentEdition } from '@/lib/edition-routes';
+import { faceitRoomHref } from '@/lib/faceit-room-state';
 import { formatDecimal, formatShortDate, prettyMapName } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { MapCover } from '@/components/brand/map-cover';
@@ -259,10 +261,9 @@ function DesktopMatchRow({ match }: { match: FaceitMatch }): ReactNode {
       </td>
       <td className={cn(DS_CELL, 'text-right')}>
         <DsButton asChild variant="ghost" size="sm">
-          <a href={match.room_url} target="_blank" rel="noreferrer" aria-label={`Abrir sala FACEIT de ${map}`}>
-            <span>Abrir sala</span>
-            <ExternalLink aria-hidden className="size-3.5" />
-          </a>
+          <Link href={faceitRoomHref(match.id)} aria-label={`Abrir sala FACEIT de ${map}`}>
+            Abrir sala
+          </Link>
         </DsButton>
       </td>
     </tr>
@@ -309,10 +310,9 @@ function DesktopMobileMatch({ match }: { match: FaceitMatch }): ReactNode {
         <div className="mt-2 flex items-center justify-between gap-2">
           <span className="font-mono text-[13px] font-semibold text-(--sp-ink-1) tabular-nums">{score}</span>
           <DsButton asChild variant="ghost" size="sm">
-            <a href={match.room_url} target="_blank" rel="noreferrer" aria-label={`Abrir sala FACEIT de ${map}`}>
+            <Link href={faceitRoomHref(match.id)} aria-label={`Abrir sala FACEIT de ${map}`}>
               Abrir sala
-              <ExternalLink aria-hidden className="size-3.5" />
-            </a>
+            </Link>
           </DsButton>
         </div>
       </Surface>

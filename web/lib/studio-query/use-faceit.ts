@@ -3,6 +3,7 @@ import {
   followFaceitPlayer,
   getFaceitMatch,
   getFaceitRanking,
+  importFaceitMatchDemo,
   listFaceitCountries,
   listFaceitMatches,
   listFollowedFaceitPlayers,
@@ -112,6 +113,21 @@ export function useUnfollowFaceitPlayerMutation() {
     mutationFn: (playerId) => unfollowFaceitPlayer(playerId),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: studioQueryKeys.faceit.followed });
+    },
+  });
+}
+
+export function useImportFaceitMatchDemoMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (roomId: string) => importFaceitMatchDemo(roomId),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: studioQueryKeys.demos.list }),
+        queryClient.invalidateQueries({ queryKey: studioQueryKeys.jobs.seriesList }),
+        queryClient.invalidateQueries({ queryKey: studioQueryKeys.library.list }),
+        queryClient.invalidateQueries({ queryKey: studioQueryKeys.activity }),
+      ]);
     },
   });
 }

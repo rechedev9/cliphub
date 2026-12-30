@@ -102,9 +102,11 @@ test('proxy: the web edition redirects desktop pages to the download page', asyn
 
 test('proxy: the web edition answers 404 for desktop API prefixes', async () => {
   await inWebEdition(async () => {
-    const response = await proxy(signedIn('/api/demos/scan', { method: 'POST' }));
-    assert.equal(response.status, 404);
-    assert.deepEqual(await response.json(), { error: 'not available in this edition' });
+    for (const path of ['/api/demos/scan', '/api/faceit/matches/1-abc/import']) {
+      const response = await proxy(signedIn(path, { method: 'POST' }));
+      assert.equal(response.status, 404, path);
+      assert.deepEqual(await response.json(), { error: 'not available in this edition' });
+    }
   });
 });
 

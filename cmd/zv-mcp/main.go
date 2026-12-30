@@ -356,7 +356,7 @@ Series of the library (BO1, BO2, BO3, BO5 with teams and veto; a BO2 does not pl
 update_library_series, delete_library_series and set_match_series. The maps of one FACEIT match
 (files 1-<match id>-<map>-1.dem) join one series on their own once two are analysed. team_maps reads a team's map record
 over every match (sides_unread: older ones past 200 analyses count in the results, not the sides) and, with the scope keys of the bar, the matches per map (scope_matches); simulate_veto recommends a veto against a rival.
-FACEIT: faceit_player (nickname or profile URL), faceit_matches, get_faceit_match (match room status, map, score, teams, players and demo_url with studio_path /partidas/faceit/{roomId}), list_faceit_follows (Seguidos, at most 20),
+FACEIT: faceit_player (nickname or profile URL), faceit_matches, get_faceit_match (match room status, map, score, teams, players, demo_url metadata and studio_path /partidas/faceit/{roomId}), import_faceit_demo (room_id: finds the demo the user downloaded in Descargas and makes a job; never downloads or takes a path; faceit_demo_not_in_downloads until it is there), list_faceit_follows (Seguidos, at most 20),
 follow_faceit_player, unfollow_faceit_player, link_player_faceit (a library player's account). faceit_ranking is the ranking
 selector of Jugadores FACEIT: the top 100 of a country (ISO code), a region (EU, NA, SA, OCE, SEA) or a zone (cis, latam), by pages;
 rank is the place in that list, stale says FACEIT failed and the stored copy of fetched_at answered;
@@ -482,7 +482,7 @@ tags (add_tags and remove_tags for single ones) or title (Título: one line of u
 analyses it again (a match still dated by its import day takes the demo's or the FACEIT room's date), then wait_for_demo; delete_demo removes it from the library (videos stay), or several with ids.
 Steam: steam_matches lists recent matches (sync_steam_matches looks for new ones); import_share_code
 downloads one by share code and makes a job: wait_for_job, and on "scanned" job_players then
-pick_player; check_only only checks the code. import_demo_url downloads a .dem or .dem.zst from a public HTTPS URL (such as demo_url from get_faceit_match) and creates a job with the same wait_for_job / job_players / pick_player flow. Steam sign-in stays in Studio's UI.
+pick_player; check_only only checks the code. import_demo_url downloads a .dem or .dem.zst from a public HTTPS URL and creates a job with the same wait_for_job / job_players / pick_player flow; FACEIT demo_url hosts may not resolve, so for a FACEIT room use import_faceit_demo. Steam sign-in stays in Studio's UI.
 Autopilot (Partidas nuevas on Inicio): list_autopilot_matches lists matches discovered periodically from Steam history and followed FACEIT players without downloading demos or opening CS2; scan_autopilot_matches checks now; import_autopilot_match imports one (Steam prompts in Studio UI when not signed in; FACEIT picks up the .dem from Downloads or demo_path) and proposes Auto-Shorts plays once parsed; dismiss_autopilot_match hides one; autopilot_settings reads or toggles background discovery. Generating a Short still waits for explicit generate_short or UI click. import_share_package imports a
 .cliphub package a teammate shared. Storage: storage_usage (also the free disk and, with capture_seconds or
 render_seconds, whether that work fits), list_storage_files,

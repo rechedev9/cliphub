@@ -380,7 +380,7 @@ function PublishedStatsPanel({
             Actualizar estadísticas
           </Button>
         ) : (
-          <Link href="/ajustes#youtube" className={cn('text-xs text-(--sp-ink-2)', LINK_CLASS)}>
+          <Link href="/settings#youtube" className={cn('text-xs text-(--sp-ink-2)', LINK_CLASS)}>
             Conectar YouTube para ver estadísticas
           </Link>
         )}
