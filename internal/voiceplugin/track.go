@@ -54,7 +54,7 @@ func OpenTrack(dir, file string) (*Track, error) {
 			break
 		}
 		r.Count = min(r.Count, stored-used)
-		r.Start = max(r.Start, end)
+		r.Start = min(max(r.Start, end), maxTrackSamples+1)
 		t.runs = append(t.runs, r)
 		used += r.Count
 		end = r.Start + r.Count
