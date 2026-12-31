@@ -46,6 +46,7 @@ overrides:
   # GHSA-2883-xcg3-v3hh (js-yaml): electron-builder config parsing.
   "js-yaml@4": 4.3.3
   # Dependabot minimatch DoS, escape and cache advisories (>= 7 < 11.0.25, GHSA-3924-r96c-gp9w, GHSA-p9q2-3w37-w9wr): electron-builder's file matching.
+  # minimatch 11.0.25 bundles its own brace-expansion, so an advisory there needs a minimatch bump too.
   "minimatch@>=7.0.0 <11.0.25": 11.0.25
   # GHSA-rfgr-cjwv-66j6 (semver range ReDoS): app-builder-lib pins ~7.7.3.
   "semver@>=7.0.0 <7.8.6": 7.8.6
