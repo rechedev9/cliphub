@@ -44,9 +44,10 @@ overrides:
   # GHSA-* (@xmldom/xmldom): plist parsing inside electron-builder packaging.
   "@xmldom/xmldom": 0.8.15
   # GHSA-2883-xcg3-v3hh (js-yaml): electron-builder config parsing.
-  "js-yaml@4": 4.3.2
-  # Dependabot minimatch DoS and escape advisories (>= 7 < 11.0.10, GHSA-3924-r96c-gp9w): electron-builder's file matching.
-  "minimatch@>=7.0.0 <11.0.10": 11.0.10
+  "js-yaml@4": 4.3.3
+  # Dependabot minimatch DoS, escape and cache advisories (>= 7 < 11.0.25, GHSA-3924-r96c-gp9w, GHSA-p9q2-3w37-w9wr): electron-builder's file matching.
+  # minimatch 11.0.25 bundles its own brace-expansion, so an advisory there needs a minimatch bump too.
+  "minimatch@>=7.0.0 <11.0.25": 11.0.25
   # GHSA-rfgr-cjwv-66j6 (semver range ReDoS): app-builder-lib pins ~7.7.3.
   "semver@>=7.0.0 <7.8.6": 7.8.6
   # CVE-2026-69153 / GHSA-fxqj-rqcc-2cmp: 8.5.19 is below the patched 8.5.23.
@@ -56,7 +57,7 @@ overrides:
   sharp: 0.35.5
   # Dependabot tar (<8.0.2, all of 7.x): app-builder-lib 26 and node-gyp 12 ask for ^7, and no tar 7
   # is patched. node-gyp 12 pipes into tar.extract, which tar 8 rejects, so node-gyp moves to 13.
-  tar: 8.1.12
+  tar: 8.2.2
   node-gyp: 13.2.0
   # Dependabot domutils (<4.1.0): linkedom's htmlparser2 10 stays on domutils 3, which has no patch.
   "linkedom>htmlparser2": 12.0.0
@@ -64,7 +65,6 @@ overrides:
 
 minimumReleaseAgeExclude:
   - "@xmldom/xmldom@0.8.15"
-  - js-yaml@4.3.2
 
 patchedDependencies:
   brace-expansion@5.0.12: desktop/patches/brace-expansion@5.0.12.patch
