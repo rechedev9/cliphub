@@ -112,10 +112,11 @@ test('formatShortDate rejects unparseable input', () => {
   assert.equal(formatShortDate('not-a-date'), '-');
 });
 
-test('formatShortDate shows the year only for another year', () => {
-  const thisYear = new Date().getUTCFullYear();
-  assert.doesNotMatch(formatShortDate(`${thisYear}-06-15T12:00:00Z`), new RegExp(String(thisYear)));
-  assert.match(formatShortDate(`${thisYear - 2}-06-15T12:00:00Z`), new RegExp(String(thisYear - 2)));
+test('formatShortDate shows the year only for another year, counted in Madrid', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-31T23:30:00Z') });
+  assert.doesNotMatch(formatShortDate('2027-06-15T12:00:00Z'), /2027/);
+  assert.doesNotMatch(formatShortDate('2026-12-31T23:15:00Z'), /202[67]/);
+  assert.match(formatShortDate('2026-06-15T12:00:00Z'), /2026/);
 });
 
 test('formatShortDate reuses its formatters, since the replay round strip dates every match on each render', () => {
