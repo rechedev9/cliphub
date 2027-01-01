@@ -19,6 +19,9 @@ const (
 	kv3Trailer       = 0xffeedd00
 	// maxKV3Bytes caps any decompressed buffer so a corrupt size cannot exhaust memory.
 	maxKV3Bytes = 512 << 20
+
+	zstdMinBlockBytes = 4
+	zstdMaxBlockBytes = 128 << 10
 )
 
 type kv3Header struct {
@@ -163,12 +166,7 @@ func (h kv3Header) readBuffer(r *byteReader, compressed, size int) ([]byte, erro
 		if r.err != nil {
 			return nil, r.err
 		}
-		out := make([]byte, size)
-		n, err := lz4DecodeBlock(in, out, 0)
-		if err != nil || n != size {
-			return nil, errLZ4
-		}
-		return out, nil
+		return DecodeLZ4(in, size)
 	default:
 		in := r.take(compressed)
 		if r.err != nil {
@@ -179,13 +177,16 @@ func (h kv3Header) readBuffer(r *byteReader, compressed, size int) ([]byte, erro
 }
 
 var zstdDecoder = sync.OnceValues(func() (*zstd.Decoder, error) {
-	return zstd.NewReader(nil, zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxMemory(maxKV3Bytes))
+	return zstd.NewReader(nil, zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxMemory(maxKV3Bytes), zstd.WithDecodeAllCapLimit(true))
 })
 
 func zstdDecode(in []byte, size int) ([]byte, error) {
 	dec, err := zstdDecoder()
 	if err != nil {
 		return nil, err
+	}
+	if size < 0 || size > (len(in)/zstdMinBlockBytes+1)*zstdMaxBlockBytes {
+		return nil, fmt.Errorf("%d zstd bytes cannot expand to %d", len(in), size)
 	}
 	out, err := dec.DecodeAll(in, make([]byte, 0, size))
 	if err != nil {
@@ -272,6 +273,9 @@ func readCStrings(b []byte, count int) ([]string, []byte, error) {
 
 // readBlobs reads the blob lengths from sizes, then the blob bytes from r.
 func (d *kv3Decoder) readBlobs(r *byteReader, h kv3Header, first []byte, sizes *byteReader) error {
+	if h.blocks > sizes.remaining()/4 {
+		return errors.New("kv3 blob count exceeds the file")
+	}
 	lengths := make([]int, h.blocks)
 	total := 0
 	for i := range lengths {
@@ -289,6 +293,9 @@ func (d *kv3Decoder) readBlobs(r *byteReader, h kv3Header, first []byte, sizes *
 	case h.method == kv3Uncompressed:
 		all = r.take(total)
 	case h.method == kv3LZ4:
+		if total > r.remaining()*lz4MaxRatio {
+			return errLZ4
+		}
 		all = make([]byte, total)
 		if err := decodeLZ4Frames(r, sizes, all, lengths); err != nil {
 			return err

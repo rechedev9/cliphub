@@ -5,6 +5,8 @@ import (
 	"fmt"
 )
 
+const lz4MaxRatio = 255
+
 var errLZ4 = errors.New("corrupt lz4 block")
 
 // lz4DecodeBlock decodes one raw LZ4 block into dst[start:], using dst[:start]
@@ -77,6 +79,9 @@ func lz4Length(src []byte, i int) (int, int, error) {
 
 // DecodeLZ4 decodes one raw LZ4 block that must expand to exactly size bytes.
 func DecodeLZ4(src []byte, size int) ([]byte, error) {
+	if size < 0 || size > len(src)*lz4MaxRatio {
+		return nil, fmt.Errorf("%d lz4 bytes cannot expand to %d", len(src), size)
+	}
 	out := make([]byte, size)
 	n, err := lz4DecodeBlock(src, out, 0)
 	if err != nil {
