@@ -27,6 +27,21 @@ type layoutField struct {
 	offset   int
 }
 
+func (f layoutField) fits(stride int) bool {
+	size := 0
+	switch f.format {
+	case dxgiR32G32B32A32Float:
+		size = 16
+	case dxgiR32G32B32Float:
+		size = 12
+	case dxgiR32G32Float:
+		size = 8
+	case dxgiR8G8B8A8Unorm, dxgiR16G16Float, dxgiR16G16Unorm, dxgiR16G16Snorm, dxgiR32Uint:
+		size = 4
+	}
+	return f.offset >= 0 && f.offset <= stride-size
+}
+
 type gpuBuffer struct {
 	count, stride int
 	data          []byte
@@ -198,6 +213,9 @@ func readBuffers(blocks []ResourceBlock, items []any, vertex bool) ([]gpuBuffer,
 				offset:   int(toFloat(field["m_nOffset"])),
 			})
 		}
+		if buf.count < 0 || buf.stride < 0 || buf.stride > vbibMaxBytes || buf.count > vbibMaxBytes/max(buf.stride, 1) {
+			return nil, errors.New("buffer larger than any model needs")
+		}
 		raw, err := blockAt(blocks, int(toFloat(b["m_nBlockIndex"])))
 		if err != nil {
 			return nil, err
@@ -274,7 +292,10 @@ func drawCall(dc map[string]any, vbs, ibs []gpuBuffer) (DrawCall, bool, error) {
 	ib := ibs[ibIndex]
 	start, count := int(toFloat(dc["m_nStartIndex"])), int(toFloat(dc["m_nIndexCount"]))
 	firstIndex := start + ibOffset/max(ib.stride, 1)
-	if firstIndex < 0 || count < 0 || firstIndex+count > ib.count {
+	if count > 0 && ib.stride != 2 && ib.stride != 4 {
+		return DrawCall{}, false, fmt.Errorf("draw call indices of %d bytes", ib.stride)
+	}
+	if firstIndex < 0 || count < 0 || firstIndex > ib.count || count > ib.count-firstIndex {
 		return DrawCall{}, false, errors.New("draw call indices outside the buffer")
 	}
 	material, _ := dc["m_material"].(string)
@@ -343,7 +364,7 @@ func (a vertexAttr) at(v int) []byte {
 func findAttribute(streams []binding, semantic string, index int) (vertexAttr, bool) {
 	for _, st := range streams {
 		for _, f := range st.buf.fields {
-			if f.semantic == semantic && f.index == index {
+			if f.semantic == semantic && f.index == index && f.fits(st.buf.stride) {
 				return vertexAttr{f: f, st: st}, true
 			}
 		}
