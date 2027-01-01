@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -43,7 +44,7 @@ func TestAutoPOVSummaryReturnsThePickWithCuesAndPlayers(t *testing.T) {
 	if *query != "extra_seconds=7&target_seconds=120" {
 		t.Errorf("auto-pov query = %q", *query)
 	}
-	out, _ := res.StructuredContent.(map[string]any)
+	out := decodedStructuredContent(t, res)
 	ids, _ := out["segment_ids"].([]any)
 	plays, _ := out["plays"].([]any)
 	players, _ := out["players"].([]any)
@@ -74,4 +75,17 @@ func TestAutoPOVSummaryRejectsABudgetOutOfRange(t *testing.T) {
 	if *query != "" {
 		t.Errorf("a rejected call reached Studio: %q", *query)
 	}
+}
+
+func decodedStructuredContent(t *testing.T, res *mcp.CallToolResult) map[string]any {
+	t.Helper()
+	raw, err := json.Marshal(res.StructuredContent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out map[string]any
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
 }

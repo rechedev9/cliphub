@@ -208,9 +208,9 @@ safe. Only uploads are limited (`WithUploadConcurrency(2)`).
 - On protocol 2026-07-28 the SDK forbids a blocking `Elicit` inside a tool call, so the question
   travels as an input request (`CallToolResult.InputRequests`); the SDK asks it directly for older
   clients. A failed or declined question starts nothing and hands out no code.
-  `pinNegotiatedVersion` (`cmd/zv-mcp/protocol.go`) stores the negotiated protocol version, because
-  the SDK reads the one the client asked for: without it, a client that asked for a newer version
-  than the server speaks gets `input_required` results it cannot read and never sees the question.
+  `pinNegotiatedVersion` (`cmd/zv-mcp/protocol.go`) stores the negotiated protocol version. SDK
+  1.9 records it too, so the middleware is only a guard: before 1.9, a client that asked for a newer
+  version than the server speaks got `input_required` results it could not read.
 - Only a client that does not advertise elicitation gets the approval-code path: an HMAC with a
   per-process random key over the tool, the job and the exact request, single use, expiring after
   10 minutes. This path still relies on the model asking the user, as the tool description says.

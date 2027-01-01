@@ -15,7 +15,7 @@ require (
 	github.com/hibiken/asynq v0.26.0
 	github.com/klauspost/compress v1.21.0
 	github.com/markus-wa/godispatch v1.4.1
-	github.com/modelcontextprotocol/go-sdk v1.8.0
+	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/nwaples/rardecode/v2 v2.4.7
 	github.com/rechedev9/demo-parser-rsn v1.0.5
 	github.com/yuin/gopher-lua v1.1.2
