@@ -7,10 +7,10 @@ import (
 )
 
 // pinNegotiatedVersion stores the negotiated protocol version in the session's
-// initialize params. The SDK picks input requests from the version the client
-// asked for, so a client that asked for a newer version than this server speaks
-// would get input_required results it does not understand, and never see the
-// approval question.
+// initialize params. Before SDK 1.9 the SDK picked input requests from the
+// version the client asked for, so a newer client never saw the approval
+// question. SDK 1.9 records the negotiated version itself; this stays as a
+// guard until a behaviour test replaces protocol_test.go.
 func pinNegotiatedVersion(next mcp.MethodHandler) mcp.MethodHandler {
 	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
 		res, err := next(ctx, method, req)
