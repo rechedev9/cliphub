@@ -74,7 +74,7 @@ func TestRatePlayAndPersonalFieldsInMCPTools(t *testing.T) {
 	if err != nil || momRes.IsError {
 		t.Fatalf("list_moments failed: %v %+v", err, momRes)
 	}
-	momOut, _ := momRes.StructuredContent.(map[string]any)
+	momOut := decodedStructuredContent(t, momRes)
 	items, _ := momOut["moments"].([]any)
 	first, _ := items[0].(map[string]any)
 	if first["personal_score"] != 0.74 || first["user_rating"] != float64(1) {
@@ -88,7 +88,7 @@ func TestRatePlayAndPersonalFieldsInMCPTools(t *testing.T) {
 	if err != nil || povRes.IsError {
 		t.Fatalf("auto_pov_summary failed: %v %+v", err, povRes)
 	}
-	povOut, _ := povRes.StructuredContent.(map[string]any)
+	povOut := decodedStructuredContent(t, povRes)
 	plays, _ := povOut["plays"].([]any)
 	p0, _ := plays[0].(map[string]any)
 	if p0["personal_score"] != 0.74 || p0["user_rating"] != float64(1) {
