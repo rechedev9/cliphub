@@ -3,6 +3,7 @@ import * as http from 'node:http';
 import * as net from 'node:net';
 import * as path from 'node:path';
 import { randomBytes, randomUUID } from 'node:crypto';
+import { StringDecoder } from 'node:string_decoder';
 import { DatabaseSync } from 'node:sqlite';
 import { crashSignature, killTree, log, residentMB, rng, sleep, start } from './lib.mjs';
 import { loadRoutes } from './routes.mjs';
@@ -13,6 +14,7 @@ const NUMBER = [0, 1, 2, 3, 4, -1, 0.5, 64, 999, 65536, 2147483648, -2147483649,
 const SLOW_MS = 30_000;
 const KEEP = 0.8;
 const REFILL_MS = 20_000;
+const LOG_CHUNK = 16 * 1024 * 1024;
 
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -50,9 +52,27 @@ async function boot(binary, work, sink) {
   return Object.assign(server, { failed: true });
 }
 
-const newLog = (server) => fs.readFileSync(server.logFile).subarray(server.from).toString('utf8');
+function newLog(server, from = server.from) {
+  const kept = [];
+  const chunk = Buffer.alloc(LOG_CHUNK);
+  const decoder = new StringDecoder('utf8');
+  const file = fs.openSync(server.logFile, 'r');
+  let rest = '';
+  const keep = (line) => { if (!line.includes('[cliphub-diagnostic]') || /panic|fatal error: /.test(line)) kept.push(Buffer.from(line).toString('utf8')); };
+  try {
+    for (let at = from, read; (read = fs.readSync(file, chunk, 0, chunk.length, at)) > 0; at += read) {
+      const lines = (rest + decoder.write(chunk.subarray(0, read))).split('\n');
+      rest = lines.pop();
+      lines.forEach(keep);
+    }
+  } finally {
+    fs.closeSync(file);
+  }
+  keep(rest);
+  return kept.join('\n');
+}
 
-const appLog = (server) => newLog(server).split('\n').filter((line) => !line.includes('[cliphub-diagnostic]')).slice(-12).join('\n').slice(-3000);
+const appLog = (server) => newLog(server, Math.max(server.from, fs.statSync(server.logFile).size - LOG_CHUNK)).split('\n').filter((line) => !line.includes('[cliphub-diagnostic]')).slice(-12).join('\n').slice(-3000);
 
 async function call(server, method, target, body, headers = {}) {
   const began = Date.now();
