@@ -30,53 +30,6 @@ export function useStreamJobs(options?: { readonly enabled?: boolean }) {
   });
 }
 
-export function useStreamJob(jobId: string | null | undefined, options?: { readonly enabled?: boolean }) {
-  return useQuery<StreamJob | null>({
-    queryKey: studioQueryKeys.streams.detail(jobId ?? ''),
-    queryFn: () => streamsApi.getJob(jobId ?? ''),
-    enabled: isDesktop() && Boolean(jobId) && (options?.enabled ?? true),
-  });
-}
-
-export function useStreamEditPlan(jobId: string | null | undefined, options?: { readonly enabled?: boolean }) {
-  return useQuery<StreamEditPlan>({
-    queryKey: studioQueryKeys.streams.editPlan(jobId ?? ''),
-    queryFn: () => streamsApi.getEditPlan(jobId ?? ''),
-    enabled: isDesktop() && Boolean(jobId) && (options?.enabled ?? true),
-  });
-}
-
-export function useStreamPlays(jobId: string | null | undefined, options?: { readonly enabled?: boolean }) {
-  return useQuery<StreamPlayScan>({
-    queryKey: studioQueryKeys.streams.plays(jobId ?? ''),
-    queryFn: () => streamsApi.getPlays(jobId ?? ''),
-    enabled: isDesktop() && Boolean(jobId) && (options?.enabled ?? true),
-  });
-}
-
-export function useStreamSummary(jobId: string | null | undefined, options?: { readonly enabled?: boolean }) {
-  return useQuery<StreamSummary>({
-    queryKey: studioQueryKeys.streams.summary(jobId ?? ''),
-    queryFn: () => streamsApi.getSummary(jobId ?? ''),
-    enabled: isDesktop() && Boolean(jobId) && (options?.enabled ?? true),
-  });
-}
-
-export function useStreamRenderState(
-  target: { readonly jobId: string; readonly variant: StreamVariant } | null | undefined,
-  options?: { readonly enabled?: boolean },
-) {
-  return useQuery<StreamRenderState>({
-    queryKey: studioQueryKeys.streams.renderState(target?.jobId ?? '', target?.variant ?? ''),
-    queryFn: () =>
-      streamsApi.getRenderState(
-        target?.jobId ?? '',
-        target?.variant ?? 'streamer-vertical-stack-40-60',
-      ),
-    enabled: isDesktop() && Boolean(target?.jobId && target?.variant) && (options?.enabled ?? true),
-  });
-}
-
 export function useCreateStreamFromUrlMutation() {
   const queryClient = useQueryClient();
   return useMutation<StreamJob, unknown, { sourceUrl: string; title?: string; sourceKind?: StreamSourceKind }>({

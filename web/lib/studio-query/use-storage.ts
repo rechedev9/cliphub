@@ -1,9 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/index.ts';
 import type { StorageFiles, StorageUsage } from '../api/storage.ts';
-import { fetchStorageSpace, setCaptureRetention } from '../api/video-edit.ts';
+import { setCaptureRetention } from '../api/video-edit.ts';
 import { currentEdition } from '../edition-routes.ts';
-import type { SpaceCheck } from '../produce/edit-capture.ts';
 import { studioQueryKeys } from './query-keys.ts';
 
 function isDesktop(): boolean {
@@ -27,19 +26,6 @@ export function useStorageFiles(options?: {
     queryFn: () => api.listStorageFiles(),
     enabled: isDesktop() && (options?.enabled ?? true),
     refetchInterval: options?.refetchInterval ?? ((query) => (query.state.data?.scanning ? 2000 : false)),
-  });
-}
-
-export function useStorageSpace(
-  input: { readonly captureSeconds: number; readonly renderSeconds: number } | null | undefined,
-  options?: { readonly enabled?: boolean },
-) {
-  const captureSeconds = input?.captureSeconds ?? 0;
-  const renderSeconds = input?.renderSeconds ?? 0;
-  return useQuery<SpaceCheck | null>({
-    queryKey: studioQueryKeys.storage.space(captureSeconds, renderSeconds),
-    queryFn: ({ signal }) => fetchStorageSpace({ captureSeconds, renderSeconds, signal }),
-    enabled: isDesktop() && Boolean(input) && (options?.enabled ?? true),
   });
 }
 
