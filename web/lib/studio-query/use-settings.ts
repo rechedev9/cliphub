@@ -23,7 +23,7 @@ import {
   type VoicePluginStatus,
   type VoiceRecording,
 } from '../api/voice-plugin.ts';
-import { getBrandKit, saveBrandKit, uploadBrandImage, type BrandImage, type BrandKit } from '../brand-kit.ts';
+import { getBrandKit, type BrandKit } from '../brand-kit.ts';
 import {
   getDesktopSettingsBridge,
   dataFolderError,
@@ -123,26 +123,6 @@ export function useBrandKit(options?: { readonly enabled?: boolean }) {
     queryFn: ({ signal }) => getBrandKit(signal),
     enabled: isDesktop() && (options?.enabled ?? true),
     staleTime: 60_000,
-  });
-}
-
-export function useSaveBrandKitMutation() {
-  const queryClient = useQueryClient();
-  return useMutation<BrandKit, unknown, BrandKit>({
-    mutationFn: (kit) => saveBrandKit(kit),
-    onSuccess: (kit) => {
-      queryClient.setQueryData(studioQueryKeys.settings.brandKit, kit);
-    },
-  });
-}
-
-export function useUploadBrandImageMutation() {
-  const queryClient = useQueryClient();
-  return useMutation<BrandImage, unknown, { file: File; signal?: AbortSignal }>({
-    mutationFn: ({ file, signal }) => uploadBrandImage(file, signal),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: studioQueryKeys.settings.brandKit });
-    },
   });
 }
 
